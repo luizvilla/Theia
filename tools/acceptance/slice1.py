@@ -48,7 +48,7 @@ class Run:
         env["PYTHONPATH"] = str(ROOT / "app/python")
         return env
 
-    def copy(self, name, of=None, branch=None, trial=None):
+    def copy(self, name, of=None, branch=None, trial=None, first_dot=False):
         target = self.copies / name
         shutil.rmtree(target, ignore_errors=True)
         source = trial or of or self.setup
@@ -59,6 +59,10 @@ class Run:
             database.write_text(database.read_text().replace(str(source), str(target)))
         if branch:
             subprocess.run(["git", "-C", str(target), "checkout", "-qf", branch], check=True)
+        if first_dot:         # the setup as it was created: the board alone
+            commit = subprocess.run(["git", "-C", str(target), "log", "--format=%H", "--grep=^setup: ", "-1"],
+                                    capture_output=True, text=True, check=True).stdout.strip()
+            subprocess.run(["git", "-C", str(target), "checkout", "-qf", "-B", "blank", commit], check=True)
         return target
 
     def command(self, stage, title, argv, env=None, timeout=1200):
@@ -89,9 +93,9 @@ class Run:
 def stages(run, trial):
     f14 = lambda step: (lambda: run.app(f"step-{step}", f"nine steps: {step}", "f14-steps.mjs", "-" if step == "new" else run.setup,
                                         step, run.setup if step != "new" else run.home, env=REAL_PIO if step in ("4", "4u") else None))
-    throwaway = lambda stage, title, script, env=None, branch=None, of_trial=False, timeout=1200: (
+    throwaway = lambda stage, title, script, env=None, branch=None, of_trial=False, timeout=1200, first_dot=False: (
         lambda: (lambda folder: run.app(stage, title, script, folder, folder, env=env, timeout=timeout))(
-            run.copy(stage, branch=branch, trial=trial if of_trial else None)))
+            run.copy(stage, branch=branch, trial=trial if of_trial else None, first_dot=first_dot)))
     failing = {"OWNSTUDIO_PIO": str(SHOTS / "failing-pio.mjs")}
     plain = lambda stage, title, argv, env=None, timeout=1800: (lambda: run.command(stage, title, argv() if callable(argv) else argv, env, timeout))
     tests = ROOT / "app/python/tests"
@@ -112,12 +116,12 @@ def stages(run, trial):
         ("reports", throwaway("reports", "#60 reports as pages", "report-test.mjs", branch="buck-voltage-mode-3", of_trial=True)),
         ("words", throwaway("words", "#61 #63 #64 Lab, arrows, words, Cancel", "trial-words-test.mjs", branch="buck-voltage-mode-3", of_trial=True)),
         ("code", throwaway("code", "#62 Code workbench", "code-remarks-test.mjs", env=failing)),
-        ("agents", throwaway("agents", "#65 AI tab", "agents-test.mjs")),
+        ("agents", throwaway("agents", "#65 AI tab", "agents-test.mjs", env={"OWNSTUDIO_HOME": str(run.out / "empty-home")})),
         ("look", throwaway("look", "#67 timeline look", "timeline-look-test.mjs", of_trial=True)),
         ("pulsimgui", plain("pulsimgui", "PulsimGui's Run uses control.cpp", lambda: [PY, str(ROOT / "tools/acceptance/pulsimgui_gain.py"), str(run.copy("pulsimgui"))])),
         ("menus", throwaway("menus", "the menus are the map's", "menus-test.mjs")),
         ("code-tools", throwaway("code-tools", "hover, definition, colours", "code-tools-test.mjs")),
-        ("plant", throwaway("plant", "the plant follows the canvas", "plant-follows-canvas-test.mjs")),
+        ("plant", throwaway("plant", "the plant follows the canvas", "plant-follows-canvas-test.mjs", first_dot=True)),
         ("offpath", throwaway("offpath", "off-path pass", "offpath-test.mjs")),
     ]
     return out

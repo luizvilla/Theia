@@ -41,14 +41,28 @@ fs.writeFileSync(`${shots}/timeline-burst.png`, await app.screenshot());
 // Nine moves now, as a hand makes them: one more event.
 const before = (await strip()).shown;
 await app.clickOn('[id="shell-tab-ownstudio.left.design"]');
-await until(() => app.evaluate(`!!document.querySelector('[data-field="L"] input[type=range]')`), v => v, 15000);
+await until(() => app.evaluate(`!!document.querySelector('[data-busy="false"] [data-field="L"] input[type=range]')`), v => v, 15000);
+await sleep(1000);
 const r = await app.evaluate(`(() => { const r = document.querySelector('[data-field="L"] input[type=range]').getBoundingClientRect(); return { x: r.x, y: r.y + r.height / 2, w: r.width }; })()`);
 for (let i = 0; i < 9; i++) {
+    const head = git('rev-parse', 'HEAD');
     await app.click(r.x + r.w * (0.2 + 0.07 * i), r.y);
-    await sleep(1500);
+    // Each move is its own commit; the next one comes when it is there, as a hand would see L change.
+    await until(() => Promise.resolve(git('rev-parse', 'HEAD')), h => h !== head, 8000);
+    await sleep(600);
 }
 const after = await until(strip, v => v.buttons.at(-1).count === 9, 15000);
 check(after.shown === before + 1 && after.buttons.at(-1).count === 9, `nine moves in a minute are one event (${before} → ${after.shown}, ${after.buttons.at(-1).count} in it: ${after.buttons.at(-1).title.split('\n')[1]})`);
+// A restore's notification leaves the strip free: Back to latest is the thing under the pointer.
+await app.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+await sleep(1000);
+await app.evaluate(`[...document.querySelectorAll('.ownstudio-timeline-dot')].at(-4).click()`);
+await until(() => app.evaluate(`!!document.querySelector('[data-preview] [data-action="restore"]')`), v => v);
+await app.clickOn('[data-preview] [data-action="restore"]');
+await until(() => app.evaluate(`!!document.querySelector('.ownstudio-timeline-back')`), v => v);
+await sleep(1500);
+const free = await app.evaluate(`(() => { const e = document.querySelector('.ownstudio-timeline-back'); if (!e) return 'no button'; const r = e.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === e && !![...document.querySelectorAll('.theia-notification-list-item')].find(n => /as it was at this dot/.test(n.textContent)); })()`);
+check(free === true, `a restore offers Undo in a notification that leaves Back to latest free (${free})`);
 fs.writeFileSync(`${shots}/timeline-nine.png`, await app.screenshot());
 console.log(failures ? `${failures} failed` : 'all passed');
 app.close();

@@ -68,8 +68,10 @@ for (const type of ['keyDown', 'keyUp']) { await app.send('Input.dispatchKeyEven
 // #47: only on a home without agents, so no message can reach anybody's account.
 const home = process.env.OWNSTUDIO_HOME;
 const offers = {};
-if (!home || fs.existsSync(path.join(home, '.agents'))) {
-    failures.push(`the install offer needs an empty OwnStudio home (OWNSTUDIO_HOME=${home ?? 'unset'} has .agents)`);
+// Since #65 OwnStudio writes .agents/bin at start; an agent has a folder of its own beside it.
+const installed = () => fs.existsSync(path.join(home, '.agents')) && fs.readdirSync(path.join(home, '.agents')).some(f => f !== 'bin');
+if (!home || installed()) {
+    failures.push(`the install offer needs an empty OwnStudio home (OWNSTUDIO_HOME=${home ?? 'unset'} has an agent installed)`);
 } else {
     for (const [id, label] of [['Codex', 'Codex'], ['ClaudeCode', 'Claude Code']]) {
         await app.clickOn('#chat-view-widget .monaco-editor .view-lines');
@@ -95,7 +97,7 @@ if (!home || fs.existsSync(path.join(home, '.agents'))) {
         if (!notNow.notNow) failures.push(`${label}: no "Not now" button`);
         await sleep(800);
     }
-    if (fs.existsSync(path.join(home, '.agents'))) failures.push('"Not now" installed something');
+    if (installed()) failures.push('"Not now" installed something');
 }
 
 const agentsMd = setup && fs.existsSync(path.join(setup, 'AGENTS.md')) ? fs.readFileSync(path.join(setup, 'AGENTS.md'), 'utf8') : '';

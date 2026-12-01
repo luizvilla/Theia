@@ -478,3 +478,5 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-inside-view marker path { stroke: none; }
 .ownstudio-inside-view #ownstudio-signal-arrow path { fill: #6bb3e3; }
 .ownstudio-inside-view #ownstudio-energy-arrow path { fill: #f08a4b; }
+/* #67: notifications stand above the timeline strip (44 px) and the status bar: they covered Back to latest. */
+.theia-notifications-container { bottom: 76px; }
