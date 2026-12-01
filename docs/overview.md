@@ -46,7 +46,7 @@ flowchart LR
     N23["✓ #23 Power and<br/>agent shells"]:::done
     N51["✓ #51 Claude Code sandboxed<br/>in the AI tab"]:::done
     N52["🔨 #52 No sandbox-escape<br/>advice"]:::open
-    N24["👤 #24 Pulsim<br/>exact-edges fix"]:::open
+    N24["👤 #24 Pulsim<br/>exact-edges fix"]:::wip
     N46["✓ #46 Agent extensions<br/>installed by users"]:::done
     N25["✓ #25 Slice 1 rulings"]:::done
     N47["✓ #47 Agents installed<br/>on first use"]:::done
