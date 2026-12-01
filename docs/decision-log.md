@@ -574,3 +574,9 @@ Q231 reopened. OwnStudio has no Python of its own: it uses `OWNSTUDIO_PYTHON`, e
 | Q280 | An example's own scope is never replaced or edited: in slice 2 its channels show as hollow probes and the serial monitor works as today; slice 3's serial data link captures from it? | Yes | Yes: support for the classic examples is deferred to slice 3. | plan, [#29](https://github.com/luizvilla/Theia/issues/29) |
 | Q281 | Lanes only where history forks (five branch names but one fork in the trial), current on top, three visible; icons (A) or labelled dots (B)? | Lanes yes, A | Bare icons break the line: try icons in a circle of the line's colour, beside the dots. | [storyboard](design/branch-lanes-storyboard.html) A2 and A3, Q283 |
 | Q282 | Requirement badges move to slice 3? | Yes | Yes. | SPEC §6, [#29](https://github.com/luizvilla/Theia/issues/29) |
+
+## Round 36 (2026-12-01): specifying slice 2, the timeline's look
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q283 | The timeline's look: bare icons (A), icons in rings (A2) or on discs (A3), dots with labels (B)? | A2 | A2, with the hover text, A's dashed yellow ring where a branch leaves, and the solid yellow ring for where we are. | [storyboard](design/branch-lanes-storyboard.html), [#66](https://github.com/luizvilla/Theia/issues/66), [#67](https://github.com/luizvilla/Theia/issues/67) |
