@@ -17,6 +17,43 @@ export function bundledToolsDir(): string | undefined {
     return candidates.find((dir): dir is string => !!dir && fs.existsSync(dir));
 }
 
+/**
+ * #65: the two commands AGENTS.md names, for the shells of the user's agents: the simulator, which takes no
+ * target and so cannot name the board, and the Python OwnStudio uses, for the Design sheets.
+ */
+export function writeAgentCommands(dir: string, python: string, pythonPath = process.env.PYTHONPATH): void {
+    fs.mkdirSync(dir, { recursive: true });
+    const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
+    const head = '#!/bin/sh\n# Written by OwnStudio at start, for the shells of AI agents.\n'
+        + (pythonPath ? `export PYTHONPATH=${quote(pythonPath)}\n` : '');
+    const write = (name: string, body: string) => {
+        const file = path.join(dir, name);
+        fs.writeFileSync(file, head + body, { mode: 0o755 });
+        fs.chmodSync(file, 0o755);
+    };
+    write('ownstudio-python', `exec ${quote(python)} "$@"\n`);
+    write('ownstudio-simulate', '# The setup\'s default capture on the simulator, in the current folder. Takes no arguments.\n'
+        + '[ $# -eq 0 ] || { echo "ownstudio-simulate takes no arguments; run it in the setup\'s folder." >&2; exit 2; }\n'
+        + `exec ${quote(python)} -m ownstudio_lab.procedure . default-capture --target simulator\n`);
+}
+
+/** Writes them and puts them on PATH; not on Windows, where agents have no sandboxed shell. */
+export function addAgentCommandsToPath(env: NodeJS.ProcessEnv = process.env): void {
+    if (process.platform === 'win32') {
+        return;
+    }
+    const dir = path.join(env.OWNSTUDIO_HOME || path.join(os.homedir(), 'OwnStudio'), '.agents', 'bin');
+    try {
+        writeAgentCommands(dir, env.OWNSTUDIO_PYTHON || 'python3', env.PYTHONPATH);
+        const current = (env.PATH ?? '').split(path.delimiter);
+        if (!current.includes(dir)) {
+            env.PATH = [dir, ...current].filter(Boolean).join(path.delimiter);
+        }
+    } catch (error) {
+        console.error('the agents\' commands could not be written', error);
+    }
+}
+
 /** Prepends each shipped tool's bin/ folder, and PlatformIO's ARM toolchain, to PATH, once. Returns what was added. */
 export function addBundledToolsToPath(env: NodeJS.ProcessEnv = process.env): string[] {
     const dir = bundledToolsDir();

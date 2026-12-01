@@ -65,3 +65,18 @@ test('F19: no red marks before the compile database exists; a user\'s own .clang
         fs.rmSync(setup, { recursive: true, force: true });
     }
 });
+
+test('#65: the agents\' commands run OwnStudio\'s Python; the simulator one takes no target', async () => {
+    const { writeAgentCommands } = await import('./bundled-tools.js');
+    const { execFileSync, spawnSync } = await import('node:child_process');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ownstudio-commands-'));
+    // A folder name with a quote must not end the shell's string.
+    const fake = path.join(dir, "py'thon");
+    fs.writeFileSync(fake, '#!/bin/sh\necho "$PYTHONPATH|$@"\n', { mode: 0o755 });
+    writeAgentCommands(dir, fake, '/x/y');
+    assert.equal(execFileSync(path.join(dir, 'ownstudio-simulate'), { encoding: 'utf8' }).trim(), '/x/y|-m ownstudio_lab.procedure . default-capture --target simulator');
+    const refused = spawnSync(path.join(dir, 'ownstudio-simulate'), ['--target', 'board'], { encoding: 'utf8' });
+    assert.equal(refused.status, 2);
+    assert.match(refused.stderr, /takes no arguments/);
+    assert.equal(execFileSync(path.join(dir, 'ownstudio-python'), ['a b'], { encoding: 'utf8' }).trim(), '/x/y|a b');
+});

@@ -85,7 +85,7 @@ test('a fake build and flash stream progress and carry a stable source identity'
 
     await service.clean(folder);
     assert.equal(await service.lastBuild(folder), undefined);
-    assert.equal(fs.existsSync(path.join(folder, '.pio', 'ownstudio')), false);
+    assert.deepEqual(fs.readdirSync(path.join(folder, '.pio', 'ownstudio')).sort(), ['build_identity.h', 'build_identity.py'], 'only what clangd reads stays');
 });
 
 test('the identity header gives the firmware its identity macros for ThingSet (E21, U11)', async () => {

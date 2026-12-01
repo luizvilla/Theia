@@ -37,3 +37,11 @@ test('#51: both agents\' install steps say the power token stops mistakes, not p
         assert.match(installOffer(status).text, /The power token stops mistakes, not programs: any agent you install can switch the converter on\. Your guard is the bench: stay at it and set the supply limits yourself\./);
     }
 });
+
+test('#65: the power token is explained before its limit is stated', () => {
+    for (const status of [claude, { ...claude, id: 'codex' as const, label: 'Codex', vendor: 'OpenAI' }]) {
+        const { text } = installOffer(status);
+        assert.match(text, /power token: a one-time permission to switch the converter on, for that run only/);
+        assert.ok(text.indexOf('one-time permission') < text.indexOf('stops mistakes, not programs'));
+    }
+});

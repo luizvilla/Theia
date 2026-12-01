@@ -10,13 +10,14 @@ import { SETUP_SERVICE_PATH } from '../common/setup-protocol.js';
 import { SetupServiceImpl } from './setup-service.js';
 import { BUILD_SERVICE_PATH, BuildClient } from '../common/build-protocol.js';
 import { BuildServiceImpl } from './build-service.js';
-import { addBundledToolsToPath } from './bundled-tools.js';
+import { addAgentCommandsToPath, addBundledToolsToPath } from './bundled-tools.js';
 import { useInstalledAgents } from './agent-lookup.js';
 import { AGENT_INSTALL_SERVICE_PATH, AgentInstallClient } from '../common/agent-install-protocol.js';
 import { AgentInstallServiceImpl } from './agent-install-service.js';
 
 // F5: before any extension host starts, so the clangd extension finds the shipped clangd.
 addBundledToolsToPath();
+addAgentCommandsToPath();
 // #47: Claude Code and Codex are the ones the student installed from the AI tab.
 useInstalledAgents();
 

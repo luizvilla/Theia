@@ -21,7 +21,7 @@ checklist and confirmed in a dialog. If a task needs a measurement, say what
 to run and let the user do it. The simulator is always allowed:
 
 ```sh
-python -m ownstudio_lab.procedure . default-capture --target simulator
+ownstudio-simulate
 ```
 
 ## Where things are
@@ -45,8 +45,8 @@ rather than guessing.
 ## How to check your work
 
 - Build: `pio run` (PlatformIO, environment `USB`). The user uploads.
-- Control gains and filter values: `python ownstudio/design/control_loop.py`
-  and `python ownstudio/design/output_filter.py` print the margins and ripple.
+- Control gains and filter values: `ownstudio-python ownstudio/design/control_loop.py`
+  and `ownstudio-python ownstudio/design/output_filter.py` print the margins and ripple.
 - Behaviour: run a procedure on the simulator (above); results go to
   `ownstudio/records/`.
 

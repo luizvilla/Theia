@@ -13,6 +13,10 @@ export function installOffer(s: AgentInstallStatus): InstallOffer {
             `One click downloads ${s.label} ${s.version} from npm (about ${s.downloadMB} MB) into OwnStudio's own folder: ` +
             `no terminal, nothing installed for the rest of the computer. ` +
             `${s.label} is ${s.vendor}'s; you use it with your own account, under [${s.vendor}'s terms](${s.termsUrl}).\n\n` +
+            // #65: what the token is, before what it does not do.
+            '**The power token.** When you press Capture in the Lab and confirm, OwnStudio makes a power token: a one-time permission ' +
+            'to switch the converter on, for that run only. Without one, OwnStudio never switches it on. An agent is told never to ask ' +
+            'for one: to take a measurement, it asks you.\n\n' +
             // #51 (Q227): said at install, for either agent.
             'The power token stops mistakes, not programs: any agent you install can switch the converter on. ' +
             'Your guard is the bench: stay at it and set the supply limits yourself.',

@@ -58,6 +58,24 @@ def user_can_open_serial():
         return False
 
 
+# #65: a wired setup to copy (OWNSTUDIO_SIM_SETUP), for the simulator command AGENTS.md names.
+SIM_SETUP = os.environ.get("OWNSTUDIO_SIM_SETUP")
+
+
+def sim_setup(folder):
+    """A copy of the wired setup and a PATH with the commands OwnStudio writes; returns both."""
+    setup = pathlib.Path(folder, "setup")
+    shutil.copytree(SIM_SETUP, setup, symlinks=True, ignore=shutil.ignore_patterns(".pio", ".cache", "records"))
+    commands = pathlib.Path(folder, "bin")
+    write = f"import({json.dumps(str(APP / 'packages/ownstudio-core/lib/node/bundled-tools.js'))}).then(m => m.writeAgentCommands(process.argv[1], process.argv[2], process.argv[3]))"
+    subprocess.run([shutil.which("node"), "-e", write, str(commands), sys.executable, str(APP / "python")], check=True)
+    return setup, f"{commands}{os.pathsep}{os.environ['PATH']}"
+
+
+def simulated(setup):
+    return sorted(str(p.relative_to(setup)) for p in (setup / "ownstudio" / "records").rglob("record.json"))
+
+
 @unittest.skipUnless(platform.system() == "Linux" and CODEX.is_file(), f"Codex {PINNED} is not installed (AI tab: Install Codex), looked at {CODEX}")
 @unittest.skipUnless(user_can_open_serial(), f"this user cannot open {SERIAL} anyway, so the probe proves nothing")
 class CodexSandbox(unittest.TestCase):
@@ -75,6 +93,15 @@ class CodexSandbox(unittest.TestCase):
 
     def test_read_only_sandbox_writes_nothing(self):
         self.assertEqual(self.run_probe(), {"serial": "refused", "outside": "refused", "inside": "refused"})
+
+    @unittest.skipUnless(SIM_SETUP, "set OWNSTUDIO_SIM_SETUP to a wired setup to run the simulator")
+    def test_the_simulator_command_of_agents_md_files_a_record(self):
+        with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as codex_home:
+            pathlib.Path(codex_home, "config.toml").write_text("")
+            setup, path = sim_setup(folder)
+            out = subprocess.run([str(CODEX), "-c", "sandbox_mode=\"workspace-write\"", "sandbox", "ownstudio-simulate"], cwd=setup,
+                                 env={**os.environ, "CODEX_HOME": codex_home, "PATH": path}, capture_output=True, text=True, timeout=600)
+            self.assertEqual(len(simulated(setup)), 1, out.stdout + out.stderr)
 
 
 class MockMessages(http.server.BaseHTTPRequestHandler):
@@ -139,15 +166,16 @@ class MockMessages(http.server.BaseHTTPRequestHandler):
 @unittest.skipUnless(LOOKUP.is_file(), f"{LOOKUP} is not built (npm test in packages/ownstudio-core)")
 @unittest.skipUnless(user_can_open_serial(), f"this user cannot open {SERIAL} anyway, so the probe proves nothing")
 class ClaudeCodeSandbox(unittest.TestCase):
-    def run_claude(self, bash, path=None):
+    def run_claude(self, bash, path=None, setup=None, timeout=180):
         """Runs one query; returns the Bash results that came back to the mock model, and the driver's output."""
         OUTSIDE.unlink(missing_ok=True)
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), MockMessages)
         server.tool_results = []
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            with tempfile.TemporaryDirectory() as setup, tempfile.TemporaryDirectory() as config:
-                pathlib.Path(setup, "probe.py").write_text(PROBE)
+            with tempfile.TemporaryDirectory() as empty, tempfile.TemporaryDirectory() as config:
+                setup = str(setup or empty)
+                pathlib.Path(empty, "probe.py").write_text(PROBE)
                 server.bash_input = {"command": f"{sys.executable} probe.py", "description": "Run the probe", **bash}
                 # An empty config folder: the user's own ~/.claude settings must not choose the sandbox.
                 env = {key: value for key, value in os.environ.items() if not key.startswith(("ANTHROPIC_", "CLAUDE"))}
@@ -156,12 +184,19 @@ class ClaudeCodeSandbox(unittest.TestCase):
                 env.update(ANTHROPIC_BASE_URL=f"http://127.0.0.1:{server.server_address[1]}", ANTHROPIC_API_KEY="mock",
                            CLAUDE_CONFIG_DIR=config, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
                 out = subprocess.run([shutil.which("node"), str(DRIVER), str(CLAUDE_SDK), setup], cwd=setup, env=env,
-                                     capture_output=True, text=True, timeout=180)
+                                     capture_output=True, text=True, timeout=timeout)
                 return list(server.tool_results), out
         finally:
             server.shutdown()
             server.server_close()
             OUTSIDE.unlink(missing_ok=True)
+
+    @unittest.skipUnless(SIM_SETUP, "set OWNSTUDIO_SIM_SETUP to a wired setup to run the simulator")
+    def test_the_simulator_command_of_agents_md_files_a_record(self):
+        with tempfile.TemporaryDirectory() as folder:
+            setup, path = sim_setup(folder)
+            results, out = self.run_claude({"command": "ownstudio-simulate", "description": "Simulate", "timeout": 590000}, path=path, setup=setup, timeout=640)
+            self.assertEqual(len(simulated(setup)), 1, f"{results}\n{out.stdout}\n{out.stderr}")
 
     def run_probe(self, **bash):
         """The probe's output, as Claude Code ran it from the Bash call the mock model made."""

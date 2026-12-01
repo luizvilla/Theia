@@ -134,7 +134,7 @@ export class ProcedureModel {
                     title: 'Switch the converter on?',
                     msg: `${this.checklist.confirmationSummary(info)} "${info.title}" switches the converter of board ${board} on. `
                         + 'Stay at the bench. The procedure switches '
-                        + 'it off at the end or on any error. A power run cannot be undone.',
+                        + 'it off at the end or on any error. Your confirmation makes a power token, good for this run only. A power run cannot be undone.',
                     ok: 'Switch on and run',
                     cancel: 'Cancel',
                 }).open();
