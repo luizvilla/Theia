@@ -55,27 +55,43 @@ flowchart LR
     N56["🔨 #56 Says when it cannot<br/>watch files"]:::open
     N26["✓ #26 Slice 1 retest:<br/>nine steps"]:::done
     N57["🔨 #57 Canvas edits<br/>and undo"]:::wip
-    N58["🔨 #58 Incremental builds"]:::open
-    N59["🔨 #59 No stale editor<br/>after an example"]:::open
-    N60["🔨 #60 Reports rendered"]:::open
-    N61["🔨 #61 1.0 leftovers<br/>out of the Lab"]:::open
-    N62["🔨 #62 Code workbench fixes"]:::open
-    N63["🔨 #63 Inside view arrows"]:::open
-    N64["🔨 #64 Wording and<br/>display fixes"]:::open
-    N65["🔨 #65 Power token explained,<br/>simulator command"]:::open
-    N66["👤 #66 Timeline storyboard"]:::open
-    N67["🔨 #67 Timeline icons<br/>and fork mark"]:::blocked
+    N58["🔨 #58 Incremental builds"]:::wip
+    N59["🔨 #59 No stale editor<br/>after an example"]:::wip
+    N60["🔨 #60 Reports rendered"]:::wip
+    N61["🔨 #61 1.0 leftovers<br/>out of the Lab"]:::wip
+    N62["🔨 #62 Code workbench fixes"]:::wip
+    N63["🔨 #63 Inside view arrows"]:::wip
+    N64["🔨 #64 Wording and<br/>display fixes"]:::wip
+    N65["🔨 #65 Power token explained,<br/>simulator command"]:::wip
+    N66["✓ #66 Timeline storyboard"]:::done
+    N67["🔨 #67 Timeline icons<br/>and fork mark"]:::open
     N68["🔨 #68 Slice 1 acceptance:<br/>automated run"]:::blocked
   end
 
-  subgraph Spec["Slices 2–4"]
-    N28["👤 #28 Specify slice 2"]:::wip
-    N48["🔨 #48 Extensions view<br/>on Open VSX"]:::blocked
-    N29["👤 #29 Specify slice 3"]:::blocked
+  subgraph Spec["Specifications"]
+    N28["✓ #28 Specify slice 2"]:::done
+    N29["👤 #29 Specify slice 3"]:::open
     N30["👤 #30 Specify slice 4"]:::blocked
-    F2["slice 2 build units"]:::fog
     F3["slice 3 build units"]:::fog
     F4["slice 4 build units"]:::fog
+  end
+
+  subgraph S2["Slice 2 · canvas and code, three curves"]
+    N69["🔨 #69 V1 Predicted response"]:::blocked
+    N70["🔨 #70 V2 Small things, supported<br/>examples only"]:::blocked
+    N71["🔨 #71 V3 Board's L and C,<br/>what-if"]:::blocked
+    N72["🔨 #72 V4 Editing values"]:::blocked
+    N73["🔨 #73 V5 Read setup_routine()"]:::blocked
+    N74["🔨 #74 V6 Write back<br/>to the code"]:::blocked
+    N75["🔨 #75 V7 Two-duty<br/>control_step"]:::blocked
+    N76["🔨 #76 V8 Two-leg plant"]:::blocked
+    N77["🔨 #77 V9 Simulator obeys<br/>the code"]:::blocked
+    N78["🔨 #78 V10 Two checklists,<br/>chips"]:::blocked
+    N79["🔨 #79 V11 Three curves,<br/>one table"]:::blocked
+    N80["🔨 #80 V12 Wiring diagrams"]:::blocked
+    N81["🔨 #81 V13 Branch lanes"]:::blocked
+    N82["🔨👤 #82 V14 Slice 2 acceptance"]:::blocked
+    N48["🔨 #48 Extensions view<br/>on Open VSX"]:::blocked
   end
 
   subgraph S5["Slice 5 · timing on the Spin"]
@@ -121,11 +137,36 @@ flowchart LR
   N65 --> N68
   N66 --> N67
   N67 --> N68
-  N28 --> N48
+  N68 --> N69
+  N68 --> N70
+  N68 --> N71
+  N68 --> N73
+  N68 --> N75
+  N68 --> N81
+  N68 --> N48
   N28 --> N29
+  N28 --> N48
   N29 --> N30
   N30 --> N31
   N30 --> N39
+  N69 --> N79
+  N70 --> N82
+  N71 --> N72
+  N71 --> N79
+  N72 --> N74
+  N72 --> N80
+  N73 --> N74
+  N73 --> N77
+  N74 --> N82
+  N75 --> N76
+  N76 --> N77
+  N76 --> N80
+  N77 --> N78
+  N78 --> N79
+  N79 --> N82
+  N80 --> N82
+  N81 --> N82
+  N48 --> N82
   N31 --> N32
   N32 --> N33_38
   N33_38 --> N40
@@ -140,8 +181,9 @@ flowchart LR
   N27 -.-> FS
   N46 -.-> N23
   N46 -.-> N28
-  N28 -.-> F2
-  N68 -.-> F2
+  N28 -.-> N69
+  N28 -.-> N75
+  N82 -.-> F3
   N29 -.-> F3
   N30 -.-> F4
   F3 -.-> N31
