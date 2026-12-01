@@ -251,7 +251,7 @@ class DefaultCapture(Fixture):
         self.assertEqual(status_lines, "")          # F20: the run is a dot, with its report; the record stays ignored
         dot = subprocess.run(["git", "-C", str(self.m), "log", "-1", "--format=%s%n%b"],
                              capture_output=True, text=True, check=True).stdout
-        self.assertIn("Capture: reference step on the board FAKE (PASS)", dot)
+        self.assertIn("Capture: reference step on the board FAKE (recorded)", dot)
         self.assertIn("OwnStudio-Event: run", dot)
         self.assertIn(f"OwnStudio-Record: {record_folder.relative_to(self.m)}", dot)
         self.assertEqual(target.link.writes[-1], ("Converter", {"Mode": 0}))
