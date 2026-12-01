@@ -566,3 +566,11 @@ Q231 reopened. OwnStudio has no Python of its own: it uses `OWNSTUDIO_PYTHON`, e
 | Q277 | Requirement badges (Q144) move to slice 3? | Yes | Open: explain in more detail. | Q282 |
 | Q278 | How C++ is read: tree-sitter's grammar (A), text patterns (B), clangd (C)? | A | A, with a question on what it implies (explained in round 35). | ADR 0027 |
 | Q279 | Units V1–V14 and their order; V12 (wiring) and V13 (lanes) slip first? | Yes | Yes. | plan |
+
+## Round 35 (2026-12-01): specifying slice 2, classic scopes, lanes, badges
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q280 | An example's own scope is never replaced or edited: in slice 2 its channels show as hollow probes and the serial monitor works as today; slice 3's serial data link captures from it? | Yes | Yes: support for the classic examples is deferred to slice 3. | plan, [#29](https://github.com/luizvilla/Theia/issues/29) |
+| Q281 | Lanes only where history forks (five branch names but one fork in the trial), current on top, three visible; icons (A) or labelled dots (B)? | Lanes yes, A | Bare icons break the line: try icons in a circle of the line's colour, beside the dots. | [storyboard](design/branch-lanes-storyboard.html) A2 and A3, Q283 |
+| Q282 | Requirement badges move to slice 3? | Yes | Yes. | SPEC §6, [#29](https://github.com/luizvilla/Theia/issues/29) |
