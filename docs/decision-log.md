@@ -580,3 +580,6 @@ Q231 reopened. OwnStudio has no Python of its own: it uses `OWNSTUDIO_PYTHON`, e
 | # | Question | Recommended | Answer | Where |
 |---|---|---|---|---|
 | Q283 | The timeline's look: bare icons (A), icons in rings (A2) or on discs (A3), dots with labels (B)? | A2 | A2, with the hover text, A's dashed yellow ring where a branch leaves, and the solid yellow ring for where we are. | [storyboard](design/branch-lanes-storyboard.html), [#66](https://github.com/luizvilla/Theia/issues/66), [#67](https://github.com/luizvilla/Theia/issues/67) |
+| Q284 | Frames 17–25 right as drawn (measured ripple "not resolved", odd values accepted with a remark, the supply's photo unchanged)? | Yes | Yes. | [storyboards](design/slice-2-storyboards.html) |
+| Q285 | The "done when" table V1–V14 goes into the build tickets? | Yes | Yes. | plan, build tickets |
+| Q286 | Shared understanding of slice 2 confirmed? | Yes | Yes, with one addition: only supported examples are listed, so nobody loads one that doesn't work yet. This replaces Q265's "still loads, edits, builds and uploads" and Q280's hollow probes in slice 2. | SPEC §12, V2 |

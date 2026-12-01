@@ -383,7 +383,7 @@ For slice 1, Luiz's retest of 2026-12-01 was his last full session (Q238): its r
 |---|---|---|
 | 0 | Paper: storyboards, glossary, ADRs 0025–0032, SPEC 2.0, menu map, this commit plan | Luiz has reviewed it |
 | 1 | The thread: shell and menus, language support, Start and boards, setups as Core clones, examples as branches, canvas and palette, inside view with a read-only inspector, build and flash with progress, Lab checklist and power token, capture procedure, interactive results, Core2 simulation and PulsimGui, overlay, Design sheets, timeline dots, AI integrations | The exit criterion |
-| 2 | Inspector editing, setup round-trip, simulation chips, wiring export, branch lanes | |
+| 2 | Change a setting on the canvas or in the code and the other follows; then predict, simulate and measure the same step, and the Lab explains the differences ([slice 2](#slice-2)) | V14 (Q249) |
 | 3 | Blockly test sequences, Monitor mode and widgets, the Calibrate sensors procedure (Q266), instrument-driver hook, libraries dialog and submodules, remotes and forks | |
 | 4 | Skills, AI takeover | |
 | 5 | Timing on the Spin: load gauge and Timing check ([ADR 0034](adr/0034-timing-check-and-load-gauge.md), units T1–T8 below) | T1–T8 done and the bench acceptance passed |
@@ -391,6 +391,29 @@ For slice 1, Luiz's retest of 2026-12-01 was his last full session (Q238): its r
 | 7 | Other boards: Ownverter, micro-verter, custom boards (Q265) | |
 | 8 | Several boards in one setup: CAN, RS485, synchronisation, microgrids (Q179, Q265) | |
 | Later | Averaged simulator target for fast evaluation ([ADR 0033](adr/0033-averaged-simulator-for-fast-evaluation.md)), following Core2's ADR 0004; a developer slice with ST-Link support ([ADR 0035](adr/0035-st-link-probe-support.md)) | |
+
+## Slice 2
+
+Specified in rounds 32–36 ([decision log](decision-log.md)), drawn in [frames 17–25](design/slice-2-storyboards.html) and the [lanes storyboard](design/branch-lanes-storyboard.html). Slice 1's rules hold for every unit: frames, navigation test, never power on in an automated test. Build units wait for [slice 1's automated run](https://github.com/luizvilla/Theia/issues/68); status is on the [dev map](https://github.com/luizvilla/Theia/issues/17).
+
+| Unit | What | Done when | Frames | After |
+|---|---|---|---|---|
+| V1 | Predicted response on the Control loop sheet and in the Lab | The predicted step matches a hand-solved case within 1 %, follows the sliders, and uses the run's own conditions in the Lab. | 21, 23 |  |
+| V2 | Small things: supported examples only, Apply comment, logo, Source Control | The list shows only supported examples, each loading, simulating and capturing on a fake board; the comment is replaced, never duplicated, and the user's comments are untouched; the logo shows in an empty editor; a commit from Source Control becomes a labelled event. | 19, 21 |  |
+| V3 | The board's own L and C, what-if values, sensor gains shown | A what-if is marked on the canvas and in the result's conditions, and one click restores the board's value; a result overlaying a what-if on a measurement says so first. | 20, 23 |  |
+| V4 | Editing values in the Inspector and on the nodes | Source and resistor are edited both ways, in Design, Code and Lab, through real mouse and keyboard; each bad value is refused with its sentence; undo works and undoes no other surface's change. | 17 | V3 |
+| V5 | Read setup_routine(): the canvas shows the code's settings | All 38 OwnTech examples are read (as test material, not listed in the app): every setting is recognised, "set by your code" or default, and none is wrong against a table checked by hand. | 19 |  |
+| V6 | Write back: canvas settings into the code | Each setting makes the round trip canvas → code → canvas on all the power examples, changing only its own line; a half-written file is never damaged. | 18 | V4, V5 |
+| V7 | control_step with a reference and a duty per leg | The buck firmware builds with the new shape and simulates the same step as before; a setup made before still simulates. | – |  |
+| V8 | The two-leg board plant, source and loads from the canvas | The time of a 100 ms run is measured and reported first (45 s today on the bench PC); one leg matches today's result within the step-4 tolerances; two legs at 180° cancel ripple as calculated. | 24 | V7 |
+| V9 | The simulator obeys the setup function | Changing the period, frequency or dead time in main.cpp changes the simulation; each refused mode refuses with its sentence. | 24 | V5, V8 |
+| V10 | Two checklists in the Lab, canvas tint and fidelity chips | Each line of both lists turns red for its own cause; the selected list sets the tint and chips, also after workbench switches. | 22 | V9 |
+| V11 | Predicted, simulated, measured: the table and its sentences | The table is right on a synthetic step with known values; the sentence appears only above the noise; the what-if notice shows. | 23 | V1, V3, V10 |
+| V12 | Wiring diagrams from TWIST's draw.io files | Labels follow the canvas with no network; the SVG and PDF open; a canvas without a template says so. | 25 | V4, V8 |
+| V13 | Branch lanes on the timeline | The trial's history shows one fork and one merged event; switching lanes keeps every commit; restore still meets S7 (200 restores, p95 under 2 s). | lanes | #67 |
+| V14 | Slice 2 acceptance: the automated run, then 20 minutes at the bench | Three clean automated runs in a row, the report committed, and the powered capture done with Luiz. | all | all |
+
+[Extensions view on Open VSX](https://github.com/luizvilla/Theia/issues/48) is part of the slice. V12 and V13 slip first. Moved out: several boards (slice 8), custom boards (slice 7), a lab's own AI endpoint (slice 4), calibration, the classic examples' serial link and requirement badges (slice 3), a Design sheet per block (later).
 
 ## Commit plan for slice 1
 
