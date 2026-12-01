@@ -71,5 +71,8 @@ tools/storyboard-shots/run.sh 9490 $S tools/storyboard-shots/design-test.mjs $S 
   previews the dot before them, restores it (canvas, file and open editor), returns, then
   times 200 restores and returns (each within 2 s, no new branch) and checks that an edit
   from a restored dot starts a branch the strip follows. Third argument: cycles (default 100).
+- **`canvas-edit-test.mjs`** (#57): deletes parts and wires, moves wires to other ports, and undoes and
+  redoes each step with the mouse and keyboard, in Design, Code and Lab; Ctrl+Z must act only on the
+  surface that has the focus. Runs on a throwaway setup with two loads wired and two spare resistors.
 - **`cdp.mjs`**: the small DevTools Protocol client both scripts use, and `STATE`,
   the window state read from the page.

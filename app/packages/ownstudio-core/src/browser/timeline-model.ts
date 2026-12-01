@@ -144,8 +144,19 @@ export class TimelineModel {
         }
     }
 
-    restore(commit: string): Promise<boolean> {
-        return this.move('Restore', folder => this.setups.restoreDot(folder, commit, this.selected));
+    async restore(commit: string): Promise<boolean> {
+        const before = this.strip;
+        const done = await this.move('Restore', folder => this.setups.restoreDot(folder, commit, this.selected));
+        if (done && before && before.head !== commit) {
+            const undo = 'Undo';
+            // #57 (Q241): short-lived, since Back to latest stays on the strip.
+            void this.messages.info('The setup is as it was at this dot.', { timeout: 8000 }, undo).then(chosen => {
+                if (chosen === undo) {
+                    void (before.detached ? this.move('Undo', folder => this.setups.restoreDot(folder, before.head, this.selected)) : this.back());
+                }
+            });
+        }
+        return done;
     }
 
     back(): Promise<boolean> {

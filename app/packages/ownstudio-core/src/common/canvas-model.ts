@@ -216,3 +216,133 @@ export function withBenchSourceAndLoad(canvas: Canvas, spot: (part: string, canv
     }
     return next;
 }
+
+// --- deleting, rewiring and undoing (#57) ---------------------------------------------------
+
+/** A part leaves with its wires; the board stays, since a setup has exactly one. */
+export function removePart(canvas: Canvas, id: string): { canvas: Canvas } | { reason: string } {
+    if (kindOf(canvas, id) === 'board') {
+        return { reason: 'The board cannot be deleted: a setup has one board.' };
+    }
+    return { canvas: {
+        ...canvas, nodes: canvas.nodes.filter(n => n.id !== id),
+        wires: canvas.wires.filter(w => w.from.node !== id && w.to.node !== id),
+    } };
+}
+
+export const sameWire = (a: CanvasWire, b: CanvasWire): boolean =>
+    (sameEnd(a.from, b.from) && sameEnd(a.to, b.to)) || (sameEnd(a.from, b.to) && sameEnd(a.to, b.from));
+
+export function removeWire(canvas: Canvas, wire: CanvasWire): Canvas {
+    return { ...canvas, wires: canvas.wires.filter(w => !sameWire(w, wire)) };
+}
+
+/**
+ * Joins two ports. `moved` is the wire whose end is being dragged elsewhere; without one, a wire
+ * drawn from a part that is already wired moves that part's wire, since a part takes one only.
+ */
+export function connect(canvas: Canvas, a: WireEnd, b: WireEnd, moved?: CanvasWire): { canvas: Canvas; moved: boolean } | { reason: string } {
+    const partEnd = kindOf(canvas, a.node) === 'board' ? b : a;
+    const old = moved ?? (kindOf(canvas, partEnd.node) === 'board' ? undefined
+        : canvas.wires.find(w => sameEnd(w.from, partEnd) || sameEnd(w.to, partEnd)));
+    const without = old ? removeWire(canvas, old) : canvas;
+    const verdict = canConnect(without, a, b);
+    if (!verdict.ok) {
+        return { reason: verdict.reason };
+    }
+    const wire = { from: a, to: b };
+    if (old && sameWire(old, wire)) {
+        return { canvas, moved: false };
+    }
+    // The moved wire keeps its place in the list: the simulator and the checklist read a port's first wire.
+    const wires = old ? canvas.wires.map(w => sameWire(w, old) ? wire : w) : [...canvas.wires, wire];
+    return { canvas: { ...canvas, wires }, moved: !!old };
+}
+
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Takes the change from `from` to `to` over to another canvas, touching only what that change
+ * touched: undoing a move keeps a value set since by PulsimGui. A wire that the rules no longer
+ * allow (its port was taken meanwhile) is refused, and the canvas stays as it is.
+ */
+export function applyChange(canvas: Canvas, from: Canvas, to: Canvas): { canvas: Canvas } | { reason: string } {
+    let nodes = canvas.nodes;
+    for (const id of new Set([...from.nodes, ...to.nodes].map(n => n.id))) {
+        const before = from.nodes.find(n => n.id === id), after = to.nodes.find(n => n.id === id);
+        if (same(before, after)) {
+            continue;
+        }
+        if (!after) {
+            nodes = nodes.filter(n => n.id !== id);
+        } else if (!before) {
+            const index = to.nodes.indexOf(after);
+            nodes = [...nodes.filter(n => n.id !== id).slice(0, index), after, ...nodes.filter(n => n.id !== id).slice(index)];
+        } else {
+            nodes = nodes.map(n => {
+                if (n.id !== id) { return n; }
+                const values = { ...n.values };
+                for (const key of new Set([...Object.keys(before.values ?? {}), ...Object.keys(after.values ?? {})])) {
+                    if (before.values?.[key] === after.values?.[key]) { continue; }
+                    if (after.values?.[key] === undefined) { delete values[key]; } else { values[key] = after.values[key]; }
+                }
+                return { ...n, ...(before.x !== after.x ? { x: after.x } : {}), ...(before.y !== after.y ? { y: after.y } : {}),
+                    ...(Object.keys(values).length || n.values ? { values } : {}) };
+            });
+        }
+    }
+    const gone = from.wires.filter(w => !to.wires.some(v => sameWire(v, w)));
+    const back = to.wires.filter(w => !from.wires.some(v => sameWire(v, w)));
+    let next: Canvas = { ...canvas, nodes, wires: canvas.wires.filter(w => !gone.some(g => sameWire(g, w))
+        && [w.from, w.to].every(end => nodes.some(n => n.id === end.node))) };
+    for (const wire of back) {
+        const verdict = canConnect(next, wire.from, wire.to);
+        if (!verdict.ok) {
+            return { reason: verdict.reason };
+        }
+        const index = to.wires.findIndex(w => sameWire(w, wire));
+        next = { ...next, wires: [...next.wires.slice(0, index), wire, ...next.wires.slice(index)] };
+    }
+    return { canvas: next };
+}
+
+export interface CanvasChange { from: Canvas; to: Canvas; summary: string }
+
+/** The changes made on one surface (the canvas, or a Design sheet), newest last. */
+export class CanvasHistory {
+    protected done: CanvasChange[] = [];
+    protected undone: CanvasChange[] = [];
+
+    record(change: CanvasChange): void {
+        this.done = [...this.done.slice(-199), change];
+        this.undone = [];
+    }
+
+    clear(): void {
+        this.done = [];
+        this.undone = [];
+    }
+
+    undo(canvas: Canvas): { canvas: Canvas; summary: string } | { reason: string } | undefined {
+        return this.step(this.done, this.undone, canvas, c => [c.to, c.from], 'undo');
+    }
+
+    redo(canvas: Canvas): { canvas: Canvas; summary: string } | { reason: string } | undefined {
+        return this.step(this.undone, this.done, canvas, c => [c.from, c.to], 'redo');
+    }
+
+    protected step(take: CanvasChange[], put: CanvasChange[], canvas: Canvas,
+        ends: (c: CanvasChange) => [Canvas, Canvas], verb: string): { canvas: Canvas; summary: string } | { reason: string } | undefined {
+        const change = take[take.length - 1];
+        if (!change) {
+            return undefined;
+        }
+        const result = applyChange(canvas, ...ends(change));
+        if ('reason' in result) {
+            return { reason: `Cannot ${verb} "${change.summary}": ${result.reason}` };
+        }
+        take.pop();
+        put.push(change);
+        return { canvas: result.canvas, summary: `${verb}: ${change.summary}` };
+    }
+}

@@ -2,7 +2,7 @@
 // Plan U8: the first topology rules of the setup canvas (SPEC §6, Q82).
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
-import { Canvas, addPart, canAdd, canConnect, normaliseCanvas, simulationMissing, withBenchSourceAndLoad } from './canvas-model.js';
+import { Canvas, CanvasHistory, addPart, applyChange, connect, removePart, removeWire, canAdd, canConnect, normaliseCanvas, simulationMissing, withBenchSourceAndLoad } from './canvas-model.js';
 
 const setup = (): Canvas => ({
     nodes: [
@@ -90,4 +90,64 @@ test('F3: the bench shortcut adds 30 V on HIGH and 33 Ω on LOW1, wiring parts a
     assert.equal(wired.nodes.find(n => n.part === 'dc-source')!.values!.voltage, 24);
     assert.equal(simulationMissing(wired), undefined);
     assert.deepEqual(withBenchSourceAndLoad(wired, spot), wired);
+});
+
+const benchWired = (): Canvas => ({ ...setup(), wires: [
+    { from: { node: 'dc-source', port: 'out' }, to: { node: 'board', port: 'HIGH' } },
+    { from: { node: 'board', port: 'LOW1' }, to: { node: 'resistor', port: 'in' } },
+    { from: { node: 'board', port: 'LOW2' }, to: { node: 'resistor-2', port: 'in' } },
+] });
+const canvasOf = (r: { canvas: Canvas } | { reason: string }): Canvas => { assert.ok('canvas' in r, JSON.stringify(r)); return r.canvas; };
+
+test('#57: a part leaves with its wires, a wire leaves alone, the board stays', () => {
+    const c = benchWired();
+    const less = canvasOf(removePart(c, 'resistor'));
+    assert.deepEqual(less.nodes.map(n => n.id), ['board', 'dc-source', 'resistor-2']);
+    assert.deepEqual(less.wires, [c.wires[0], c.wires[2]]);
+    assert.match((removePart(c, 'board') as { reason: string }).reason, /one board/);
+    // A wire is the same wire read from either end.
+    assert.deepEqual(removeWire(c, { from: c.wires[1].to, to: c.wires[1].from }).wires, [c.wires[0], c.wires[2]]);
+});
+
+test('#57: a wired part moves to another port, by its own port or by the end of its wire; a refusal keeps the wire', () => {
+    const c = benchWired();
+    const byPart = connect(c, { node: 'resistor', port: 'in' }, { node: 'board', port: 'LOW2' });
+    assert.deepEqual(canvasOf(byPart).wires[1], { from: { node: 'resistor', port: 'in' }, to: { node: 'board', port: 'LOW2' } });
+    assert.equal(canvasOf(byPart).wires.length, 3);
+    const free = canvasOf(removePart(c, 'resistor-2'));
+    const other = { ...free, nodes: [...free.nodes, { id: 'r3', part: 'resistor' }] };
+    const byEnd = canvasOf(connect(other, { node: 'board', port: 'LOW1' }, { node: 'r3', port: 'in' }, other.wires[1]));
+    assert.deepEqual(byEnd.wires[1], { from: { node: 'board', port: 'LOW1' }, to: { node: 'r3', port: 'in' } });
+    assert.match((connect(c, { node: 'board', port: 'HIGH' }, { node: 'resistor', port: 'in' }, c.wires[1]) as { reason: string }).reason, /LOW1 or LOW2/);
+    // Dropped where it was: nothing changed.
+    assert.equal(canvasOf(connect(c, c.wires[1].from, c.wires[1].to)), c);
+});
+
+test('#57: undo and redo walk back and forth through add, wire, move, value, delete', () => {
+    const history = new CanvasHistory();
+    const states: Canvas[] = [{ nodes: [{ id: 'board', part: 'twist', x: 0, y: 0, values: { inductance_H: 33e-6 } }], wires: [] }];
+    const step = (next: Canvas, summary: string) => { history.record({ from: states[states.length - 1], to: next, summary }); states.push(next); };
+    step(canvasOf(addPart(states[0], 'resistor', 10, 10)), 'Resistor added');
+    step(canvasOf(connect(states[1], { node: 'board', port: 'LOW1' }, { node: 'resistor', port: 'in' })), 'wired');
+    step({ ...states[2], nodes: states[2].nodes.map(n => n.id === 'resistor' ? { ...n, x: 50 } : n) }, 'moved');
+    step({ ...states[3], nodes: states[3].nodes.map(n => n.id === 'board' ? { ...n, values: { inductance_H: 47e-6 } } : n) }, 'L');
+    step(canvasOf(removePart(states[4], 'resistor')), 'Resistor deleted');
+    let now = states[5];
+    for (let i = 4; i >= 0; i--) { now = canvasOf(history.undo(now) as { canvas: Canvas }); assert.deepEqual(now, states[i], `undo to ${i}`); }
+    assert.equal(history.undo(now), undefined);
+    for (let i = 1; i <= 5; i++) { now = canvasOf(history.redo(now) as { canvas: Canvas }); assert.deepEqual(now, states[i], `redo to ${i}`); }
+    assert.equal(history.redo(now), undefined);
+});
+
+test('#57: undo touches only its own change, and says so when a port was taken meanwhile', () => {
+    const c = benchWired();
+    const moved = { ...c, nodes: c.nodes.map(n => n.id === 'resistor' ? { ...n, x: 99, values: { ohm: 33 } } : n) };
+    // PulsimGui changed the value after the move: undoing the move keeps 10 ohm.
+    const saved = { ...moved, nodes: moved.nodes.map(n => n.id === 'resistor' ? { ...n, values: { ohm: 10 } } : n) };
+    const back = canvasOf(applyChange(saved, moved, { ...moved, nodes: moved.nodes.map(n => n.id === 'resistor' ? { ...n, x: 5 } : n) }));
+    assert.deepEqual(back.nodes.find(n => n.id === 'resistor'), { id: 'resistor', part: 'resistor', x: 5, values: { ohm: 10 } });
+    // A source's wire was undone while another source took HIGH.
+    const without = removeWire(c, c.wires[0]);
+    const taken = { ...without, nodes: [...without.nodes, { id: 's2', part: 'dc-source' }], wires: [...without.wires, { from: { node: 's2', port: 'out' }, to: { node: 'board', port: 'HIGH' } }] };
+    assert.match((applyChange(taken, without, c) as { reason: string }).reason, /HIGH already has its source/);
 });

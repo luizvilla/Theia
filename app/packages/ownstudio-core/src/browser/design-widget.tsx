@@ -150,6 +150,11 @@ export class DesignWidget extends ReactWidget {
         this.schedule(0);
     }
 
+    /** A number is being typed, not taken yet. */
+    get typing(): boolean {
+        return Object.keys(this.drafts).length > 0;
+    }
+
     protected tryValue(which: 'L' | 'C', value: number): void {
         this.trial = { ...this.trial, [which]: value };
         this.update();
@@ -170,14 +175,35 @@ export class DesignWidget extends ReactWidget {
             return;
         }
         try {
+            const previous = this.loop?.gains_in_control_cpp;
             this.loop = await this.setups.runDesignSheet(folder, 'control_loop', loopArgs(this.kp, this.ti, true)) as ControlLoopSheet;
             await this.setups.commitEvent(folder, 'design', `design: Kp ${this.kp}, Ti ${this.ti} s in control.cpp`);
             await this.readGainLines();
-            const show = 'Show in the code';
-            void this.messages.info(`src/control.cpp now has Kp = ${this.kp} and Ti = ${this.ti} s. Build and run to see what it does.`, show)
-                .then(chosen => { if (chosen === show) { void this.showGain('kp'); } });
+            const show = 'Show in the code', undo = 'Undo';
+            void this.messages.info(`src/control.cpp now has Kp = ${this.kp} and Ti = ${this.ti} s. Build and run to see what it does.`,
+                ...(previous ? [show, undo] : [show])).then(chosen => {
+                if (chosen === show) {
+                    void this.showGain('kp');
+                } else if (chosen === undo && previous) {
+                    void this.undoGains(folder, previous);
+                }
+            });
         } catch (error) {
             this.messages.error(`The gains were not written: ${error instanceof Error ? error.message : error}`);
+        }
+        this.update();
+    }
+
+    /** #57 (Q241): the gains control.cpp had before Apply, written back as their own dot. */
+    protected async undoGains(folder: string, previous: { kp: number; ti: number }): Promise<void> {
+        try {
+            this.loop = await this.setups.runDesignSheet(folder, 'control_loop', loopArgs(previous.kp, previous.ti, true)) as ControlLoopSheet;
+            await this.setups.commitEvent(folder, 'design', `design: undo, Kp ${previous.kp}, Ti ${previous.ti} s in control.cpp`);
+            this.kp = previous.kp;
+            this.ti = previous.ti;
+            await this.readGainLines();
+        } catch (error) {
+            this.messages.error(`The gains were not put back: ${error instanceof Error ? error.message : error}`);
         }
         this.update();
     }
@@ -257,7 +283,7 @@ export class DesignWidget extends ReactWidget {
                 <input type='range' min={0} max={1000} value={toSlider(value, range[0], range[1])} aria-label={`${label} slider`}
                     onChange={e => onTry(fromEvent(e))}
                     onPointerUp={e => onTake(fromEvent(e))}
-                    onKeyUp={e => onTake(fromEvent(e))} />
+                    onKeyUp={e => /^(Arrow|Page|Home|End)/.test(e.key) && onTake(fromEvent(e))} />
                 {marker !== undefined && <i className='ownstudio-sheet-marker' title={`Twist: ${eng(marker, unit)}`}
                     style={{ left: `${toSlider(marker, range[0], range[1]) / 10}%` }} />}
             </div>

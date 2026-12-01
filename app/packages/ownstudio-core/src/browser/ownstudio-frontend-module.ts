@@ -18,6 +18,8 @@ import { ExampleContribution } from './example-contribution.js';
 import {
     DesignPanelWidget, InspectorWidget, LabPanelWidget, PartsWidget
 } from './window-widgets.js';
+import { UndoRedoHandler } from '@theia/core/lib/browser/undo-redo-handler';
+import { SetupUndoHandler } from './undo-surfaces.js';
 import { CanvasWidget } from './canvas-widget.js';
 import { BOTTOM_SLOTS, RIGHT_SLOTS, WORKBENCH_SLOTS } from '../common/window-layout.js';
 import { WORKBENCHES, widgetId } from './workbenches.js';
@@ -147,6 +149,10 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     rebind(MonacoThemingService).toService(OwnStudioMonacoThemingService);
     bind(OwnStudioBrandingContribution).toSelf().inSingletonScope();
     bind(FrontendApplicationContribution).toService(OwnStudioBrandingContribution);
+
+    // #57: undo on the canvas and the Design sheets.
+    bind(SetupUndoHandler).toSelf().inSingletonScope();
+    bind(UndoRedoHandler).toService(SetupUndoHandler);
 
     // The window of 2.0 (plan U2): the timeline strip under the centre, the panels of frame 0.
     bind(TimelineWidget).toSelf().inSingletonScope();

@@ -95,7 +95,8 @@ export class BuildContribution implements CommandContribution, TabBarToolbarCont
         for (const [command, priority] of items) {
             registry.registerItem({
                 id: `toolbar.${command.id}`, command: command.id, text: command.label,
-                tooltip: command.label, group: 'navigation', priority, onDidChange: this.changed.event,
+                tooltip: command === UPLOAD_COMMAND || command === BUILD_UPLOAD_COMMAND
+                    ? `${command.label}: replaces the board's firmware; this cannot be undone, only uploaded again from an older dot` : command.label, group: 'navigation', priority, onDidChange: this.changed.event,
                 isVisible: (widget?: Widget) => !!widget?.id.startsWith('code-editor-opener:'),
             });
         }

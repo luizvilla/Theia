@@ -15,11 +15,13 @@ import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { Message } from '@theia/core/shared/@lumino/messaging';
 import { WorkspaceService } from '@theia/workspace/lib/browser';
 import {
-    Background, Connection, ConnectionMode, Edge, Handle, Node, NodeChange, NodeProps, Position, ReactFlow, ReactFlowInstance,
+    Background, Connection, ConnectionMode, Edge, EdgeChange, Handle, Node, NodeChange, NodeProps, Position, ReactFlow, ReactFlowInstance,
     ReactFlowProvider, applyNodeChanges
 } from '@xyflow/react';
 import { BOTTOM_SLOTS, CANVAS_TINT, WORKBENCH_SLOTS, WorkbenchId } from '../common/window-layout.js';
-import { Canvas, PartDef, addPart, canConnect, normaliseCanvas, partDef, withBenchSourceAndLoad } from '../common/canvas-model.js';
+import {
+    Canvas, CanvasHistory, CanvasWire, PartDef, addPart, connect, normaliseCanvas, partDef, removePart, removeWire, sameWire, withBenchSourceAndLoad
+} from '../common/canvas-model.js';
 import { INSIDE_VIEW, InsideBlockId, InsideModel, insideLayout, insideModel } from '../common/inside-model.js';
 import { BoardDefinition, SetupService } from '../common/setup-protocol.js';
 import { WORKBENCHES, commandId, iconClass } from './workbenches.js';
@@ -31,7 +33,7 @@ import { TimelineModel } from './timeline-model.js';
 export const PART_MIME = 'application/ownstudio-part';
 const COMMIT_AFTER_MS = 10_000;
 
-type PartData = { def: PartDef; values: Record<string, number>; selected?: boolean; firmware?: string };
+type PartData = { def: PartDef; values: Record<string, number>; selected?: boolean; firmware?: string; wired: string[] };
 
 function PartNode({ data, selected }: NodeProps<Node<PartData>>): React.ReactElement {
     const { def, values } = data;
@@ -48,7 +50,7 @@ function PartNode({ data, selected }: NodeProps<Node<PartData>>): React.ReactEle
         {left.map((p, i) => <Handle key={p.id} id={p.id} type='source' position={Position.Left} style={{ top: at(i, left.length) }}
             className='ownstudio-port' title={p.label} />)}
         {right.map((p, i) => <Handle key={p.id} id={p.id} type='source' position={Position.Right} style={{ top: at(i, right.length) }}
-            className={'ownstudio-port' + (p.id === 'LOW2' ? ' ownstudio-port-open' : '')} title={p.label} />)}
+            className={'ownstudio-port' + (p.id === 'LOW2' && !data.wired.includes(p.id) ? ' ownstudio-port-open' : '')} title={p.label} />)}
     </div>;
 }
 const NODE_TYPES = { part: PartNode };
@@ -73,6 +75,12 @@ export class CanvasWidget extends ReactWidget {
     protected insideSelection: InsideBlockId | undefined;
     protected rfNodes: Node<PartData>[] = [];
     protected selected: string | undefined;
+    protected selectedWire: CanvasWire | undefined;
+    /** #57: the wire whose end is being dragged, while it is. */
+    protected movingWire: CanvasWire | undefined;
+    protected menu: { x: number; y: number; part?: string; wire?: CanvasWire } | undefined;
+    /** #57 (Q241): undo steps of the canvas and of the Design sheets, each undone from its own surface. */
+    protected readonly histories = { canvas: new CanvasHistory(), design: new CanvasHistory() };
     protected firmware: string | undefined;
     protected refusal = '';
     protected refusalTimer: ReturnType<typeof setTimeout> | undefined;
@@ -110,6 +118,20 @@ export class CanvasWidget extends ReactWidget {
                 this.setKeysActive(false);
             }
         });
+        this.node.addEventListener('keydown', event => {
+            const typing = (event.target as HTMLElement)?.closest('input, textarea, [contenteditable="true"]');
+            if ((event.key === 'Delete' || event.key === 'Backspace') && !typing && this.level === 'setup') {
+                event.preventDefault();
+                event.stopPropagation();
+                this.deleteSelection();
+            }
+        });
+        document.addEventListener('pointerdown', event => {
+            if (this.menu && !(event.target as HTMLElement)?.closest('.ownstudio-canvas-menu')) {
+                this.menu = undefined;
+                this.update();
+            }
+        }, true);
         this.load();
         this.update();
         // U18: a restore or a branch moves the setup under the canvas.
@@ -186,6 +208,9 @@ export class CanvasWidget extends ReactWidget {
         await this.persistence;
         clearTimeout(this.commitTimer);
         this.pendingSummary = undefined;
+        this.histories.canvas.clear();       // what was undoable belongs to the state that was left
+        this.histories.design.clear();
+        this.selectedWire = this.menu = undefined;
         await this.load();
     }
 
@@ -219,8 +244,15 @@ export class CanvasWidget extends ReactWidget {
         if (Object.entries(values).every(([key, value]) => current[key] === value)) {
             return this.persistence;
         }
+        const next = { ...this.canvas, nodes: this.canvas.nodes.map(n => n === board ? { ...n, values: { ...current, ...values } } : n) };
+        this.histories.design.record({ from: this.canvas, to: next, summary });
+        return this.designChanged(next, summary);
+    }
+
+    protected designChanged(next: Canvas, summary: string): Promise<void> {
+        const board = next.nodes.find(n => partDef(n.part)?.kind === 'board')!;
         this.commitNow();
-        this.canvas = { ...this.canvas, nodes: this.canvas.nodes.map(n => n === board ? { ...n, values: { ...current, ...values } } : n) };
+        this.canvas = next;
         this.syncNodes();
         if (this.selected === board.id) {
             this.select(board.id);
@@ -241,7 +273,8 @@ export class CanvasWidget extends ReactWidget {
             const def = partDef(n.part);
             return def ? [{
                 id: n.id, type: 'part', position: { x: n.x ?? 0, y: n.y ?? 0 }, selected: n.id === this.selected,
-                data: { def, values: n.values ?? {}, firmware: this.firmware },
+                data: { def, values: n.values ?? {}, firmware: this.firmware,
+                    wired: this.canvas.wires.flatMap(w => [w.from, w.to]).filter(end => end.node === n.id).map(end => end.port) },
             }] : [];
         });
     }
@@ -253,7 +286,67 @@ export class CanvasWidget extends ReactWidget {
         this.update();
     }
 
-    protected changed(next: Canvas, summary: string): void {
+    /** #57: undoes or redoes the last change made on a surface; false when there is none. */
+    step(surface: 'canvas' | 'design', direction: 'undo' | 'redo'): boolean {
+        const result = this.histories[surface][direction](this.canvas);
+        if (!result) {
+            return false;
+        }
+        if ('reason' in result) {
+            this.refuse(result.reason);
+            return true;
+        }
+        if (this.selected && !result.canvas.nodes.some(n => n.id === this.selected)) {
+            this.selected = undefined;
+            this.inspector.select(undefined);
+        }
+        this.selectedWire = undefined;
+        if (surface === 'design') {
+            void this.designChanged(result.canvas, result.summary);
+        } else {
+            this.changed(result.canvas, result.summary, false);
+        }
+        return true;
+    }
+
+    /** Deletes the selected wire or part (the Delete key). No confirmation: Ctrl+Z brings it back. */
+    deleteSelection(): void {
+        if (this.selectedWire) {
+            this.deleteWire(this.selectedWire);
+        } else if (this.selected) {
+            this.deletePart(this.selected);
+        }
+    }
+
+    protected deletePart(id: string): void {
+        const label = partDef(this.canvas.nodes.find(n => n.id === id)?.part ?? '')?.label;
+        const result = removePart(this.canvas, id);
+        if ('reason' in result) {
+            this.refuse(result.reason);
+            return;
+        }
+        if (this.selected === id) {
+            this.selected = undefined;
+            this.inspector.select(undefined);
+        }
+        this.changed(result.canvas, `${label ?? id} deleted`);
+        this.node.focus();      // React Flow's node had the focus and is gone; Ctrl+Z still means the canvas
+    }
+
+    protected deleteWire(wire: CanvasWire): void {
+        this.selectedWire = undefined;
+        this.changed(removeWire(this.canvas, wire), `wire from ${this.labelOf(wire.from.node)} to ${this.labelOf(wire.to.node)} deleted`);
+        this.node.focus();
+    }
+
+    protected labelOf(id: string): string {
+        return partDef(this.canvas.nodes.find(n => n.id === id)?.part ?? '')?.label ?? id;
+    }
+
+    protected changed(next: Canvas, summary: string, undoable = true): void {
+        if (undoable) {
+            this.histories.canvas.record({ from: this.canvas, to: next, summary });
+        }
         this.canvas = next;
         this.syncNodes();
         this.update();
@@ -363,22 +456,77 @@ export class CanvasWidget extends ReactWidget {
 
     protected isValidConnection = (c: Connection | Edge) => {
         const { a, b } = this.endOf(c);
-        const verdict = canConnect(this.canvas, a, b);
-        if (!verdict.ok) {
-            this.refusal = verdict.reason;      // shown if the wire is dropped there
+        const result = connect(this.canvas, a, b, this.movingWire);
+        if ('reason' in result) {
+            this.refusal = result.reason;      // shown if the wire is dropped there
+            return false;
         }
-        return verdict.ok;
+        this.refusal = '';
+        return true;
     };
 
     protected onConnect = (c: Connection) => {
         const { a, b } = this.endOf(c);
-        if (!canConnect(this.canvas, a, b).ok) {
+        const result = connect(this.canvas, a, b, this.movingWire);
+        this.refusal = '';
+        if ('reason' in result || result.canvas === this.canvas) {
             return;
         }
-        this.refusal = '';
-        const label = (id: string) => partDef(this.canvas.nodes.find(n => n.id === id)?.part ?? '')?.label ?? id;
-        this.changed({ ...this.canvas, wires: [...this.canvas.wires, { from: a, to: b }] }, `${label(a.node)} wired to ${label(b.node)}`);
+        this.selectedWire = undefined;
+        this.changed(result.canvas, `${this.labelOf(a.node)} ${result.moved ? 'rewired' : 'wired'} to ${this.labelOf(b.node)}`);
     };
+
+    /** #57: dragging a wire's end to another port moves it; dropped anywhere else, it stays. */
+    protected onReconnectStart = (_: unknown, edge: Edge) => {
+        this.refusal = '';
+        this.movingWire = this.wireOf(edge);
+    };
+
+    protected onReconnectEnd = () => {
+        this.movingWire = undefined;
+        this.onConnectEnd();
+    };
+
+    protected wireOf(edge: Edge): CanvasWire {
+        const { a, b } = this.endOf(edge);
+        return { from: a, to: b };
+    }
+
+    protected onEdgesChange = (changes: EdgeChange[]) => {
+        for (const ch of changes) {
+            if (ch.type === 'select') {
+                const wire = this.canvas.wires[Number(ch.id.slice(1))];
+                if (ch.selected) {
+                    this.selectedWire = wire;
+                } else if (wire && this.selectedWire && sameWire(wire, this.selectedWire)) {
+                    this.selectedWire = undefined;
+                }
+            }
+        }
+        this.update();
+    };
+
+    protected openMenu(event: MouseEvent | React.MouseEvent, target: { part?: string; wire?: CanvasWire }): void {
+        event.preventDefault();
+        event.stopPropagation();
+        const box = this.node.querySelector('.ownstudio-canvas')!.getBoundingClientRect();
+        this.menu = { ...target, x: event.clientX - box.x, y: event.clientY - box.y };
+        this.update();
+    }
+
+    protected renderMenu(): React.ReactNode {
+        const menu = this.menu;
+        if (!menu) {
+            return undefined;
+        }
+        const board = !!menu.part && partDef(this.canvas.nodes.find(n => n.id === menu.part)?.part ?? '')?.kind === 'board';
+        return <div className='ownstudio-canvas-menu' role='menu' style={{ left: menu.x, top: menu.y }}>
+            <button role='menuitem' disabled={board} title={board ? 'A setup has one board.' : undefined} onClick={() => {
+                this.menu = undefined;
+                if (menu.wire) { this.deleteWire(menu.wire); } else if (menu.part) { this.deletePart(menu.part); }
+            }}>Delete {menu.wire ? 'wire' : this.labelOf(menu.part!)}<kbd>Del</kbd></button>
+        </div>;
+    }
 
     protected onConnectEnd = () => {
         if (this.refusal) {
@@ -391,12 +539,19 @@ export class CanvasWidget extends ReactWidget {
         for (const ch of changes) {
             if (ch.type === 'select' && ch.selected) {
                 this.select(ch.id);
+            } else if (ch.type === 'select' && this.selected === ch.id) {
+                this.selected = undefined;
+                this.inspector.select(undefined);
             }
         }
         this.update();
     };
 
     protected onNodeDragStop = (_: unknown, node: Node<PartData>) => {
+        const at = this.canvas.nodes.find(n => n.id === node.id);
+        if (at?.x === Math.round(node.position.x) && at?.y === Math.round(node.position.y)) {
+            return;     // a click, not a move
+        }
         const next = { ...this.canvas, nodes: this.canvas.nodes.map(n => n.id === node.id ? { ...n, x: Math.round(node.position.x), y: Math.round(node.position.y) } : n) };
         this.changed(next, `${node.data.def.label} moved`);
     };
@@ -527,6 +682,7 @@ export class CanvasWidget extends ReactWidget {
         }
         const edges: Edge[] = this.canvas.wires.map((w, i) => ({
             id: `w${i}`, source: w.from.node, sourceHandle: w.from.port, target: w.to.node, targetHandle: w.to.port, className: 'ownstudio-wire',
+            selected: !!this.selectedWire && sameWire(w, this.selectedWire), reconnectable: true, interactionWidth: 18,
         }));
         return <div className='ownstudio-canvas' onDrop={this.onDrop} onDragEnter={this.onDragOver} onDragOver={this.onDragOver} data-node-count={this.canvas.nodes.length}
             data-canvas-level='setup' data-selected-block={this.selected ?? ''}>
@@ -534,6 +690,9 @@ export class CanvasWidget extends ReactWidget {
                 <ReactFlow<Node<PartData>, Edge> nodes={this.rfNodes} edges={edges} nodeTypes={NODE_TYPES}
                     connectionMode={ConnectionMode.Loose} isValidConnection={this.isValidConnection}
                     onConnect={this.onConnect} onConnectStart={() => { this.refusal = ''; }} onConnectEnd={this.onConnectEnd} onNodesChange={this.onNodesChange}
+                    onEdgesChange={this.onEdgesChange} onReconnect={(_, c) => this.onConnect(c)} reconnectRadius={14}
+                    onReconnectStart={this.onReconnectStart} onReconnectEnd={this.onReconnectEnd}
+                    onNodeContextMenu={(e, n) => this.openMenu(e, { part: n.id })} onEdgeContextMenu={(e, edge) => this.openMenu(e, { wire: this.wireOf(edge) })}
                     onNodeDragStop={this.onNodeDragStop} onNodeDoubleClick={this.openInside} onInit={flow => { this.flow = flow; }}
                     fitView fitViewOptions={{ padding: 0.25, maxZoom: 1.2 }} minZoom={0.3} maxZoom={2}
                     proOptions={{ hideAttribution: true }} deleteKeyCode={null}
@@ -543,6 +702,7 @@ export class CanvasWidget extends ReactWidget {
                 </ReactFlow>
             </ReactFlowProvider>
             <span className='ownstudio-canvas-mapping'>src/main.cpp · setup_routine()</span>
+            {this.renderMenu()}
             {this.refusal && <div className='ownstudio-canvas-refusal' role='status'>{this.refusal}</div>}
             <span className='ownstudio-canvas-label'>{label}</span>
         </div>;
