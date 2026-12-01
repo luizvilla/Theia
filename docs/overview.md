@@ -39,7 +39,7 @@ flowchart LR
   end
 
   subgraph S1["Milestone A · slice 1 accepted"]
-    N19["🔨👤 #19 F20 checked<br/>on the bench"]:::open
+    N19["✓ #19 F20 checked<br/>on the bench"]:::done
     N20["✓ #20 F14 leftovers"]:::done
     N50["✓ #50 Cancelled token<br/>thrown on restore"]:::done
     N21["✓ #21 Agent SDK<br/>licence"]:::done
