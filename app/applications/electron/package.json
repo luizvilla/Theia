@@ -27,8 +27,16 @@
           "clangd.checkUpdates": false,
           "clangd.detectExtensionConflicts": false,
           "files.associations": {
-            "*.conf": "ini"
-          }
+            "*.conf": "ini",
+            "*.pulsim": "json",
+            "*.drawio": "xml",
+            ".clangd": "yaml",
+            "*_defconfig": "properties",
+            "*.defconfig": "properties",
+            "Kconfig*": "kconfig"
+          },
+          "editor.inlayHints.enabled": "off",
+          "editor.enablePreview": false
         }
       }
     }
@@ -77,6 +85,12 @@
     "llvm-vs-code-extensions.vscode-clangd": "https://open-vsx.org/api/llvm-vs-code-extensions/vscode-clangd/0.6.0/file/llvm-vs-code-extensions.vscode-clangd-0.6.0.vsix",
     "detachhead.basedpyright": "https://open-vsx.org/api/detachhead/basedpyright/1.40.2/file/detachhead.basedpyright-1.40.2.vsix",
     "vscode.ini": "https://open-vsx.org/api/vscode/ini/1.95.3/file/vscode.ini-1.95.3.vsix",
-    "mhutchie.git-graph": "https://open-vsx.org/api/mhutchie/git-graph/1.30.0/file/mhutchie.git-graph-1.30.0.vsix"
+    "mhutchie.git-graph": "https://open-vsx.org/api/mhutchie/git-graph/1.30.0/file/mhutchie.git-graph-1.30.0.vsix",
+    "vscode.markdown": "https://open-vsx.org/api/vscode/markdown/1.95.3/file/vscode.markdown-1.95.3.vsix",
+    "vscode.shellscript": "https://open-vsx.org/api/vscode/shellscript/1.95.3/file/vscode.shellscript-1.95.3.vsix",
+    "vscode.make": "https://open-vsx.org/api/vscode/make/1.95.3/file/vscode.make-1.95.3.vsix",
+    "vscode.html": "https://open-vsx.org/api/vscode/html/1.95.3/file/vscode.html-1.95.3.vsix",
+    "vscode.xml": "https://open-vsx.org/api/vscode/xml/1.95.3/file/vscode.xml-1.95.3.vsix",
+    "vscode.javascript": "https://open-vsx.org/api/vscode/javascript/1.95.3/file/vscode.javascript-1.95.3.vsix"
   }
 }

@@ -54,6 +54,13 @@ export class SetupFilesWidget extends ReactWidget {
         void this.refresh();
     }
 
+    /** #62: the way back stands where the way there stood. */
+    protected allShown = false;
+    setAllShown(all: boolean): void {
+        this.allShown = all;
+        this.update();
+    }
+
     protected schedule(): void {
         clearTimeout(this.refreshing);
         this.refreshing = setTimeout(() => this.refresh(), 300);
@@ -107,8 +114,10 @@ export class SetupFilesWidget extends ReactWidget {
         return <div className='ownstudio-setup-files-body'>
             {group('code', 'Your code', this.code, 'What you write: src/, except the app template\'s files')}
             {group('app', 'App', this.app, 'OwnTech\'s app template (configuration, scope, data objects) and the setup\'s OwnStudio models')}
-            <a href='#' className='ownstudio-show-all' data-show-all onClick={e => { e.preventDefault(); void this.commands.executeCommand(SHOW_ALL_FILES.id); }}>
-                Show all files</a>
+            <a href='#' className='ownstudio-show-all' data-show-all={!this.allShown} data-show-fewer={this.allShown} onClick={e => {
+                e.preventDefault();
+                void this.commands.executeCommand(this.allShown ? SHOW_GROUPED_FILES.id : SHOW_ALL_FILES.id);
+            }}>{this.allShown ? 'Show fewer files' : 'Show all files'}</a>
         </div>;
     }
 }
@@ -154,9 +163,11 @@ export class SetupFilesContribution implements CommandContribution, TabBarToolba
         const filesPart = files && container?.getPartFor(files);
         const treePart = tree && container?.getPartFor(tree);
         if (!filesPart || !treePart) { return; }
-        filesPart.setHidden(all);
+        filesPart.setHidden(false);
+        (files as SetupFilesWidget).setAllShown(all);
         treePart.setHidden(!all);
-        (all ? treePart : filesPart).collapsed = false;
+        filesPart.collapsed = false;
+        if (all) { treePart.collapsed = false; }
         document.body.dataset.ownstudioFiles = all ? 'all' : 'grouped';
     }
 }

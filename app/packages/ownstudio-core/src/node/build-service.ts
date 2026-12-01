@@ -246,6 +246,11 @@ export class BuildServiceImpl implements BuildService {
             await this.restoreGeneratedCoreFiles(folder, generated);
         }
         await fs.promises.rm(path.join(folder, '.pio', 'ownstudio'), { recursive: true, force: true });
+        // #62: clangd reads the header through compile_commands.json: without it main.cpp would be all red until a build.
+        const header = path.join(folder, '.pio', 'ownstudio', 'build_identity.h');
+        await fs.promises.mkdir(path.dirname(header), { recursive: true });
+        await fs.promises.writeFile(header, this.header(await setupBuildIdentity(folder)));
+        await fs.promises.writeFile(identityScript(header), IDENTITY_SCRIPT);
         this.emit('clean', 'Clean ✓');
     }
 

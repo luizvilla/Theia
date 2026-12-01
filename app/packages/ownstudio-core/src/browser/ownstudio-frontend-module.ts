@@ -21,7 +21,10 @@ import {
 import { UndoRedoHandler } from '@theia/core/lib/browser/undo-redo-handler';
 import { EditorsFollowSetup } from './editors-follow-setup.js';
 import URI from '@theia/core/lib/common/uri';
-import { OpenHandler } from '@theia/core/lib/browser';
+import { OpenHandler, StatusBar } from '@theia/core/lib/browser';
+import { LanguageGrammarDefinitionContribution } from '@theia/monaco/lib/browser/textmate';
+import { CodeToolsContribution, OwnStudioStatusBar } from './code-tools-contribution.js';
+import { SetupGrammars } from './grammars-contribution.js';
 import { REPORT_WIDGET_ID, ReportOpenHandler, ReportOptions, ReportWidget } from './report-widget.js';
 import { SetupUndoHandler } from './undo-surfaces.js';
 import { CanvasWidget } from './canvas-widget.js';
@@ -87,6 +90,7 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     ).inSingletonScope();
     bind(BuildContribution).toSelf().inSingletonScope();
     bind(CommandContribution).toService(BuildContribution);
+    bind(KeybindingContribution).toService(BuildContribution);
     bind(TabBarToolbarContribution).toService(BuildContribution);
     bind(FrontendApplicationContribution).toService(BuildContribution);
     bind(ExampleContribution).toSelf().inSingletonScope();
@@ -153,6 +157,14 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     rebind(MonacoThemingService).toService(OwnStudioMonacoThemingService);
     bind(OwnStudioBrandingContribution).toSelf().inSingletonScope();
     bind(FrontendApplicationContribution).toService(OwnStudioBrandingContribution);
+
+    // #62: the Code workbench's remarks.
+    bind(CodeToolsContribution).toSelf().inSingletonScope();
+    bind(FrontendApplicationContribution).toService(CodeToolsContribution);
+    bind(OwnStudioStatusBar).toSelf().inSingletonScope();
+    rebind(StatusBar).toService(OwnStudioStatusBar);
+    bind(SetupGrammars).toSelf().inSingletonScope();
+    bind(LanguageGrammarDefinitionContribution).toService(SetupGrammars);
 
     // #60: reports open as pages.
     bind(ReportWidget).toSelf();

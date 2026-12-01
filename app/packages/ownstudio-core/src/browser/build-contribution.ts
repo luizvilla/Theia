@@ -4,7 +4,7 @@
 import { FrontendApplicationContribution } from '@theia/core/lib/browser/frontend-application-contribution';
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
 import { CommandContribution, CommandRegistry, CommandService, Emitter, MessageService } from '@theia/core/lib/common';
-import { codicon, Widget, WidgetManager } from '@theia/core/lib/browser';
+import { codicon, KeybindingContribution, KeybindingRegistry, Widget, WidgetManager } from '@theia/core/lib/browser';
 import { TabBarToolbarContribution, TabBarToolbarRegistry } from '@theia/core/lib/browser/shell/tab-bar-toolbar';
 import { WorkspaceService } from '@theia/workspace/lib/browser';
 import { OutputChannel, OutputChannelManager, OutputChannelSeverity } from '@theia/output/lib/browser/output-channel';
@@ -31,7 +31,7 @@ export class BuildClientImpl implements BuildClient {
 }
 
 @injectable()
-export class BuildContribution implements CommandContribution, TabBarToolbarContribution, FrontendApplicationContribution {
+export class BuildContribution implements CommandContribution, KeybindingContribution, TabBarToolbarContribution, FrontendApplicationContribution {
     @inject(BuildService) protected readonly builds: BuildService;
     @inject(BuildClientImpl) protected readonly client: BuildClientImpl;
     @inject(SetupService) protected readonly setups: SetupService;
@@ -82,6 +82,13 @@ export class BuildContribution implements CommandContribution, TabBarToolbarCont
         registry.registerCommand(SERIAL_COMMAND, {
             execute: () => this.openSerial(), isEnabled: () => !this.busy,
         });
+    }
+
+    /** #62 (Q243): PlatformIO's own keys; plain Ctrl+B, U and L are the editor's. */
+    registerKeybindings(registry: KeybindingRegistry): void {
+        for (const [command, key] of [[BUILD_COMMAND, 'b'], [UPLOAD_COMMAND, 'u'], [CLEAN_COMMAND, 'l']] as const) {
+            registry.registerKeybinding({ command: command.id, keybinding: `ctrlcmd+alt+${key}` });
+        }
     }
 
     registerToolbarItems(registry: TabBarToolbarRegistry): void {

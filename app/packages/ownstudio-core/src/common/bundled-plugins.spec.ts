@@ -15,7 +15,9 @@ const manifest = JSON.parse(fs.readFileSync(path.join(APP, 'package.json'), 'utf
 // SPEC 2.0 §8: C++ and Python language support, YAML and JSON, and git, from VS Code extensions;
 // Git Graph by default (Q184), unmodified (its licence forbids distributing modified copies).
 const REQUIRED = ['vscode.cpp', 'vscode.ini', 'vscode.python', 'vscode.yaml', 'vscode.json', 'vscode.git', 'vscode.git-base',
-    'llvm-vs-code-extensions.vscode-clangd', 'detachhead.basedpyright', 'mhutchie.git-graph'];
+    'llvm-vs-code-extensions.vscode-clangd', 'detachhead.basedpyright', 'mhutchie.git-graph',
+    // #62: every type of file a setup holds is coloured.
+    'vscode.markdown', 'vscode.shellscript', 'vscode.make', 'vscode.html', 'vscode.xml', 'vscode.javascript'];
 
 test('the plugin system is part of the application', () => {
     assert.ok(manifest.dependencies['@theia/plugin-ext']);
