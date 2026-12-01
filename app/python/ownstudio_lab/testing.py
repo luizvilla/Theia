@@ -227,7 +227,8 @@ def write_record(out: pathlib.Path, procedure: str, level: str, target: str, cas
     a board run's simulation twin is run at the same conditions."""
     out.mkdir(parents=True, exist_ok=True)
     verdicts = [case_verdict(c) for c in cases]
-    verdict = "FAIL" if "FAIL" in verdicts else "BLOCKED" if "BLOCKED" in verdicts else "PASS"
+    verdict = "FAIL" if "FAIL" in verdicts else "BLOCKED" if "BLOCKED" in verdicts \
+        else "PASS" if "PASS" in verdicts else "RECORDED"     # nothing was judged, so nothing passed
     record = {
         "procedure": procedure, "level": level, "target": target,
         "date": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
@@ -245,7 +246,7 @@ def write_record(out: pathlib.Path, procedure: str, level: str, target: str, cas
         record["conditions"] = conditions
     (out / "record.json").write_text(json.dumps(record, indent=2) + "\n")
     lines = [f"# Test record: {procedure}", "",
-             f"- Verdict: **{verdict}**",
+             "- Recorded, with no criterion to judge it" if verdict == "RECORDED" else f"- Verdict: **{verdict}**",
              f"- Level {level}, target {target}, {record['date']}",
              f"- Mission commit `{record['mission']['commit'][:12]}`"
              + (" (dirty: not reproducible)" if record["mission"]["dirty"] else ""),
@@ -330,7 +331,7 @@ def write_report(mission: pathlib.Path, record_folder: pathlib.Path) -> pathlib.
 <title>{html.escape(record.get('procedure', 'OwnStudio report'))}</title><style>
 :root{{--green:#234d45;--amber:#d99128;--line:#d8dedb;color-scheme:light dark}}body{{font:15px/1.45 system-ui,sans-serif;max-width:980px;margin:auto;padding:24px}}header{{border-left:7px solid var(--green);padding-left:14px}}h1{{margin:.1em 0}}.meta{{opacity:.72}}table{{border-collapse:collapse;width:100%;margin:18px 0}}th,td{{text-align:left;border-bottom:1px solid var(--line);padding:7px}}svg{{width:100%;height:auto;border:1px solid var(--line)}}.trace{{fill:none;stroke:var(--amber);stroke-width:2}}.trigger{{stroke:var(--green);stroke-dasharray:5 4}}code{{font-family:ui-monospace,monospace}}
 </style></head><body><header><h1>{html.escape(record.get('procedure', 'Capture'))}</h1>
-<div class="meta">{html.escape(record.get('date', ''))} · {html.escape(record.get('target', ''))} · <strong>{html.escape(record.get('verdict', ''))}</strong></div></header>
+<div class="meta">{html.escape(record.get('date', ''))} · {html.escape(record.get('target', ''))} · <strong>{html.escape('Recorded' if record.get('verdict') == 'RECORDED' else record.get('verdict', ''))}</strong></div></header>
 <p>{conditions}</p>{svg}<table><thead><tr><th>Case</th><th>Metric</th><th>Measured</th><th>Criterion</th><th>Verdict</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table><p class="meta">Raw data: <code>{html.escape(raw_path)}</code></p></body></html>"""
     report.write_text(document)

@@ -249,6 +249,9 @@ export class ProcedureWidget extends ReactWidget {
     }
 
     protected renderVerdict(verdict: string): React.ReactNode {
+        if (verdict === 'RECORDED') {
+            return <span className='ownstudio-muted'>Recorded</span>;
+        }
         return <span className={verdict === 'PASS' || verdict === 'INFO' ? 'os-test-pass' : verdict === 'FAIL' ? 'os-test-fail' : 'os-test-blocked'}>
             {verdict === 'PASS' ? '✓' : verdict === 'FAIL' ? '✗' : verdict === 'INFO' ? 'i' : '–'} {verdict || '…'}</span>;
     }

@@ -236,7 +236,7 @@ class DefaultCapture(Fixture):
                                         allow_power=True, target=target)
         self.assertEqual(status, 0)
         record_folder, verdict = fake.records[0]
-        self.assertEqual(verdict, "PASS")
+        self.assertEqual(verdict, "RECORDED")
         self.assertEqual(record_folder.parents[1], ownstudio / "records")
         waveform = (record_folder / "waveform.csv").read_text().splitlines()
         self.assertEqual(waveform[0], "t_s,V_LOW1_V,I_LOW1_A")

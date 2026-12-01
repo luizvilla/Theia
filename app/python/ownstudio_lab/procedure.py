@@ -233,7 +233,7 @@ def timeline_dot(mission, title, records, io):
     paths = [pathlib.Path(path) for path, _ in records]
     kind = json.loads((paths[0] / "record.json").read_text()).get("target", "")
     board = json.loads((paths[0] / "record.json").read_text()).get("board") or {}
-    verdicts = ", ".join(sorted({verdict for _, verdict in records}))
+    verdicts = ", ".join(sorted({"recorded" if verdict == "RECORDED" else verdict for _, verdict in records}))
     if kind == "board":
         event, summary = "run", f"{title} on the board {board.get('serial_number', '')}".rstrip() + f" ({verdicts})"
     else:

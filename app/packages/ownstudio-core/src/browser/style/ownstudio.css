@@ -464,3 +464,8 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-file small { margin-left: auto; overflow: hidden; text-overflow: ellipsis; color: var(--theia-descriptionForeground); font-size: 11px; }
 .ownstudio-file-group[data-file-group='code'] .ownstudio-file-name { color: var(--theia-foreground); font-weight: 600; }
 .ownstudio-show-all { display: block; padding: 8px 12px 0; font-size: 12px; }
+
+/* #60: reports as pages */
+.ownstudio-report { display: flex; flex-direction: column; height: 100%; }
+.ownstudio-report-bar { display: flex; justify-content: flex-end; padding: 6px 10px; }
+.ownstudio-report iframe { flex: 1; width: 100%; border: 0; background: #fff; }

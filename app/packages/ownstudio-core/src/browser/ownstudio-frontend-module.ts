@@ -20,6 +20,9 @@ import {
 } from './window-widgets.js';
 import { UndoRedoHandler } from '@theia/core/lib/browser/undo-redo-handler';
 import { EditorsFollowSetup } from './editors-follow-setup.js';
+import URI from '@theia/core/lib/common/uri';
+import { OpenHandler } from '@theia/core/lib/browser';
+import { REPORT_WIDGET_ID, ReportOpenHandler, ReportOptions, ReportWidget } from './report-widget.js';
 import { SetupUndoHandler } from './undo-surfaces.js';
 import { CanvasWidget } from './canvas-widget.js';
 import { BOTTOM_SLOTS, RIGHT_SLOTS, WORKBENCH_SLOTS } from '../common/window-layout.js';
@@ -150,6 +153,19 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     rebind(MonacoThemingService).toService(OwnStudioMonacoThemingService);
     bind(OwnStudioBrandingContribution).toSelf().inSingletonScope();
     bind(FrontendApplicationContribution).toService(OwnStudioBrandingContribution);
+
+    // #60: reports open as pages.
+    bind(ReportWidget).toSelf();
+    bind(WidgetFactory).toDynamicValue(ctx => ({
+        id: REPORT_WIDGET_ID,
+        createWidget: async (options: ReportOptions) => {
+            const widget = ctx.container.get(ReportWidget);
+            await widget.setReport(new URI(options.uri));
+            return widget;
+        },
+    })).inSingletonScope();
+    bind(ReportOpenHandler).toSelf().inSingletonScope();
+    bind(OpenHandler).toService(ReportOpenHandler);
 
     // #57: undo on the canvas and the Design sheets.
     bind(SetupUndoHandler).toSelf().inSingletonScope();

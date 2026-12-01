@@ -37,7 +37,7 @@ export interface ProcedureProgress {
 export type ProcedureEvent =
     | { event: 'log'; text: string }
     | { event: 'ask'; id: number; kind: 'number' | 'confirm'; question: string }
-    | { event: 'record'; path: string; verdict: 'PASS' | 'FAIL' | 'BLOCKED' }
+    | { event: 'record'; path: string; verdict: 'PASS' | 'FAIL' | 'BLOCKED' | 'RECORDED' }
     | ({ event: 'progress' } & ProcedureProgress)
     | { event: 'done'; status: number; error?: string };
 
