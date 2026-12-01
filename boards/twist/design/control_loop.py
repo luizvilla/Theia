@@ -42,7 +42,11 @@ _GAIN = re.compile(r"static const float (kp|Ti)\s*=\s*([-+0-9.eE]+)F?;")
 
 
 def read_gains(path: pathlib.Path) -> dict:
-    """Kp and Ti as written in control.cpp; each must appear exactly once."""
+    """@brief Reads Kp and Ti as written in control.cpp; each must appear exactly once.
+
+    @param path  the setup's src/control.cpp
+    @return {"kp": Kp in duty per V, "ti": Ti in s}
+    """
     found = _GAIN.findall(path.read_text(encoding="utf-8"))
     names = [name for name, _ in found]
     if sorted(names) != ["Ti", "kp"]:
@@ -53,7 +57,12 @@ def read_gains(path: pathlib.Path) -> dict:
 
 
 def write_gains(path: pathlib.Path, kp: float, ti: float) -> None:
-    """Change only the two numbers; everything else in the file stays as written."""
+    """@brief Changes only the two numbers in control.cpp; everything else stays as written.
+
+    @param path  the setup's src/control.cpp
+    @param kp    proportional gain Kp, in duty per V
+    @param ti    integral time Ti, in s
+    """
     if not (kp > 0 and ti > 0 and math.isfinite(kp) and math.isfinite(ti)):
         raise ValueError("Kp and Ti must be positive")
     read_gains(path)  # refuses a file it cannot change safely
@@ -69,7 +78,14 @@ def write_gains(path: pathlib.Path, kp: float, ti: float) -> None:
 
 
 def plant(s: np.ndarray, op: dict) -> np.ndarray:
-    """Averaged control-to-output transfer function v_low / duty, in volts per unit duty."""
+    """@brief Averaged control-to-output transfer function G(s) = V_in·Z / (s·L + Z).
+
+    Z is the load in parallel with the ceramics and with the electrolytic behind its ESR.
+
+    @param s   complex frequencies jω, in rad/s
+    @param op  operating point, as operating_point.read() returns it (SI units)
+    @return G(s), in V per unit of duty
+    """
     z = 1.0 / (1.0 / op["load_ohm"] + s * op["ceramic_capacitance_F"])
     z_elec = op["electrolytic_esr_ohm"] + 1.0 / (s * op["electrolytic_capacitance_F"])
     z = 1.0 / (1.0 / z + 1.0 / z_elec)
@@ -77,11 +93,27 @@ def plant(s: np.ndarray, op: dict) -> np.ndarray:
 
 
 def controller(w: np.ndarray, kp: float, ti: float, period_s: float) -> np.ndarray:
+    """@brief The sampled PI: C(z) = Kp·(1 + (T/Ti)·z/(z − 1)), on the unit circle z = e^(jωT).
+
+    @param w         angular frequencies ω, in rad/s
+    @param kp        proportional gain Kp, in duty per V
+    @param ti        integral time Ti, in s
+    @param period_s  control period T, in s
+    @return C, in duty per V
+    """
     z = np.exp(1j * w * period_s)
     return kp * (1.0 + (period_s / ti) * z / (z - 1.0))
 
 
 def loop_gain(w: np.ndarray, op: dict, kp: float, ti: float) -> np.ndarray:
+    """@brief Loop gain L(jω): controller, zero-order hold, one PWM period of delay, plant.
+
+    @param w   angular frequencies ω, in rad/s
+    @param op  operating point (SI units)
+    @param kp  proportional gain Kp, in duty per V
+    @param ti  integral time Ti, in s
+    @return L(jω), without unit
+    """
     T = op["control_period_s"]
     hold = (1.0 - np.exp(-1j * w * T)) / (1j * w * T)
     pwm_delay = np.exp(-1j * w / op["switching_freq_Hz"])
@@ -89,7 +121,15 @@ def loop_gain(w: np.ndarray, op: dict, kp: float, ti: float) -> np.ndarray:
 
 
 def margins(f: np.ndarray, L: np.ndarray) -> dict:
-    """Crossover, phase margin and gain margin, read off the sampled curve (interpolated)."""
+    """@brief Crossover, phase margin and gain margin, read off the sampled curve (interpolated).
+
+    Phase margin: 180° plus the phase where |L| falls through 1. Gain margin: how far |L| is below 1
+    where the phase falls through −180°.
+
+    @param f  frequencies, in Hz, increasing
+    @param L  loop gain at these frequencies
+    @return {crossover_Hz, phase_margin_deg, phase_crossover_Hz, gain_margin_dB}; None for one the curve never reaches
+    """
     mag = np.abs(L)
     phase = np.unwrap(np.angle(L))
     out = {"crossover_Hz": None, "phase_margin_deg": None, "phase_crossover_Hz": None, "gain_margin_dB": None}
@@ -110,7 +150,15 @@ def margins(f: np.ndarray, L: np.ndarray) -> dict:
 
 
 def analyse(op: dict, kp: float, ti: float, f_min: float = 1.0, points: int = 300) -> dict:
-    """Bode data up to the control Nyquist frequency, and the margins."""
+    """@brief The whole sheet: Bode data up to the control's Nyquist frequency 1/(2T), and the margins.
+
+    @param op      operating point (SI units)
+    @param kp      proportional gain Kp, in duty per V
+    @param ti      integral time Ti, in s
+    @param f_min   first frequency of the plot, in Hz
+    @param points  number of frequencies, spaced evenly on a log scale
+    @return {inputs, resonance_Hz, f_Hz, plant, controller, loop, margins, source}; magnitudes in dB, phases in degrees
+    """
     f = np.logspace(math.log10(f_min), math.log10(0.5 / op["control_period_s"]), points)
     w = 2 * math.pi * f
 
@@ -127,6 +175,11 @@ def analyse(op: dict, kp: float, ti: float, f_min: float = 1.0, points: int = 30
 
 
 def main(argv=None) -> int:
+    """@brief The command line: what the Design workbench runs, and what you can run yourself.
+
+    @param argv  arguments, without the program's name (default: the command line's)
+    @return the exit status, 0 when the sheet was computed
+    """
     parser = argparse.ArgumentParser(description="Bode plot and margins of the buck voltage loop")
     parser.add_argument("--setup", default=str(operating_point.SETUP), help="the setup folder")
     parser.add_argument("--kp", type=float, help="default: src/control.cpp")

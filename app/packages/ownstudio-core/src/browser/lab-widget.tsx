@@ -37,6 +37,8 @@ export class LabWidget extends ReactWidget {
     @inject(CanvasState) protected readonly canvas: CanvasState;
 
     protected panels: string[] = [];
+    protected dataObjects = false;
+    protected catalogue = false;
 
     @postConstruct()
     protected init(): void {
@@ -49,7 +51,7 @@ export class LabWidget extends ReactWidget {
         this.addClass('ownstudio-workbench');
         this.node.tabIndex = 0;
         this.missions.onDidChange(() => this.findPanels());
-        this.missions.onDidChangeFiles(uris => uris.some(u => u.path.toString().includes('/panels/')) && this.findPanels());
+        this.missions.onDidChangeFiles(uris => uris.some(u => /\/panels\/|\/data_objects\.yaml$|\/tests\/catalogue\.yaml$/.test(u.path.toString())) && this.findPanels());
         this.board.onDidChange(() => this.update());
         this.procedures.onDidChange(() => this.update());
         this.checklist.onDidChange(() => this.update());
@@ -70,6 +72,11 @@ export class LabWidget extends ReactWidget {
         } catch {
             this.panels = [];
         }
+        const has = async (file: string): Promise<boolean> => {
+            const uri = this.missions.resolve(file);
+            return !!uri && this.files.exists(uri);
+        };
+        [this.dataObjects, this.catalogue] = await Promise.all([has('data_objects.yaml'), has('tests/catalogue.yaml')]);
         this.update();
     }
 
@@ -101,17 +108,17 @@ export class LabWidget extends ReactWidget {
             <p className='ownstudio-workbench-purpose'>{lab.purpose}</p>
             <h2 className='ownstudio-emphasis'>Board</h2>
             <p>{link ? <>{boardName(link.product)} on {link.port}. {firmware.sentence}</>
-                : 'No board linked. Panels and the data object table go live when one is.'}
+                : 'No board linked.'}
                 {link && firmware.action && <>{' '}<button className='theia-button secondary' data-firmware-action={firmware.action}
                     onClick={() => this.commands.executeCommand(CHECK_ACTIONS[firmware.action!].command)}>
                     {CHECK_ACTIONS[firmware.action].label}</button></>}</p>
-            <h2 className='ownstudio-emphasis'>Panels</h2>
-            {!this.panels.length && <p className='ownstudio-muted'>This setup has no panels (panels/*.panel.json).</p>}
+            {/* #61 (Q242): panels, data objects and tests show where the setup has them; Monitor brings them to every setup. */}
+            {(!!this.panels.length || this.dataObjects) && <h2 className='ownstudio-emphasis'>Panels</h2>}
             <div className='ownstudio-button-row'>
                 {this.panels.map(p => <button key={p} className='theia-button' onClick={() => this.commands.executeCommand(OPEN_PANEL_COMMAND.id, `panels/${p}`)}>
                     <span className={codicon('dashboard')} /> {p.replace(/\.panel\.json$/, '')}</button>)}
-                <button className='theia-button secondary' onClick={() => this.commands.executeCommand(OPEN_DATA_OBJECTS_COMMAND.id)}>
-                    <span className={codicon('symbol-field')} /> Data object table</button>
+                {this.dataObjects && <button className='theia-button secondary' onClick={() => this.commands.executeCommand(OPEN_DATA_OBJECTS_COMMAND.id)}>
+                    <span className={codicon('symbol-field')} /> Data object table</button>}
             </div>
             <h2 className='ownstudio-emphasis'>Procedures</h2>
             {this.procedures.problem && <p className='ownstudio-problem'>{this.procedures.problem}</p>}
@@ -146,14 +153,16 @@ export class LabWidget extends ReactWidget {
                 {p.capture && p.targets.includes('simulator') && this.simulateMissing()}
             </div>;
             })}
-            <h2 className='ownstudio-emphasis'>Tests</h2>
-            <p>{this.missions.tests
-                ? countStates(this.missions.tests.tests).map(s => `${stateInfo(s.id).word}: ${s.count}`).join(' · ')
-                : this.missions.testsProblem ?? 'Reading the test catalogue…'}</p>
-            <div className='ownstudio-button-row'>
-                <button className='theia-button' onClick={() => this.commands.executeCommand(OPEN_CONTROL_CENTER_COMMAND.id)}>
-                    <span className={codicon('checklist')} /> Control center</button>
-            </div>
+            {this.catalogue && <>
+                <h2 className='ownstudio-emphasis'>Tests</h2>
+                <p>{this.missions.tests
+                    ? countStates(this.missions.tests.tests).map(s => `${stateInfo(s.id).word}: ${s.count}`).join(' · ')
+                    : this.missions.testsProblem ?? 'Reading the test catalogue…'}</p>
+                <div className='ownstudio-button-row'>
+                    <button className='theia-button' onClick={() => this.commands.executeCommand(OPEN_CONTROL_CENTER_COMMAND.id)}>
+                        <span className={codicon('checklist')} /> Control center</button>
+                </div>
+            </>}
             <p className='ownstudio-muted'>A capture is filed under <code>ownstudio/records/</code>; its portable HTML report is in{' '}
                 <code>ownstudio/reports/</code>. Open the result for cursors, channel controls, zoom and pan, then simulate it at the recorded conditions.</p>
         </div>;

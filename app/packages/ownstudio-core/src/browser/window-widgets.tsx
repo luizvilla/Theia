@@ -89,7 +89,7 @@ export class InspectorWidget extends WindowPanel {
                 {this.actions.map(action => <button key={action.label} onClick={action.run}>{action.label}</button>)}
             </div>}
             <p className='ownstudio-muted' data-inspector-empty={!this.selection}>
-                {this.selection ? 'Read-only in slice 1.' : 'Select a block on the canvas to see its details.'}</p>
+                {this.selection ? '' : 'Select a block on the canvas to see its details.'}</p>
         </div>;
     }
 }

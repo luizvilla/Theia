@@ -628,11 +628,11 @@ export class CanvasWidget extends ReactWidget {
             <svg className='ownstudio-inside-view' viewBox={`0 0 ${INSIDE_VIEW.width} ${INSIDE_VIEW.height}`}
                 preserveAspectRatio='xMidYMid meet'>
                 <defs>
-                    <marker id='ownstudio-signal-arrow' markerWidth='8' markerHeight='8' refX='8' refY='4' orient='auto' markerUnits='userSpaceOnUse'>
-                        <path d='M0 0 L8 4 L0 8z' fill='#6bb3e3' />
+                    <marker id='ownstudio-signal-arrow' markerWidth='13' markerHeight='12' refX='13' refY='6' orient='auto' markerUnits='userSpaceOnUse'>
+                        <path d='M0 0 L13 6 L0 12z' fill='#6bb3e3' />
                     </marker>
-                    <marker id='ownstudio-energy-arrow' markerWidth='8' markerHeight='8' refX='8' refY='4' orient='auto' markerUnits='userSpaceOnUse'>
-                        <path d='M0 0 L8 4 L0 8z' fill='#f08a4b' />
+                    <marker id='ownstudio-energy-arrow' markerWidth='13' markerHeight='12' refX='13' refY='6' orient='auto' markerUnits='userSpaceOnUse'>
+                        <path d='M0 0 L13 6 L0 12z' fill='#f08a4b' />
                     </marker>
                 </defs>
                 <rect className='ownstudio-inside-side ownstudio-inside-power' x={power.x} y={power.y} width={power.width} height={power.height} rx='8' />
@@ -644,9 +644,11 @@ export class CanvasWidget extends ReactWidget {
                     <line className='ownstudio-isolation' x1={layout.barrier[0]} y1={layout.barrier[1]} x2={layout.barrier[2]} y2={layout.barrier[3]} />
                     <text className='ownstudio-inside-svg-label' x={layout.barrier[0]} y={layout.barrier[1] - 8} textAnchor='middle'>isolation barrier</text>
                 </g>}
-                {layout.energy.map(arrow => <path key={`e-${arrow.to}`} className='ownstudio-energy' data-energy={arrow.to} d={path(arrow.points)} />)}
+                {layout.energy.map(arrow => <path key={`e-${arrow.from}-${arrow.to}`} className='ownstudio-energy' data-energy={`${arrow.from}-${arrow.to}`}
+                    d={path(arrow.points)} markerEnd='url(#ownstudio-energy-arrow)' />)}
                 {layout.signals.map(arrow => <g key={`s-${arrow.from}-${arrow.to}`}>
-                    <path className='ownstudio-signal' data-signal={`${arrow.from}-${arrow.to}`} d={path(arrow.points)} />
+                    <path className='ownstudio-signal' data-signal={`${arrow.from}-${arrow.to}`} d={path(arrow.points)}
+                        markerEnd='url(#ownstudio-signal-arrow)' />
                     {arrow.label && arrow.labelAt && <text className='ownstudio-inside-svg-label' x={arrow.labelAt[0]} y={arrow.labelAt[1]}
                         textAnchor='start'>{arrow.label}</text>}
                 </g>)}

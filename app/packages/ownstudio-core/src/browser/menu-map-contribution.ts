@@ -142,6 +142,7 @@ export class MenuMapContribution implements CommandContribution {
     protected placeholder(registry: CommandRegistry, menu: string, item: MenuItem): void {
         registry.registerCommand({ id: placeholderCommand(menu, item), label: shownLabel(item), category: menu }, {
             execute: () => this.messages.info(comingMessage(item)),
+            isEnabled: () => false,
         });
     }
 }

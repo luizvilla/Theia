@@ -331,7 +331,7 @@ export class DesignWidget extends ReactWidget {
                     {this.renderSlider('L', 'L per leg', 'H', L, RANGE.L, f.board.inductance_H, v => this.tryValue('L', v), v => this.takeValue('L', v))}
                     {this.renderSlider('C', 'C per leg (ceramics)', 'F', C, RANGE.C, f.board.capacitance_F, v => this.tryValue('C', v), v => this.takeValue('C', v))}
                     <div className='ownstudio-sheet-fixed'><span>f_sw</span><b>{eng(f.inputs.f_sw_Hz, 'Hz')}</b>
-                        <small>from the plant; editable with the devicetree in slice 2</small></div>
+                        <small>from the plant</small></div>
                     <div className='ownstudio-sheet-fixed'><span>V_in · load</span><b>{eng(f.inputs.v_in_V, 'V')} · {eng(f.inputs.load_ohm, 'Ω')}</b>
                         <small>from the canvas</small></div>
                     {this.renderField('vout', 'V_out', 'V', this.trial.vOut, v => { this.trial = { ...this.trial, vOut: v }; this.schedule(0); })}

@@ -61,14 +61,14 @@ test('submenus are the items SPEC §5 marks with ▸', () => {
     }
 });
 
-test('every item runs a command or says which slice brings it; Selection, Go and Terminal are gone', () => {
+test('every item runs a command or says it is not available yet; Selection, Go and Terminal are gone', () => {
     const walk = (items: (MenuItem | '-')[], menu: string): void => {
         for (const i of items) {
             if (i === '-') { continue; }
             if (i.items) { walk(i.items, menu); continue; }
             assert.ok(!!i.command !== !!i.comes, `${menu} › ${i.label}: one of command or comes`);
             if (i.comes) {
-                assert.match(shownLabel(i), /\(slice \d\)$/);
+                assert.match(shownLabel(i), /\(not available yet\)$/);
                 assert.match(placeholderCommand(menu, i), /^ownstudio\.menu\.[a-z]+\.[a-z0-9-]+$/);
             }
         }

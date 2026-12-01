@@ -24,7 +24,12 @@ SETUP = pathlib.Path(__file__).resolve().parents[2]
 
 
 def _connected(setup: dict, port: str) -> dict:
-    """The canvas node wired to the board's ``port``, or an empty dict."""
+    """@brief The canvas part wired to one of the board's ports.
+
+    @param setup  ownstudio/setup.yaml, parsed
+    @param port   "HIGH", "LOW1" or "LOW2"
+    @return the part, or an empty dict when nothing is wired there
+    """
     canvas = setup.get("canvas") or {}
     nodes = {n.get("id"): n for n in canvas.get("nodes", []) if isinstance(n, dict)}
     board = {i for i, n in nodes.items() if n.get("part") == setup.get("board")}
@@ -38,6 +43,12 @@ def _connected(setup: dict, port: str) -> dict:
 
 
 def _plant_parts(setup_dir: pathlib.Path, setup: dict) -> dict:
+    """@brief The components of the simulated plant, by name.
+
+    @param setup_dir  the setup's folder
+    @param setup      ownstudio/setup.yaml, parsed
+    @return {component name: its parameters}
+    """
     plant = setup.get("plant") or {}
     if isinstance(plant, str):
         plant = {"file": plant}
@@ -48,7 +59,11 @@ def _plant_parts(setup_dir: pathlib.Path, setup: dict) -> dict:
 
 
 def read(setup_dir: pathlib.Path | str = SETUP) -> dict:
-    """The operating point of the setup, in SI units."""
+    """@brief The operating point of the setup: the canvas's values first, the plant's for the rest.
+
+    @param setup_dir  the setup's folder
+    @return the values in SI units, each name ending in its unit, and under "source" which ones come from the canvas
+    """
     setup_dir = pathlib.Path(setup_dir)
     setup = yaml.safe_load((setup_dir / "ownstudio" / "setup.yaml").read_text(encoding="utf-8")) or {}
     parts = _plant_parts(setup_dir, setup)

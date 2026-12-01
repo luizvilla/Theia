@@ -96,3 +96,11 @@ test('the inside view keeps its blocks apart and inside the view, and its signal
     assert.ok(energyXs.every(x => signalXs.every(sx => Math.abs(x - sx) >= 20)), `feeder lines ${energyXs} run on a signal ${signalXs}`);
     assert.deepEqual(layout.barrier?.[0], INSIDE_VIEW.width / 2);
 });
+
+test('#63: signals loop clockwise; energy goes from the power block to the feeder, then to the three others', () => {
+    const layout = insideLayout(insideModel(board()));
+    assert.deepEqual(layout.signals.map(a => `${a.from} → ${a.to}`),
+        ['power → measurement', 'measurement → controller', 'controller → driver', 'driver → power']);
+    assert.deepEqual(layout.energy.map(a => `${a.from} → ${a.to}`).sort(),
+        ['feeder → controller', 'feeder → driver', 'feeder → measurement', 'power → feeder']);
+});

@@ -110,6 +110,7 @@ export function labChecklist(input: LabChecklistInput): LabCheck[] {
     const firmware = firmwareCheck(input);
 
     let high: LabCheck;
+    let dead = false;       // no supply: the Twist's sensors have no reference, and their readings mean nothing
     const highWire = boardNode && wireAt(input.canvas, boardNode.id, 'HIGH');
     const source = highWire && boardNode ? input.canvas.nodes.find(node => node.id === otherEnd(highWire, boardNode.id).node) : undefined;
     const expectedHigh = source?.values?.voltage;
@@ -122,6 +123,7 @@ export function labChecklist(input: LabChecklistInput): LabCheck[] {
         if (error <= 0.1) {
             high = pass('high', 'HIGH', `${number(input.highVoltage)} V measured, canvas ${number(expectedHigh)} V (within 10 %).`);
         } else if (input.highVoltage <= Math.max(1, expectedHigh * 0.1)) {
+            dead = true;
             high = fail('high', 'HIGH', `HIGH is ${number(input.highVoltage)} V; the canvas says ${number(expectedHigh)} V. Switch the supply on.`);
         } else {
             const direction = input.highVoltage < expectedHigh ? 'low' : 'high';
@@ -155,7 +157,9 @@ export function labChecklist(input: LabChecklistInput): LabCheck[] {
             live.currentMax !== undefined ? `${number(live.currentMax)} A` : ''].filter(Boolean).join(' / ');
         summaries.push(`${port} ${number(live.voltage)} V${limits ? `, inside ${limits}` : ''}`);
     }
-    const outputs = unsafe.length
+    const outputs = dead && loadedPorts.length
+        ? fail('outputs', 'Outputs', `${loadedPorts.join(' and ')} cannot be read until HIGH is present.`)
+        : unsafe.length
         ? fail('outputs', 'Outputs', `${unsafe.join('; ')}.`)
         : pass('outputs', 'Outputs', summaries.length ? `${summaries.join('; ')}.` : 'No output is wired; inside the limits.');
 

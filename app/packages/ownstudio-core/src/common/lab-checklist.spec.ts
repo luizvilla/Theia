@@ -86,3 +86,11 @@ test('F8: with several boards and none chosen, the board line asks for one and o
     assert.equal(several.sentence, '2 boards are connected: choose the one this setup works with.');
     assert.equal(several.action, 'select-board');
 });
+
+test('#61: with the supply off the outputs are not called safe, whatever they read', () => {
+    const outputs = labChecklist(ready({ highVoltage: 0.3, outputs: {
+        LOW1: { voltage: -10.3, current: 0, voltageMax: 70, currentMax: 7 }, LOW2: { voltage: -11.2, current: 0, voltageMax: 70, currentMax: 7 } } }))[3];
+    assert.equal(outputs.ok, false);
+    assert.match(outputs.sentence, /cannot be read until HIGH is present/);
+    assert.doesNotMatch(outputs.sentence, /10\.3/);
+});

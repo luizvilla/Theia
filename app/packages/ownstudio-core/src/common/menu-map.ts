@@ -3,7 +3,7 @@
 // This file is the one owner of the menu bar: OwnStudioMenuModelRegistry removes
 // every menu Theia and its extensions put there and builds these instead, so
 // nothing appears by accident. An item whose feature is not built yet carries the
-// slice and plan step that bring it; its label says the slice.
+// slice and plan step that bring it; its label says it is not available yet (#64).
 
 export interface MenuItem {
     label: string;
@@ -142,9 +142,9 @@ export const MENU_MAP: Menu[] = [
     },
 ];
 
-/** The label shown in the menu: an item not built yet says its slice. */
+/** The label shown in the menu: an item not built yet says so; which slice brings it is the developers' word. */
 export function shownLabel(item: MenuItem): string {
-    return item.comes ? `${item.label} (slice ${item.comes.slice})` : item.label;
+    return item.comes ? `${item.label} (not available yet)` : item.label;
 }
 
 /** Command id of a placeholder item: says what it will do and when. */
@@ -153,8 +153,7 @@ export function placeholderCommand(menu: string, item: MenuItem): string {
 }
 
 export function comingMessage(item: MenuItem): string {
-    const c = item.comes!;
-    return `${item.label} arrives in slice ${c.slice}${c.step ? ` (plan step ${c.step})` : ''}.`;
+    return `${item.label} is not available yet.`;
 }
 
 export const DOCUMENTATION_URL = 'https://docs.owntech.org';

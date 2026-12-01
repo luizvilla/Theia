@@ -139,17 +139,18 @@ export function insideLayout(model: InsideModel): InsideLayout {
         const labelAt: [number, number] = y0 === y1 ? [INSIDE_VIEW.width / 2 + 8, y0 - 8] : [x0 + 10, (y0 + y1) / 2 + 4];
         return { from, to, points, label, labelAt };
     });
-    // The feeder supplies the four others: from its left and right edges, out and up or down to
+    // The feeder takes its energy from the power block and supplies the three others: from its left and right edges, out and up or down to
     // each block's facing edge, clear of the signal arrows (a quarter of the way along the block).
     const feeder = rect('feeder');
-    const energy = (['power', 'driver', 'measurement', 'controller'] as InsideBlockId[]).map((to): InsideArrow => {
-        const target = rect(to);
+    const energy = (['power', 'driver', 'measurement', 'controller'] as InsideBlockId[]).map((other): InsideArrow => {
+        const target = rect(other);
         const left = target.x + target.width <= feeder.x;
         const startX = left ? feeder.x : feeder.x + feeder.width;
         const startY = feeder.y + feeder.height * (target.y < feeder.y ? 0.3 : 0.7);
         const x = left ? target.x + target.width * 0.75 : target.x + target.width * 0.25;
         const endY = target.y < feeder.y ? target.y + target.height : target.y;
-        return { from: 'feeder', to, points: [[startX, startY], [x, startY], [x, endY]] };
+        const points: [number, number][] = [[startX, startY], [x, startY], [x, endY]];
+        return other === 'power' ? { from: 'power', to: 'feeder', points: points.reverse() } : { from: 'feeder', to: other, points };
     });
     const top = 36;
     const bottom = INSIDE_VIEW.height - 8;

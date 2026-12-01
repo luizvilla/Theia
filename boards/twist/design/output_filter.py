@@ -24,38 +24,88 @@ import operating_point  # noqa: E402  (the sibling file, kept in the setup)
 
 
 def inductor_ripple(v_in: float, v_out: float, inductance: float, f_sw: float) -> float:
-    """Peak-to-peak inductor current ripple: ΔI_L = (V_in − V_out)·D / (L·f_sw), D = V_out / V_in."""
+    """@brief Peak-to-peak inductor current ripple: ΔI_L = (V_in − V_out)·D / (L·f_sw), with D = V_out / V_in.
+
+    The inductor sees V_in − V_out for D/f_sw; its current rises by that voltage over L.
+
+    @param v_in        voltage on HIGH, in V
+    @param v_out       voltage on LOW1, in V
+    @param inductance  L of one leg, in H
+    @param f_sw        switching frequency, in Hz
+    @return ΔI_L, in A peak to peak
+    """
     return (v_in - v_out) * (v_out / v_in) / (inductance * f_sw)
 
 
 def output_ripple(delta_i: float, capacitance: float, f_sw: float) -> float:
-    """Peak-to-peak output ripple of an ideal capacitor: ΔV = ΔI_L / (8·C·f_sw)."""
+    """@brief Peak-to-peak output ripple of an ideal capacitor: ΔV = ΔI_L / (8·C·f_sw).
+
+    The capacitor takes the triangular ripple current; half a period of it above zero is the charge ΔI_L / (8·f_sw).
+
+    @param delta_i      inductor ripple ΔI_L, in A peak to peak
+    @param capacitance  capacitance that carries the ripple, in F (the ceramics)
+    @param f_sw         switching frequency, in Hz
+    @return ΔV, in V peak to peak
+    """
     return delta_i / (8.0 * capacitance * f_sw)
 
 
 def resonance(inductance: float, capacitance: float) -> float:
-    """Natural frequency of the LC filter: f₀ = 1 / (2π·√(L·C))."""
+    """@brief Natural frequency of the LC filter: f₀ = 1 / (2π·√(L·C)).
+
+    @param inductance   L, in H
+    @param capacitance  all the capacitance on the output, in F
+    @return f₀, in Hz
+    """
     return 1.0 / (2.0 * math.pi * math.sqrt(inductance * capacitance))
 
 
 def inductance_for_ripple(v_in: float, v_out: float, delta_i: float, f_sw: float) -> float:
-    """Smallest L that keeps the current ripple at or below ΔI_L."""
+    """@brief Smallest L that keeps the current ripple at or below ΔI_L (inductor_ripple, solved for L).
+
+    @param v_in     voltage on HIGH, in V
+    @param v_out    voltage on LOW1, in V
+    @param delta_i  largest ripple accepted, in A peak to peak
+    @param f_sw     switching frequency, in Hz
+    @return L, in H
+    """
     return (v_in - v_out) * (v_out / v_in) / (delta_i * f_sw)
 
 
 def capacitance_for_ripple(delta_i: float, delta_v: float, f_sw: float) -> float:
-    """Smallest C that keeps the output ripple at or below ΔV."""
+    """@brief Smallest C that keeps the output ripple at or below ΔV (output_ripple, solved for C).
+
+    @param delta_i  inductor ripple, in A peak to peak
+    @param delta_v  largest output ripple accepted, in V peak to peak
+    @param f_sw     switching frequency, in Hz
+    @return C, in F
+    """
     return delta_i / (8.0 * delta_v * f_sw)
 
 
 def passive_dip(delta_step: float, inductance: float, capacitance: float) -> float:
-    """Dip of an undamped LC filter when the load steps and nothing reacts: ΔI_step·√(L/C)."""
+    """@brief Dip of an undamped LC filter when the load steps and nothing reacts: ΔI_step·√(L/C).
+
+    @param delta_step   load step, in A
+    @param inductance   L, in H
+    @param capacitance  all the capacitance on the output, in F
+    @return the dip, in V; pessimistic, as ESR damping is ignored
+    """
     return delta_step * math.sqrt(inductance / capacitance)
 
 
 def size(op: dict, v_out: float = 12.0, ripple_ratio: float = 0.4, ripple_max_V: float = 0.1,
          step_A: float = 0.5, i_max: float = 1.5) -> dict:
-    """The sheet: {inputs, values, results: [{id, title, value, unit, formula, setup, meets, note?}]}."""
+    """@brief The whole sheet: every formula above at the setup's operating point.
+
+    @param op            operating point, as operating_point.read() returns it (SI units)
+    @param v_out         output voltage, in V
+    @param ripple_ratio  current ripple you accept, as a fraction of the design current
+    @param ripple_max_V  output ripple you accept, in V peak to peak
+    @param step_A        load step for the passive dip, in A
+    @param i_max         largest load current you design for, in A
+    @return {inputs, board, curve, values, source, results: [{id, title, value, unit, formula, setup, meets, note?}]}
+    """
     v_in, f_sw = op["v_in_V"], op["switching_freq_Hz"]
     if not 0 < v_out < v_in:
         raise ValueError(f"V_out must be between 0 and V_in ({v_in:g} V) for a buck")
@@ -111,6 +161,12 @@ def size(op: dict, v_out: float = 12.0, ripple_ratio: float = 0.4, ripple_max_V:
 
 
 def _eng(value: float, unit: str) -> str:
+    """@brief A value with an SI prefix: 3.3e-05 H becomes "33 µH".
+
+    @param value  in the base unit
+    @param unit   the unit's symbol
+    @return the text
+    """
     for factor, prefix in ((1e-9, "n"), (1e-6, "µ"), (1e-3, "m"), (1.0, ""), (1e3, "k")):
         if abs(value) < factor * 1000:
             return f"{value / factor:.3g} {prefix}{unit}"
@@ -118,6 +174,11 @@ def _eng(value: float, unit: str) -> str:
 
 
 def main(argv=None) -> int:
+    """@brief The command line: what the Design workbench runs, and what you can run yourself.
+
+    @param argv  arguments, without the program's name (default: the command line's)
+    @return the exit status, 0 when the sheet was computed
+    """
     parser = argparse.ArgumentParser(description="Size the output filter of the setup's Twist")
     parser.add_argument("--setup", default=str(operating_point.SETUP), help="the setup folder")
     parser.add_argument("--L", type=float, help="inductance to try, in H (default: the canvas)")

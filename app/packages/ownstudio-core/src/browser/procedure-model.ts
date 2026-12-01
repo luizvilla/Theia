@@ -31,6 +31,8 @@ export interface ProcedureRun {
     log: string[];
     ask?: { id: number; kind: 'number' | 'confirm'; question: string };
     records: { path: string; verdict: string }[];
+    /** #64: the user cancelled this simulation: what it says then is not an error. */
+    cancelled?: boolean;
     done?: { status: number; error?: string };
     /** F4: the latest progress of a simulator run. */
     progress?: ProcedureProgress;
@@ -234,6 +236,7 @@ export class ProcedureModel {
 
     async stop(): Promise<void> {
         if (this.current && !this.current.done) {
+            this.current.cancelled = this.current.target === 'simulator';
             await this.service.stop(this.current.runId);
         }
     }

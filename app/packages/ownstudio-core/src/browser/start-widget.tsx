@@ -97,7 +97,7 @@ export class StartWidget extends ReactWidget {
                 <div className='ownstudio-start-card ownstudio-dashed'>
                     <div className='ownstudio-start-card-title'>Custom board</div>
                     <div className='ownstudio-muted'>your overlay + a board description</div>
-                    <button className='theia-button secondary' disabled title='Custom boards come in slice 2'>Add… (slice 2)</button>
+                    <button className='theia-button secondary' disabled title='Custom boards are not available yet'>Add… (not available yet)</button>
                 </div>
             </div>
             <div className='ownstudio-start-columns'>
@@ -122,7 +122,7 @@ export class StartWidget extends ReactWidget {
             </div>
             <div className='ownstudio-start-card'>
                 <div className='ownstudio-panel-head'>Tutorials</div>
-                <div className='ownstudio-part ownstudio-later'>Make the Twist follow its reference and hold 12 V<small>after slice 1</small></div>
+                <div className='ownstudio-part ownstudio-later'>Make the Twist follow its reference and hold 12 V<small>not available yet</small></div>
             </div>
         </div>;
     }

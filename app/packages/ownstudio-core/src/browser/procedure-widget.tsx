@@ -226,7 +226,7 @@ export class ProcedureWidget extends ReactWidget {
             return <div className='ownstudio-workbench-body'><h1 className='ownstudio-title'>Procedure</h1>
                 <p className='ownstudio-workbench-purpose'>No procedure has run yet. Start one from the Lab.</p></div>;
         }
-        const state = !run.done ? 'running…' : statusText(run.done.status);
+        const state = !run.done ? 'running…' : run.cancelled ? 'cancelled: nothing was filed' : statusText(run.done.status);
         const where = run.simulationOf ? 'Board and simulation' : `On the ${run.target}`;
         const first = this.recordFiles.get(run.records[0]?.path ?? '');
         return <div className='ownstudio-workbench-body'>
@@ -235,12 +235,12 @@ export class ProcedureWidget extends ReactWidget {
                 ? <p className='ownstudio-workbench-purpose'>Filed {first?.date ? new Date(first.date).toLocaleString() : 'earlier'}.{' '}
                     {first?.twin ? 'A board run and its simulation at the same conditions.' : `Run on the ${first?.target ?? run.target}.`}</p>
                 : <p className='ownstudio-workbench-purpose'>{where} · started {run.started.toLocaleTimeString()} ·{' '}
-                    <b className={run.done ? (run.done.status === 0 ? 'os-test-pass' : 'os-test-fail') : ''}>{state}</b>{' '}
+                    <b className={run.done && !run.cancelled ? (run.done.status === 0 ? 'os-test-pass' : 'os-test-fail') : ''}>{state}</b>{' '}
                     {!run.done && <button className='theia-button secondary' data-stop-run onClick={() => this.model.stop()}>
                         <span className={codicon('debug-stop')} /> {run.target === 'simulator' ? 'Cancel' : 'Stop'}</button>}</p>}
             {!run.done && !run.past && run.target === 'simulator' && this.renderProgress(run.progress)}
             {run.ask && this.renderAsk(run.ask)}
-            {run.done?.error && <pre className='ownstudio-problem ownstudio-procedure-log'>{run.done.error}</pre>}
+            {run.done?.error && !run.cancelled && <pre className='ownstudio-problem ownstudio-procedure-log'>{run.done.error}</pre>}
             {run.records.filter(r => !this.isShownAsTwin(r.path)).map(r => this.renderRecord(r.path, r.verdict))}
             {!run.past && <>
                 <h2 className='ownstudio-emphasis'>Log</h2>
