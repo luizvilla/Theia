@@ -384,9 +384,12 @@ For slice 1, Luiz's retest of 2026-12-01 was his last full session (Q238): its r
 | 0 | Paper: storyboards, glossary, ADRs 0025–0032, SPEC 2.0, menu map, this commit plan | Luiz has reviewed it |
 | 1 | The thread: shell and menus, language support, Start and boards, setups as Core clones, examples as branches, canvas and palette, inside view with a read-only inspector, build and flash with progress, Lab checklist and power token, capture procedure, interactive results, Core2 simulation and PulsimGui, overlay, Design sheets, timeline dots, AI integrations | The exit criterion |
 | 2 | Inspector editing, setup round-trip, simulation chips, wiring export, branch lanes | |
-| 3 | Blockly test sequences, Monitor mode and widgets, instrument-driver hook, libraries dialog and submodules, remotes and forks | |
+| 3 | Blockly test sequences, Monitor mode and widgets, the Calibrate sensors procedure (Q266), instrument-driver hook, libraries dialog and submodules, remotes and forks | |
 | 4 | Skills, AI takeover | |
 | 5 | Timing on the Spin: load gauge and Timing check ([ADR 0034](adr/0034-timing-check-and-load-gauge.md), units T1–T8 below) | T1–T8 done and the bench acceptance passed |
+| 6 | All of the Twist on the canvas: independent legs, boost, current mode, inverter (Q265) | after the trial |
+| 7 | Other boards: Ownverter, micro-verter, custom boards (Q265) | |
+| 8 | Several boards in one setup: CAN, RS485, synchronisation, microgrids (Q179, Q265) | |
 | Later | Averaged simulator target for fast evaluation ([ADR 0033](adr/0033-averaged-simulator-for-fast-evaluation.md)), following Core2's ADR 0004; a developer slice with ST-Link support ([ADR 0035](adr/0035-st-link-probe-support.md)) | |
 
 ## Commit plan for slice 1

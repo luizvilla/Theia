@@ -19,4 +19,6 @@ The same rule governs the test sequence editor (ADR 0029): it reads back its own
 
 - **The function is `setup_routine()`,** without a marker (Q251): all 38 OwnTech examples have it. A `main.cpp` without it shows "custom setup" and the board's settings are read-only on the canvas.
 - **Unsaved edits** (Q254): a canvas edit is made in the open editor, as an edit that can be undone. The file is saved only if it had no unsaved changes; otherwise the canvas says "not saved in main.cpp yet". A change on disk (an agent, a restore) updates the canvas as a save does.
-- Calibration's place, the recognised call list and calls missing from the code are still being decided (round 33).
+- **Calibration is no longer a synchronised setting** (Q266): it belongs to the physical board, not to the code. It is kept on the board and set by a procedure (slice 3).
+- **A setting that is not in the code** (Q268): the first canvas edit adds one call after `initBuck`/`initBoost`, which resets the setting to the devicetree default. Typing the default back keeps the call; undo, or "Use the board's default" in the Inspector, removes it. OwnStudio never removes a call because of a value.
+- **The recognised calls** (Q252): `initBuck`, `initBoost`, `setFrequency` (also through `spin.pwm`, with `initFixedFrequency`), `setDeadTime`, `setPhaseShift`, `connectCapacitor`/`disconnectCapacitor`, `setSlopeCompensation`, `enableDefaultTwistSensors` and `createCritical`'s period. A named variable is followed one step to its number. The firmware scope is not synchronised (Q267).

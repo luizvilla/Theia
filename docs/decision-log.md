@@ -541,3 +541,15 @@ Q231 reopened. OwnStudio has no Python of its own: it uses `OWNSTUDIO_PYTHON`, e
 | Q262 | Git's Source Control view for changes since the last dot, discarding, and a commit with one's own message (a labelled dot); choosing what to publish in slice 3? | Yes | Yes; its icon at the bottom, near Git Graph. | plan |
 | Q263 | Wiring diagrams filled from SVG templates, no draw.io inside OwnStudio? | Yes | Open: the existing documentation all uses draw.io, why not reuse it? | Q271 |
 | Q264 | Apply writes one comment line above the gains, replaced each time; the sheet says when hand edits make it out of date? | Yes | Yes. | plan |
+
+## Round 33 (2026-12-01): specifying slice 2, the open answers
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q265 | When topologies and boards arrive: slice 2 the Twist's buck family; 3–5 as planned, then the trial; slice 6 all of the Twist (independent, boost, current mode, inverter); 7 other boards (Ownverter, micro-verter, custom); 8 several boards in one setup? Until its slice, an example still loads, edits, builds and uploads; names carry their board from slice 2 on. | Yes | Yes. | plan |
+| Q266 | Calibration belongs to the board: slice 2 shows each sensor's gain, offset and origin; slice 3 brings a Calibrate sensors procedure that stores it on the board (Core's `storeParametersInMemory`), and the sensor finding moves there; it leaves the synchronised settings? | Yes | Yes. | ADR 0027, [#14](https://github.com/luizvilla/Theia/issues/14), [#29](https://github.com/luizvilla/Theia/issues/29) |
+| Q267 | Scope channels as canvas Capture probes, read and written in `setup_routine()`, the buck example's `scope.cpp` lines moved there? | Yes | No: the ThingSet example is too different from the others, and `scope.cpp` is a good idea: unchanged. But classic examples talk over plain serial, so OwnStudio should show their data and send their commands with widgets too: two kinds of data exchange. | Q272, Q273 |
+| Q268 | A setting typed back to its default keeps its line; Ctrl+Z or "Use the board's default" removes it? | Yes | Yes. | ADR 0027 |
+| Q269 | The plant is the board alone (two legs, HIGH, LOW1, LOW2), with source and loads attached as the canvas wires them; one leg or both sharing a load in slice 2; independent and boost in slice 6? | Yes | What does "return two duties" mean? The control is a PID returning one value, given to both legs; two PIDs would return two values. | Q274 |
+| Q270 | The Lab storyboard: A switch, B two lists, C two cards that fold? | C | B: the list is simple; changed later if users find it too much. | Q275 |
+| Q271 | Wiring diagrams from TWIST's own `.drawio` files, placeholders filled, shown and exported with draw.io's viewer, Edit in draw.io when installed; a pull request to TWIST once Luiz has seen them? | Yes | Yes. | SPEC §11 |
