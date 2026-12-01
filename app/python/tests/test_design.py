@@ -242,6 +242,7 @@ class Agents(unittest.TestCase):
 
     def test_the_simulator_command_in_agents_md_names_a_real_procedure(self):
         from ownstudio_lab import capture, procedure
-        self.assertIn(f"procedure . {procedure.DEFAULT_CAPTURE} --target simulator",
-                      pathlib.Path(self.setup, "AGENTS.md").read_text())
-        self.assertTrue(pathlib.Path(capture.__file__).is_file())
+        # AGENTS.md names the command OwnStudio writes (#65); the command names the procedure.
+        self.assertIn("\nownstudio-simulate\n", (BOARDS / "twist" / "AGENTS.md").read_text(encoding="utf-8"))
+        written = (pathlib.Path(__file__).resolve().parents[2] / "packages/ownstudio-core/src/node/bundled-tools.ts").read_text(encoding="utf-8")
+        self.assertIn(f"procedure . {procedure.DEFAULT_CAPTURE} --target simulator", written)
