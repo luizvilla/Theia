@@ -125,8 +125,17 @@ export class SetupServiceImpl implements SetupService {
     protected readonly ownPlantWrite = new Map<string, string>();
 
     async isOwnPlantWrite(folder: string): Promise<boolean> {
+        const plant = this.plantFile(folder);
+        const now = this.digest(plant);
         const own = this.ownPlantWrite.get(folder);
-        return !!own && own === this.digest(this.plantFile(folder));
+        if (own && own === now) {
+            return true;
+        }
+        // #67: as the current commit has it, the file comes from a checkout (a restore, another branch, an
+        // example), not from PulsimGui; the canvas it goes with was read then.
+        return new Promise(resolve => {
+            execFile('git', ['-C', folder, 'diff', '--quiet', 'HEAD', '--', path.relative(folder, plant)], error => resolve(!error));
+        });
     }
 
     protected boardChoiceFile(folder: string): string {
@@ -214,7 +223,8 @@ export class SetupServiceImpl implements SetupService {
             execFile('git', ['-C', folder, 'status', '--porcelain', '--', result.plant, 'ownstudio/setup.yaml'],
                 (error, stdout, stderr) => error ? reject(new Error(stderr.trim() || String(error))) : resolve(!!stdout.trim()));
         });
-        if (dirty) {
+        // Nothing PulsimGui knows changed, and the file is the canvas's own: it goes with the canvas's dot.
+        if (dirty && (names.length || !await this.isOwnPlantWrite(folder))) {
             const summary = names.length
                 ? `simulation: PulsimGui changed ${names.join(', ')}`
                 : `simulation: PulsimGui saved ${path.basename(result.plant)}`;

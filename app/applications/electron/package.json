@@ -36,7 +36,8 @@
             "Kconfig*": "kconfig"
           },
           "editor.inlayHints.enabled": "off",
-          "editor.enablePreview": false
+          "editor.enablePreview": false,
+          "basedpyright.importStrategy": "useBundled"
         }
       }
     }

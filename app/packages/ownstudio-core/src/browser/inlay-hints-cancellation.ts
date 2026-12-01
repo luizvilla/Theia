@@ -9,6 +9,9 @@ import { isCancellation } from '../common/cancellation.js';
 
 type Provider = ReturnType<LanguagesMainImpl['createInlayHintsProvider']>;
 
+const QUIET = ['provideHover', 'provideDocumentHighlights', 'provideLinks', 'provideCodeLenses', 'resolveCodeLens', 'provideDocumentSymbols',
+    'provideFoldingRanges', 'provideSelectionRanges', 'provideDocumentColors', 'provideCodeActions', 'provideSignatureHelp'];
+
 /** Once, when the frontend module loads. */
 export function dropCancelledInlayHints(): void {
     const proto = LanguagesMainImpl.prototype as LanguagesMainImpl & { ownstudioCancellation?: boolean };
@@ -31,5 +34,24 @@ export function dropCancelledInlayHints(): void {
         };
         return provider;
     };
+    // #68: the same rejection comes back from the other requests an editor makes on its own when it closes or
+    // its workbench is left (links, symbols, folding, highlights, code lenses…). All of them may have no answer.
+    const bridge = LanguagesMainImpl.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
+    for (const name of QUIET) {
+        const ask = bridge[name];
+        if (typeof ask !== 'function') {
+            continue;
+        }
+        bridge[name] = async function (this: unknown, ...args: unknown[]): Promise<unknown> {
+            try {
+                return await ask.apply(this, args);
+            } catch (error) {
+                if (isCancellation(error, args[args.length - 1] as { isCancellationRequested: boolean } | undefined)) {
+                    return undefined;
+                }
+                throw error;
+            }
+        };
+    }
     proto.ownstudioCancellation = true;
 }

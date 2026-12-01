@@ -242,6 +242,17 @@ class Strip(unittest.TestCase):
         self.assertEqual(strip["branch"], dot.branch)
         self.assertEqual([d["summary"] for d in strip["dots"]][-2:], ["33 ohm", "22 ohm"])
 
+    def test_the_strip_says_where_another_branch_leaves(self):
+        first = su.commit_event(self.setup, "build", "Build a")
+        su.commit_event(self.setup, "build", "Build b")
+        left = su.current_branch(self.setup)
+        self.assertEqual(su.strip(self.setup)["forks"], {}, "a branch name alone is no fork")
+        su.restore(self.setup, first.commit)
+        with open(os.path.join(self.setup, "src", "main.cpp"), "a", encoding="utf-8") as f:
+            f.write("// edited\n")
+        su.commit_event(self.setup, "build", "Build c")
+        self.assertEqual(su.strip(self.setup)["forks"], {first.commit: [left]})
+
     def test_a_preview_compares_the_dot_with_now(self):
         self.edit_canvas(33)
         first = su.commit_event(self.setup, "canvas", "33 ohm")

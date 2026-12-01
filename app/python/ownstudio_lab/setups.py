@@ -362,6 +362,19 @@ PREVIEW_LINES = 400
 PREVIEW_EXCLUDES = (":(exclude)ownstudio/records", ":(exclude)ownstudio/reports")
 
 
+def forks(repo, tip, commits):
+    """Where other branches leave the line: {commit of the line: the branches that leave there} (Q283).
+
+    A branch whose tip is on the line (an example's earlier name, Core's own branch) leaves nowhere."""
+    out = {}
+    names = git(repo, "for-each-ref", "--format=%(refname:short)", f"--no-merged={tip}", "refs/heads").split()
+    for name in names:
+        base = git(repo, "merge-base", tip, f"refs/heads/{name}", check=False).strip()
+        if base in commits:
+            out.setdefault(base, []).append(name)
+    return out
+
+
 def strip(repo):
     """What the timeline strip draws: the dots of the line being worked on, and where HEAD is.
 
@@ -376,6 +389,7 @@ def strip(repo):
     if not any(d.commit == head for d in dots):
         dots = timeline(repo, "HEAD")      # a hand-made branch point: show HEAD's own line
     return {"head": head, "branch": branch, "restored_from": restored_from, "detached": branch is None,
+            "forks": forks(repo, tip, {d.commit for d in dots}),
             "dirty": is_dirty(repo), "dots": [asdict(d) for d in dots]}
 
 

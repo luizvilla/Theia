@@ -90,6 +90,8 @@ export interface TimelineStrip extends SetupHead {
     detached: boolean;
     dirty: boolean;
     dots: TimelineDot[];
+    /** #67: commits of the line where other branches leave, and which. */
+    forks?: Record<string, string[]>;
 }
 export interface DotPreview {
     commit: string; short: string; summary: string; event: string; date: string;
