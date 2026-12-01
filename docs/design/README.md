@@ -8,5 +8,6 @@ Local copies of the pages made during the step 5 grilling, each as HTML (open in
 | [canvas-styles.html](canvas-styles.html) · [pdf](canvas-styles.pdf) | Four styles for the setup canvas; the inside of the Twist; simulation coverage | https://claude.ai/artifact/DiVwXZbVgGi4eYTt6YpKMs |
 | [test-sequence-blockly.html](test-sequence-blockly.html) · [pdf](test-sequence-blockly.pdf) | The Blockly test sequence editor for the buck reference step | https://claude.ai/artifact/5zcWD2Ry2bvxvT5NEcY9y1 |
 | [trial-2026-11-10-notes.md](trial-2026-11-10-notes.md) | Luiz's notes from the trial that started step 5 (screenshots stay in `/data/ownstudio/try/2026-11-10_173533/`) | |
+| [trial-2026-12-01-notes.md](trial-2026-12-01-notes.md) | Luiz's notes from the slice 1 retest, as he wrote them (screenshots stay in `/data/ownstudio/try/2026-12-01_130227/`) | |
 
 The decisions behind them: [decision log, rounds 11–20](../decision-log.md), [ADRs 0025–0032](../adr/), [SPEC 2.0](../../SPEC.md), [plan for step 5](../plan.md).

@@ -377,6 +377,8 @@ Decided in rounds 11–20 ([decision log](decision-log.md)), specified in [SPEC 
 
 **Exit criterion.** Luiz does the nine steps of SPEC §2 on a Twist in one or two hours of testing, and finds OwnStudio good enough: functional, not perfect, with no problem he could have caught himself. The PhD trial follows slice 5's acceptance, not slice 1's (Q205), with the tutorial rewritten on top.
 
+For slice 1, Luiz's retest of 2026-12-01 was his last full session (Q238): its remarks become fixes, and [an automated run](https://github.com/luizvilla/Theia/issues/68) accepts the slice (the nine steps, every remark, and an off-path pass), without power. Slice 2 is specified meanwhile; its build units wait for that run.
+
 | Slice | Content | Done when |
 |---|---|---|
 | 0 | Paper: storyboards, glossary, ADRs 0025–0032, SPEC 2.0, menu map, this commit plan | Luiz has reviewed it |

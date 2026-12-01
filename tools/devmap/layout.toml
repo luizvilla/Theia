@@ -22,6 +22,7 @@ edges = [
     "N46 -.-> N23",
     "N46 -.-> N28",
     "N28 -.-> F2",
+    "N68 -.-> F2",
     "N29 -.-> F3",
     "N30 -.-> F4",
     "F3 -.-> N31",
@@ -83,6 +84,18 @@ nodes = [
     { id = "N55", tickets = [55], label = "Bench checklist<br/>for the retest" },
     { id = "N56", tickets = [56], label = "Says when it cannot<br/>watch files" },
     { id = "N26", tickets = [26], label = "Slice 1 retest:<br/>nine steps" },
+    { id = "N57", tickets = [57], label = "Canvas edits<br/>and undo" },
+    { id = "N58", tickets = [58], label = "Incremental builds" },
+    { id = "N59", tickets = [59], label = "No stale editor<br/>after an example" },
+    { id = "N60", tickets = [60], label = "Reports rendered" },
+    { id = "N61", tickets = [61], label = "1.0 leftovers<br/>out of the Lab" },
+    { id = "N62", tickets = [62], label = "Code workbench fixes" },
+    { id = "N63", tickets = [63], label = "Inside view arrows" },
+    { id = "N64", tickets = [64], label = "Wording and<br/>display fixes" },
+    { id = "N65", tickets = [65], label = "Power token explained,<br/>simulator command" },
+    { id = "N66", tickets = [66], label = "Timeline storyboard" },
+    { id = "N67", tickets = [67], label = "Timeline icons<br/>and fork mark" },
+    { id = "N68", tickets = [68], label = "Slice 1 acceptance:<br/>automated run" },
 ]
 
 [[group]]

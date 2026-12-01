@@ -53,11 +53,23 @@ flowchart LR
     N49["👤 #49 Signing in<br/>without a terminal"]:::open
     N55["✓ #55 Bench checklist<br/>for the retest"]:::done
     N56["🔨 #56 Says when it cannot<br/>watch files"]:::open
-    N26["👤 #26 Slice 1 retest:<br/>nine steps"]:::open
+    N26["✓ #26 Slice 1 retest:<br/>nine steps"]:::done
+    N57["🔨 #57 Canvas edits<br/>and undo"]:::open
+    N58["🔨 #58 Incremental builds"]:::open
+    N59["🔨 #59 No stale editor<br/>after an example"]:::open
+    N60["🔨 #60 Reports rendered"]:::open
+    N61["🔨 #61 1.0 leftovers<br/>out of the Lab"]:::open
+    N62["🔨 #62 Code workbench fixes"]:::open
+    N63["🔨 #63 Inside view arrows"]:::open
+    N64["🔨 #64 Wording and<br/>display fixes"]:::open
+    N65["🔨 #65 Power token explained,<br/>simulator command"]:::open
+    N66["👤 #66 Timeline storyboard"]:::open
+    N67["🔨 #67 Timeline icons<br/>and fork mark"]:::blocked
+    N68["🔨 #68 Slice 1 acceptance:<br/>automated run"]:::blocked
   end
 
   subgraph Spec["Slices 2–4"]
-    N28["👤 #28 Specify slice 2"]:::blocked
+    N28["👤 #28 Specify slice 2"]:::open
     N48["🔨 #48 Extensions view<br/>on Open VSX"]:::blocked
     N29["👤 #29 Specify slice 3"]:::blocked
     N30["👤 #30 Specify slice 4"]:::blocked
@@ -98,6 +110,17 @@ flowchart LR
   N47 --> N26
   N55 --> N26
   N26 --> N28
+  N57 --> N68
+  N58 --> N68
+  N59 --> N68
+  N60 --> N68
+  N61 --> N68
+  N62 --> N68
+  N63 --> N68
+  N64 --> N68
+  N65 --> N68
+  N66 --> N67
+  N67 --> N68
   N28 --> N48
   N28 --> N29
   N29 --> N30
@@ -118,6 +141,7 @@ flowchart LR
   N46 -.-> N23
   N46 -.-> N28
   N28 -.-> F2
+  N68 -.-> F2
   N29 -.-> F3
   N30 -.-> F4
   F3 -.-> N31

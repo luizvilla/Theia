@@ -118,6 +118,8 @@ The converter exchanges energy with the **environment** through **power ports**,
 | View | Design, Code, Lab, Parts, Inspector, AI, Canvas, Timeline, Terminal, Zoom ▸ |
 | Help | Tutorials, Documentation, Board datasheet, Report a problem, About |
 
+**Undo** (Q241). Ctrl+Z and Ctrl+Y act on the focused surface (canvas, editor, Design sheet). Bigger steps (loading an example, Apply, a restore) offer Undo in their notification and go through the timeline. Deleting asks no confirmation, because it can be undone. Uploads and power runs can't be undone, and their dialogs say so.
+
 ## 6. The setup canvas and the inspector
 
 ([ADR 0026](docs/adr/0026-setup-canvas.md); [style board](docs/design/canvas-styles.html))
@@ -147,7 +149,7 @@ Python still computes every number (the sheet's script runs on each change, abou
 - **The student's files first** (Q76): `main.cpp` (its setup function is shared with the canvas) and `control.cpp` (the control law, hardware-free, simulated as written, [ADR 0018](docs/adr/0018-skeleton-simulates-a-hardware-free-control-function.md)). "Show all files" reveals the rest. The libraries are listed below, read-only by default, so the user and the AI can read Core.
 - **Data objects** are declared in `data_objects.yaml`, from which the C is generated ([ADR 0021](docs/adr/0021-data-objects-yaml-generates-c.md)); ThingSet replaces the communication task ([ADR 0019](docs/adr/0019-thingset-replaces-the-communication-task.md)).
 - **Build identity** (commit, dirty flag, binary hash) is compiled in and reported by the board.
-- **Build and upload** from a toolbar above the editor (Build, Upload, Build and upload, Clean, Serial monitor), from the status bar or from the Board menu. PlatformIO's log goes to the Build output tab; progress shows compile steps, then bytes uploaded out of the total.
+- **Build and upload** from a toolbar above the editor (Build, Upload, Build and upload, Clean, Serial monitor), from the status bar or from the Board menu. PlatformIO's log goes to the Build output tab; progress shows compile steps, then bytes uploaded out of the total. Ctrl+Alt+B, Ctrl+Alt+U and Ctrl+Alt+L build, upload and clean (Q243).
 - **Timing on the Spin** (slice 5, after slice 4, [ADR 0034](docs/adr/0034-timing-check-and-load-gauge.md); [storyboard T-1…T-9](docs/design/timing-storyboard.html), local). There are two levels:
   - **The load gauge** in the status bar, also a badge on the Controller in the inside view. It shows the critical task's worst run as a % of the control period, from built-in ThingSet data objects: green under 60 %, amber up to the budget (80 % of the period), red above it, never colour alone.
   - **The Timing check** (build toolbar, Board menu, Lab procedures). It flashes a TIMING image of the same code over USB with PWM outputs inhibited and no power, walks the firmware's states, reads the report over ThingSet, files a record and puts the user's firmware back.
