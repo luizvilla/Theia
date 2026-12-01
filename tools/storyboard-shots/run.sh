@@ -7,6 +7,8 @@
 # (binary + port). "-" opens no folder (the Start page).
 # OWNSTUDIO_PYTHON, OWNSTUDIO_EXAMPLES, OWNSTUDIO_CORE_UPSTREAM, OWNSTUDIO_OPEN_LOG pass through;
 # OWNSTUDIO_HOME defaults to the throwaway home.
+# The app runs on a virtual display (Xvfb) when there is one, so a run neither covers the
+# screen nor takes the focus; OWNSTUDIO_SHOW=1 puts it on the real screen.
 set -u
 port="$1"; folder="$2"; script="$3"; shift 3
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -28,6 +30,16 @@ if [ -n "${OWNSTUDIO_OPEN_LOG:-}" ]; then
     export PATH="$scratch/bin:$PATH"
 fi
 export OWNSTUDIO_BUILD_PYTHON="${OWNSTUDIO_BUILD_PYTHON:-$root/tools/storyboard-shots/fake-flash.mjs}"
+# This checkout's Python package, also when the venv's editable install points to another checkout.
+export PYTHONPATH="$root/app/python${PYTHONPATH:+:$PYTHONPATH}"
+xvfb=""
+if [ -z "${OWNSTUDIO_SHOW:-}" ] && command -v Xvfb > /dev/null; then
+    Xvfb -displayfd 3 -screen 0 1920x1080x24 -nolisten tcp 3> "$scratch/display" > /dev/null 2>&1 &
+    xvfb=$!
+    for _ in $(seq 1 20); do [ -s "$scratch/display" ] && break; sleep 0.25; done
+    export DISPLAY=":$(cat "$scratch/display")"
+    unset WAYLAND_DISPLAY
+fi
 (cd "$app" && THEIA_CONFIG_DIR="$scratch/config" env -u ELECTRON_RUN_AS_NODE "$bin" . --remote-debugging-port="$port" \
     --no-sandbox --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling \
     --user-data-dir="$scratch/userdata" --plugins=local-dir:plugins ${folder:+"$folder"} > "$scratch/app.log" 2>&1 &)
@@ -39,4 +51,5 @@ for _ in 1 2 3 4 5; do
     [ -z "$pids" ] && break
     kill $pids; sleep 2
 done
+[ -n "$xvfb" ] && kill "$xvfb" && wait "$xvfb" 2> /dev/null
 exit $status
