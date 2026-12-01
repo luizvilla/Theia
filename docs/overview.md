@@ -51,7 +51,7 @@ flowchart LR
     N25["✓ #25 Slice 1 rulings"]:::done
     N47["✓ #47 Agents installed<br/>on first use"]:::done
     N49["👤 #49 Signing in<br/>without a terminal"]:::open
-    N55["🔨 #55 Bench checklist<br/>for the retest"]:::open
+    N55["🔨 #55 Bench checklist<br/>for the retest"]:::wip
     N26["👤 #26 Slice 1 retest:<br/>nine steps"]:::blocked
   end
 

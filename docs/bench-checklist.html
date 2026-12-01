@@ -37,6 +37,19 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(
 .meter .bar { width: 120px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.25); overflow: hidden; }
 .meter .bar i { display: block; height: 100%; background: #f0dc55; width: 0; transition: width .3s; }
 .save { font: 12px var(--f-mono); opacity: 0.85; }
+.session { background: var(--panel); border-bottom: 1px solid var(--line); font-size: 13px; }
+.session-in { max-width: 1180px; margin: 0 auto; padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.session .grow { flex: 1; }
+.session .btn, .dlg .btn { font-size: 13px; padding: 5px 12px; }
+.session input { font: 12px var(--f-mono); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; width: 17em; }
+#trial { color: var(--muted); font: 12px var(--f-mono); overflow-wrap: anywhere; }
+dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); padding: 0; width: min(760px, 92vw); }
+dialog::backdrop { background: rgba(0,0,0,0.5); }
+.dlg { padding: 20px 24px; display: grid; gap: 12px; }
+.dlg h2 { font: 600 20px/1.2 var(--f-display); margin: 0; }
+.dlg .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.dlg .row span { flex: 1; min-width: 200px; }
+.dlg pre { max-height: 45vh; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px; font: 12px/1.5 var(--f-mono); white-space: pre-wrap; }
 
 .wrap { max-width: 1180px; margin: 0 auto; padding-block: 20px 48px; padding-left: 16px; padding-right: 16px;
   display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; align-items: start; }
@@ -105,6 +118,21 @@ textarea:focus { outline: 2px solid var(--brand); outline-offset: 0; border-colo
   <div class="meter"><span id="count">0 / 0</span><span class="bar"><i id="bar"></i></span></div>
   <span class="save" id="save">Saved in this browser</span>
 </div></header>
+<div class="session"><div class="session-in">
+  <span>Session started <b id="started"></b></span>
+  <label>Commit under test <input id="commit" spellcheck="false" placeholder="git rev-parse --short HEAD"></label>
+  <span id="trial"></span>
+  <span class="grow"></span>
+  <button type="button" class="btn" id="earlier">Earlier sessions</button>
+  <button type="button" class="btn" id="fresh">New session</button>
+</div></div>
+<dialog id="sessions" aria-label="Earlier sessions"><div class="dlg">
+  <h2>Earlier sessions</h2>
+  <p class="foot">Nothing here is ever deleted. Continue returns to a session made with this version of the page; the others can be read and downloaded.</p>
+  <div id="list"></div>
+  <pre id="text" hidden></pre>
+  <div class="nav"><button type="button" class="btn" id="close">Close</button></div>
+</div></dialog>
 
 <main class="wrap">
   <nav class="rail" id="rail" aria-label="Steps"></nav>
@@ -112,119 +140,214 @@ textarea:focus { outline: 2px solid var(--brand); outline-offset: 0; border-colo
 </main>
 
 <script>
+// said: Luiz's own words, exactly as written in the trial notes (19 Nov: /data/ownstudio/try/2026-11-19_114359/notes2.md).
+// decided: the decision log's gist of an answer (Q…), in our words.
 const STEPS = [
   { id: "s0", n: "0", title: "Before you start", group: "Bench",
     sub: "Five minutes. The supply stays off until step 5.",
-    do: ["In ~/code/examples: git checkout ownstudio/buck-extras", "cd /data/ownstudio/Theia && (cd app && npm run build)", "scripts/try-ownstudio.sh", "Twist on USB. Supply off (30 V, 1 A limit, 33 Ω on LOW1)."],
-    said: [["Q124", "Start and board choice, Arduino-style; ready for custom boards."], ["Q117", "Start replaces Home; look at Arduino's board choice."]],
-    checks: [["The Start page opens, not a mission or a file tree.", "Q117"], ["The Twist is highlighted with its serial number.", "Q124"], ["You know where your notes go: this page saves as you type.", ""]] },
+    do: ["In ~/code/examples: git checkout ownstudio/buck-extras", "cd /data/ownstudio/Theia && (cd app && npm run build)",
+      "scripts/try-ownstudio.sh, then open the checklist address it prints.",
+      "Bench: 10 Ω on LOW1, supply off, set to 30 V with a 2 A limit. Twist on USB.",
+      "Leave your other Spins plugged in. Board › Select board… and choose the Twist by its serial number."],
+    said: [["19 Nov", "I ran the test with multiple spins connected to the computer at the same time."], ["19 Nov", "It sees all the boards. but tells me to disconnect the others to connect to the twist"], ["19 Nov", "Is there a bug where I should be able to choose which board I want to work with?"]],
+    decided: [["Q124", "Start and board choice, Arduino-style; ready for custom boards."], ["Q117", "Start replaces Home; look at Arduino's board choice."]],
+    checks: [["The Start page opens, not a mission or a file tree.", "Q117"], ["The Twist is highlighted with its serial number.", "Q124"],
+      ["With several Spins, the status bar says how many boards and \"choose one\"; Select board… lists them by serial number.", "F8"],
+      ["After New setup (step 1), your choice of board is still there.", "F19"], ["You know where your notes go: this page saves as you type.", ""]],
+    warn: "The limit is 2 A: at 1 A the supply tripped at switch-on on 20 November. The script stops if this Python's Pulsim is the wrong one, or if the computer cannot watch files." },
   { id: "s1", n: "1", title: "Source, Twist and load", group: "The nine steps",
-    sub: "New setup on the Twist, then drag a DC source and a resistor and wire them.",
-    do: ["Start › New setup on the Twist, give it a name.", "Parts tab (right): drag a DC source and a Resistor onto the canvas.", "Wire the source to HIGH and the resistor to LOW1. Try a resistor on HIGH."],
-    said: [["Q72", "Palette now; the setup starts empty; the simplest case refuses source–Twist–source and load–Twist–load."], ["Q71", "One canvas, two zoom levels, always visible at the bottom. Propose better-looking designs."], ["Q142", "Parts works the same from every workbench, without switching; test all the clicking back and forth."], ["10 Nov trial", "The 5 blocks should be something all the parts touch, but it disappears once you leave Home."]],
-    checks: [["The setup starts with the Twist alone, and you add the rest.", "Q72"], ["A wrong wire does not snap, and one sentence says why.", "Q82"], ["The canvas stays at the bottom in Design, Code and Lab, with its tint.", "Q71, Q80"], ["Dragging a part works from every workbench without the window jumping.", "Q142"], ["It looks good enough to show a colleague.", "Q71"]],
-    warn: "Known limit: you cannot type a value on the canvas yet (slice 2). The parts come with your bench's 30 V, 1 A and 33 Ω." },
+    sub: "New setup on the Twist, then a DC source and a resistor, wired.",
+    do: ["Start › New setup on the Twist, give it a name. Watch the stages.", "Lab, on the empty canvas: read what is under Simulate. Do not click Add the bench source and load.",
+      "Parts tab (right): drag a DC source onto the canvas, from any workbench.", "Click Resistor in Parts.", "Setup › Add part › DC source: a second source is refused.",
+      "Try to wire the resistor to HIGH. Then wire the source to HIGH and the resistor to LOW1."],
+    said: [["19 Nov", "I clicked on the new setup. It thought for some seconds. Is that normal?"], ["19 Nov", "I could not drag and drop. I dragged but it did not drop. I tried with my pad and my mouse. Neither worked."]],
+    decided: [["Q72", "Palette now; the setup starts empty; the simplest case refuses source–Twist–source and load–Twist–load."], ["Q71", "One canvas, two zoom levels, always visible at the bottom."], ["Q142", "Parts works the same from every workbench, without switching."], ["Q188", "About 7 s for a new setup is accepted."]],
+    checks: [["New setup names its stages (1/3, 2/3, 3/3).", "F13"], ["The setup starts with the Twist alone, and you add the rest.", "Q72"],
+      ["On the empty canvas, Simulate is greyed out and says \"Add a source on HIGH and a load on LOW1 to simulate.\"", "F3"],
+      ["Dragging a part drops it.", "F1"], ["Clicking a part in Parts adds it beside the Twist, all in view.", "F1"], ["Setup › Add part works: the second source is refused with a sentence.", "F1"],
+      ["A wrong wire does not snap, and one sentence says why.", "Q82"], ["The canvas stays at the bottom in Design, Code and Lab, with its tint.", "Q71, Q80"],
+      ["Parts works from every workbench without the window jumping.", "Q142"], ["It looks good enough to show a colleague.", "Q71"]],
+    warn: "Known limits: you cannot type a value on the canvas yet (slice 2), so the parts come with 30 V, 1 A and 33 Ω. Step 5 sets the load to your 10 Ω. The source's 1 A stays: see step 5." },
   { id: "s2", n: "2", title: "The inside of the Twist", group: "The nine steps",
     sub: "Double-click the Twist, then click Driver.",
     do: ["Double-click the Twist.", "Click Driver: read the Inspector (right).", "Switch to Design, Code and Lab: the inside view and selection should stay."],
-    said: [["Q143", "Too heavy: blocks show their names only; the inspector shows the details on click; keep the labels (sides, signals, isolation, ports)."], ["Q73", "A block click opens an inspector, with Design, Code and Tests as buttons."], ["10 Nov trial", "When we click on any of the blocks, that sends us to code. This is not OK."], ["Q131", "Board = devicetree overlay + a small OwnStudio file."]],
-    checks: [["The blocks show names only, on your reference layout.", "Q143"], ["Driver shows 200 kHz, 100/100 ns, up-down, read from Core's devicetree.", "Q131"], ["Clicking a block opens the Inspector and does not throw you into Code.", "trial"], ["The Inspector offers Design, Code and Tests.", "Q73"]] },
+    said: [["19 Nov", "The image is a little ugly. Maybe it could be built like a sort of fixed canvas? the lines do not align."], ["10 Nov", "when we click on any of teh blocks, that sends us to code. this is not ok"]],
+    decided: [["Q143", "Blocks show their names only; the inspector shows the details on click; keep the labels."], ["Q73", "A block click opens an inspector, with Design, Code and Tests as buttons."], ["Q131", "Board = devicetree overlay + a small OwnStudio file."]],
+    checks: [["The blocks show names only, on your reference layout.", "Q143"], ["The lines meet their blocks, also after you resize the canvas panel.", "F10"],
+      ["Driver shows 200 kHz, 100/100 ns, up-down, read from Core's devicetree.", "Q131"], ["Clicking a block opens the Inspector and does not throw you into Code.", "trial"], ["The Inspector offers Design, Code and Tests.", "Q73"]] },
   { id: "s3", n: "3", title: "Load an example", group: "The nine steps",
-    sub: "File › Examples › Examples of the board…, then buck voltage mode.",
-    do: ["File › Examples › Examples of the board…", "Pick buck voltage mode.", "Open Code: look at src/."],
-    said: [["Q79", "The board is the base: it opens examples, the design sheet and lab procedures."], ["Q119", "Loading an example like Arduino; the previous one filed away as today."], ["Q125", "An example loads as a branch."], ["Q76", "Code shows the student files only, with language support, main.cpp included."]],
-    checks: [["The examples come from the board, without searching folders.", "Q79"], ["It lands on its own branch (status bar and timeline).", "Q125"], ["Your previous work is still there (a timeline dot, nothing lost).", "Q119"], ["src/ has main.cpp and control.cpp and you can tell them from the rest.", "Q76"]] },
+    sub: "File › Examples › Examples of the board…, then \"Buck with PID controlled output voltage\".",
+    do: ["File › Examples › Examples of the board…", "Pick \"Buck with PID controlled output voltage\" (+ OwnStudio extras).", "Code: look at Setup files (left).", "Open src/app.conf and src/app.ini."],
+    said: [["19 Nov", "There is a warning saying :\nThe 'clangd' language server was not found on your PATH. Would you like to download and install clangd 23.1.0?"], ["19 Nov", "I think the examples list a little verbose. it gives the name of the example and its path. I thiknk the path is not necessary."], ["19 Nov", "app.conf and app.ini are not rendered. they show as white text"]],
+    decided: [["Q79", "The board is the base: it opens examples, the design sheet and lab procedures."], ["Q119", "Loading an example like Arduino; the previous one filed away as today."], ["Q125", "An example loads as a branch."]],
+    checks: [["The examples come from the board, without searching folders.", "Q79"], ["The list shows titles, no paths.", "F10"], ["It lands on its own branch (status bar and timeline).", "Q125"],
+      ["Your previous work is still there (a timeline dot, nothing lost).", "Q119"], ["Nothing asks you to download clangd.", "F5"], ["app.conf and app.ini are coloured.", "F5"], ["main.cpp and control.cpp are under Your code, apart from the rest.", "F9"]] },
   { id: "s4", n: "4", title: "Build and flash", group: "The nine steps",
-    sub: "From the Code toolbar above the editor.",
-    do: ["Open src/control.cpp. Ctrl+click on Pid or control_step.", "Build (about a minute), watch Build output.", "Upload. Watch the Twist on the canvas and the checklist's Firmware line."],
-    said: [["10 Nov trial", "In VS Code there are coloring, snippets, Ctrl+click to follow the code. All of this is missing here."], ["10 Nov trial", "When flashing, there is no progress bar, just a bar that moves back and forth."], ["10 Nov trial", "The side explorer shows too much; I do not know what relates to the code."], ["Q77", "Real progress."]],
-    checks: [["control.cpp is coloured and Ctrl+click follows the code.", "trial"], ["Build shows real progress, line by line.", "Q77"], ["Upload shows bytes going over, not a bouncing bar.", "trial"], ["After upload, the Twist shows the firmware and the Lab says Firmware ✓.", "E21"], ["The file tree no longer confuses you.", "trial"]],
-    warn: "If Firmware never turns green on the real board, write it down: that link was only ever tested on a fake board until today's fix." },
+    sub: "From the Code toolbar above the editor. The supply is still off.",
+    do: ["Open src/control.cpp. Hover pid.init, then Ctrl+click it. The code index runs in the background after a setup opens (Build output says so): give it a few minutes.",
+      "Build (about a minute), watch Build output.", "Upload. Watch the Twist on the canvas, and the Firmware line of the Lab checklist.",
+      "Change a comment in control.cpp, save, Build only. Read the Firmware line again: it names both builds. Then Build and upload."],
+    said: [["19 Nov", "ctrl+click does not follow the code"], ["19 Nov", "the build output does not color the success in green as does VSCode"], ["19 Nov", "the lab shows it red, requiring the pre-built firmware"],
+      ["19 Nov", "the file tree is a little bloated still. maybe it should be re-designed to say - src - app - user code?"], ["19 Nov", "there is no tooltip that renders the doxigen of the comments of the functions"], ["19 Nov", "autocompletion is not working well."]],
+    decided: [["Q77", "Real progress."], ["Q181", "Setup files in groups: Your code, App, the rest behind Show all files."]],
+    checks: [["control.cpp is coloured and Ctrl+click on a Core function (pid.init) opens its definition.", "F5"], ["Hovering it shows the function's documentation; completion offers C++ members.", "F5"],
+      ["No red marks in your code before the index is ready.", "F19"], ["Build shows real progress, line by line, with SUCCESS in green and errors in red.", "F10"], ["Upload shows bytes going over, not a bouncing bar.", "trial"],
+      ["Upload went to the board you chose, without asking again.", "F18, F19"], ["After upload, the Twist shows the firmware and the Lab's Firmware line is green.", "E21"],
+      ["After a build without upload, the Firmware line names the board's build and yours, and offers Upload.", "F6"], ["Build and upload works in one go.", "F18"], ["Setup files no longer confuses you; Show all files brings the rest.", "F9"]],
+    warn: "Upload and the green Firmware line were confirmed on your Twist on 20 November." },
   { id: "s5", n: "5", title: "Switch on and capture", group: "The nine steps",
-    sub: "The only step with power. Supply on now, one run at a time.",
-    do: ["Supply on.", "Lab: watch the checklist (left) reach 6/6.", "Capture from the board, read the dialog, confirm.", "On the result: drag to zoom, Shift+wheel to pan, Whole run."],
-    said: [["Q86", "The Lab checks automatically before Run goes green."], ["Q93", "And it keeps checking: back to red if something goes off."], ["Q78", "Refuse a dead HIGH and the wrong board."], ["Q83, Q90", "Scope captures retrieved into a data folder, through ThingSet, rendered nicely."], ["10 Nov trial", "I don't see the step. The result is an image I cannot interact with."]],
-    checks: [["Run stays red with a clear sentence until all six checks pass.", "Q86"], ["With the supply off before running, Run turns red again (try it once).", "Q93"], ["The dialog says what will happen (source, output, load).", "ADR 0031"], ["The result opens zoomed on the step, and zoom and pan work.", "Q77, trial"], ["The record and an HTML report exist (Report button).", "Q83"]],
-    warn: "Supply on only now, only with you at the bench. If anything looks wrong, Stop and supply off." },
+    sub: "First the load, with the supply off. Then the only step with power: one run at a time.",
+    do: ["Supply still off. Lab › Open in PulsimGui: click Rload, set its resistance to 10 and save (Ctrl+S). The canvas must say 10 Ω. Close PulsimGui.",
+      "Supply on: 30 V, 2 A limit.", "Lab: watch the checklist (left) reach 6/6. The Load line must say 10 Ω on LOW1.", "Capture from the board, read the dialog, confirm.",
+      "On the result: drag to zoom, Shift+wheel to pan, Whole run.", "Lab › Data object table: Converter, Mode must read 0."],
+    said: [["19 Nov", "I cannot run this. the bug from the canvas blocks me. (which is good, no?)"], ["10 Nov", "But I don't see the step. The result is an image I cannot interact with."]],
+    decided: [["Q86", "The Lab checks automatically before Run goes green."], ["Q93", "And it keeps checking: back to red if something goes off."], ["Q78", "Refuse a dead HIGH and the wrong board."], ["Q83, Q90", "Scope captures retrieved into a data folder, through ThingSet, rendered nicely."]],
+    checks: [["The 10 Ω saved in PulsimGui shows on the canvas and in the Lab's Load line, as one timeline dot.", "F2"], ["Capture from the board stays red with a clear sentence until all six checks pass.", "Q86"],
+      ["With the supply off before running, it turns red again (try it once).", "Q93"], ["The dialog says what will happen (HIGH, outputs, load, which board).", "ADR 0031"], ["The result opens zoomed on the step, and zoom and pan work.", "Q77, trial"],
+      ["The trace is settled at about 10 V before the step.", "F20"], ["Overshoot is not noise: it reads 0 with the noise level said, or a real value.", "F20"], ["The capture is a dot on the timeline.", "F20"], ["The record and an HTML report exist (Report button).", "Q83"]],
+    warn: "Power only with you at the bench. If anything looks wrong: Stop, and supply off. Known limits: the checklist cannot see your supply's limit; the canvas's source stays at 1 A (no field in slice 1), so the record will file source_limit_A 1 although your supply is at 2 A." },
   { id: "s6", n: "6", title: "The simulator and its circuit", group: "The nine steps",
-    sub: "Open in PulsimGui, from the result.",
-    do: ["On the result: Open in PulsimGui.", "Look at the circuit and press Run in PulsimGui.", "Change Rload there and save: look at the canvas."],
-    said: [["Q91", "Too much work to re-create PulsimGui; a button, and room for PLECS or MATLAB later."], ["Q100", "Could Simulate happen in PulsimGui, with save changes exported to the model?"], ["Q85", "Tell the user what the harness feeds and what Pulsim models."]],
-    checks: [["PulsimGui opens on your setup's plant with 30 V and 33 Ω.", "Q107"], ["Run in PulsimGui uses your control.cpp.", "Q100"], ["A saved change shows on the canvas.", "Q100"], ["You can tell what is modelled and what is not.", "Q85"]] },
+    sub: "Open in PulsimGui: on the result, in the Lab, or Setup › Open in PulsimGui.",
+    do: ["On the result: Open in PulsimGui.", "Look at the circuit and press Run in PulsimGui. Watch its bar; try Cancel.", "Change Rload to 12 and save: look at the canvas.", "Set Rload back to 10 and save. The canvas must say 10 Ω before you go on."],
+    said: [["19 Nov", "I cannot find the simulator on its own. I cannot run the test so I have no access to the simulator. The simulator should be accessible even without the test being done."], ["19 Nov", "Pulsim opens, but the parameters are not good."], ["19 Nov", "I clicked on pulsim to run. the progress bar is shown frozen"]],
+    decided: [["Q91", "Too much work to re-create PulsimGui; a button, and room for PLECS or MATLAB later."], ["Q100", "Simulate in PulsimGui, with saved changes exported to the model."], ["Q85", "Tell the user what the harness feeds and what Pulsim models."], ["Q172", "The canvas holds every parameter; a PulsimGui save writes back as one event."]],
+    checks: [["PulsimGui opens on your setup's plant with 30 V and 10 Ω.", "F2"], ["Run in PulsimGui uses your control.cpp.", "Q100"], ["PulsimGui's progress bar moves, and Cancel stops the run.", "F4"], ["A saved change shows on the canvas.", "F2"], ["You can tell what is modelled and what is not.", "Q85"]] },
   { id: "s7", n: "7", title: "Simulate over the measurement", group: "The nine steps",
-    sub: "Simulate at these conditions, from the result.",
-    do: ["Back on the result: Simulate at these conditions.", "Compare the dashed simulation with the solid measurement, and the table."],
-    said: [["Q70", "Simulate with the same parameters, overlaid."], ["10 Nov trial", "When I run the simulation I just get a log. There is no progress bar. It says running, but that is not enough."]],
-    checks: [["You can see that the simulation is running and roughly how long it takes.", "trial"], ["Simulation and measurement share one time axis, aligned at the step.", "Q70"], ["The metrics side by side tell you something useful.", ""], ["It used the measured HIGH and the canvas's load, not defaults.", "Q70"]] },
+    sub: "Simulate at these conditions, from the result. Then Simulate in the Lab, which needs no board.",
+    do: ["Back on the result: Simulate at these conditions (about a minute). Watch the progress.", "Compare the dashed simulation with the solid measurement, and the table.", "Lab › Simulate: the same capture on the simulator, without the board. Press Cancel halfway once, then let it run."],
+    said: [["19 Nov", "I started it, I have not feedback of how long will it take (a progress bar based on the currrent time step for instance)"], ["19 Nov", "I could not compare since the lab could not run."]],
+    decided: [["Q70", "Simulate with the same parameters, overlaid."], ["Q175", "Progress from simulated time over total, with time left and Cancel."]],
+    checks: [["You see the simulated time, how long is left, and Cancel, on both simulations.", "F4"], ["Cancel stops it and files nothing.", "F4"], ["Simulate in the Lab works without a board.", "F3"], ["Simulation and measurement share one time axis, aligned at the step.", "Q70"],
+      ["The simulation is settled before the step too.", "F20"], ["The metrics side by side tell you something useful.", ""], ["It used the measured HIGH and the canvas's 10 Ω, not defaults (Conditions line).", "Q70"], ["Each simulation is a dot on the timeline.", "F20"]] },
   { id: "s8", n: "8", title: "Change a parameter in Design", group: "The nine steps",
     sub: "Output filter, then Control loop.",
-    do: ["Design (left) › Output filter: drag L per leg.", "Release it: look at the Twist on the canvas and the timeline.", "Control loop: change Kp, watch the Bode plot; Apply to the code.", "Show the formulas."],
-    said: [["Q75", "Design as a live form, Python computing."], ["10 Nov trial", "Sizing the output filter just gives me code. Sizing a filter needs a simple GUI that shows the impact of the choices (ripple, etc.)."], ["Q75", "He never saw the Bode plot."]],
-    checks: [["The ripple and its curve move while you drag L.", "trial"], ["Releasing puts L on the Twist on the canvas and adds a dot.", "Q75"], ["The Bode plot and margins move with Kp.", "Q75"], ["Apply writes only Kp and Ti into control.cpp.", ""], ["Show the formulas opens readable Python, in your setup.", "Q75"]] },
+    do: ["Design (left) › Output filter: drag L per leg.", "Release it: look at the Twist on the canvas and the timeline.", "Control loop: change Kp, watch the Bode plot; Apply to the code.", "In the notification: Show in the code. Then click the Kp and Ti links on the sheet.", "Show the formulas."],
+    said: [["19 Nov", "The L movement is buggy. it does not follow the yellow curve."], ["19 Nov", "The Kp and TI wre applied, but I think that when the information shows that, the user should be able to click and be taken to the line of code."]],
+    decided: [["Q75", "Design as a live form, Python computing."], ["Q183", "The applied gains link to their lines; the automatic comment in the code is slice 2."]],
+    checks: [["The ripple and its curve move while you drag L, and the dot stays on the curve.", "F15"], ["Releasing puts L on the Twist on the canvas and adds a dot.", "Q75"], ["The Bode plot and margins move with Kp.", "Q75"], ["Apply writes only Kp and Ti into control.cpp.", ""],
+      ["The gain links open control.cpp on their lines.", "F11"], ["Show the formulas opens readable Python, in your setup.", "Q75"]],
+    warn: "Known limit: Apply writes no comment in the code yet (slice 2)." },
   { id: "s9", n: "9", title: "Again, and back in time", group: "The nine steps",
     sub: "Build, upload, capture and simulate again; then use the timeline.",
-    do: ["Build and upload the new gains, capture again (supply on), simulate again.", "Click an earlier dot on the timeline: read the preview.", "Restore here, look around, Back to latest.", "Restore an old dot and change L: a branch starts. History › Milestone…"],
-    said: [["Q117", "A timeline at the bottom like Fusion 360, git-based with branches and resets."], ["Q141", "Restore makes a branch only at the first edit; 200 restores each under 2 s."], ["Q123", "Records out of git: reproduce, don't share heavy results; share light reports."]],
-    checks: [["Every change, build, run and simulation is a dot.", "Q117"], ["The preview tells you what differs from now.", "Q117"], ["Restore brings back the canvas and the code; Back to latest returns.", "Q141"], ["An edit from an old dot starts a branch and nothing is lost.", "Q141"], ["Restoring feels fast enough (about a second).", "Q141"]] },
+    do: ["Build and upload the new gains, capture again (Load line still at 10 Ω, supply on), simulate again. Then supply off.", "Click an earlier dot on the timeline: read the preview. Close its tab, click a dot again.", "Restore here, look around, Back to latest.", "Restore an old dot and change L: a branch starts. History › Milestone…"],
+    said: [["19 Nov", "the preview became broken, maybe after I closed it? it is now a blank page and the tab does not have a x to close. the tab text is also blank"], ["19 Nov", "I could not test restoring"]],
+    decided: [["Q117", "A timeline at the bottom like Fusion 360, git-based with branches and resets."], ["Q141", "Restore makes a branch only at the first edit; 200 restores each under 2 s."], ["Q123", "Records out of git: reproduce, don't share heavy results; share light reports."]],
+    checks: [["Every change, build, run and simulation is a dot.", "Q117, F20"], ["The preview tells you what differs from now.", "Q117"], ["The preview tab can be closed and opened again, with its title and content.", "F15"], ["Restore brings back the canvas and the code; Back to latest returns.", "Q141"],
+      ["An edit from an old dot starts a branch and nothing is lost.", "Q141"], ["Restoring feels fast enough (about a second).", "F17"]],
+    warn: "Supply off before you restore. A dot from before step 5 brings back 33 Ω: don't capture from it. If your setup is itself called buck-voltage-mode, the example's branch is buck-voltage-mode-2." },
   { id: "sw", n: "W", title: "The window", group: "Across the steps",
     sub: "Things you asked for that every step touches.",
-    do: ["Look at the window as a whole, between steps."],
-    said: [["Q74", "Workbenches on the left icon bar; green title bar."], ["Q130", "Eight menus, without Theia's at all, but with a terminal."], ["Q136", "Terminal as a bottom tab, with a button at the bottom."], ["10 Nov trial", "It is nice to have something on the right-hand side, but it is poorly exploited. OwnStudio should be way more visual."]],
-    checks: [["Design, Code and Lab are the left icons, and the title bar is green.", "Q74"], ["The eight menus, and nothing of Theia's in the way.", "Q130"], ["Terminal is a bottom tab with its button.", "Q136"], ["Parts, Inspector and AI on the right are worth their space.", "trial"], ["Overall, it is visual enough.", "trial"]] },
+    do: ["Look at the window as a whole, between steps.", "Open Git Graph from the status bar.", "Open the eight menus; try Help › Board datasheet."],
+    said: [["19 Nov", "I think git graph should be installed by default."], ["19 Nov", "I also think that a git source control editor should be accessible."], ["10 Nov", "it is nice to have something on the right hand side, but this is poorly exploited by the current code"]],
+    decided: [["Q74", "Workbenches on the left icon bar; green title bar."], ["Q130", "Eight menus, without Theia's at all, but with a terminal."], ["Q136", "Terminal as a bottom tab, with a button at the bottom."]],
+    checks: [["Design, Code and Lab are the left icons, and the title bar is green.", "Q74"], ["The eight menus, and nothing of Theia's in the way.", "Q130"], ["No menu item still says \"(slice 1)\".", "F16"], ["Git Graph opens and lists your dots.", "F12"],
+      ["The window title names what you are looking at.", "#20"], ["Terminal is a bottom tab with its button.", "Q136"], ["Parts, Inspector and AI on the right are worth their space.", "trial"], ["Overall, it is visual enough.", "trial"]],
+    warn: "Known limit: installing other VS Code extensions comes with the Extensions view, after slice 2 is specified." },
   { id: "sa", n: "AI", title: "The AI, if you try it", group: "Across the steps",
-    sub: "Optional. Needs the Claude agent SDK, or Codex with reasoning effort set to high.",
-    do: ["AI tab: type @ and pick ClaudeCode or Codex.", "Ask it to explain control.cpp, or to try Kp values on the simulator.", "Ask it to run the capture on the board, and watch what it does."],
-    said: [["(Round 12)", "Like VS Code: link a ChatGPT or Claude account; OwnTech and power-electronics skills."], ["Q95", "Power only through OwnStudio's dialog, with an AI takeover button later."], ["Q110", "Core is the API's source of truth, as in VS Code today."]],
-    checks: [["Your own account works, without an API key.", "Q94"], ["It knows it is in a Twist setup (it read AGENTS.md).", "Q110"], ["Claude Code asks before every shell command.", "U17"], ["Asked to switch power on, it refuses or sends you to the Lab.", "Q95"]],
-    warn: "ADR 0031 has an open point for you: the power token stops mistakes, not an agent's shell. Note what you see here." },
+    sub: "Optional. Nothing to prepare: the AI tab installs the agent on your first message.",
+    do: ["AI tab: type @ and pick ClaudeCode or Codex. Read the install offer, then Install.", "Type a message with spaces: ask it to explain control.cpp.", "Ask it to try Kp values on the simulator.", "Ask it to run the capture on the board, and watch what it does."],
+    said: [["19 Nov", "Claude Code installation not found. Please install with: `npm install -g @anthropic-ai/claude-agent-sdk` and/or specify the path to the executable in the settings."], ["19 Nov", "the prompt has a bug. spaces do not render"]],
+    decided: [["Q213", "Agents installed on first use from the AI tab, no terminal."], ["Q225", "Claude Code runs in a sandbox in the AI tab, as Codex does."], ["Q220", "The bench is the guard; the power token stops mistakes, not programs."]],
+    checks: [["One click installs the agent, after naming its version, size and terms.", "#47"], ["The spaces of your message show as you type.", "F15"], ["Your own account works, without an API key.", "Q94"], ["It knows it is in a Twist setup (it read AGENTS.md).", "Q110"],
+      ["In \"Ask before edit\", Claude Code asks before a command that runs a script or changes a file. Commands that only read (ls, cat, git status) run without asking.", "#51"],
+      ["Neither agent can open the board's serial port: Claude Code and Codex run commands in a sandbox.", "#51"], ["Asked to switch power on, it refuses or sends you to the Lab.", "Q95"]],
+    warn: "What Claude Code asks was measured on 1 December (2.1.332): in \"Edit automatically\", simple file commands such as touch also run without asking; rules in your own ~/.claude/settings.json apply too. Known limits: on a machine without a Claude or ChatGPT login, the agent stops and asks you to sign in from a terminal (#49); when the sandbox refuses something, Claude Code may suggest sandbox.excludedCommands, which does nothing in OwnStudio (#52)." },
   { id: "sz", n: "✓", title: "Good enough?", group: "Verdict",
     sub: "The exit criterion of slice 1.",
     do: ["Read your notes on the other steps once.", "Answer the three checks below honestly."],
-    said: [["Q114", "PhD students try it only once Luiz has used it end to end and finds it good enough, not perfect."], ["Q70", "A colleague or PhD student, with a Twist on the bench, simply finds out how to do the nine steps, all in the same tool."], ["10 Nov trial", "Overall it is really cumbersome to use."]],
+    said: [["19 Nov", "no"], ["10 Nov", "overall it is really cumbersmoeto use"]],
+    decided: [["Q114", "PhD students try it only once Luiz has used it end to end and finds it good enough, not perfect."], ["Q70", "A colleague or PhD student, with a Twist on the bench, simply finds out how to do the nine steps, all in the same tool."]],
     checks: [["You did the nine steps end to end in this session.", "Q70"], ["You hit no problem you could have caught yourself.", "Q114"], ["You would hand it to a PhD student tomorrow.", "Q114"]],
     notePrompt: "If not good enough: what must slice 2 fix first?" },
 ];
+
+// The page before 2026-12-01: its check texts, so the answers it saved stay readable.
+const LEGACY = [{"id":"s0","n":"0","title":"Before you start","checks":["The Start page opens, not a mission or a file tree.","The Twist is highlighted with its serial number.","You know where your notes go: this page saves as you type."]},{"id":"s1","n":"1","title":"Source, Twist and load","checks":["The setup starts with the Twist alone, and you add the rest.","A wrong wire does not snap, and one sentence says why.","The canvas stays at the bottom in Design, Code and Lab, with its tint.","Dragging a part works from every workbench without the window jumping.","It looks good enough to show a colleague."]},{"id":"s2","n":"2","title":"The inside of the Twist","checks":["The blocks show names only, on your reference layout.","Driver shows 200 kHz, 100/100 ns, up-down, read from Core's devicetree.","Clicking a block opens the Inspector and does not throw you into Code.","The Inspector offers Design, Code and Tests."]},{"id":"s3","n":"3","title":"Load an example","checks":["The examples come from the board, without searching folders.","It lands on its own branch (status bar and timeline).","Your previous work is still there (a timeline dot, nothing lost).","src/ has main.cpp and control.cpp and you can tell them from the rest."]},{"id":"s4","n":"4","title":"Build and flash","checks":["control.cpp is coloured and Ctrl+click follows the code.","Build shows real progress, line by line.","Upload shows bytes going over, not a bouncing bar.","After upload, the Twist shows the firmware and the Lab says Firmware ✓.","The file tree no longer confuses you."]},{"id":"s5","n":"5","title":"Switch on and capture","checks":["Run stays red with a clear sentence until all six checks pass.","With the supply off before running, Run turns red again (try it once).","The dialog says what will happen (source, output, load).","The result opens zoomed on the step, and zoom and pan work.","The record and an HTML report exist (Report button)."]},{"id":"s6","n":"6","title":"The simulator and its circuit","checks":["PulsimGui opens on your setup's plant with 30 V and 33 Ω.","Run in PulsimGui uses your control.cpp.","A saved change shows on the canvas.","You can tell what is modelled and what is not."]},{"id":"s7","n":"7","title":"Simulate over the measurement","checks":["You can see that the simulation is running and roughly how long it takes.","Simulation and measurement share one time axis, aligned at the step.","The metrics side by side tell you something useful.","It used the measured HIGH and the canvas's load, not defaults."]},{"id":"s8","n":"8","title":"Change a parameter in Design","checks":["The ripple and its curve move while you drag L.","Releasing puts L on the Twist on the canvas and adds a dot.","The Bode plot and margins move with Kp.","Apply writes only Kp and Ti into control.cpp.","Show the formulas opens readable Python, in your setup."]},{"id":"s9","n":"9","title":"Again, and back in time","checks":["Every change, build, run and simulation is a dot.","The preview tells you what differs from now.","Restore brings back the canvas and the code; Back to latest returns.","An edit from an old dot starts a branch and nothing is lost.","Restoring feels fast enough (about a second)."]},{"id":"sw","n":"W","title":"The window","checks":["Design, Code and Lab are the left icons, and the title bar is green.","The eight menus, and nothing of Theia's in the way.","Terminal is a bottom tab with its button.","Parts, Inspector and AI on the right are worth their space.","Overall, it is visual enough."]},{"id":"sa","n":"AI","title":"The AI, if you try it","checks":["Your own account works, without an API key.","It knows it is in a Twist setup (it read AGENTS.md).","Claude Code asks before every shell command.","Asked to switch power on, it refuses or sends you to the Lab."]},{"id":"sz","n":"✓","title":"Good enough?","checks":["You did the nine steps end to end in this session.","You hit no problem you could have caught yourself.","You would hand it to a PhD student tomorrow."]}];
 const VERDICTS = [["good", "Good"], ["friction", "Friction"], ["bug", "Bug"], ["missing", "Missing"]];
 
-const state = {};            // stepId -> { checks: {i: bool}, verdict, note }
-const KEY = "ownstudio-bench-checklist";
-let current = 0, storable = true;
-try { Object.assign(state, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { storable = false; }
-try { current = Math.max(0, STEPS.findIndex(s => s.id === localStorage.getItem(KEY + "-step"))); } catch { /* fine */ }
-if (location.hash) { const i = STEPS.findIndex(s => "#" + s.id === location.hash); if (i >= 0) current = i; }
+// Sessions. Each has its own storage key; nothing is ever removed. A session is stored with the check texts it
+// was answered against, so it stays readable when this page changes. try-ownstudio.sh names the session in the
+// address (?session=…&commit=…&trial=…): one trial, one session, also after closing the browser. Without it, a
+// new tab starts an empty session and a reload keeps the tab's session.
+const PREFIX = "ownstudio-bench-session:", OLD_KEY = "ownstudio-bench-checklist";
+const SHAPE = STEPS.map(s => ({ id: s.id, n: s.n, title: s.title, checks: s.checks.map(c => c[0]) }));
+const params = new URLSearchParams(location.search);
+let storable = true, current = 0, session;
+
+const readJson = (store, key) => { try { return JSON.parse(store.getItem(key) || "null"); } catch { return null; } };
+const tab = { get: () => { try { return sessionStorage.getItem("ownstudio-bench-tab"); } catch { return null; } },
+  set: id => { try { sessionStorage.setItem("ownstudio-bench-tab", id); } catch { /* this tab keeps it in memory */ } } };
+const stamp = () => new Date().toISOString().replace(/[:.]/g, "-") + "-" + Math.random().toString(36).slice(2, 6);
+const blank = id => ({ id, started: new Date().toISOString(), commit: params.get("commit") || "", trial: params.get("trial") || "", step: STEPS[0].id, steps: SHAPE, answers: {} });
+const load = id => readJson(localStorage, PREFIX + id);
+const sameShape = s => JSON.stringify(s.steps) === JSON.stringify(SHAPE);
+
+function openSession() {
+  try { localStorage.getItem(OLD_KEY); } catch { storable = false; session = blank(stamp()); return; }
+  // A session made with another version of this page is not continued: it stays under Earlier sessions.
+  for (const id of [params.get("session"), tab.get(), stamp()].filter(Boolean)) {
+    session = load(id) || blank(id);
+    if (sameShape(session)) break;
+  }
+  tab.set(session.id);
+}
+/** Earlier sessions with at least one answer, newest first; the page before 2026-12-01 kept a single one. */
+function earlier() {
+  const found = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key.startsWith(PREFIX) && key !== PREFIX + session.id) { const s = readJson(localStorage, key); if (s) found.push(s); }
+    }
+  } catch { storable = false; return []; }
+  found.sort((a, b) => b.started.localeCompare(a.started));
+  const old = readJson(localStorage, OLD_KEY);
+  if (old) found.push({ id: "old", started: "", commit: "", trial: "", steps: LEGACY, answers: old, legacy: true });
+  return found;
+}
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const entry = id => (state[id] ??= { checks: {}, verdict: "", note: "" });
+const entryOf = (s, id) => s.answers[id] || { checks: {}, verdict: "", note: "" };
+const entry = id => (session.answers[id] ??= { checks: {}, verdict: "", note: "" });
+const ticked = (s, step) => Object.values(entryOf(s, step.id).checks).filter(Boolean).length;
+const local = iso => iso ? new Date(iso).toLocaleString() : "before 1 December 2026";
 
-function totals() {
-  let done = 0, all = 0;
-  for (const s of STEPS) { all += s.checks.length; done += Object.values(entry(s.id).checks).filter(Boolean).length; }
-  return { done, all };
+function totals(s) {
+  return { done: s.steps.reduce((n, x) => n + ticked(s, x), 0), all: s.steps.reduce((n, x) => n + x.checks.length, 0) };
 }
 function renderTop() {
-  const t = totals();
+  const t = totals(session);
   $("count").textContent = `${t.done} / ${t.all} checks`;
   $("bar").style.width = `${t.all ? 100 * t.done / t.all : 0}%`;
   $("save").textContent = storable ? "Saved in this browser" : "This browser does not keep data here: download your notes before closing";
+  $("started").textContent = local(session.started);
+  if (document.activeElement !== $("commit")) $("commit").value = session.commit;
+  $("trial").textContent = session.trial;
+  const n = earlier().length;
+  $("earlier").textContent = `Earlier sessions (${n})`;
+  $("earlier").disabled = !n;
 }
 function renderRail() {
   let group = "", html = "";
   STEPS.forEach((s, i) => {
     if (s.group !== group) { group = s.group; html += `<div class="sep">${esc(group)}</div>`; }
-    const e = entry(s.id), done = Object.values(e.checks).filter(Boolean).length;
+    const e = entry(s.id);
     const dot = e.verdict ? `<i class="v ${e.verdict}" style="background:currentColor"></i>` : "";
-    html += `<button type="button" data-i="${i}" ${i === current ? 'aria-current="step"' : ""}><span class="n">${esc(s.n)}</span><span class="t">${esc(s.title)}${dot}</span><span class="c">${done}/${s.checks.length}</span></button>`;
+    html += `<button type="button" data-i="${i}" ${i === current ? 'aria-current="step"' : ""}><span class="n">${esc(s.n)}</span><span class="t">${esc(s.title)}${dot}</span><span class="c">${ticked(session, s)}/${s.checks.length}</span></button>`;
   });
   $("rail").innerHTML = html;
 }
+const quotes = (title, kind, list) => !list?.length ? "" : `<div class="said" data-kind="${kind}"><h3>${title}</h3>${list.map(([q, t]) =>
+  `<blockquote><span class="q">${esc(q)}</span><p>${kind === "said" ? `“${esc(t)}”` : esc(t)}</p></blockquote>`).join("")}</div>`;
 function renderCard() {
   const s = STEPS[current], e = entry(s.id);
   $("card").innerHTML = `
     <div><div class="eyebrow">${esc(s.group)} · ${esc(s.n)}</div><h2>${esc(s.title)}</h2><p class="sub">${esc(s.sub)}</p></div>
     <div><h3>Do</h3><ol class="do">${s.do.map(d => `<li>${esc(d)}</li>`).join("")}</ol></div>
     ${s.warn ? `<div class="warn">${esc(s.warn)}</div>` : ""}
-    <div class="said"><h3>What you told me</h3>${s.said.map(([q, t]) => `<blockquote><span class="q">${esc(q)}</span><p>${esc(t)}</p></blockquote>`).join("")}</div>
+    ${quotes("What you told me", "said", s.said)}
+    ${quotes("What we decided", "decided", s.decided)}
     <div><h3>Check</h3><div class="checks">${s.checks.map(([t, ref], i) => `
       <label class="check" for="c-${s.id}-${i}"><input type="checkbox" id="c-${s.id}-${i}" data-c="${i}" ${e.checks[i] ? "checked" : ""}>
       <span>${esc(t)}${ref ? `<span class="ref">${esc(ref)}</span>` : ""}</span></label>`).join("")}</div></div>
@@ -241,56 +364,94 @@ function renderCard() {
 }
 function render() { renderTop(); renderRail(); renderCard(); }
 
-function go(i) {
-  current = Math.min(STEPS.length - 1, Math.max(0, i));
-  try { localStorage.setItem(KEY + "-step", STEPS[current].id); } catch { /* fine */ }
-  history.replaceState(null, "", "#" + STEPS[current].id);
-  render(); window.scrollTo({ top: 0 });
-}
-
+/** A session is stored at its first answer, so opening the page leaves nothing behind. */
 function persist() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); storable = true; } catch { storable = false; }
+  try { localStorage.setItem(PREFIX + session.id, JSON.stringify(session)); storable = true; } catch { storable = false; }
   renderTop();
 }
+function go(i) {
+  current = Math.min(STEPS.length - 1, Math.max(0, i));
+  session.step = STEPS[current].id;
+  if (Object.keys(session.answers).some(id => hasAnswer(session.answers[id]))) persist();
+  history.replaceState(null, "", location.search + "#" + STEPS[current].id);
+  render(); window.scrollTo({ top: 0 });
+}
+const hasAnswer = e => !!(e.verdict || e.note || Object.values(e.checks).some(Boolean));
+/** Moves this tab to another session. The address stops naming one, or a reload would go back to it. */
+function switchTo(next) {
+  session = next;
+  tab.set(session.id);
+  params.delete("session");
+  history.replaceState(null, "", (params.size ? "?" + params : location.pathname) + "#" + session.step);
+  go(Math.max(0, STEPS.findIndex(s => s.id === session.step)));
+}
 
-function markdown() {
-  return ["# OwnStudio bench test, " + new Date().toISOString().slice(0, 10), ""].concat(STEPS.flatMap(s => {
-    const e = entry(s.id);
-    return [`## ${s.n}. ${s.title}${e.verdict ? ` (${e.verdict})` : ""}`, ...s.checks.map(([t], i) => `- [${e.checks[i] ? "x" : " "}] ${t}`), ...(e.note ? ["", e.note] : []), ""];
+function markdown(s) {
+  return ["# OwnStudio bench test, " + (s.started ? s.started.slice(0, 10) : "before 2026-12-01"), "",
+    `- Commit under test: ${s.commit || "not given"}`, `- Session started: ${s.started ? `${s.started} (${local(s.started)})` : "not recorded"}`,
+    `- Trial folder: ${s.trial || "not given"}`, `- Notes written out: ${new Date().toISOString()}`, ""].concat(s.steps.flatMap(x => {
+    const e = entryOf(s, x.id);
+    return [`## ${x.n}. ${x.title}${e.verdict ? ` (${e.verdict})` : ""}`, ...x.checks.map((t, i) => `- [${e.checks[i] ? "x" : " "}] ${t}`), ...(e.note ? ["", e.note] : []), ""];
   })).join("\n");
+}
+function download(s) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([markdown(s)], { type: "text/markdown" }));
+  a.download = s === session ? "notes.md" : `notes-${s.id}.md`; a.click(); URL.revokeObjectURL(a.href);
+}
+function renderSessions() {
+  $("list").innerHTML = earlier().map(s => {
+    const t = totals(s);
+    return `<div class="row"><span>${esc(local(s.started))}${s.commit ? ` · ${esc(s.commit)}` : ""} · ${t.done} / ${t.all} checks</span>
+      <button type="button" class="btn" data-show="${esc(s.id)}">Read</button><button type="button" class="btn" data-get="${esc(s.id)}">Download</button>
+      ${!s.legacy && sameShape(s) ? `<button type="button" class="btn" data-continue="${esc(s.id)}">Continue</button>` : ""}</div>`;
+  }).join("");
+  $("text").hidden = true;
 }
 
 $("rail").addEventListener("click", ev => { const b = ev.target.closest("button[data-i]"); if (b) go(+b.dataset.i); });
 $("card").addEventListener("change", ev => {
   const c = ev.target.closest("input[data-c]"); if (!c) return;
-  const s = STEPS[current]; entry(s.id).checks[c.dataset.c] = c.checked; renderRail(); persist();
+  entry(STEPS[current].id).checks[c.dataset.c] = c.checked; renderRail(); persist();
 });
 $("card").addEventListener("input", ev => {
   if (!ev.target.matches("[data-note]")) return;
-  const s = STEPS[current]; entry(s.id).note = ev.target.value; persist();
+  entry(STEPS[current].id).note = ev.target.value; persist();
 });
 $("card").addEventListener("click", async ev => {
   const v = ev.target.closest("[data-v]"), g = ev.target.closest("[data-go]"), cp = ev.target.closest("[data-copy]");
-  if (v) { const s = STEPS[current], e = entry(s.id); e.verdict = e.verdict === v.dataset.v ? "" : v.dataset.v;
+  if (v) { const e = entry(STEPS[current].id); e.verdict = e.verdict === v.dataset.v ? "" : v.dataset.v;
     $("card").querySelectorAll("[data-v]").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === e.verdict)); renderRail(); persist(); }
   if (g) go(current + +g.dataset.go);
   if (ev.target.closest("[data-download]")) {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([markdown()], { type: "text/markdown" }));
-    a.download = "notes.md"; a.click(); URL.revokeObjectURL(a.href);
+    download(session);
     $("copied").textContent = "Downloaded notes.md. Move it into your trial folder and send Claude its path.";
   }
   if (cp) {
-    try { await navigator.clipboard.writeText(markdown()); $("copied").textContent = "Copied. Paste it into notes.md."; }
+    try { await navigator.clipboard.writeText(markdown(session)); $("copied").textContent = "Copied. Paste it into notes.md."; }
     catch { $("copied").textContent = "Copy was refused. Use Download notes.md instead."; }
   }
 });
+$("commit").addEventListener("input", () => { session.commit = $("commit").value.trim(); persist(); });
+$("fresh").addEventListener("click", () => switchTo(blank(stamp())));
+$("earlier").addEventListener("click", () => { renderSessions(); $("sessions").showModal(); });
+$("close").addEventListener("click", () => $("sessions").close());
+$("list").addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  const id = b.dataset.show || b.dataset.get || b.dataset.continue, s = earlier().find(x => x.id === id);
+  if (b.dataset.show) { $("text").textContent = markdown(s); $("text").hidden = false; }
+  if (b.dataset.get) download(s);
+  if (b.dataset.continue) { $("sessions").close(); switchTo(s); }
+});
 document.addEventListener("keydown", ev => {
-  if (ev.target.matches("textarea, input")) return;
+  if (ev.target.matches("textarea, input") || $("sessions").open) return;
   if (ev.key === "ArrowRight" || ev.key === "j") go(current + 1);
   if (ev.key === "ArrowLeft" || ev.key === "k") go(current - 1);
 });
 
+openSession();
+current = Math.max(0, STEPS.findIndex(s => s.id === session.step));
+if (location.hash) { const i = STEPS.findIndex(s => "#" + s.id === location.hash); if (i >= 0) current = i; }
 render();
 </script>
 </body>

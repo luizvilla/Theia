@@ -3,7 +3,7 @@
 // with its checks and a screenshot in F14_SHOTS. Steps 8 and 9 are design-test and timeline-test,
 // the AI is agents-test; step 5 (supply on) is Luiz's.
 //   tools/storyboard-shots/run.sh <port> - f14-steps.mjs new <home>        step 1a: New setup from the Start page
-//   tools/storyboard-shots/run.sh <port> <setup> f14-steps.mjs <step> <setup>   step: 1 2 3 4 6 7 w
+//   tools/storyboard-shots/run.sh <port> <setup> f14-steps.mjs <step> <setup>   step: 1 2 3 4 load 6 7 w
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -138,7 +138,11 @@ if (step === '3') {
     await sleep(800);
     check(await pickRow('/Buck with PID controlled output voltage/'), '"Buck with PID controlled output voltage" (+ OwnStudio extras) chosen');
     const branch = await until(() => Promise.resolve(git('branch', '--show-current')), b => b !== firstBranch, 30000);
-    await sleep(3000);
+    // The status bar (git extension) and Setup files (file watcher) follow the checkout: time them, do not guess.
+    const landed = Date.now();
+    await until(status, t => /buck-voltage-mode/.test(t), 30000);
+    await until(() => app.evaluate(`!!document.querySelector('[data-file-group="code"] [data-file="src/control.cpp"]')`), v => v, 30000);
+    console.log(`     status bar and Setup files follow in ${((Date.now() - landed) / 1000).toFixed(1)} s`);
     check(branch === 'buck-voltage-mode' && /buck-voltage-mode/.test(await status()), `it lands on its own branch (${branch}; status bar "${(await status()).slice(0, 80)}")`);
     check(git('branch', '--contains', before).includes(firstBranch), `the previous work stays on ${firstBranch}`);
     const code = await app.evaluate(`[...document.querySelectorAll('[data-file-group="code"] [data-file]')].map(e => e.dataset.file)`);
@@ -198,6 +202,45 @@ if (step === '6') {
     fs.writeFileSync(plantFile, JSON.stringify(doc, null, 2) + '\n');
     await until(() => text('.react-flow__node[data-id="resistor"]'), t => /33/.test(t), 15000);
     for (const l of procs) { const pid = Number(l.split(' ')[0]); try { process.kill(pid); } catch { /* gone */ } }
+}
+
+if (step === 'load') {
+    // 5's first line, supply off (#55): before any capture, Rload becomes the bench's 10 Ω through PulsimGui
+    // and the canvas, setup.yaml and the Lab's Load line follow. PulsimGui's Save is Project.save, so the
+    // save here is the same code on the same file. Then: can the canvas's 1 A source limit change in slice 1?
+    const records = path.join(setup, 'ownstudio/records');
+    check(!fs.existsSync(records) || fs.readdirSync(records).filter(f => !f.startsWith('.')).length === 0, 'no capture has run in this setup');
+    await workbench('lab');
+    const mine = () => { try { return execFileSync('pgrep', ['-af', 'ownstudio_lab.gui open'], { encoding: 'utf8' }).split('\n').filter(l => l.includes(setup)); } catch { return []; } };
+    await app.evaluate(`document.querySelector('button[data-open-pulsimgui]')?.scrollIntoView({ block: 'center' })`);
+    await sleep(300);
+    check(await moveClick('button[data-open-pulsimgui]'), 'Open in PulsimGui, in the Lab, before any capture');
+    const procs = await until(() => Promise.resolve(mine()), v => v.length > 0, 20000);
+    check(procs.length > 0, 'PulsimGui runs');
+    await sleep(5000);
+    execFileSync(process.env.OWNSTUDIO_PYTHON, ['-c', `
+import pathlib, sys
+from ownstudio_lab.simulation import load_project
+project, _, path, values = load_project(pathlib.Path(sys.argv[1]), to_simulate=False)
+parts = [c for c in project.get_active_circuit().components.values() if c.name == 'Rload']
+parts[0].parameters['resistance'] = 10.0
+project.save()
+`, setup]);
+    const load = await until(() => text('.react-flow__node[data-id="resistor"]'), t => /\b10 Ω/.test(t), 20000);
+    check(/\b10 Ω/.test(load), `the canvas follows ("${load.replace(/\s+/g, ' ')}")`);
+    const line = await until(() => text('[data-check="load"]'), t => /10 Ω on LOW1/.test(t), 5000);
+    check(/10 Ω on LOW1/.test(line), `the Lab's Load line says it ("${line.replace(/\s+/g, ' ')}")`);
+    check(/ohm: 10\b/.test(fs.readFileSync(path.join(setup, 'ownstudio/setup.yaml'), 'utf8')), 'setup.yaml has 10 Ω');
+    const dot = await until(() => Promise.resolve(git('log', '-1', '--format=%s')), t => /PulsimGui changed Rload/.test(t), 10000);
+    check(dot === 'simulation: PulsimGui changed Rload', `one dot, for Rload alone ("${dot}")`);
+    await shot('step-5-load-10-ohm');
+    await app.clickOn('.react-flow__node[data-id="dc-source"]');
+    await sleep(800);
+    const fields = await app.evaluate(`document.querySelectorAll('#ownstudio\\\\.inspector input, .react-flow__node[data-id="dc-source"] input').length`);
+    check(fields === 0, `the source's limit has no field on the canvas or in the Inspector (${fields})`);
+    const inspector = (await text('#ownstudio\\.inspector')).replace(/\s+/g, ' ');
+    console.log(`     Inspector on the source: "${inspector.slice(0, 120)}"`);
+    for (const l of procs) { try { process.kill(Number(l.split(' ')[0])); } catch { /* gone */ } }
 }
 
 if (step === '7') {
