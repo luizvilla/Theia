@@ -14,6 +14,7 @@ This replaces choice A11 of [architecture.md](../architecture.md) (a plant built
 
 - PulsimGui (MIT, PySide6, about 200 MB) is installed with pip, not as an AppImage, which needs a patch to start on Ubuntu 24.04 and does not exist on Windows.
 - The exact-PWM-edges fix (finding #12) was written for the `switch_fn` path and had to be checked again on the C-Block path: done on 2026-12-01 (Q232).
+- Amended 2026-12-01 (Q230, Q233, Q234): Pulsim comes from upstream, pinned exactly (2.1.0, which lands gate edges itself), inside a Python that OwnStudio ships, so PulsimGui is no longer something the user installs with pip. The simulator has no path without exact edges: at the 100 ns step they change the answer, so a wrong Pulsim stops the run instead of falling back. Rejected: keeping the fork, or proposing its `edge_fn` upstream, a second way to do what upstream does.
 - An external-simulator interface leaves room for PLECS or MATLAB later; their results would not feed the overlay unless they run the same procedure.
 - The simulation sheet (what the control receives, what is modelled, what is not) is generated from the plant file and the setup, shown as fidelity chips on the canvas.
 - ADR 0018 stands (a hardware-free control function), now reached through the C-Block.

@@ -118,5 +118,7 @@ nodes = [
     { id = "N41", tickets = [41], label = "Bench accuracy<br/>before students" },
     { id = "N42", tickets = [42], label = "Trial protocol" },
     { id = "N43", tickets = [43], label = "Tutorial on 2.0" },
+    { id = "N53", tickets = [53], label = "Simulator on<br/>Pulsim 2.1.0" },
+    { id = "N54", tickets = [54], label = "Python shipped<br/>with OwnStudio" },
     { id = "FT", fog = "trial build work" },
 ]

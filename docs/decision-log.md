@@ -486,5 +486,17 @@ ADR 0031's open point, worked as [Power and agent shells](https://github.com/lui
 | # | Question | Recommended | Answer | Where |
 |---|---|---|---|---|
 | Q230 | Which Pulsim should OwnStudio end on: upstream 2.1.0 from PyPI, the fork, or the fork's `edge_fn` rebased on 2.1.0? | Upstream 2.1.0, pinned exactly; a build ticket gated by the step-4 comparison (tolerances unchanged) and a duty-slope test; the fork stays in the two venvs until then | Upstream 2.1.0. | build ticket |
-| Q231 | Should the simulator refuse to run without exact edges, instead of falling back silently? | Yes | Not as asked: the user should not have to install Pulsim, it should be automatic. How can OwnStudio avoid the issue at all? Reopened in the next round. | – |
+| Q231 | Should the simulator refuse to run without exact edges, instead of falling back silently? | Yes | Not as asked: the user should not have to install Pulsim, it should be automatic. How can OwnStudio avoid the issue at all? | Q233, Q234 |
 | Q232 | Does the duty slope measured through the C-Block close "check exact edges on the C-Block path", the slope becoming an automated test? | Yes | Yes. | SPEC §18, ADR 0028 |
+
+## Round 30 (2026-12-01): Pulsim without an install
+
+Q231 reopened. OwnStudio has no Python of its own: it uses `OWNSTUDIO_PYTHON`, else the machine's `python3`. Today's environment is 877 MB, 673 MB of it PySide6 (PulsimGui). Pulsim 2.1.0 has wheels for Linux, Windows and macOS, so nothing is compiled.
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q233 | How does Python with Pulsim reach the user: shipped inside OwnStudio like clangd, from a lock file, with no fallback to the machine's `python3`; or fetched on first launch like the agents? | Shipped, its own build ticket; the trial script runs the same step until a package exists | Shipped. | SPEC §16, [#54](https://github.com/luizvilla/Theia/issues/54) |
+| Q234 | Keep an internal check behind it: no silent fallback, a wrong Pulsim stops the run with "OwnStudio's simulator is damaged: reinstall OwnStudio", never "install Pulsim", and the build runs the duty slope on the shipped Python? | Yes | Yes. | ADR 0028, [#53](https://github.com/luizvilla/Theia/issues/53) |
+| Q235 | Do the two build tickets block the slice 1 retest? | No: the port first, then the shipped Python; both block Bench accuracy before students; the simulation steps of the nine-step run are rerun on the port | Not blocking. | [#53](https://github.com/luizvilla/Theia/issues/53), [#54](https://github.com/luizvilla/Theia/issues/54), [#41](https://github.com/luizvilla/Theia/issues/41) |
+| Q236 | The fork and the draft upstream issue: no pull request, draft dropped, fork kept as the record of results made with `2.0.0+exactedges`, a real 2.1.0 bug reported only after Luiz sees the draft? | Yes | Yes. | [#24](https://github.com/luizvilla/Theia/issues/24) |
+| Q237 | Close the 0.5 % duty-step finding when the 2.1.0 port lands and its slope test passes? | Yes | Yes. | [#12](https://github.com/luizvilla/Theia/issues/12) |

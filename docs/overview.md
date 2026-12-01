@@ -46,12 +46,12 @@ flowchart LR
     N23["✓ #23 Power and<br/>agent shells"]:::done
     N51["✓ #51 Claude Code sandboxed<br/>in the AI tab"]:::done
     N52["🔨 #52 No sandbox-escape<br/>advice"]:::open
-    N24["👤 #24 Pulsim<br/>exact-edges fix"]:::wip
+    N24["✓ #24 Pulsim<br/>exact-edges fix"]:::done
     N46["✓ #46 Agent extensions<br/>installed by users"]:::done
     N25["✓ #25 Slice 1 rulings"]:::done
     N47["✓ #47 Agents installed<br/>on first use"]:::done
     N49["👤 #49 Signing in<br/>without a terminal"]:::open
-    N26["👤 #26 Slice 1 retest:<br/>nine steps"]:::blocked
+    N26["👤 #26 Slice 1 retest:<br/>nine steps"]:::open
   end
 
   subgraph Spec["Slices 2–4"]
@@ -76,6 +76,8 @@ flowchart LR
     N41["👤 #41 Bench accuracy<br/>before students"]:::blocked
     N42["👤 #42 Trial protocol"]:::blocked
     N43["👤 #43 Tutorial on 2.0"]:::blocked
+    N53["🔨 #53 Simulator on<br/>Pulsim 2.1.0"]:::open
+    N54["🔨 #54 Python shipped<br/>with OwnStudio"]:::blocked
     FT["trial build work"]:::fog
   end
 
@@ -87,6 +89,7 @@ flowchart LR
   N23 --> N26
   N51 --> N26
   N24 --> N26
+  N24 --> N53
   N46 --> N25
   N25 --> N47
   N47 --> N49
@@ -104,6 +107,8 @@ flowchart LR
   N40 --> N41
   N40 --> N42
   N40 --> N43
+  N53 --> N54
+  N54 --> N41
   D4 --> N19
   D4 --> N20
   N27 -.-> FS

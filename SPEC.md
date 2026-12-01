@@ -250,7 +250,7 @@ What 2.0 adds:
 
 - **A custom Theia application** ([ADR 0005](docs/adr/0005-custom-theia-application.md)) with Theia's **plugin system** added, which brings VS Code extensions: C/C++ and Python language support, git, pull requests.
 - **Desktop only**, Windows first, Linux second ([ADR 0007](docs/adr/0007-desktop-only-v1.md), [ADR 0011](docs/adr/0011-windows-first-linux-second.md)).
-- **An installer** bundling Python with Pulsim, PulsimGui and OwnStudio's Python packages, a portable C/C++ compiler ([ADR 0015](docs/adr/0015-bundled-host-compiler.md)), the firmware toolchain, git, and the Twist board definition.
+- **An installer** bundling Python with Pulsim, PulsimGui and OwnStudio's Python packages, a portable C/C++ compiler ([ADR 0015](docs/adr/0015-bundled-host-compiler.md)), the firmware toolchain, git, and the Twist board definition. Python is shipped from a lock file and used without an installer too; OwnStudio never falls back to the machine's `python3` (Q233, [#54](https://github.com/luizvilla/Theia/issues/54)).
 - **The interface is in English.**
 
 ### Out of scope for now
@@ -277,7 +277,7 @@ The decision-by-decision comparison of 1.0 is in [docs/benchmark.md](docs/benchm
 
 ## 18. Open items
 
-- **Exact PWM edges on the C-Block path:** checked on 2026-12-01 (Q232): at the 100 ns step the output follows the duty (dV/dD = 29.98 V for 30 V in). OwnStudio moves from the fork to upstream Pulsim 2.1.0 (Q230), [#24](https://github.com/luizvilla/Theia/issues/24).
+- **Exact PWM edges on the C-Block path:** checked on 2026-12-01 (Q232): at the 100 ns step the output follows the duty (dV/dD = 29.98 V for 30 V in). OwnStudio moves from the fork to upstream Pulsim 2.1.0 (Q230), [#53](https://github.com/luizvilla/Theia/issues/53).
 - **PulsimGui's backend hook:** Core2 replaces a private method (`BackendLoader._discover_candidates`) to register its backend. A public entry point should be asked of PulsimGui's author.
 - **Browser sign-in** needs an OAuth application registered with GitHub and GitLab: under which account (OwnTech's)?
 - **The examples repository's `board` field:** a pull request through Luiz's fork.

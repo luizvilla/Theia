@@ -65,7 +65,7 @@ sequenceDiagram
 | --- | --- | --- |
 | `luizvilla/Theia` | `step-4/bench-and-study` | The app (`app/`), `ownstudio_lab` (`app/python/`), the specification and ADRs (`docs/`), this file |
 | `luizvilla/examples` | `mission/buck-voltage-mode` | The first mission: firmware, plant model, design scripts, tests, pre-built firmware (`bin/`) |
-| `luizvilla/Pulsim` (fork of lgili/Pulsim) | `fix/exact-pwm-edges` | Exact PWM edges (#12); not proposed upstream yet |
+| `luizvilla/Pulsim` (fork of lgili/Pulsim) | `fix/exact-pwm-edges` | Exact PWM edges (#12); in use until OwnStudio moves to Pulsim 2.1.0 (#53), then kept as a record (Q236) |
 
 Locally, everything is built on `/data/ownstudio` (Theia worktree, venvs, Pulsim clone).
 
@@ -106,13 +106,13 @@ Locally, everything is built on `/data/ownstudio` (Theia worktree, venvs, Pulsim
 | A16 | **Study log: JSON lines in the Theia config folder, only after in-app consent**; SUS and open questions in the app | Paper questionnaires; a server | Local, no network, the student can withdraw (deletes the log) | Low |
 | A17 | **Workbench switching without Theia perspectives** (#13) | Perspectives (each workbench keeps its own layout) | Perspectives in 1.76 landed one switch late; workbenches no longer keep separate side-panel layouts | Low |
 | A18 | **The AI agent's tools**: read mission files, test states, loop margins, run a procedure on the simulator, propose `control.cpp` edits as a change set | Free file writes; board tools | Within ADR 0010: nothing reaches the board or the envelope | Low |
-| A19 | **The plant model accepts a local Pulsim build of the same release** (`2.0.0+exactedges`); the harness uses exact edges only when Pulsim has them | Requiring the fork | The mission still runs with released Pulsim | Low |
+| A19 | **The plant model accepts a local Pulsim build of the same release** (`2.0.0+exactedges`); the harness uses exact edges only when Pulsim has them | Requiring the fork | The mission still runs with released Pulsim. **Reversed for setups** (Q230, Q234): upstream 2.1.0 only, no path without exact edges; step-4 missions keep it | Low |
 
 ## 6. Known weak points
 
 - **Simulation speed.** About 2 s of computing per 10 ms simulated with exact edges, more on the fake board (one control period per call). Fine for tests, slow for interactive "what if" in class.
-- **Python environment.** The app needs `OWNSTUDIO_PYTHON` pointing at a venv with Pulsim, numpy and `ownstudio_lab`. The Windows installer that would bundle it (step 1) is still open (#5).
-- **Pulsim fork.** The exact edges live on your fork until lgili accepts them.
+- **Python environment.** The app needs `OWNSTUDIO_PYTHON` pointing at a venv with Pulsim, numpy and `ownstudio_lab`. OwnStudio will ship its own (Q233, #54); the Windows installer that would carry it is still open (#5).
+- **Pulsim fork.** The exact edges live on your fork until the move to upstream 2.1.0 (#53), which has its own.
 - **One mission.** Nothing has been tried on a second mission, so A11 and the mission file formats are untested for generality.
 - **The AI agent** has never talked to a real model.
 - **Sensors (#14).** Every board check that uses the board's own V1 inherits its calibration error.
