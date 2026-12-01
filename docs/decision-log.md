@@ -553,3 +553,16 @@ Q231 reopened. OwnStudio has no Python of its own: it uses `OWNSTUDIO_PYTHON`, e
 | Q269 | The plant is the board alone (two legs, HIGH, LOW1, LOW2), with source and loads attached as the canvas wires them; one leg or both sharing a load in slice 2; independent and boost in slice 6? | Yes | What does "return two duties" mean? The control is a PID returning one value, given to both legs; two PIDs would return two values. | Q274 |
 | Q270 | The Lab storyboard: A switch, B two lists, C two cards that fold? | C | B: the list is simple; changed later if users find it too much. | Q275 |
 | Q271 | Wiring diagrams from TWIST's own `.drawio` files, placeholders filled, shown and exported with draw.io's viewer, Edit in draw.io when installed; a pull request to TWIST once Luiz has seen them? | Yes | Yes. | SPEC §11 |
+
+## Round 34 (2026-12-01): specifying slice 2, data links, the control function's shape, the units
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q272 | Probes come from what the firmware reports over ThingSet; a classic example shows none, and the Lab says so? | Yes | Open: what if the example has its own scope? | Q280 |
+| Q273 | Two **data links**, ThingSet and serial text (slice 3, with Monitor). A character marked as a power command goes through the checklist and the dialog, as Run does; in an example nobody has marked, every character counts as possible power until confirmed once per session; agents of the AI tab never send characters? (In 24 examples `p` switches the converter on.) | Yes | Yes. | ADR 0019, [#29](https://github.com/luizvilla/Theia/issues/29) |
+| Q274 | `control_step` takes a reference per leg and returns a duty per leg, changed now while one example uses it; the runner accepts both shapes; the independent example waits for slice 6? | Yes | Yes, change now. | ADR 0018 |
+| Q275 | Two lists: Procedures on top, then Experiment checklist, then Simulation checklist, the panel scrolls; clicking or running a list selects it and the canvas tint follows; Experiment selected at first? | Yes | Yes. | plan |
+| Q276 | Branch lanes: current lane on top, three visible, preview and switch from any dot, rename and hide, no merging? | Yes | Open: a storyboard first. | [storyboard](design/branch-lanes-storyboard.html), Q281 |
+| Q277 | Requirement badges (Q144) move to slice 3? | Yes | Open: explain in more detail. | Q282 |
+| Q278 | How C++ is read: tree-sitter's grammar (A), text patterns (B), clangd (C)? | A | A, with a question on what it implies (explained in round 35). | ADR 0027 |
+| Q279 | Units V1–V14 and their order; V12 (wiring) and V13 (lanes) slip first? | Yes | Yes. | plan |

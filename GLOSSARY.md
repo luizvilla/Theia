@@ -228,6 +228,10 @@ _Avoid_: interlock (that is hardware), lock
 One named value a firmware exchanges with the outside world through ThingSet, with its unit and access.
 _Avoid_: variable (unqualified), register, parameter (unqualified)
 
+**Data link**:
+The way the computer and the board exchange values and commands: ThingSet data objects, or serial text in the classic examples.
+_Avoid_: communication task (the firmware's), serial port (the wire, not the language)
+
 **Data object table**:
 The table view of all data objects of a firmware, edited by the user and stored as a text file from which the firmware's declarations are generated; it is shared by panels, procedures, the AI agent, test records and the simulator target, and adding a row adds a data object.
 _Avoid_: variable dictionary, object tree (ThingSet's term), register map

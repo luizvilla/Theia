@@ -8,6 +8,7 @@ Local copies of the pages made during the step 5 grilling, each as HTML (open in
 | [canvas-styles.html](canvas-styles.html) · [pdf](canvas-styles.pdf) | Four styles for the setup canvas; the inside of the Twist; simulation coverage | https://claude.ai/artifact/DiVwXZbVgGi4eYTt6YpKMs |
 | [test-sequence-blockly.html](test-sequence-blockly.html) · [pdf](test-sequence-blockly.pdf) | The Blockly test sequence editor for the buck reference step | https://claude.ai/artifact/5zcWD2Ry2bvxvT5NEcY9y1 |
 | [lab-target-storyboard.html](lab-target-storyboard.html) · [png](lab-target-storyboard.png) | The Lab's board and simulator checklists: a switch, two lists, or two folding cards (Q259, round 33) | |
+| [branch-lanes-storyboard.html](branch-lanes-storyboard.html) · [png](branch-lanes-storyboard.png) | Branch lanes drawn on the trial's own history, with icons and with labelled dots (Q276, round 34) | |
 | [trial-2026-11-10-notes.md](trial-2026-11-10-notes.md) | Luiz's notes from the trial that started step 5 (screenshots stay in `/data/ownstudio/try/2026-11-10_173533/`) | |
 | [trial-2026-12-01-notes.md](trial-2026-12-01-notes.md) | Luiz's notes from the slice 1 retest, as he wrote them (screenshots stay in `/data/ownstudio/try/2026-12-01_130227/`) | |
 
