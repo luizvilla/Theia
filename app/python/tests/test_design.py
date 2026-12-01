@@ -25,6 +25,22 @@ float control_step(float r, const Measurements &m) { return 0.0F; }
 """
 
 
+class Documentation(unittest.TestCase):
+    def test_every_function_of_the_sheets_is_documented(self):
+        """#64: what each computes, its parameters by name, and what it returns."""
+        import ast
+        for path in sorted(DESIGN.glob("*.py")):
+            for node in ast.parse(path.read_text(encoding="utf-8")).body:
+                if not isinstance(node, ast.FunctionDef):
+                    continue
+                doc = ast.get_docstring(node) or ""
+                self.assertIn("@brief", doc, f"{path.name}: {node.name}")
+                for arg in node.args.args:
+                    self.assertRegex(doc, rf"@param {arg.arg}\b", f"{path.name}: {node.name}")
+                if not (isinstance(node.returns, ast.Constant) and node.returns.value is None):
+                    self.assertIn("@return", doc, f"{path.name}: {node.name}")
+
+
 def wired_setup(root, ohm=27.5, volts=30.0, board_values=None):
     """A setup folder as the sheets see it: canvas, board plant, control.cpp and the sheets."""
     setup = pathlib.Path(root) / "setup"

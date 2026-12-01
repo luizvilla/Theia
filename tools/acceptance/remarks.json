@@ -1,0 +1,234 @@
+[
+ {
+  "step": "1",
+  "remark": "Parts cannot be deleted",
+  "stage": "canvas-edit",
+  "check": "code: Delete removes the selected resistor"
+ },
+ {
+  "step": "1",
+  "remark": "A right click with Delete",
+  "stage": "canvas-edit",
+  "check": "lab: right click › Delete removes a part"
+ },
+ {
+  "step": "1",
+  "remark": "A wire cannot be deleted",
+  "stage": "canvas-edit",
+  "check": "Delete removes the selected wire alone"
+ },
+ {
+  "step": "1",
+  "remark": "A wire cannot be rewired",
+  "stage": "canvas-edit",
+  "check": "dragging the wire's end moves it to LOW2"
+ },
+ {
+  "step": "1",
+  "remark": "Every action can be undone (Ctrl+Z, and another way)",
+  "stage": "canvas-edit",
+  "check": "Edit › Undo brings it back"
+ },
+ {
+  "step": "1",
+  "remark": "Change a value by right click",
+  "moved": "slice 2, V4 (#72), Q240"
+ },
+ {
+  "step": "1",
+  "remark": "The Simulate button is discreet; a simulation checklist",
+  "moved": "slice 2, V10 (#78)"
+ },
+ {
+  "step": "2",
+  "remark": "Signal and energy lines are arrows, in the right directions",
+  "stage": "words",
+  "check": "eight arrows with heads .power-feeder, feeder-driver"
+ },
+ {
+  "step": "2",
+  "remark": "Blocks with their own Design sheet",
+  "moved": "later, Q250 and Q247"
+ },
+ {
+  "step": "3",
+  "remark": "The examples list says what an example does",
+  "stage": "examples",
+  "check": "the picker says what an example does"
+ },
+ {
+  "step": "3",
+  "remark": "app.overlay, twist_buck.pulsim and every other type are coloured",
+  "stage": "code",
+  "check": "every file type is coloured"
+ },
+ {
+  "step": "3",
+  "remark": "No way back from Show all files",
+  "stage": "code",
+  "check": "Show fewer files goes back"
+ },
+ {
+  "step": "3",
+  "remark": "main.cpp and control.cpp under Your code",
+  "stage": "step-3",
+  "check": "Your code shows main.cpp and control.cpp apart"
+ },
+ {
+  "step": "4",
+  "remark": "A definition opens in its own tab",
+  "stage": "code",
+  "check": "the definition opens its own tab"
+ },
+ {
+  "step": "4",
+  "remark": "Builds start from zero",
+  "stage": "builds",
+  "check": "after a one-line change"
+ },
+ {
+  "step": "4",
+  "remark": "Completion's comment has the hover's format",
+  "stage": "code",
+  "check": "completion shows the hover's sections"
+ },
+ {
+  "step": "4",
+  "remark": "duration_ms: inside the call",
+  "stage": "code",
+  "check": "no hint is drawn into the code"
+ },
+ {
+  "step": "4",
+  "remark": "Keys for build, upload and clean (Q243)",
+  "stage": "code",
+  "check": "Ctrl\\+Alt\\+B builds"
+ },
+ {
+  "step": "4",
+  "remark": "main.cpp open before loading the example, then an error",
+  "stage": "examples",
+  "check": "main.cpp shows the example's text"
+ },
+ {
+  "step": "4",
+  "remark": "Ctrl+click on a compilation error",
+  "stage": "code",
+  "check": "Ctrl\\+click on the error opens main.cpp"
+ },
+ {
+  "step": "4",
+  "remark": "Old files stay open after loading an example (data_objects)",
+  "stage": "examples",
+  "check": "data_objects.cpp shows the example's text again"
+ },
+ {
+  "step": "5",
+  "remark": "Data objects: unable to read data_objects.yaml",
+  "stage": "words",
+  "check": "the Lab shows nothing the setup does not have"
+ },
+ {
+  "step": "5",
+  "remark": "The report shows its source",
+  "stage": "reports",
+  "check": "opens as a page"
+ },
+ {
+  "step": "5",
+  "remark": "(found by Claude) PASS over lines that judge nothing",
+  "stage": "reports",
+  "check": "PASS only over a judged line"
+ },
+ {
+  "step": "5",
+  "remark": "(found by Claude) Outputs green at -10.3 V with the supply off",
+  "stage": "unit",
+  "check": "61: with the supply off the outputs are not called safe"
+ },
+ {
+  "step": "6",
+  "remark": "Is it control.cpp that PulsimGui runs?",
+  "stage": "pulsimgui",
+  "check": "PulsimGui's Run uses control.cpp"
+ },
+ {
+  "step": "6",
+  "remark": "A predicted step response in Design and in the Lab",
+  "moved": "slice 2, V1 (#69)"
+ },
+ {
+  "step": "7",
+  "remark": "Cancel shows a message in red",
+  "stage": "words",
+  "check": "not in red"
+ },
+ {
+  "step": "7",
+  "remark": "Metrics that tell something",
+  "moved": "slice 2, V11 (#79)"
+ },
+ {
+  "step": "7",
+  "remark": "Gauges and widgets no longer visible",
+  "moved": "slice 3, with Monitor (#29)"
+ },
+ {
+  "step": "8",
+  "remark": "The Python has Doxygen comments",
+  "stage": "python",
+  "check": "test_every_function_of_the_sheets_is_documented"
+ },
+ {
+  "step": "8",
+  "remark": "L and C belong to the power block",
+  "moved": "slice 2, V3 (#71)"
+ },
+ {
+  "step": "9",
+  "remark": "Many steps visible on the timeline: icons, no text",
+  "stage": "look",
+  "check": "the trial fits a full-width window"
+ },
+ {
+  "step": "9",
+  "remark": "A branch off an earlier dot is not visible",
+  "stage": "look",
+  "check": "the fork shows, and says what leaves"
+ },
+ {
+  "step": "W",
+  "remark": "Menus still say slice 3",
+  "stage": "words",
+  "check": "nothing names a slice"
+ },
+ {
+  "step": "W",
+  "remark": "clangd: idle in the status bar",
+  "stage": "code",
+  "check": "the status bar does not say clangd: idle"
+ },
+ {
+  "step": "W",
+  "remark": "An icon for source control",
+  "moved": "slice 2, V2 (#70)"
+ },
+ {
+  "step": "AI",
+  "remark": "The power token is not introduced",
+  "stage": "unit",
+  "check": "65: the power token is explained before its limit"
+ },
+ {
+  "step": "AI",
+  "remark": "(found by Claude) the simulator command of AGENTS.md does not run",
+  "stage": "unit",
+  "check": "65: the agents' commands run"
+ },
+ {
+  "step": "✓",
+  "remark": "Problems Claude could have caught",
+  "stage": "offpath",
+  "check": "nothing throws, fails or shows broken text"
+ }
+]

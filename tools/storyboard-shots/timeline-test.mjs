@@ -87,6 +87,9 @@ const editorKp = `(() => { const lines = [...document.querySelectorAll('#theia-m
     return /static const float kp = ([^F;]+)F;/.exec(lines.join('\\n'))?.[1] ?? null; })()`;
 
 // 2. Preview the dot before the changes.
+// A long history scrolls: bring the dot into the strip (never scrollIntoView, which scrolls the whole window).
+await app.evaluate(`(() => { const s = document.querySelector('.ownstudio-timeline-dots'), d = s?.querySelector('[data-commit="${before}"]'); if (d) s.scrollLeft = d.offsetLeft - s.clientWidth / 2; })()`);
+await sleep(300);
 await app.clickOn(`.ownstudio-timeline-dot[data-commit="${before}"]`);
 const preview = await waitFor(`(() => { const p = document.querySelector('[data-preview="${before}"]'); return p && p.innerText; })()`);
 if (!preview) failures.push('the preview of the earlier dot did not open');
