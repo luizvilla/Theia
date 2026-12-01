@@ -518,3 +518,26 @@ Q231 reopened. OwnStudio has no Python of its own: it uses `OWNSTUDIO_PYTHON`, e
 | Q246 | A predicted step response on the Control loop sheet and in the Lab: slice 2, or before the acceptance? | Slice 2; a PulsimGui check meanwhile | Slice 2. | [#28](https://github.com/luizvilla/Theia/issues/28), [#68](https://github.com/luizvilla/Theia/issues/68) |
 | Q247 | To slice 2's specification: a simulation checklist, metrics that tell something, a Design sheet per block, L and C in the power block? | Yes | Yes. | [#28](https://github.com/luizvilla/Theia/issues/28) |
 | Q248 | An off-path pass (every button, every action's reverse, every step twice, files open), since the nine-step run only followed the happy path? | Yes | Yes. | [#68](https://github.com/luizvilla/Theia/issues/68) |
+
+## Round 32 (2026-12-01): specifying slice 2, first questions
+
+[Specify slice 2](https://github.com/luizvilla/Theia/issues/28). Input, read in the code before asking: the simulator takes nothing from the setup function (the 100 µs control period is written in four places); the canvas's L was 83 µH in the retest while the Twist has 33 µH, and the overlay didn't say so; SPEC §6 lets LOW2 share LOW1's load, but the canvas refuses it and the plant has leg 1 only; all 38 OwnTech examples name their setup function `setup_routine()`; the TWIST repository holds six wiring diagrams (draw.io and SVG) without placeholders.
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q249 | Slice 2 is "change a setting on the canvas or in the code and the other follows; then predict, simulate and measure the same step, and the Lab explains the differences", accepted by an automated run and one 20-minute bench session with Luiz (one powered capture)? | Yes | Yes. | plan |
+| Q250 | Cut: several boards, custom boards (after slice 5), a lab's own AI endpoint (slice 4), calibration (bench accuracy), a sheet per block (later)? | Yes | Open: what are slices 3 and 4 about, could several boards go there? Calibration is important, and it is the board's accuracy, not the bench's. Ownverter and micro-verter after slice 5 or 6? | Q265, Q266 |
+| Q251 | `setup_routine()` itself is synchronised, without a marker; a `main.cpp` without it shows "custom setup", read-only on the canvas? | Yes | Yes; isn't it always present? (Checked: in all 38 examples. The fallback is for code a user or an agent renamed.) | ADR 0027 |
+| Q252 | Nine recognised calls; a named variable followed one step to its number; the rest "set by your code"? | Yes | Open: what about the scope, which some examples set up there? | Q267 |
+| Q253 | A setting with no call in the code: insert one after `initBuck`, and leave it when the value returns to the default? | Yes | Not understood as asked. | Q268 |
+| Q254 | A canvas edit goes into the open editor as an undoable edit, saved only if the file was clean; changes on disk (agent, restore) update the canvas like a save? | Yes | Yes. | ADR 0027 |
+| Q255 | The simulator obeys the setup function (period, frequency, dead time), and refuses what the plant can't model? | Yes | Open: boost and independent use the same model with the source and load elsewhere; a model with source and load on either side and connections depending on the case? | Q269 |
+| Q256 | `board.yaml` holds the hardware's L and C; another value is a **what-if**, marked on the Twist, named in the result's conditions and reset in one click? | Yes | Yes. | GLOSSARY |
+| Q257 | Values edited in the Inspector or by double-click on the node, units understood, ratings enforced with a reason; board settings in the Inspector of Driver and Controller; all undoable? | Yes | Yes. | plan |
+| Q258 | The two-leg plant: after slice 5, and the SPEC corrected? | Yes | Open: is it too soon? If so, a clear view of when the more advanced topologies arrive. | Q265, Q269 |
+| Q259 | One Board/Simulator switch in the Lab instead of two checklists? | Yes | Open: a storyboard of the switch against lists on the left. | [storyboard](design/lab-target-storyboard.html), Q270 |
+| Q260 | The predicted step: the Control loop sheet's formulas stepped in time with the duty limited (A), or `control.cpp` on an averaged plant (B, ADR 0033)? | A | A. | GLOSSARY |
+| Q261 | One table, Predicted / Simulated / Measured by level before, final error, rise, overshoot, settling to 2 %, peak current, output ripple; a sentence only where a difference exceeds the noise? | Yes | Yes, to be tried. | plan |
+| Q262 | Git's Source Control view for changes since the last dot, discarding, and a commit with one's own message (a labelled dot); choosing what to publish in slice 3? | Yes | Yes; its icon at the bottom, near Git Graph. | plan |
+| Q263 | Wiring diagrams filled from SVG templates, no draw.io inside OwnStudio? | Yes | Open: the existing documentation all uses draw.io, why not reuse it? | Q271 |
+| Q264 | Apply writes one comment line above the gains, replaced each time; the sheet says when hand edits make it out of date? | Yes | Yes. | plan |

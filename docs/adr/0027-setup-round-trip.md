@@ -14,3 +14,9 @@ The same rule governs the test sequence editor (ADR 0029): it reads back its own
 
 - The recognised call list is versioned with the board definition and grows with the SDK.
 - Recognised setup values also feed the simulation (ADR 0028), so the simulator sees the frequency, dead time and control period the board will use.
+
+## Amendment (2026-12-01, round 32)
+
+- **The function is `setup_routine()`,** without a marker (Q251): all 38 OwnTech examples have it. A `main.cpp` without it shows "custom setup" and the board's settings are read-only on the canvas.
+- **Unsaved edits** (Q254): a canvas edit is made in the open editor, as an edit that can be undone. The file is saved only if it had no unsaved changes; otherwise the canvas says "not saved in main.cpp yet". A change on disk (an agent, a restore) updates the canvas as a save does.
+- Calibration's place, the recognised call list and calls missing from the code are still being decided (round 33).

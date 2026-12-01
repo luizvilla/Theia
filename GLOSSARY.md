@@ -274,6 +274,14 @@ _Avoid_: simulation, model (unqualified), digital twin
 A plant model in which each switching leg is replaced by its duty-weighted average, used to evaluate ideas quickly and never to judge a requirement.
 _Avoid_: average model, small-signal model (that is a linearisation), simplified model
 
+**What-if value**:
+A hardware value (such as L or C) tried in a setup that differs from the one fitted on the real board.
+_Avoid_: override, custom value, default (the board's own value)
+
+**Predicted response**:
+The step response calculated from the design formulas and the chosen gains, without running the control code; compared with the simulated and measured responses and never a verdict.
+_Avoid_: simulation (that runs the control code), theoretical curve, averaged simulation
+
 **Fidelity**:
 How closely the simulator reproduces one block of the board: as on the board, simplified, or not simulated.
 _Avoid_: accuracy (that is a measured error), level of detail
