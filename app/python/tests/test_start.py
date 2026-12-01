@@ -54,6 +54,19 @@ class ExamplesIndex(unittest.TestCase):
 
 @unittest.skipUnless(REAL_EXAMPLES, "set OWNSTUDIO_EXAMPLES to a clone of owntech-foundation/examples")
 class RealIndex(unittest.TestCase):
+    def test_the_description_is_the_first_prose_of_the_readme(self):
+        from ownstudio_lab.examples import _description_of
+        with tempfile.TemporaryDirectory() as folder:
+            def readme(text):
+                with open(os.path.join(folder, "README.md"), "w", encoding="utf-8") as f:
+                    f.write(text)
+                return _description_of(folder)
+            self.assertEqual(_description_of(folder), "")
+            self.assertEqual(readme("# T\n\n## Overview\n\n![x](y.png)\n\n!!! warning \"w\"\n    stop\n\nDrives **one leg** with a [PID](u) law.\n"),
+                             "Drives one leg with a PID law.")
+            long = readme("# T\n\n" + "A converter that does a thing over and over. " * 10)
+            self.assertTrue(long.endswith("over.") and len(long) <= 180)
+
     def test_the_twist_examples_of_the_real_index(self):
         twist = ex.index(REAL_EXAMPLES, "twist")
         titles = {e.title for e in twist}

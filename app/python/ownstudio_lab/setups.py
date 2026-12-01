@@ -487,6 +487,16 @@ def load_example(repo, examples_root, example):
     return {"branch": branch, "previous_branch": previous, "commit": dot.commit, "files": copied, "extras": origin["extras"]}
 
 
+def switch(repo, branch):
+    """Goes back to a branch left a moment ago (Undo after loading an example). Unsaved work is kept as a dot."""
+    if not git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False).strip():
+        raise SetupError(f"there is no branch {branch}")
+    if is_dirty(repo):
+        commit_event(repo, "save", f"unsaved work, kept before returning to {branch}")
+    git(repo, "checkout", "--quiet", branch)
+    return branch
+
+
 def all_commits(repo):
     """Every commit reachable from any branch, tag or HEAD (the restore tests check none is lost)."""
     return set(git(repo, "rev-list", "--all", "HEAD").split())
@@ -509,6 +519,7 @@ def main(argv):
     preview <setup> <commit>
     milestone <setup> <name>
     branch <setup> <name>
+    switch <setup> <branch>
     """
     import json
     from dataclasses import asdict
@@ -543,6 +554,8 @@ def main(argv):
             out = asdict(milestone(args[0], args[1]))
         elif cmd == "branch":
             out = {"branch": new_branch(args[0], args[1])}
+        elif cmd == "switch":
+            out = {"branch": switch(args[0], args[1])}
         elif cmd == "design":
             out = design_sheets(args[0], args[1] if len(args) > 1 else None)
         elif cmd == "back":

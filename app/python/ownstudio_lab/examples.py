@@ -22,6 +22,7 @@ class Example:
     name: str
     title: str
     path: str           # relative to the examples repository
+    description: str    # the first sentences of its README
     extras: bool        # carries OwnStudio extras (an ownstudio/ or mission/ folder)
 
 
@@ -50,6 +51,34 @@ def _title_of(folder, name):
     return name.replace("_", " ")
 
 
+DESCRIPTION_MAX = 180
+
+
+def _description_of(folder):
+    """The README's first paragraph of prose, cut at a sentence or a word."""
+    readme = os.path.join(folder, "README.md")
+    if not os.path.exists(readme):
+        return ""
+    with open(readme, encoding="utf-8", errors="replace") as f:
+        text = re.sub(r"<!--.*?-->|```.*?```", "", f.read(), flags=re.S)
+    for block in re.split(r"\n\s*\n", text):
+        block = "\n".join(line for line in block.splitlines() if not line.startswith("#")).strip()
+        # Headings, admonitions, images, lists, tables and HTML are not prose.
+        if not block or re.match(r"!!!|\?\?\?|!\[|[-*+|<>]\s?|\d+\.\s", block):
+            continue
+        prose = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", block)
+        prose = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", prose)
+        prose = re.sub(r"\s+", " ", re.sub(r"[*_`]{1,2}(\S[^*`]*?)[*_`]{1,2}", r"\1", prose)).strip()
+        if len(prose) < 20:
+            continue
+        if len(prose) <= DESCRIPTION_MAX:
+            return prose
+        cut = prose[:DESCRIPTION_MAX]
+        sentence = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+        return cut[:sentence + 1] if sentence > 60 else cut[:cut.rfind(" ")].rstrip(",;:") + "…"
+    return ""
+
+
 def index(root, board=None):
     """Every example under ``root``, sorted by group then title; only ``board``'s when given."""
     out = []
@@ -68,6 +97,7 @@ def index(root, board=None):
                 name=parts[-1],
                 title=_title_of(dirpath, parts[-1]),
                 path=rel.replace(os.sep, "/"),
+                description=_description_of(dirpath),
                 extras=any(os.path.isdir(os.path.join(dirpath, d)) for d in ("ownstudio", "mission")),
             )
             if board is None or example.board == board:

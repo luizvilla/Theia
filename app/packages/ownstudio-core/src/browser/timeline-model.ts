@@ -7,7 +7,7 @@ import { inject, injectable, postConstruct } from '@theia/core/shared/inversify'
 import { AsyncEmitter, CommandService, Emitter, MessageService, WaitUntilEvent } from '@theia/core/lib/common';
 import { CommonCommands } from '@theia/core/lib/browser';
 import { WorkspaceService } from '@theia/workspace/lib/browser';
-import { DotPreview, MoveResult, SetupService, TimelineDot, TimelineStrip } from '../common/setup-protocol.js';
+import { DotPreview, ExampleLoaded, MoveResult, SetupService, TimelineDot, TimelineStrip } from '../common/setup-protocol.js';
 
 const POLL_MS = 1500;
 
@@ -161,6 +161,17 @@ export class TimelineModel {
 
     back(): Promise<boolean> {
         return this.move('Back to latest', folder => this.setups.backToLatest(folder, this.selected));
+    }
+
+    /** #59: an example replaces the setup's files, so editors are saved before and every view follows after, as for a restore. */
+    async loadExample(example: string): Promise<ExampleLoaded | undefined> {
+        let loaded: ExampleLoaded | undefined;
+        await this.move('Loading the example', async folder => { loaded = await this.setups.loadExample(folder, example); });
+        return loaded;
+    }
+
+    switchBranch(branch: string): Promise<boolean> {
+        return this.move('Undo', folder => this.setups.switchBranch(folder, branch));
     }
 
     milestone(name: string): Promise<boolean> {

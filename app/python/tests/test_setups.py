@@ -334,6 +334,17 @@ class Examples(unittest.TestCase):
         su.load_example(self.setup, self.examples, "TWIST/DC_DC/buck_voltage_mode")
         self.assertEqual(su.load_example(self.setup, self.examples, "TWIST/DC_DC/buck_voltage_mode")["branch"], "buck-voltage-mode-2")
 
+    def test_undo_returns_to_the_branch_left_and_keeps_what_was_edited_since(self):
+        before = su.current_branch(self.setup)
+        out = su.load_example(self.setup, self.examples, "TWIST/DC_DC/buck_voltage_mode")
+        with open(os.path.join(self.setup, "src", "main.cpp"), "a", encoding="utf-8") as f:
+            f.write("// edited in the example\n")
+        su.switch(self.setup, out["previous_branch"])
+        self.assertEqual(su.current_branch(self.setup), before)
+        self.assertIn("edited in the example", su.git(self.setup, "show", f"{out['branch']}:src/main.cpp"))
+        with self.assertRaises(su.SetupError):
+            su.switch(self.setup, "no-such-branch")
+
     def test_not_an_example_is_refused(self):
         with self.assertRaises(su.SetupError):
             su.load_example(self.setup, self.examples, "TWIST/DC_DC")

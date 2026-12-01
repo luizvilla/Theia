@@ -8,7 +8,7 @@ export const SetupService = Symbol('SetupService');
 
 export interface StartBoard { board: string; label: string; summary: string; controller?: string; defined: boolean }
 export interface RecentSetup { name: string; board: string; path: string; modified: number }
-export interface ExampleEntry { board: string; group: string; name: string; title: string; path: string; extras: boolean }
+export interface ExampleEntry { board: string; group: string; name: string; title: string; path: string; description?: string; extras: boolean }
 export interface PlantSync {
     changed: Record<string, number>;
     values: Record<'Vin' | 'Rload' | 'L' | 'C', number>;
@@ -75,6 +75,8 @@ export interface SetupService {
     backToLatest(folder: string, previewOf?: string): Promise<MoveResult & { branch: string | null }>;
     milestone(folder: string, name: string): Promise<void>;
     newBranch(folder: string, name: string): Promise<string>;
+    /** #59: back to a branch just left (Undo after loading an example). */
+    switchBranch(folder: string, branch: string): Promise<void>;
     /** The setup's design sheets; a setup made before them gets its board's, committed (plan U16). */
     designSheets(folder: string): Promise<DesignSheets>;
     /** Runs ownstudio/design/<sheet>.py --json in the setup with these arguments; its JSON. */

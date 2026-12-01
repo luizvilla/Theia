@@ -4,6 +4,7 @@ import { CommandContribution, CommandRegistry, MessageService } from '@theia/cor
 import { OpenerService, QuickInputService, QuickPickItem, QuickPickSeparator, open } from '@theia/core/lib/browser';
 import URI from '@theia/core/lib/common/uri';
 import { WorkspaceService } from '@theia/workspace/lib/browser';
+import { TimelineModel } from './timeline-model.js';
 import { ExampleEntry, SetupService } from '../common/setup-protocol.js';
 
 export const LOAD_EXAMPLE = { id: 'ownstudio.setup.loadExample', category: 'Setup', label: 'Load an Example…' };
@@ -17,6 +18,7 @@ export const LOAD_EXAMPLE = { id: 'ownstudio.setup.loadExample', category: 'Setu
 @injectable()
 export class ExampleContribution implements CommandContribution {
     @inject(SetupService) protected readonly setups: SetupService;
+    @inject(TimelineModel) protected readonly timeline: TimelineModel;
     @inject(WorkspaceService) protected readonly workspace: WorkspaceService;
     @inject(QuickInputService) protected readonly input: QuickInputService;
     @inject(MessageService) protected readonly messages: MessageService;
@@ -50,10 +52,18 @@ export class ExampleContribution implements CommandContribution {
                 await this.workspace.open(new URI(`file://${created}`), { preserveWindow: true });
                 return;
             }
-            const out = await this.setups.loadExample(folder, example.path);
+            const out = await this.timeline.loadExample(example.path);
             progress.cancel();
-            this.messages.info(`"${example.title}" is loaded on the branch ${out.branch}. Your previous work stays on ${out.previous_branch}.`
-                + (out.extras ? ' It brought its OwnStudio extras.' : ''));
+            if (!out) {
+                return;     // the timeline said why
+            }
+            const undo = 'Undo';
+            void this.messages.info(`"${example.title}" is loaded on the branch ${out.branch}. Your previous work stays on ${out.previous_branch}.`
+                + (out.extras ? ' It brought its OwnStudio extras.' : ''), undo).then(chosen => {
+                if (chosen === undo) {
+                    void this.timeline.switchBranch(out.previous_branch);
+                }
+            });
             await open(this.opener, new URI(`file://${folder}/src/main.cpp`));
         } catch (e) {
             progress.cancel();
@@ -70,7 +80,7 @@ export class ExampleContribution implements CommandContribution {
                 items.push({ type: 'separator', label: e.group.replace(/_/g, '-') });
             }
             // F10 (Q182): the title alone; the example's folder says nothing a user needs.
-            items.push({ label: e.title, description: e.extras ? '+ OwnStudio extras' : undefined, example: e });
+            items.push({ label: e.title, description: e.extras ? '+ OwnStudio extras' : undefined, detail: e.description || undefined, example: e });
         }
         const chosen = await this.input.showQuickPick(items, { placeholder: `Examples of the ${boardLabel} (${examples.length} in OwnTech examples)` });
         return (chosen as { example?: ExampleEntry } | undefined)?.example;

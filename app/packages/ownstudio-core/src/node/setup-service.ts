@@ -254,6 +254,10 @@ export class SetupServiceImpl implements SetupService {
         return (await this.run('ownstudio_lab.setups', ['branch', folder, name]) as { branch: string }).branch;
     }
 
+    async switchBranch(folder: string, branch: string): Promise<void> {
+        await this.run('ownstudio_lab.setups', ['switch', folder, branch]);
+    }
+
     async designSheets(folder: string): Promise<DesignSheets> {
         return await this.run('ownstudio_lab.setups', ['design', folder, this.boards]) as DesignSheets;
     }

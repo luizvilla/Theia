@@ -19,6 +19,7 @@ import {
     DesignPanelWidget, InspectorWidget, LabPanelWidget, PartsWidget
 } from './window-widgets.js';
 import { UndoRedoHandler } from '@theia/core/lib/browser/undo-redo-handler';
+import { EditorsFollowSetup } from './editors-follow-setup.js';
 import { SetupUndoHandler } from './undo-surfaces.js';
 import { CanvasWidget } from './canvas-widget.js';
 import { BOTTOM_SLOTS, RIGHT_SLOTS, WORKBENCH_SLOTS } from '../common/window-layout.js';
@@ -158,6 +159,8 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     bind(TimelineWidget).toSelf().inSingletonScope();
     // The timeline (plan U18): model, preview in the centre, History menu.
     bind(TimelineModel).toSelf().inSingletonScope();
+    bind(EditorsFollowSetup).toSelf().inSingletonScope();
+    bind(FrontendApplicationContribution).toService(EditorsFollowSetup);
     bind(TimelineContribution).toSelf().inSingletonScope();
     bind(CommandContribution).toService(TimelineContribution);
     // F15: a new widget each time: closing the tab disposes it, and a disposed singleton came back blank.
