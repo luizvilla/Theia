@@ -82,5 +82,9 @@ Run through the app's driver (`f14-steps.mjs` steps `4u`, `1`, `57`) on a copy o
 | Final voltage | 12.00 V | 11.99 V | −0.008 V |
 | 10–90 % rise time | 25.6 ms | 25.3 ms | −0.3 ms |
 | Overshoot (noise ±5.8 %) | 0 % | 0 % | 0 |
+| I_LOW1 before the step (mean) | 0.998 A | 1.029 A | +0.031 A |
+| I_LOW1 settled (mean of the last fifth) | 1.200 A | 1.218 A | +0.018 A |
+
+The two current rows were added on 2026-12-01 from the saved waveforms ([#19](https://github.com/luizvilla/Theia/issues/19)). F20's noise floor (5 σ of the 2 ms-smoothed settled trace), applied to the board's current, is **0.041 A**: both differences are inside it. No floor for current was stated before this check. The differences are far above the uncertainty of the means (about 0.003 A), so the 1.5–3 % offset is real; its cause (sensor calibration or the resistor's true value) belongs to [#41](https://github.com/luizvilla/Theia/issues/41). `Mode` 0 was read after the run and noted here; the driver log does not hold it.
 
 Dots `14b1159` (run, board) and `97eba2c` (simulate), each naming its record; nothing left uncommitted. Converter `Mode` 0 afterwards, HIGH 30.04 V, LOW1 0.64 V. New: the app warned "Unable to watch for file changes in this large workspace" (the setup holds `.pio` and Core; the file watcher's limit), not looked into.
