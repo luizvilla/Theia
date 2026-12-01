@@ -84,11 +84,18 @@ if (step === '1') {
     // 1b. The Twist alone; a source and a resistor from Parts; the right wires; a wrong one refused.
     const nodes = () => app.evaluate(`[...document.querySelectorAll('#ownstudio\\\\.canvas .react-flow__node')].map(n => n.dataset.id)`);
     check(JSON.stringify(await nodes()) === '["board"]', `the setup starts with the Twist alone (${JSON.stringify(await nodes())})`);
+    await workbench('lab');
+    const missing = await until(() => text('[data-simulate-missing]'), t => !!t);
+    check(/^Add a source on HIGH and a load on LOW1 to simulate\./.test(missing) && await app.evaluate(`document.querySelector('button[data-run-target="simulator"]')?.disabled === true`),
+        `on the empty canvas, Simulate is greyed out and says why ("${missing}")`);
     for (const [sel, content] of [['.lm-TabBar.theia-app-right .lm-TabBar-content [id="shell-tab-ownstudio.parts"]', '#ownstudio\\.parts [data-part]']]) {
         if (!await app.evaluate(`!!document.querySelector(${JSON.stringify(content)})?.getClientRects().length`)) { await app.clickOn(sel); await sleep(800); }
     }
     for (const part of ['dc-source', 'resistor']) { await moveClick(`#ownstudio\\.parts [data-part="${part}"]`); await sleep(1000); }
     check((await nodes()).length === 3, `a DC source and a resistor join it (${JSON.stringify(await nodes())})`);
+    check(await chooseMenu(app, 'Setup', 'Add part', 'DC source'), 'Setup › Add part › DC source');
+    const second = await until(() => text('#ownstudio\\.canvas .ownstudio-canvas-refusal'), t => /one source/.test(t), 3000);
+    check(/A setup has one source, on HIGH/.test(second) && (await nodes()).length === 3, `a second source is refused with a sentence ("${second}")`);
     const wrong = await wire(app, ['resistor', 'in'], ['board', 'HIGH']);
     const refusal = await text('#ownstudio\\.canvas .ownstudio-canvas-refusal');
     check(wrong === 0 && refusal.length > 10, `a resistor on HIGH does not snap, and says why ("${refusal}")`);
@@ -190,17 +197,18 @@ if (step === '6') {
     check(p.Vin.waveform.value === canvasV && p.Rload.resistance === canvasR, `with the canvas's values (plant ${p.Vin.waveform.value} V, ${p.Rload.resistance} Ω; canvas ${canvasV} V, ${canvasR} Ω)`);
     await sleep(4000);
     await shot('step-6a-pulsimgui');
-    // A save in PulsimGui (written as PulsimGui writes it): Rload 22 Ω.
+    // A save in PulsimGui (written as PulsimGui writes it): Rload 12 Ω.
     const doc = JSON.parse(fs.readFileSync(plantFile, 'utf8'));
-    doc.circuits.main.components.find(c => c.name === 'Rload').parameters.resistance = 22;
+    doc.circuits.main.components.find(c => c.name === 'Rload').parameters.resistance = 12;
     fs.writeFileSync(plantFile, JSON.stringify(doc, null, 2) + '\n');
-    const load = await until(() => text('.react-flow__node[data-id="resistor"]'), t => /22/.test(t), 15000);
-    check(/22/.test(load), `a PulsimGui save of Rload 22 Ω shows on the canvas ("${load.replace(/\s+/g, ' ')}")`);
+    const load = await until(() => text('.react-flow__node[data-id="resistor"]'), t => /Value\s*12 Ω/.test(t), 15000);
+    check(/Value\s*12 Ω/.test(load), `a PulsimGui save of Rload 12 Ω shows on the canvas ("${load.replace(/\s+/g, ' ')}")`);
     await shot('step-6b-saved');
-    // Back to the bench's 33 Ω for the steps after, the same way.
-    doc.circuits.main.components.find(c => c.name === 'Rload').parameters.resistance = 33;
+    // Back to the bench's 10 Ω for the steps after, the same way.
+    doc.circuits.main.components.find(c => c.name === 'Rload').parameters.resistance = 10;
     fs.writeFileSync(plantFile, JSON.stringify(doc, null, 2) + '\n');
-    await until(() => text('.react-flow__node[data-id="resistor"]'), t => /33/.test(t), 15000);
+    const back = await until(() => text('.react-flow__node[data-id="resistor"]'), t => /Value\s*10 Ω/.test(t), 15000);
+    check(/Value\s*10 Ω/.test(back), `and back to the bench's 10 Ω ("${back.replace(/\s+/g, ' ')}")`);
     for (const l of procs) { const pid = Number(l.split(' ')[0]); try { process.kill(pid); } catch { /* gone */ } }
 }
 
@@ -226,8 +234,8 @@ parts = [c for c in project.get_active_circuit().components.values() if c.name =
 parts[0].parameters['resistance'] = 10.0
 project.save()
 `, setup]);
-    const load = await until(() => text('.react-flow__node[data-id="resistor"]'), t => /\b10 Ω/.test(t), 20000);
-    check(/\b10 Ω/.test(load), `the canvas follows ("${load.replace(/\s+/g, ' ')}")`);
+    const load = await until(() => text('.react-flow__node[data-id="resistor"]'), t => /Value\s*10 Ω/.test(t), 20000);
+    check(/Value\s*10 Ω/.test(load), `the canvas follows ("${load.replace(/\s+/g, ' ')}")`);
     const line = await until(() => text('[data-check="load"]'), t => /10 Ω on LOW1/.test(t), 5000);
     check(/10 Ω on LOW1/.test(line), `the Lab's Load line says it ("${line.replace(/\s+/g, ' ')}")`);
     check(/ohm: 10\b/.test(fs.readFileSync(path.join(setup, 'ownstudio/setup.yaml'), 'utf8')), 'setup.yaml has 10 Ω');

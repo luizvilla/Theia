@@ -81,6 +81,7 @@ nodes = [
     { id = "N47", tickets = [47], label = "Agents installed<br/>on first use" },
     { id = "N49", tickets = [49], label = "Signing in<br/>without a terminal" },
     { id = "N55", tickets = [55], label = "Bench checklist<br/>for the retest" },
+    { id = "N56", tickets = [56], label = "Says when it cannot<br/>watch files" },
     { id = "N26", tickets = [26], label = "Slice 1 retest:<br/>nine steps" },
 ]
 
