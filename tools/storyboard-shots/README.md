@@ -74,5 +74,7 @@ tools/storyboard-shots/run.sh 9490 $S tools/storyboard-shots/design-test.mjs $S 
 - **`canvas-edit-test.mjs`** (#57): deletes parts and wires, moves wires to other ports, and undoes and
   redoes each step with the mouse and keyboard, in Design, Code and Lab; Ctrl+Z must act only on the
   surface that has the focus. Runs on a throwaway setup with two loads wired and two spare resistors.
+- **`example-editors-test.mjs`** (#59), **`report-test.mjs`** (#60), **`trial-words-test.mjs`** (#61, #63, #64):
+  the remarks of the trial of 2026-12-01, each on a throwaway copy of a setup.
 - **`cdp.mjs`**: the small DevTools Protocol client both scripts use, and `STATE`,
   the window state read from the page.

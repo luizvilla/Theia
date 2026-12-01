@@ -469,3 +469,7 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-report { display: flex; flex-direction: column; height: 100%; }
 .ownstudio-report-bar { display: flex; justify-content: flex-end; padding: 6px 10px; }
 .ownstudio-report iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+/* #63: the arrow heads: the view's rules for lines (no fill) reach into the markers. */
+.ownstudio-inside-view marker path { stroke: none; }
+.ownstudio-inside-view #ownstudio-signal-arrow path { fill: #6bb3e3; }
+.ownstudio-inside-view #ownstudio-energy-arrow path { fill: #f08a4b; }
