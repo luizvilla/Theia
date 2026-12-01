@@ -54,7 +54,7 @@ flowchart LR
     N55["✓ #55 Bench checklist<br/>for the retest"]:::done
     N56["🔨 #56 Says when it cannot<br/>watch files"]:::open
     N26["✓ #26 Slice 1 retest:<br/>nine steps"]:::done
-    N57["🔨 #57 Canvas edits<br/>and undo"]:::open
+    N57["🔨 #57 Canvas edits<br/>and undo"]:::wip
     N58["🔨 #58 Incremental builds"]:::open
     N59["🔨 #59 No stale editor<br/>after an example"]:::open
     N60["🔨 #60 Reports rendered"]:::open
@@ -69,7 +69,7 @@ flowchart LR
   end
 
   subgraph Spec["Slices 2–4"]
-    N28["👤 #28 Specify slice 2"]:::open
+    N28["👤 #28 Specify slice 2"]:::wip
     N48["🔨 #48 Extensions view<br/>on Open VSX"]:::blocked
     N29["👤 #29 Specify slice 3"]:::blocked
     N30["👤 #30 Specify slice 4"]:::blocked
