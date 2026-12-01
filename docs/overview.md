@@ -51,7 +51,8 @@ flowchart LR
     N25["✓ #25 Slice 1 rulings"]:::done
     N47["✓ #47 Agents installed<br/>on first use"]:::done
     N49["👤 #49 Signing in<br/>without a terminal"]:::open
-    N26["👤 #26 Slice 1 retest:<br/>nine steps"]:::open
+    N55["🔨 #55 Bench checklist<br/>for the retest"]:::open
+    N26["👤 #26 Slice 1 retest:<br/>nine steps"]:::blocked
   end
 
   subgraph Spec["Slices 2–4"]
@@ -94,6 +95,7 @@ flowchart LR
   N25 --> N47
   N47 --> N49
   N47 --> N26
+  N55 --> N26
   N26 --> N28
   N28 --> N48
   N28 --> N29
