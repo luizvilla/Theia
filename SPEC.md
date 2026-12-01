@@ -277,7 +277,7 @@ The decision-by-decision comparison of 1.0 is in [docs/benchmark.md](docs/benchm
 
 ## 18. Open items
 
-- **Exact PWM edges on the C-Block path:** the Pulsim fix (#12) was written for `switch_fn`; to check before slice 1's simulation is trusted. The Pulsim issue draft still waits for Luiz.
+- **Exact PWM edges on the C-Block path:** checked on 2026-12-01 (Q232): at the 100 ns step the output follows the duty (dV/dD = 29.98 V for 30 V in). OwnStudio moves from the fork to upstream Pulsim 2.1.0 (Q230), [#24](https://github.com/luizvilla/Theia/issues/24).
 - **PulsimGui's backend hook:** Core2 replaces a private method (`BackendLoader._discover_candidates`) to register its backend. A public entry point should be asked of PulsimGui's author.
 - **Browser sign-in** needs an OAuth application registered with GitHub and GitLab: under which account (OwnTech's)?
 - **The examples repository's `board` field:** a pull request through Luiz's fork.

@@ -478,3 +478,13 @@ ADR 0031's open point, worked as [Power and agent shells](https://github.com/lui
 | Q227 | One slice 1 build ticket (SDK options, missing-tools message, a Claude Code case in `test_agent_sandbox.py` run against a local mock API, no account) blocks the retest in place of Power and agent shells? | Yes | Yes. Luiz installed socat on the bench PC, so the probe can measure the working sandbox. | build ticket |
 | Q228 | On Debian and Ubuntu the missing-tools message gets an Install button (`pkexec apt-get install -y socat bubblewrap`, then the probe again); elsewhere or without admin rights it shows the command; part of the same build ticket; "comes with a future Linux package" goes to the map's fog? | Yes | Yes. | ADR 0031, build ticket |
 | Q229 | Record Q220–Q228 as a second amendment to ADR 0031, closing its open point? | Yes | Yes. | ADR 0031 |
+
+## Round 29 (2026-12-01): which Pulsim, and how it reaches the user
+
+[Pulsim exact-edges fix: fork, upstream, and the C-Block path](https://github.com/luizvilla/Theia/issues/24). Input: the ticket's measurements. Upstream Pulsim 2.1.0 (PyPI, 2026-11-25) lands gate edges itself; through the C-Block at 100 ns the fork and 2.1.0 both give dV/dD = 29.98 V for 30 V in; stock 2.0.0, which `pyproject.toml` installs, gives 0 between D = 0.30 and 0.32 and fails the step-4 comparison.
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q230 | Which Pulsim should OwnStudio end on: upstream 2.1.0 from PyPI, the fork, or the fork's `edge_fn` rebased on 2.1.0? | Upstream 2.1.0, pinned exactly; a build ticket gated by the step-4 comparison (tolerances unchanged) and a duty-slope test; the fork stays in the two venvs until then | Upstream 2.1.0. | build ticket |
+| Q231 | Should the simulator refuse to run without exact edges, instead of falling back silently? | Yes | Not as asked: the user should not have to install Pulsim, it should be automatic. How can OwnStudio avoid the issue at all? Reopened in the next round. | – |
+| Q232 | Does the duty slope measured through the C-Block close "check exact edges on the C-Block path", the slope becoming an automated test? | Yes | Yes. | SPEC §18, ADR 0028 |
