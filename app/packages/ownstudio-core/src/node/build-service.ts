@@ -150,12 +150,13 @@ export class BuildServiceImpl implements BuildService {
         await fs.promises.mkdir(ownBuild, { recursive: true });
         const header = path.join(ownBuild, 'build_identity.h');
         await fs.promises.writeFile(header, this.header(identity));
+        await fs.promises.writeFile(identityScript(header), IDENTITY_SCRIPT);
         this.emit('build', `> ${this.pio} run`);
         const generated = await this.snapshotGeneratedCoreFiles(folder);
         try {
             await this.run('build', this.pio, ['run'], folder, this.buildEnv(header));
         } finally {
-            await this.restoreGeneratedCoreFiles(generated);
+            await this.restoreGeneratedCoreFiles(folder, generated);
         }
         const built = await this.findImage(path.join(folder, '.pio', 'build'));
         const image = path.join(ownBuild, 'firmware.mcuboot.bin');
@@ -176,8 +177,11 @@ export class BuildServiceImpl implements BuildService {
     protected buildEnv(header: string): Record<string, string> {
         return {
             // F10: the compiler's errors and warnings in colour, although it writes into a pipe.
-            PLATFORMIO_BUILD_FLAGS: [process.env.PLATFORMIO_BUILD_FLAGS, `-include\"${header}\"`,
+            PLATFORMIO_BUILD_FLAGS: [process.env.PLATFORMIO_BUILD_FLAGS,
                 '-Wl,--undefined=ownstudio_build_identity', '-fdiagnostics-color=always'].filter(Boolean).join(' '),
+            // #58: the same script at the same path for every build and for the code index. PlatformIO wipes
+            // .pio when its settings change, so nothing here may depend on the build.
+            PLATFORMIO_EXTRA_SCRIPTS: [process.env.PLATFORMIO_EXTRA_SCRIPTS, `pre:${identityScript(header)}`].filter(Boolean).join('\n'),
         };
     }
 
@@ -195,6 +199,7 @@ export class BuildServiceImpl implements BuildService {
         }
         const header = path.join(folder, '.pio', 'ownstudio', 'build_identity.h');
         await fs.promises.mkdir(path.dirname(header), { recursive: true });
+        await fs.promises.writeFile(identityScript(header), IDENTITY_SCRIPT);
         if (!fs.existsSync(header)) {
             await fs.promises.writeFile(header, this.header(await setupBuildIdentity(folder)));
         }
@@ -211,7 +216,7 @@ export class BuildServiceImpl implements BuildService {
             if (this.codeTools?.child === child) {
                 this.codeTools = undefined;
             }
-            await this.restoreGeneratedCoreFiles(generated);
+            await this.restoreGeneratedCoreFiles(folder, generated);
             await writeClangdConfig(folder).catch(() => undefined);     // F19: the database is there, diagnostics on
             this.emit('index', code === 0
                 ? `Code tools ✓ ${Math.round((Date.now() - started) / 1000)} s: Ctrl+click, completion and hover follow the build.`
@@ -238,7 +243,7 @@ export class BuildServiceImpl implements BuildService {
         try {
             await this.run('clean', this.pio, ['run', '--target', 'clean'], folder);
         } finally {
-            await this.restoreGeneratedCoreFiles(generated);
+            await this.restoreGeneratedCoreFiles(folder, generated);
         }
         await fs.promises.rm(path.join(folder, '.pio', 'ownstudio'), { recursive: true, force: true });
         this.emit('clean', 'Clean ✓');
@@ -358,12 +363,20 @@ export class BuildServiceImpl implements BuildService {
         for (const name of relative) {
             const file = path.join(folder, name);
             const before = await fs.promises.readFile(file, 'utf8').catch(() => undefined);
-            if (before !== undefined) { found.push({ file, before }); }
+            if (before === undefined) { continue; }
+            found.push({ file, before });
+            // #58: PlatformIO's own version of the last build, with its time, so that it finds nothing to
+            // rewrite; a newer CMakeLists.txt makes it configure again and recompile every file.
+            const kept = await this.keptCoreFile(folder, name);
+            if (kept?.before === before) {
+                await fs.promises.writeFile(file, kept.after);
+                await fs.promises.utimes(file, kept.mtimeMs / 1000, kept.mtimeMs / 1000);
+            }
         }
         return found;
     }
 
-    protected async restoreGeneratedCoreFiles(files: Array<{ file: string; before: string }>): Promise<void> {
+    protected async restoreGeneratedCoreFiles(folder: string, files: Array<{ file: string; before: string }>): Promise<void> {
         for (const { file, before } of files) {
             const after = await fs.promises.readFile(file, 'utf8').catch(() => undefined);
             if (after === undefined || after === before) { continue; }
@@ -372,8 +385,20 @@ export class BuildServiceImpl implements BuildService {
                 ? this.withVersions(after, before) === before
                 : after === before.replace('zephyr,console = &lpuart1;', 'zephyr,console = &cdc_acm_uart0;');
             if (mechanical) {
+                const { mtimeMs } = await fs.promises.stat(file);
+                const keep = keptCorePath(folder, path.relative(folder, file));
+                await fs.promises.mkdir(path.dirname(keep), { recursive: true });
+                await fs.promises.writeFile(keep, JSON.stringify({ before, after, mtimeMs }));
                 await fs.promises.writeFile(file, before);
             }
+        }
+    }
+
+    protected async keptCoreFile(folder: string, name: string): Promise<{ before: string; after: string; mtimeMs: number } | undefined> {
+        try {
+            return JSON.parse(await fs.promises.readFile(keptCorePath(folder, name), 'utf8'));
+        } catch {
+            return undefined;
         }
     }
 
@@ -406,3 +431,34 @@ export function buildIdentityHeader(identity: BuildIdentity): string {
         `#if defined(__GNUC__) && !defined(__ASSEMBLER__)\n#ifdef __cplusplus\nextern \"C\"\n#endif\n` +
         `__attribute__((used, weak, section(\".ownstudio_identity\"))) const char ownstudio_build_identity[] = \"${value}\";\n#endif\n`;
 }
+
+const keptCorePath = (folder: string, name: string): string => path.join(folder, '.pio', 'ownstudio', 'core', `${name.replaceAll(/[\\/]/g, '_')}.json`);
+const identityScript = (header: string): string => path.join(path.dirname(header), 'build_identity.py');
+
+/**
+ * #58: the header goes into the files that carry the identity only (main.cpp, for the copy in the image,
+ * and those that use its macros, as the examples' build_identity.cpp does), and those are rebuilt when it
+ * changes. Forced into every file it was no dependency of any: a fast build would have kept an old identity.
+ */
+export const IDENTITY_SCRIPT = `# Written by OwnStudio: gives the firmware its build identity.
+import os
+Import("env")
+header = os.path.join(env.subst("$PROJECT_DIR"), ".pio", "ownstudio", "build_identity.h")
+source_dir = os.path.realpath(env.subst("$PROJECT_SRC_DIR"))
+
+def with_identity(env, node):
+    path = os.path.realpath(node.srcnode().get_abspath())
+    if not path.startswith(source_dir + os.sep) or not path.endswith((".cpp", ".c")):
+        return node
+    with open(path, encoding="utf-8", errors="replace") as source:
+        text = source.read()
+    carries = os.path.basename(path) == "main.cpp" or any(
+        name in text for name in ("BUILD_SOURCE_HASH", "BUILD_COMMIT", "BUILD_DIRTY"))
+    if not carries:
+        return node
+    built = env.Object(node, CCFLAGS=env["CCFLAGS"] + ["-include", header])
+    env.Depends(built, header)
+    return built
+
+env.AddBuildMiddleware(with_identity)
+`;

@@ -88,7 +88,7 @@ test('a fake build and flash stream progress and carry a stable source identity'
     assert.equal(fs.existsSync(path.join(folder, '.pio', 'ownstudio')), false);
 });
 
-test('the forced header gives the firmware its identity macros for ThingSet (E21, U11)', async () => {
+test('the identity header gives the firmware its identity macros for ThingSet (E21, U11)', async () => {
     const { buildIdentityHeader } = await import('./build-service.js');
     const header = buildIdentityHeader({ commit: 'c2f17421be7dfa4ac2f17421be7dfa4ac2f17421', dirty: false, source_hash: 'c2f17421be7dfa4a' });
     assert.match(header, /#define BUILD_COMMIT "c2f17421be7dfa4ac2f17421be7dfa4ac2f17421"/);
@@ -113,4 +113,44 @@ test('F19: Core files rewritten by PlatformIO do not change the source identity'
     // a real edit of the same file still counts
     fs.appendFileSync(cmake, 'add_compile_definitions(EXTRA)\n');
     assert.notEqual((await setupBuildIdentity(folder)).source_hash, before.source_hash);
+});
+
+test('#58: the second build finds CMakeLists.txt as PlatformIO left it, time included, and git never sees it', async () => {
+    const { folder, python } = fixture();
+    const seen = path.join(folder, '.pio', 'seen');
+    // Like Core's pre-script: rewrites the file only when it differs, and says what it found.
+    const pio = executable(folder, 'picky-pio.cjs', `
+const fs = require('fs');
+const f = 'zephyr/CMakeLists.txt', text = fs.readFileSync(f, 'utf8'), next = text.replace('twist_v1_4_1', 'twist_v1_4_2');
+if (next !== text) { fs.writeFileSync(f, next); }
+fs.mkdirSync('.pio/build/USB', { recursive: true }); fs.writeFileSync('.pio/build/USB/firmware.mcuboot.bin', Buffer.alloc(64, 7));
+fs.appendFileSync('.pio/seen', (next !== text) + ' ' + fs.statSync(f).mtimeMs + ' ' + process.env.PLATFORMIO_BUILD_FLAGS + ' ' + process.env.PLATFORMIO_EXTRA_SCRIPTS + '\\n');
+`);
+    class NoIndex extends TestBuildService { override async refreshCodeTools(): Promise<'fresh'> { return 'fresh'; } }
+    const service = new NoIndex(pio, python);
+    service.setClient({ onBuildEvent: () => undefined } as BuildClient);
+    const status = () => execFileSync('git', ['-C', folder, 'status', '--porcelain', 'zephyr'], { encoding: 'utf8' });
+    const lines = () => fs.readFileSync(seen, 'utf8').trim().split('\n').map(l => l.split(' '));
+    await service.build(folder);
+    assert.equal(status(), '');
+    await new Promise(r => setTimeout(r, 30));
+    fs.appendFileSync(path.join(folder, 'src', 'main.cpp'), '// changed\n');
+    await service.build(folder);
+    assert.equal(status(), '');
+    const [first, second] = lines();
+    assert.deepEqual([first[0], second[0]], ['true', 'false'], 'rewritten once only');
+    assert.ok(Math.abs(Number(first[1]) - Number(second[1])) < 1, 'its time does not move, so CMake does not configure again');
+    assert.deepEqual(first.slice(2), second.slice(2), 'the settings PlatformIO hashes do not depend on the build');
+    // Another Core version of the file: PlatformIO's kept version of the old one is not used.
+    fs.appendFileSync(path.join(folder, 'zephyr', 'CMakeLists.txt'), '# newer Core\n');
+    await service.build(folder);
+    assert.equal(lines()[2][0], 'true');
+    assert.match(fs.readFileSync(path.join(folder, 'zephyr', 'CMakeLists.txt'), 'utf8'), /twist_v1_4_1[^]*newer Core/);
+});
+
+test('#58: the identity script puts the header into the files that carry the identity, as a dependency', async () => {
+    const { IDENTITY_SCRIPT } = await import('./build-service.js');
+    assert.match(IDENTITY_SCRIPT, /env\.Depends\(built, header\)/);
+    assert.match(IDENTITY_SCRIPT, /"main\.cpp"/);
+    for (const macro of ['BUILD_SOURCE_HASH', 'BUILD_COMMIT', 'BUILD_DIRTY']) { assert.ok(IDENTITY_SCRIPT.includes(macro)); }
 });
