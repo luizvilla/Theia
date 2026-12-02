@@ -43,11 +43,12 @@ class InteractiveCapturePlot extends React.Component<PlotProps> {
     componentWillUnmount(): void { this.plot?.destroy(); }
 
     /** The filed channels, then (V1) the predicted step read at the same times, dashed. */
-    protected channels(): { name: string; values: number[]; stroke?: string; dash?: number[] }[] {
+    protected channels(): { name: string; values: (number | null)[]; stroke?: string; dash?: number[] }[] {
         const t = this.props.waveform.t;
         const filed = this.props.waveform.series?.filter(channel => channel.values.length === t.length) ?? [];
         const predicted = this.props.predicted;
-        return predicted ? [...filed, { ...PREDICTED, values: predictedAt(predicted, t), dash: [6, 3] }] : filed;
+        // uPlot's gaps are null: a NaN would spoil the whole voltage scale, and every voltage curve with it.
+        return predicted ? [...filed, { ...PREDICTED, values: predictedAt(predicted, t).map(v => Number.isFinite(v) ? v : null), dash: [6, 3] }] : filed;
     }
 
     protected build(): void {
@@ -450,7 +451,8 @@ export class ProcedureWidget extends ReactWidget {
         const line = (u: Waveform) => u.t.map((t, i) => `${x(t).toFixed(1)},${y(u.v[i]).toFixed(1)}`).join(' ');
         const ticksV = [lo, (lo + hi) / 2, hi];
         const ticksT = [t0, ...(t0 < 0 && t1 > 0 ? [0] : [(t0 + t1) / 2]), t1];
-        const label = sim ? 'LOW1: measured on the board (solid), simulated (dashed), requirement (shaded)' : 'LOW1 voltage (waveform.csv)';
+        const label = (sim ? 'LOW1: measured on the board (solid), simulated (dashed)' : 'LOW1 voltage (waveform.csv)')
+            + (p ? ', predicted (violet, dotted)' : '') + (sim ? ', requirement (shaded)' : '');
         return <svg viewBox={`0 0 ${W} ${H}`} className='ownstudio-bode' role='img' aria-label={label}>
             {bs.map(b => <rect key={b.caseId} x={x(b.t0)} width={Math.max(1, x(b.t1) - x(b.t0))} y={y(b.high)} height={Math.max(1, y(b.low) - y(b.high))}
                 className='os-band'><title>{b.label}</title></rect>)}

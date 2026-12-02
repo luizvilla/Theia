@@ -25,6 +25,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import time
@@ -246,6 +247,34 @@ class _StoryboardLink:
         pass
 
 
+# F19, as node/build-service.ts's GENERATED_CORE_LINES: lines PlatformIO writes into Core's own files.
+_GENERATED_CORE_LINES = {
+    "zephyr/CMakeLists.txt": lambda text: "\n".join(l for l in text.split("\n") if not re.match(r"^\s*set\((BOARD|SHIELD) ", l)),
+    "zephyr/boards/owntech/spin/spin.dts": lambda text: text.replace("zephyr,console = &cdc_acm_uart0;", "zephyr,console = &lpuart1;", 1),
+}
+
+
+def storyboard_source_hash(setup: pathlib.Path) -> str | None:
+    """The setup's sources hashed exactly as node/build-service.ts's setupBuildIdentity does, so the
+    storyboard's fake board truthfully reports the sources it stands in for. None outside a git repository."""
+    source_paths = ["src", "platformio.ini", "zephyr", "owntech", "libs"]
+    result = subprocess.run(["git", "-C", str(setup), "ls-files", "-co", "--exclude-standard", "--", *source_paths],
+                            capture_output=True, text=True, timeout=30)
+    if result.returncode != 0:
+        return None
+    digest = hashlib.sha256()
+    for relative in sorted(filter(None, result.stdout.splitlines())):
+        path = setup / relative
+        if path.is_file() and not path.is_symlink():
+            name = relative.replace(os.sep, "/")
+            digest.update(name.encode())
+            digest.update(b"\0")
+            generated = _GENERATED_CORE_LINES.get(name)
+            digest.update(generated(path.read_text(encoding="utf-8")).encode() if generated else path.read_bytes())
+            digest.update(b"\0")
+    return digest.hexdigest()[:16]
+
+
 def _storyboard_bridge(emit):
     setup = pathlib.Path(os.environ.get("OWNSTUDIO_STORYBOARD_SETUP", "."))
     manifest = setup / ".pio" / "ownstudio" / "manifest.json"
@@ -260,21 +289,7 @@ def _storyboard_bridge(emit):
             if result.returncode == 0:
                 source_hash = (json.loads(result.stdout) or {}).get("source_hash", source_hash)
         else:
-            # Match node/build-service.ts's setupBuildIdentity so a fake board
-            # can truthfully report the exact setup sources it stands in for.
-            source_paths = ["src", "platformio.ini", "zephyr", "owntech", "libs"]
-            result = subprocess.run(["git", "-C", str(setup), "ls-files", "-co", "--exclude-standard", "--", *source_paths],
-                                    capture_output=True, text=True, timeout=30)
-            if result.returncode == 0:
-                digest = hashlib.sha256()
-                for relative in sorted(filter(None, result.stdout.splitlines())):
-                    path = setup / relative
-                    if path.is_file():
-                        digest.update(relative.replace(os.sep, "/").encode())
-                        digest.update(b"\0")
-                        digest.update(path.read_bytes())
-                        digest.update(b"\0")
-                source_hash = digest.hexdigest()[:16]
+            source_hash = storyboard_source_hash(setup) or source_hash
     high = float(os.environ.get("OWNSTUDIO_STORYBOARD_HIGH", "0.2"))
     product = os.environ.get("OWNSTUDIO_STORYBOARD_PRODUCT", "TWIST_V1_4_2")
     # F8: OWNSTUDIO_STORYBOARD_BOARDS=SPIN-A,SPIN-B stands in for several Spins plugged in at once.

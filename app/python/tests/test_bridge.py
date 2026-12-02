@@ -170,3 +170,26 @@ class Process(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StoryboardSourceHash(unittest.TestCase):
+    """The fake Twist reports the setup's sources as the app hashes them (node/build-service.ts), including F19:
+    the BOARD/SHIELD lines PlatformIO writes into Core's files do not change the hash."""
+
+    def test_same_hash_with_and_without_platformio_lines(self):
+        import subprocess
+        import tempfile
+        from ownstudio_lab import bridge as br
+        with tempfile.TemporaryDirectory() as tmp:
+            setup = pathlib.Path(tmp)
+            (setup / "zephyr").mkdir()
+            (setup / "src").mkdir()
+            (setup / "src" / "main.cpp").write_text("int main() {}\n")
+            cmake = setup / "zephyr" / "CMakeLists.txt"
+            cmake.write_text("project(x)\n")
+            subprocess.run(["git", "init", "-q", str(setup)], check=True)
+            first = br.storyboard_source_hash(setup)
+            cmake.write_text("project(x)\nset(BOARD twist)\nset(SHIELD twist_v1_4_2)\n")
+            self.assertEqual(br.storyboard_source_hash(setup), first)
+            (setup / "src" / "main.cpp").write_text("int main() { return 1; }\n")
+            self.assertNotEqual(br.storyboard_source_hash(setup), first)

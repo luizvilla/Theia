@@ -88,7 +88,10 @@ await app.clickOn('[id="shell-tab-ownstudio.left.lab"]');
 await sleep(4500);
 await app.evaluate(`document.querySelector('[data-run-target="board"]')?.scrollIntoView({ block: 'center' }); true`);
 await sleep(300);
-check(await waitFor(`document.querySelector('[data-run-target="board"]')?.disabled === false`, 20000), 'the fake Twist is ready');
+if (!check(await waitFor(`document.querySelector('[data-run-target="board"]')?.disabled === false`, 20000), 'the fake Twist is ready')) {
+    console.log(await app.evaluate(`[...document.querySelectorAll('.ownstudio-lab-checklist, [data-run-target], .ownstudio-workbench-body')].map(e => e.innerText).join('\\n---\\n').slice(0, 1500)`));
+    await shot('v1-lab-not-ready.png');
+}
 await app.clickOn('[data-run-target="board"]');
 await sleep(500);
 check(await app.evaluate(`(() => { const b = [...document.querySelectorAll('button')].find(e => e.textContent.trim() === 'Switch on and run'); b?.click(); return !!b; })()`),
@@ -108,7 +111,7 @@ check(record.conditions.kp === 0.000215 && typeof record.conditions.ti_s === 'nu
 // The predicted curve is on the canvas: uPlot draws it in its own colour (violet), so count those pixels.
 await app.evaluate(`document.querySelector('.ownstudio-capture-result')?.scrollIntoView({ block: 'center' }); true`);
 await sleep(500);
-const violet = await app.evaluate(`(() => { const c = document.querySelector('.ownstudio-uplot canvas'); const g = c.getContext('2d');
+const violet = await app.evaluate(`(() => { const c = document.querySelector('.ownstudio-uplot canvas'); if (!c) return 0; const g = c.getContext('2d');
     const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0;
     for (let i = 0; i < d.length; i += 4) { if (Math.abs(d[i] - 0xb4) < 24 && Math.abs(d[i + 1] - 0x9c) < 24 && Math.abs(d[i + 2] - 0xf0) < 24) n++; }
     return n; })()`);
