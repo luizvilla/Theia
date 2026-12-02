@@ -174,6 +174,109 @@ class ControlLoop(unittest.TestCase):
         self.assertGreater(high, low)
 
 
+def loop_module():
+    sys.path.insert(0, str(DESIGN))
+    try:
+        import control_loop
+        return control_loop
+    finally:
+        sys.path.remove(str(DESIGN))
+
+
+class PredictedStep(unittest.TestCase):
+    """V1 (#69, Q260): the sheet's formulas stepped in time; never control.cpp, never a verdict."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.setup = wired_setup(self.tmp.name)
+        self.loop = loop_module()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_matches_a_hand_solved_case_within_one_percent(self):
+        """A plant made first order (C negligible, so G = Vin/(1 + s·L/R)) and Ti = L/R cancels its pole:
+        the closed loop is first order, τ = Ti/(Kp·Vin), and v(t) = v0 + Δ·(1 − e^(−t/τ)) by hand."""
+        L, R, v_in, tau = 0.1, 10.0, 30.0, 5e-3
+        op = {"v_in_V": v_in, "load_ohm": R, "inductance_H": L, "ceramic_capacitance_F": 1e-9,
+              "electrolytic_capacitance_F": 1e-9, "electrolytic_esr_ohm": 1.0,
+              "switching_freq_Hz": 1e6, "control_period_s": 1e-5}
+        ti = L / R
+        kp = ti / (tau * v_in)
+        step = self.loop.predicted_step(op, kp, ti, 10.0, 12.0, before_s=0.002, after_s=0.08)
+        worst = 0.0
+        for t, v in zip(step["t_s"], step["v_out_V"]):
+            hand = 10.0 if t <= 0 else 10.0 + 2.0 * (1 - math.exp(-t / tau))
+            worst = max(worst, abs(v - hand))
+        self.assertLess(worst, 0.01 * 2.0, f"worst difference {worst:.4f} V on a 2 V step")
+        self.assertAlmostEqual(step["metrics"]["rise_ms"], tau * math.log(9) * 1e3, delta=0.01 * tau * math.log(9) * 1e3)
+        self.assertEqual(step["metrics"]["overshoot_pct"], 0.0)
+
+    def test_the_duty_is_limited_to_zero_one(self):
+        """A step the source cannot reach: the duty stays at 1, the output at most the source."""
+        op = self.loop.operating_point.read(self.setup)
+        step = self.loop.predicted_step(op, 0.000215, 7.5175e-5, 10.0, 40.0)
+        self.assertLessEqual(max(step["duty"]), 1.0)
+        self.assertGreaterEqual(min(step["duty"]), 0.0)
+        self.assertEqual(max(step["duty"]), 1.0)
+        self.assertLess(max(step["v_out_V"]), 30.0 * 1.02)
+        down = self.loop.predicted_step(op, 0.05, 7.5175e-5, 12.0, 0.0)  # Kp·(−12 V) < −d: saturates
+        self.assertEqual(min(down["duty"]), 0.0)
+
+    def test_starts_settled_and_ends_at_the_reference(self):
+        op = self.loop.operating_point.read(self.setup)
+        step = self.loop.predicted_step(op, 0.000215, 7.5175e-5, 10.0, 12.0)
+        before = [v for t, v in zip(step["t_s"], step["v_out_V"]) if t <= 0]
+        self.assertAlmostEqual(min(before), 10.0, places=6)
+        self.assertAlmostEqual(max(before), 10.0, places=6)
+        self.assertAlmostEqual(step["v_out_V"][-1], 12.0, delta=0.012)          # within 0.1 % at 80 ms
+        self.assertAlmostEqual(step["i_L_A"][0], 10.0 / 27.5, places=6)
+
+    def test_the_new_duty_waits_one_pwm_period(self):
+        """Sampled at the start of the control period, applied from the next PWM period (5 µs on the Twist)."""
+        op = self.loop.operating_point.read(self.setup)
+        step = self.loop.predicted_step(op, 0.000215, 7.5175e-5, 10.0, 12.0, before_s=1e-4, after_s=2e-4)
+        at = {round(t * 1e6): k for k, t in enumerate(step["t_s"])}
+        i, duty = step["i_L_A"], step["duty"]
+        self.assertAlmostEqual(i[at[5]], i[at[0]], places=9)          # 0–5 µs: still the settled duty
+        self.assertGreater(i[at[10]], i[at[5]] + 1e-4)                # 5 µs on: the new one drives it
+        self.assertGreater(duty[at[5]], duty[at[0]])
+        self.assertEqual(duty[at[5]], duty[at[95]])                   # held to the next control period
+
+    def test_agrees_with_the_simulation_and_the_board_of_2026_11_20(self):
+        """F20 (step-5-f14-report.md): at 29.9 V and 10 Ω, rise 25.7 ms simulated, 25.3–25.6 ms on the board."""
+        op = self.loop.operating_point.read(wired_setup(self.tmp.name + "/b", ohm=10.0, volts=29.9))
+        rise = self.loop.predicted_step(op, 0.000215, 7.5175e-5, 10.0, 12.0)["metrics"]["rise_ms"]
+        self.assertAlmostEqual(rise, 25.7, delta=0.05 * 25.7)
+
+    def test_the_sheet_steps_the_twist_capture(self):
+        """The defaults are boards/twist/board.yaml's default capture, so sheet and Lab show the same step."""
+        capture = yaml.safe_load((BOARDS / "twist" / "board.yaml").read_text())["default_capture"]
+        pre = capture["pretrigger_s"]
+        self.assertEqual((self.loop.STEP_FROM_V, self.loop.STEP_TO_V), (capture["reference"]["from"], capture["reference"]["to"]))
+        self.assertEqual((self.loop.STEP_BEFORE_S, self.loop.STEP_AFTER_S), (pre, round(capture["duration_s"] - pre, 9)))
+
+    def test_the_sheet_carries_it_and_it_follows_the_sliders(self):
+        data = sheet(self.setup, "control_loop")
+        self.assertEqual((data["step"]["from_V"], data["step"]["to_V"]), (10.0, 12.0))   # the board's capture
+        slow = data["step"]["metrics"]["rise_ms"]
+        fast = sheet(self.setup, "control_loop", "--kp", 0.0005)["step"]["metrics"]["rise_ms"]
+        self.assertLess(fast, slow)
+
+    def test_the_lab_asks_at_a_run_own_conditions(self):
+        """--v-in, --load, --step-from/--step-to: the record's, not the canvas's."""
+        canvas = sheet(self.setup, "control_loop")["step"]
+        run = sheet(self.setup, "control_loop", "--v-in", 24, "--load", 10, "--step-from", 5, "--step-to", 6)["step"]
+        self.assertEqual((run["from_V"], run["to_V"], run["v_in_V"], run["load_ohm"]), (5.0, 6.0, 24.0, 10.0))
+        self.assertAlmostEqual(run["i_L_A"][0], 0.5, places=6)
+        self.assertNotEqual(run["metrics"]["rise_ms"], canvas["metrics"]["rise_ms"])
+
+    def test_never_a_verdict(self):
+        step = sheet(self.setup, "control_loop")["step"]
+        self.assertNotIn("verdict", json.dumps(step).lower())
+        self.assertNotIn("passed", json.dumps(step).lower())
+
+
 class Install(unittest.TestCase):
     """The sheets join a setup at creation, or later for a setup made before U16."""
 

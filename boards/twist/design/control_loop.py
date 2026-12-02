@@ -40,6 +40,12 @@ import operating_point  # noqa: E402  (the sibling file, kept in the setup)
 
 _GAIN = re.compile(r"static const float (kp|Ti)\s*=\s*([-+0-9.eE]+)F?;")
 
+# The Twist's default capture (boards/twist/board.yaml): a 10 → 12 V reference step, shown from 20 ms before
+# it to 80 ms after. The sheet predicts that step unless asked for another one.
+STEP_FROM_V, STEP_TO_V = 10.0, 12.0
+STEP_BEFORE_S, STEP_AFTER_S = 0.020, 0.080
+STEP_POINTS = 1000          # about this many points per curve are returned (the metrics use them all)
+
 
 def read_gains(path: pathlib.Path) -> dict:
     """@brief Reads Kp and Ti as written in control.cpp; each must appear exactly once.
@@ -149,6 +155,156 @@ def margins(f: np.ndarray, L: np.ndarray) -> dict:
     return out
 
 
+def _expm(m: np.ndarray) -> np.ndarray:
+    """@brief Matrix exponential e^M by scaling and squaring a Taylor series (numpy only, no scipy).
+
+    @param m  a square matrix
+    @return e^M
+    """
+    norm = float(np.abs(m).sum(axis=1).max())
+    squarings = int(math.ceil(math.log2(norm / 0.5))) if norm > 0.5 else 0
+    a = m / (2 ** squarings)
+    term = np.eye(len(m))
+    total = term.copy()
+    for k in range(1, 20):
+        term = term @ a / k
+        total = total + term
+    for _ in range(squarings):
+        total = total @ total
+    return total
+
+
+def averaged_buck(op: dict) -> tuple:
+    """@brief The averaged plant of G(s) as state equations x' = A·x + B·d, with x = (i_L, v_C, v_elec):
+
+        L · di_L/dt   = V_in·d − v_C
+        C · dv_C/dt   = i_L − v_C/R_load − (v_C − v_elec)/R_esr
+        C_e · dv_e/dt = (v_C − v_elec)/R_esr          (the output is v_C)
+
+    @param op  operating point (SI units)
+    @return (A, B)
+    """
+    L, C, Ce = op["inductance_H"], op["ceramic_capacitance_F"], op["electrolytic_capacitance_F"]
+    R, Resr = op["load_ohm"], op["electrolytic_esr_ohm"]
+    A = np.array([[0.0, -1.0 / L, 0.0],
+                  [1.0 / C, -1.0 / (R * C) - 1.0 / (Resr * C), 1.0 / (Resr * C)],
+                  [0.0, 1.0 / (Resr * Ce), -1.0 / (Resr * Ce)]])
+    B = np.array([op["v_in_V"] / L, 0.0, 0.0])
+    return A, B
+
+
+def held(A: np.ndarray, B: np.ndarray, h: float) -> tuple:
+    """@brief The exact step of x' = A·x + B·d over h with d held: x(t + h) = Ad·x(t) + Bd·d.
+
+    @param A  state matrix
+    @param B  input vector
+    @param h  step, in s
+    @return (Ad, Bd)
+    """
+    n = len(A)
+    m = np.zeros((n + 1, n + 1))
+    m[:n, :n], m[:n, n] = A * h, B * h
+    e = _expm(m)
+    return e[:n, :n], e[:n, n]
+
+
+def _cross(t: np.ndarray, y: np.ndarray, level: float, k: int) -> float:
+    """@brief The time y reaches level between samples k − 1 and k, interpolated linearly.
+
+    @param t      times, in s
+    @param y      values at these times
+    @param level  the level crossed
+    @param k      first sample at or above the level
+    @return the crossing time, in s
+    """
+    if k == 0 or y[k] == y[k - 1]:
+        return float(t[k])
+    return float(t[k - 1] + (level - y[k - 1]) / (y[k] - y[k - 1]) * (t[k] - t[k - 1]))
+
+
+def step_metrics(t: list, v: list, i: list, v_from: float) -> dict:
+    """@brief Rise 10–90 %, overshoot, 2 % settling and peak current of a step made at t = 0.
+
+    Measured against where the curve ends, as the capture measures a record.
+
+    @param t       times, in s (the step at 0)
+    @param v       output voltage at these times, in V
+    @param i       inductor current at these times, in A
+    @param v_from  level before the step, in V
+    @return {rise_ms, overshoot_pct, settling_ms, peak_current_A, final_V}; None for a time the curve never reaches
+    """
+    t, v, i = np.asarray(t), np.asarray(v), np.asarray(i)
+    after = t >= 0
+    ta, va = t[after], v[after]
+    final = float(va[-1])
+    moved = final - v_from
+    out = {"rise_ms": None, "overshoot_pct": 0.0, "settling_ms": None,
+           "peak_current_A": float(np.abs(i[after]).max()), "final_V": final}
+    if abs(moved) < 1e-9:
+        return out
+    rel = (va - v_from) / moved                       # 0 before, 1 at the final level, up or down
+    lo, hi = np.flatnonzero(rel >= 0.1), np.flatnonzero(rel >= 0.9)
+    if len(lo) and len(hi):
+        out["rise_ms"] = (_cross(ta, rel, 0.9, hi[0]) - _cross(ta, rel, 0.1, lo[0])) * 1e3
+    out["overshoot_pct"] = max(0.0, (float(rel.max()) - 1.0) * 100.0)
+    outside = np.flatnonzero(np.abs(rel - 1.0) > 0.02)
+    if not len(outside):
+        out["settling_ms"] = 0.0
+    elif outside[-1] + 1 < len(ta):
+        out["settling_ms"] = float(ta[outside[-1] + 1]) * 1e3
+    return out
+
+
+def predicted_step(op: dict, kp: float, ti: float, v_from: float, v_to: float,
+                   before_s: float = STEP_BEFORE_S, after_s: float = STEP_AFTER_S) -> dict:
+    """@brief The reference step v_from → v_to as this sheet's formulas predict it, stepped in time (V1, Q260).
+
+    The averaged plant above, integrated exactly over each PWM period; the PI of control_library as control.cpp
+    uses it (same anti-windup), sampled every control period, its duty limited to 0–1 and applied one PWM period
+    later. It does not run control.cpp, ignores the switching ripple, and is never a verdict.
+    It starts settled at v_from: d = v_from/V_in, i_L = v_from/R_load, the integral holding that duty.
+
+    @param op        operating point (SI units)
+    @param kp        proportional gain Kp, in duty per V
+    @param ti        integral time Ti, in s
+    @param v_from    reference before the step, in V
+    @param v_to      reference after the step, in V
+    @param before_s  time shown before the step, in s
+    @param after_s   time shown after the step, in s
+    @return {t_s, v_out_V, i_L_A, duty, metrics, from_V, to_V, v_in_V, load_ohm, kp, ti_s}
+    """
+    T = op["control_period_s"]
+    per = max(1, round(T * op["switching_freq_Hz"]))   # PWM periods in one control period
+    h = T / per
+    Ad, Bd = held(*averaged_buck(op), h)
+    duty = min(1.0, max(0.0, v_from / op["v_in_V"]))
+    x = np.array([v_from / op["load_ohm"], v_from, v_from])
+    integral = ti * duty / kp                         # Pid::reset(duty): the integral that holds it
+    first = -math.ceil(before_s / T - 1e-9)
+    ts, vs, iss, ds = [], [], [], []
+    for k in range(first, math.ceil(after_s / T - 1e-9)):
+        t = k * T
+        error = (v_to if k >= 0 else v_from) - x[1]   # the output sampled at the start of the period
+        integral += T * error
+        raw = kp * (error + integral / ti)
+        new = min(1.0, max(0.0, raw))
+        if new != raw:                                # control_library's anti-windup
+            integral = ti * (new / kp - error)
+        for j in range(per):
+            ts.append(t + j * h)
+            vs.append(float(x[1]))
+            iss.append(float(x[0]))
+            ds.append(duty)
+            x = Ad @ x + Bd * duty
+            if j == 0:
+                duty = new                            # applied from the next PWM period on
+    metrics = step_metrics(ts, vs, iss, v_from)      # on every PWM period; the curves are thinned for drawing
+    keep = max(1, len(ts) // STEP_POINTS)
+    ts, vs, iss, ds = ts[::keep], vs[::keep], iss[::keep], ds[::keep]
+    return {"t_s": ts, "v_out_V": vs, "i_L_A": iss, "duty": ds, "metrics": metrics,
+            "from_V": v_from, "to_V": v_to, "v_in_V": op["v_in_V"], "load_ohm": op["load_ohm"], "kp": kp, "ti_s": ti}
+
+
 def analyse(op: dict, kp: float, ti: float, f_min: float = 1.0, points: int = 300) -> dict:
     """@brief The whole sheet: Bode data up to the control's Nyquist frequency 1/(2T), and the margins.
 
@@ -186,13 +342,18 @@ def main(argv=None) -> int:
     parser.add_argument("--ti", type=float, help="default: src/control.cpp")
     parser.add_argument("--L", type=float, help="inductance to try, in H (default: the canvas)")
     parser.add_argument("--C", type=float, help="ceramic capacitance to try, in F (default: the canvas)")
+    parser.add_argument("--v-in", type=float, help="source voltage, in V (default: the canvas)")
+    parser.add_argument("--load", type=float, help="load on LOW1, in Ω (default: the canvas)")
+    parser.add_argument("--step-from", type=float, default=STEP_FROM_V, help="predicted step: reference before, in V")
+    parser.add_argument("--step-to", type=float, default=STEP_TO_V, help="predicted step: reference after, in V")
     parser.add_argument("--apply", action="store_true", help="write --kp and --ti into src/control.cpp")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     setup = pathlib.Path(args.setup)
     control = setup / "src" / "control.cpp"
     op = operating_point.read(setup)
-    for key, value in (("inductance_H", args.L), ("ceramic_capacitance_F", args.C)):
+    for key, value in (("inductance_H", args.L), ("ceramic_capacitance_F", args.C),
+                       ("v_in_V", args.v_in), ("load_ohm", args.load)):
         if value is not None:
             op[key] = value
     gains = read_gains(control)
@@ -201,6 +362,7 @@ def main(argv=None) -> int:
     if args.apply:
         write_gains(control, kp, ti)
     result = analyse(op, kp, ti)
+    result["step"] = predicted_step(op, kp, ti, args.step_from, args.step_to)
     result["gains_in_control_cpp"] = read_gains(control)
     if args.json:
         print(json.dumps(result))
