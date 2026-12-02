@@ -18,3 +18,9 @@ This replaces choice A11 of [architecture.md](../architecture.md) (a plant built
 - An external-simulator interface leaves room for PLECS or MATLAB later; their results would not feed the overlay unless they run the same procedure.
 - The simulation sheet (what the control receives, what is modelled, what is not) is generated from the plant file and the setup, shown as fidelity chips on the canvas.
 - ADR 0018 stands (a hardware-free control function), now reached through the C-Block.
+
+## Amendment (2026-12-01, rounds 32–34)
+
+- **The plant is the board alone** (Q269): both legs, with HIGH, LOW1 and LOW2; the source and loads are attached as the canvas wires them. One leg, or both sharing a load, are simulated in slice 2. Boost, current mode and independent legs are refused with one sentence until slice 6: a refusal is better than a wrong curve.
+- **The simulator obeys `setup_routine()`** (Q255): control period, switching frequency, dead time and phase shift come from the code, or from the board's defaults; the period is no longer written in the plant and the C-Block.
+- **The predicted response** (Q260) is not a simulation: it comes from the Design formulas and runs no firmware (the averaged simulator of ADR 0033 stays deferred).

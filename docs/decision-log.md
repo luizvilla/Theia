@@ -518,3 +518,68 @@ Q231 reopened. OwnStudio has no Python of its own: it uses `OWNSTUDIO_PYTHON`, e
 | Q246 | A predicted step response on the Control loop sheet and in the Lab: slice 2, or before the acceptance? | Slice 2; a PulsimGui check meanwhile | Slice 2. | [#28](https://github.com/luizvilla/Theia/issues/28), [#68](https://github.com/luizvilla/Theia/issues/68) |
 | Q247 | To slice 2's specification: a simulation checklist, metrics that tell something, a Design sheet per block, L and C in the power block? | Yes | Yes. | [#28](https://github.com/luizvilla/Theia/issues/28) |
 | Q248 | An off-path pass (every button, every action's reverse, every step twice, files open), since the nine-step run only followed the happy path? | Yes | Yes. | [#68](https://github.com/luizvilla/Theia/issues/68) |
+
+## Round 32 (2026-12-01): specifying slice 2, first questions
+
+[Specify slice 2](https://github.com/luizvilla/Theia/issues/28). Input, read in the code before asking: the simulator takes nothing from the setup function (the 100 µs control period is written in four places); the canvas's L was 83 µH in the retest while the Twist has 33 µH, and the overlay didn't say so; SPEC §6 lets LOW2 share LOW1's load, but the canvas refuses it and the plant has leg 1 only; all 38 OwnTech examples name their setup function `setup_routine()`; the TWIST repository holds six wiring diagrams (draw.io and SVG) without placeholders.
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q249 | Slice 2 is "change a setting on the canvas or in the code and the other follows; then predict, simulate and measure the same step, and the Lab explains the differences", accepted by an automated run and one 20-minute bench session with Luiz (one powered capture)? | Yes | Yes. | plan |
+| Q250 | Cut: several boards, custom boards (after slice 5), a lab's own AI endpoint (slice 4), calibration (bench accuracy), a sheet per block (later)? | Yes | Open: what are slices 3 and 4 about, could several boards go there? Calibration is important, and it is the board's accuracy, not the bench's. Ownverter and micro-verter after slice 5 or 6? | Q265, Q266 |
+| Q251 | `setup_routine()` itself is synchronised, without a marker; a `main.cpp` without it shows "custom setup", read-only on the canvas? | Yes | Yes; isn't it always present? (Checked: in all 38 examples. The fallback is for code a user or an agent renamed.) | ADR 0027 |
+| Q252 | Nine recognised calls; a named variable followed one step to its number; the rest "set by your code"? | Yes | Open: what about the scope, which some examples set up there? | Q267 |
+| Q253 | A setting with no call in the code: insert one after `initBuck`, and leave it when the value returns to the default? | Yes | Not understood as asked. | Q268 |
+| Q254 | A canvas edit goes into the open editor as an undoable edit, saved only if the file was clean; changes on disk (agent, restore) update the canvas like a save? | Yes | Yes. | ADR 0027 |
+| Q255 | The simulator obeys the setup function (period, frequency, dead time), and refuses what the plant can't model? | Yes | Open: boost and independent use the same model with the source and load elsewhere; a model with source and load on either side and connections depending on the case? | Q269 |
+| Q256 | `board.yaml` holds the hardware's L and C; another value is a **what-if**, marked on the Twist, named in the result's conditions and reset in one click? | Yes | Yes. | GLOSSARY |
+| Q257 | Values edited in the Inspector or by double-click on the node, units understood, ratings enforced with a reason; board settings in the Inspector of Driver and Controller; all undoable? | Yes | Yes. | plan |
+| Q258 | The two-leg plant: after slice 5, and the SPEC corrected? | Yes | Open: is it too soon? If so, a clear view of when the more advanced topologies arrive. | Q265, Q269 |
+| Q259 | One Board/Simulator switch in the Lab instead of two checklists? | Yes | Open: a storyboard of the switch against lists on the left. | [storyboard](design/lab-target-storyboard.html), Q270 |
+| Q260 | The predicted step: the Control loop sheet's formulas stepped in time with the duty limited (A), or `control.cpp` on an averaged plant (B, ADR 0033)? | A | A. | GLOSSARY |
+| Q261 | One table, Predicted / Simulated / Measured by level before, final error, rise, overshoot, settling to 2 %, peak current, output ripple; a sentence only where a difference exceeds the noise? | Yes | Yes, to be tried. | plan |
+| Q262 | Git's Source Control view for changes since the last dot, discarding, and a commit with one's own message (a labelled dot); choosing what to publish in slice 3? | Yes | Yes; its icon at the bottom, near Git Graph. | plan |
+| Q263 | Wiring diagrams filled from SVG templates, no draw.io inside OwnStudio? | Yes | Open: the existing documentation all uses draw.io, why not reuse it? | Q271 |
+| Q264 | Apply writes one comment line above the gains, replaced each time; the sheet says when hand edits make it out of date? | Yes | Yes. | plan |
+
+## Round 33 (2026-12-01): specifying slice 2, the open answers
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q265 | When topologies and boards arrive: slice 2 the Twist's buck family; 3–5 as planned, then the trial; slice 6 all of the Twist (independent, boost, current mode, inverter); 7 other boards (Ownverter, micro-verter, custom); 8 several boards in one setup? Until its slice, an example still loads, edits, builds and uploads; names carry their board from slice 2 on. | Yes | Yes. | plan |
+| Q266 | Calibration belongs to the board: slice 2 shows each sensor's gain, offset and origin; slice 3 brings a Calibrate sensors procedure that stores it on the board (Core's `storeParametersInMemory`), and the sensor finding moves there; it leaves the synchronised settings? | Yes | Yes. | ADR 0027, [#14](https://github.com/luizvilla/Theia/issues/14), [#29](https://github.com/luizvilla/Theia/issues/29) |
+| Q267 | Scope channels as canvas Capture probes, read and written in `setup_routine()`, the buck example's `scope.cpp` lines moved there? | Yes | No: the ThingSet example is too different from the others, and `scope.cpp` is a good idea: unchanged. But classic examples talk over plain serial, so OwnStudio should show their data and send their commands with widgets too: two kinds of data exchange. | Q272, Q273 |
+| Q268 | A setting typed back to its default keeps its line; Ctrl+Z or "Use the board's default" removes it? | Yes | Yes. | ADR 0027 |
+| Q269 | The plant is the board alone (two legs, HIGH, LOW1, LOW2), with source and loads attached as the canvas wires them; one leg or both sharing a load in slice 2; independent and boost in slice 6? | Yes | What does "return two duties" mean? The control is a PID returning one value, given to both legs; two PIDs would return two values. | Q274 |
+| Q270 | The Lab storyboard: A switch, B two lists, C two cards that fold? | C | B: the list is simple; changed later if users find it too much. | Q275 |
+| Q271 | Wiring diagrams from TWIST's own `.drawio` files, placeholders filled, shown and exported with draw.io's viewer, Edit in draw.io when installed; a pull request to TWIST once Luiz has seen them? | Yes | Yes. | SPEC §11 |
+
+## Round 34 (2026-12-01): specifying slice 2, data links, the control function's shape, the units
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q272 | Probes come from what the firmware reports over ThingSet; a classic example shows none, and the Lab says so? | Yes | Open: what if the example has its own scope? | Q280 |
+| Q273 | Two **data links**, ThingSet and serial text (slice 3, with Monitor). A character marked as a power command goes through the checklist and the dialog, as Run does; in an example nobody has marked, every character counts as possible power until confirmed once per session; agents of the AI tab never send characters? (In 24 examples `p` switches the converter on.) | Yes | Yes. | ADR 0019, [#29](https://github.com/luizvilla/Theia/issues/29) |
+| Q274 | `control_step` takes a reference per leg and returns a duty per leg, changed now while one example uses it; the runner accepts both shapes; the independent example waits for slice 6? | Yes | Yes, change now. | ADR 0018 |
+| Q275 | Two lists: Procedures on top, then Experiment checklist, then Simulation checklist, the panel scrolls; clicking or running a list selects it and the canvas tint follows; Experiment selected at first? | Yes | Yes. | plan |
+| Q276 | Branch lanes: current lane on top, three visible, preview and switch from any dot, rename and hide, no merging? | Yes | Open: a storyboard first. | [storyboard](design/branch-lanes-storyboard.html), Q281 |
+| Q277 | Requirement badges (Q144) move to slice 3? | Yes | Open: explain in more detail. | Q282 |
+| Q278 | How C++ is read: tree-sitter's grammar (A), text patterns (B), clangd (C)? | A | A, with a question on what it implies (explained in round 35). | ADR 0027 |
+| Q279 | Units V1–V14 and their order; V12 (wiring) and V13 (lanes) slip first? | Yes | Yes. | plan |
+
+## Round 35 (2026-12-01): specifying slice 2, classic scopes, lanes, badges
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q280 | An example's own scope is never replaced or edited: in slice 2 its channels show as hollow probes and the serial monitor works as today; slice 3's serial data link captures from it? | Yes | Yes: support for the classic examples is deferred to slice 3. | plan, [#29](https://github.com/luizvilla/Theia/issues/29) |
+| Q281 | Lanes only where history forks (five branch names but one fork in the trial), current on top, three visible; icons (A) or labelled dots (B)? | Lanes yes, A | Bare icons break the line: try icons in a circle of the line's colour, beside the dots. | [storyboard](design/branch-lanes-storyboard.html) A2 and A3, Q283 |
+| Q282 | Requirement badges move to slice 3? | Yes | Yes. | SPEC §6, [#29](https://github.com/luizvilla/Theia/issues/29) |
+
+## Round 36 (2026-12-01): specifying slice 2, the timeline's look
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q283 | The timeline's look: bare icons (A), icons in rings (A2) or on discs (A3), dots with labels (B)? | A2 | A2, with the hover text, A's dashed yellow ring where a branch leaves, and the solid yellow ring for where we are. | [storyboard](design/branch-lanes-storyboard.html), [#66](https://github.com/luizvilla/Theia/issues/66), [#67](https://github.com/luizvilla/Theia/issues/67) |
+| Q284 | Frames 17–25 right as drawn (measured ripple "not resolved", odd values accepted with a remark, the supply's photo unchanged)? | Yes | Yes. | [storyboards](design/slice-2-storyboards.html) |
+| Q285 | The "done when" table V1–V14 goes into the build tickets? | Yes | Yes. | plan, build tickets |
+| Q286 | Shared understanding of slice 2 confirmed? | Yes | Yes, with one addition: only supported examples are listed, so nobody loads one that doesn't work yet. This replaces Q265's "still loads, edits, builds and uploads" and Q280's hollow probes in slice 2. | SPEC §12, V2 |

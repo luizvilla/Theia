@@ -228,6 +228,10 @@ _Avoid_: interlock (that is hardware), lock
 One named value a firmware exchanges with the outside world through ThingSet, with its unit and access.
 _Avoid_: variable (unqualified), register, parameter (unqualified)
 
+**Data link**:
+The way the computer and the board exchange values and commands: ThingSet data objects, or serial text in the classic examples.
+_Avoid_: communication task (the firmware's), serial port (the wire, not the language)
+
 **Data object table**:
 The table view of all data objects of a firmware, edited by the user and stored as a text file from which the firmware's declarations are generated; it is shared by panels, procedures, the AI agent, test records and the simulator target, and adding a row adds a data object.
 _Avoid_: variable dictionary, object tree (ThingSet's term), register map
@@ -273,6 +277,14 @@ _Avoid_: simulation, model (unqualified), digital twin
 **Averaged plant model**:
 A plant model in which each switching leg is replaced by its duty-weighted average, used to evaluate ideas quickly and never to judge a requirement.
 _Avoid_: average model, small-signal model (that is a linearisation), simplified model
+
+**What-if value**:
+A hardware value (such as L or C) tried in a setup that differs from the one fitted on the real board.
+_Avoid_: override, custom value, default (the board's own value)
+
+**Predicted response**:
+The step response calculated from the design formulas and the chosen gains, without running the control code; compared with the simulated and measured responses and never a verdict.
+_Avoid_: simulation (that runs the control code), theoretical curve, averaged simulation
 
 **Fidelity**:
 How closely the simulator reproduces one block of the board: as on the board, simplified, or not simulated.

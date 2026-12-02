@@ -21,8 +21,9 @@ edges = [
     "N27 -.-> FS",
     "N46 -.-> N23",
     "N46 -.-> N28",
-    "N28 -.-> F2",
-    "N68 -.-> F2",
+    "N28 -.-> N69",
+    "N28 -.-> N75",
+    "N82 -.-> F3",
     "N29 -.-> F3",
     "N30 -.-> F4",
     "F3 -.-> N31",
@@ -100,16 +101,37 @@ nodes = [
 
 [[group]]
 id = "Spec"
-title = "Slices 2–4"
+title = "Specifications"
 slice = "Slices 2–4 spec"
 nodes = [
     { id = "N28", tickets = [28], label = "Specify slice 2" },
-    { id = "N48", tickets = [48], label = "Extensions view<br/>on Open VSX" },
     { id = "N29", tickets = [29], label = "Specify slice 3" },
     { id = "N30", tickets = [30], label = "Specify slice 4" },
-    { id = "F2", fog = "slice 2 build units" },
     { id = "F3", fog = "slice 3 build units" },
     { id = "F4", fog = "slice 4 build units" },
+]
+
+[[group]]
+id = "S2"
+title = "Slice 2 · canvas and code, three curves"
+slice = "Slices 2–4 spec"
+collapse_when_done = true
+nodes = [
+    { id = "N69", tickets = [69], label = "V1 Predicted response" },
+    { id = "N70", tickets = [70], label = "V2 Small things, supported<br/>examples only" },
+    { id = "N71", tickets = [71], label = "V3 Board's L and C,<br/>what-if" },
+    { id = "N72", tickets = [72], label = "V4 Editing values" },
+    { id = "N73", tickets = [73], label = "V5 Read setup_routine()" },
+    { id = "N74", tickets = [74], label = "V6 Write back<br/>to the code" },
+    { id = "N75", tickets = [75], label = "V7 Two-duty<br/>control_step" },
+    { id = "N76", tickets = [76], label = "V8 Two-leg plant" },
+    { id = "N77", tickets = [77], label = "V9 Simulator obeys<br/>the code" },
+    { id = "N78", tickets = [78], label = "V10 Two checklists,<br/>chips" },
+    { id = "N79", tickets = [79], label = "V11 Three curves,<br/>one table" },
+    { id = "N80", tickets = [80], label = "V12 Wiring diagrams" },
+    { id = "N81", tickets = [81], label = "V13 Branch lanes" },
+    { id = "N82", tickets = [82], label = "V14 Slice 2 acceptance" },
+    { id = "N48", tickets = [48], label = "Extensions view<br/>on Open VSX" },
 ]
 
 [[group]]

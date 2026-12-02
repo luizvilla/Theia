@@ -125,13 +125,15 @@ The converter exchanges energy with the **environment** through **power ports**,
 ([ADR 0026](docs/adr/0026-setup-canvas.md); [style board](docs/design/canvas-styles.html))
 
 - **Nodes with typed ports.** Parts are dragged from the Parts palette: a DC source, the Twist, a resistor. Each node shows its values and live state (the source: 30 V set, 29.9 V measured). Power ports accept only power wires.
-- **Topology rules, first version:** exactly one source on HIGH, one Twist, one load on LOW1 (LOW2 may share it). A wire that breaks a rule doesn't snap, and the canvas says why (Q82).
+- **Topology rules, first version:** exactly one source on HIGH, one Twist, loads on LOW1 and LOW2; one load may take both (Q269, slice 2). A wire that breaks a rule doesn't snap, and the canvas says why (Q82).
 - **Two levels.** Double-click the Twist (or "open") to see its inside: the five blocks on Luiz's reference layout ([drawing](docs/images/five-blocks-reference.png)): power side and control side, the feeder in the centre, signals looping clockwise (power → measurement → controller → driver → power), the isolation barrier between the grounds, the power ports on the power block. The blocks carry their names only, to keep the view light; clicking one shows its details in the inspector, from the devicetree (legs, mode, frequency, dead time, calibration) (Q143). The inside view and a read-only inspector come in slice 1; editing in slice 2.
+- **Editing values** (slice 2, Q257). In the Inspector, or by a double-click on the value on its node. Units are understood (10, 8k2, 33u). A value above a board rating is refused with the reason; an unusual one is accepted with a remark. Board settings are edited in the Inspector of the Driver and Controller blocks. Every edit can be undone.
+- **What-if values** (Q256). `board.yaml` holds the hardware's own L and C. Another value is a what-if: marked on the Twist, named in the result's conditions, reset in one click. The Power block's Design button opens the Output filter sheet (Q185).
 - **Inspector.** Any node or inner block, when selected, shows its settings, its requirements and their test states, and three buttons: **Design**, **Code**, **Tests** (Q73).
-- **Requirement layers** (Specification, Verification), for setups that carry requirements, become **badges** on the blocks of the inside view (a count of requirements, coloured by their worst test state) and a **list in the inspector** for the selected block (Q144).
+- **Requirement layers** (Specification, Verification), for setups that carry requirements, become **badges** on the blocks of the inside view (a count of requirements, coloured by their worst test state) and a **list in the inspector** for the selected block (Q144). Slice 3 (Q282).
 - **The canvas follows the workbench.** Design shows values; Code shows which file and function each block maps to; the Lab shows **probes** and live readings; Simulate shows fidelity chips.
 - **Probes** are placed on a node, a block or (later) a Spin pin. Each probe is either **Monitor** (slow, blue) or **Capture** (fast, amber).
-- **Round-trip with the code** ([ADR 0027](docs/adr/0027-setup-round-trip.md)): the board's settings live in one marked setup function in `main.cpp`. On save, recognised SDK calls flow both ways; anything else in the function is shown as custom code and left alone.
+- **Round-trip with the code** ([ADR 0027](docs/adr/0027-setup-round-trip.md)): the board's settings live in `setup_routine()` in `main.cpp`, as in every OwnTech example. Recognised SDK calls flow both ways, on save and when an agent or a restore changes the file. A setting that is not in the code gets one added call; a computed one reads "set by your code" with a link to its line and is left alone.
 - **Instruments** (an oscilloscope probing a Spin pin) are in the data model from the start, in the interface after slice 1.
 
 ## 7. Design workbench
@@ -139,7 +141,7 @@ The converter exchanges energy with the **environment** through **power ports**,
 Design covers hardware sizing as well as control ([ADR 0006](docs/adr/0006-design-workbench-includes-hardware-sizing.md)). It is a set of **sheets** offered by the board, each a live form, not code (Q75):
 
 - **Output filter**: sliders and fields for L, C, switching frequency and load step; ripple and undershoot update live against the requirement lines; the Twist's own values are marked.
-- **Control loop**: Kp and Ti on a Bode plot with margins; "Apply" writes the gains into the code.
+- **Control loop**: Kp and Ti on a Bode plot with margins; "Apply" writes the gains into the code, with one comment line above them (crossover, phase margin, conditions) that the next Apply replaces (Q264). The sheet also draws the **predicted response** to the reference step, from its own formulas with the duty limited to 0–1; it does not run `control.cpp`, so a difference from the simulation points at the code (Q260).
 
 Python still computes every number (the sheet's script runs on each change, about 0.1 s), and a "Show the formulas" link opens the script. A changed value that the canvas or the plant model also holds (for example L) updates them too.
 
@@ -170,6 +172,8 @@ Python still computes every number (the sheet's script runs on each change, abou
   6. the procedure is valid.
 
   Run is green only while every line holds; a line that fails turns the button red again and explains itself in one sentence.
+- **The simulation checklist** (slice 2, Q259, Q275) sits under the Lab checklist, shown as the experiment checklist, with its own Run button: the circuit is complete, the control code compiles, the settings are understood, nothing the code uses is missing from the plant, the procedure is valid. Procedures are above both lists and the panel scrolls. The selected list sets the canvas tint and the fidelity chips.
+- **Three curves, one table** (slice 2, Q261). Predicted (dashed), simulated and measured on one plot, and a table of level before, final error, rise, overshoot, settling to 2 %, peak current and output ripple. A sentence appears only where a difference exceeds the noise. No pass or fail without a requirement. What a target can't give says so: the firmware scope can't resolve the output ripple.
 - **Results** are interactive plots (zoom, pan, cursors, channels on and off), opened zoomed on the event with the whole run one click away (Q77). The simulation is drawn over the measurement.
 - **Instrument drivers.** Source and load nodes can carry a driver (Python, for example SCPI through pyvisa) that a sequence calls. Without one, the sequence asks the person ("Load on LOW1?"). The hook comes now; real drivers later, from existing projects (Q98).
 - **Testing vocabulary** stays Core2's ([ADR 0020](docs/adr/0020-core2-testing-vocabulary-with-l2.md)): test case, campaign, record, findings, levels L0–L2. Requirements and pass/fail are available for setups that carry them.
@@ -178,7 +182,7 @@ Python still computes every number (the sheet's script runs on each change, abou
 
 ([ADR 0028](docs/adr/0028-simulation-follows-core2.md))
 
-- **One plant file.** The board ships a `.pulsim` plant (the Twist buck on leg 1), copied into the setup. The student's control code is compiled into a Pulsim **C-Block** in it, as Core2 does with `controlStep`.
+- **One plant file.** The board ships a `.pulsim` plant copied into the setup. In slice 2 it becomes the board alone, both legs with HIGH, LOW1 and LOW2; the source and loads are attached as the canvas wires them (Q269). One leg, or both sharing a load, are simulated; boost, current mode and independent legs are refused with one sentence until slice 6. The student's control code is compiled into a Pulsim **C-Block** in it, as Core2 does with `controlStep`.
 - **One runner.** OwnStudio's runner loads the file, applies the setup's values to named components (source voltage, load, L, C), the setup function's recognised values (frequency, dead time, control period), runs the procedure and files the record.
 - **PulsimGui is the circuit window.** Setup → Open in PulsimGui launches it (installed with pip in OwnStudio's environment) with an OwnStudio backend, so its Run button calls the same runner and gives identical results. Saving in PulsimGui writes the setup's `.pulsim`; OwnStudio syncs the named values back to the canvas; a structural change shows as "custom circuit".
 - **The simulation sheet** is the canvas in its Simulate tint: one sentence says what the control receives ("V_LOW1, I_LOW1, V_HIGH every 100 µs, ideal"), and each block carries a fidelity chip: green (as on the board), yellow (simplified, such as ideal sensors), hatched (not simulated, such as the APS). A click on a chip gives the detail in the inspector. Code in `main.cpp` outside the setup function is listed as board-only.
@@ -187,14 +191,15 @@ Python still computes every number (the sheet's script runs on each change, abou
 
 ## 11. Wiring diagrams
 
-Each board ships its draw.io wiring and circuit diagrams as templates, one per topology (the Twist documentation already has buck, buck single leg, buck independent, boost, inverter and PFC). OwnStudio picks the template matching the canvas, fills its placeholders (supply setting, load value), turns layers on or off (a load on LOW2, a probe), shows it in Setup → Wiring diagram, and exports it with the circuit diagram as SVG or PDF. Nothing is routed automatically; a canvas with no matching template says so. Adding a topology means drawing one more template (Q109).
+Each board ships its draw.io wiring diagrams as templates, one per topology: for the Twist, the TWIST repository's own files (buck, buck single leg, buck independent, boost, inverter and PFC), with named placeholders added (Q271). draw.io's viewer ships with OwnStudio; Edit in draw.io opens the file when draw.io is installed. OwnStudio picks the template matching the canvas, fills its placeholders (supply setting, load value), turns layers on or off (a load on LOW2, a probe), shows it in Setup → Wiring diagram, and exports it with the circuit diagram as SVG or PDF. Nothing is routed automatically; a canvas with no matching template says so. Adding a topology means drawing one more template (Q109).
 
 ## 12. Boards, examples and libraries
 
 - **A board definition** is the board's devicetree overlay in Core plus a small **board description** ([ADR 0032](docs/adr/0032-boards-from-the-devicetree.md), refining [ADR 0017](docs/adr/0017-board-descriptions-in-hardware-repos.md)). The overlay gives legs, pins, defaults and sensors (read with Zephyr's Python devicetree library); the board description gives the drawing, the ports and ratings, the `.pulsim` plant, the wiring templates, the recognised setup calls, the default capture procedure and the AI skills. A custom board is an overlay plus a board description. The Spin's header map makes pins addressable by name.
 - **Boards manager** (Board menu), as in Arduino IDE 2: install and update boards; the Twist ships with the installer.
 - **Examples** are read from the OwnTech examples repository's index (38 today), filtered by the board on the canvas. The board is inferred from the group name and `app.ini` until a `board` field is added upstream through Luiz's fork (Q128). Loading an example puts its files into the setup on a new branch named after it (§13).
-- **Examples need nothing for OwnStudio.** The board's defaults make any example usable at once (plant, capture procedure). An example may ship extras in an `ownstudio/` folder: only the buck example, for now.
+- **Only supported examples are listed** (Q286): those that work from canvas to capture in the current slice, named in the board description. The others are added as their support arrives (§19): the classic serial examples in slice 3, the other topologies in slice 6.
+- **The board's defaults serve every supported example** (plant, capture procedure). An example may ship extras in an `ownstudio/` folder: only the buck example, for now.
 - **Libraries** are chosen in Setup → Libraries…, a checkbox list of every OwnTech library with the board's recommended set checked. Each is a git submodule in the setup's `libs/` (§13), and `lib_deps` in `app.ini` is kept in step so the VS Code build still works.
 
 **A setup is a clone of OwnTech Core** (confirmed by Luiz after slice 0): OwnTech projects already are Core checkouts with the application in `src/`, and "pulling updates from other cores" is git with several remotes (Core4 has OwnTech's, Luiz's and Jean's). OwnStudio adds its files beside Core's, so the devicetree is read from the setup's own Core and the VS Code flow keeps working in the same folder. A setup on disk:
@@ -220,7 +225,8 @@ Remotes: `owntech` (OwnTech's Core), the user's fork, colleagues' cores, added f
 
 ([ADR 0030](docs/adr/0030-setups-are-git-repos.md))
 
-- **Timeline.** A strip under the canvas shows the setup's commits as dots, with icons for what happened: example loaded, build, flash, run (pass or fail), simulation, setup change, design change (a value or gains chosen on a Design sheet), and named **milestones**. OwnStudio commits automatically at those moments. A click previews that state (canvas, code diff, records); "Restore here" returns to it; editing from an old dot starts a branch. Branches are supported from the start; lanes in the interface come in slice 2.
+- **Timeline.** A strip under the canvas shows the setup's commits as dots, with icons for what happened: example loaded, build, flash, run (pass or fail), simulation, setup change, design change (a value or gains chosen on a Design sheet), and named **milestones**. OwnStudio commits automatically at those moments. A click previews that state (canvas, code diff, records); "Restore here" returns to it; editing from an old dot starts a branch. Each event is an icon in a ring of the line's colour, with its text on hover; a solid yellow ring marks where you are, a dashed yellow ring where a branch leaves (Q283, [storyboard](docs/design/branch-lanes-storyboard.html)). Lanes (slice 2, Q281) are drawn only where the history forks: the current one on top, three visible, the rest behind "more lanes"; a lane can be renamed or hidden, which deletes nothing.
+- **Source Control** (slice 2, Q262): git's view, from an icon near Git Graph, shows the changes since the last event, discards them, or commits them with the user's own message. Choosing what to publish comes with remotes in slice 3.
 - **Libraries as submodules**, managed by OwnStudio, so each dot pins the library commits too. A library can have several remotes (upstream, your fork, colleagues' forks): fetch them, see their branches, cherry-pick, import a clone already on disk as a remote, propose upstream as a fork and pull request (the AI can prepare it), create a local library from a template.
 - **Examples load as branches;** the previous work stays one click away. No `old/` folder.
 - **Records stay out of git;** reports go in. Reproduce from the commit, share the report (Q123).
@@ -297,12 +303,13 @@ Slices, each finished before the next starts. Details and the commit plan are in
 flowchart LR
   S0["Slice 0 · paper<br/>storyboards · glossary · ADRs ·<br/>this spec · menu map · commit plan"]
   S1["Slice 1 · the thread<br/>Start · canvas + palette · inside view ·<br/>example as branch · build/flash · capture procedure · Lab checklist ·<br/>Core2 simulation + PulsimGui · overlay ·<br/>Design sheet · timeline dots · AI integrations"]
-  S2["Slice 2<br/>inspector editing · setup round-trip ·<br/>simulation chips · wiring export ·<br/>branch lanes"]
-  S3["Slice 3<br/>Blockly test sequences · Monitor ·<br/>instrument drivers · libraries dialog"]
+  S2["Slice 2<br/>canvas ⇄ code · what-if · two-leg plant ·<br/>predicted, simulated, measured ·<br/>wiring · branch lanes"]
+  S3["Slice 3<br/>Blockly test sequences · Monitor · serial data link ·<br/>sensor calibration · instrument drivers · libraries dialog"]
+  S6["Slices 6–8<br/>all of the Twist · other boards ·<br/>several boards (Q265)"]
   S4["Slice 4<br/>skills · AI takeover"]
   L["Later<br/>averaged simulator (ADR 0033) ·<br/>ST-Link developer slice (ADR 0035)"]
   S5["Slice 5<br/>load gauge + Timing check (ADR 0034)"]
-  S0 --> S1 --> S2 --> S3 --> S4 --> S5 --> L
+  S0 --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> L
 ```
 
 The 1.0 interface gets no more fixes (Q112); what it lacked (progress, language support, interactive plots, the checklist) is built into the new work.
