@@ -54,18 +54,18 @@ flowchart LR
     N55["✓ #55 Bench checklist<br/>for the retest"]:::done
     N56["🔨 #56 Says when it cannot<br/>watch files"]:::open
     N26["✓ #26 Slice 1 retest:<br/>nine steps"]:::done
-    N57["🔨 #57 Canvas edits<br/>and undo"]:::wip
-    N58["🔨 #58 Incremental builds"]:::wip
-    N59["🔨 #59 No stale editor<br/>after an example"]:::wip
-    N60["🔨 #60 Reports rendered"]:::wip
-    N61["🔨 #61 1.0 leftovers<br/>out of the Lab"]:::wip
-    N62["🔨 #62 Code workbench fixes"]:::wip
-    N63["🔨 #63 Inside view arrows"]:::wip
-    N64["🔨 #64 Wording and<br/>display fixes"]:::wip
-    N65["🔨 #65 Power token explained,<br/>simulator command"]:::wip
+    N57["✓ #57 Canvas edits<br/>and undo"]:::done
+    N58["✓ #58 Incremental builds"]:::done
+    N59["✓ #59 No stale editor<br/>after an example"]:::done
+    N60["✓ #60 Reports rendered"]:::done
+    N61["✓ #61 1.0 leftovers<br/>out of the Lab"]:::done
+    N62["✓ #62 Code workbench fixes"]:::done
+    N63["✓ #63 Inside view arrows"]:::done
+    N64["✓ #64 Wording and<br/>display fixes"]:::done
+    N65["✓ #65 Power token explained,<br/>simulator command"]:::done
     N66["✓ #66 Timeline storyboard"]:::done
-    N67["🔨 #67 Timeline icons<br/>and fork mark"]:::open
-    N68["🔨 #68 Slice 1 acceptance:<br/>automated run"]:::blocked
+    N67["✓ #67 Timeline icons<br/>and fork mark"]:::done
+    N68["✓ #68 Slice 1 acceptance:<br/>automated run"]:::done
   end
 
   subgraph Spec["Specifications"]
@@ -77,21 +77,21 @@ flowchart LR
   end
 
   subgraph S2["Slice 2 · canvas and code, three curves"]
-    N69["🔨 #69 V1 Predicted response"]:::blocked
-    N70["🔨 #70 V2 Small things, supported<br/>examples only"]:::blocked
-    N71["🔨 #71 V3 Board's L and C,<br/>what-if"]:::blocked
+    N69["🔨 #69 V1 Predicted response"]:::open
+    N70["🔨 #70 V2 Small things, supported<br/>examples only"]:::open
+    N71["🔨 #71 V3 Board's L and C,<br/>what-if"]:::open
     N72["🔨 #72 V4 Editing values"]:::blocked
-    N73["🔨 #73 V5 Read setup_routine()"]:::blocked
+    N73["🔨 #73 V5 Read setup_routine()"]:::open
     N74["🔨 #74 V6 Write back<br/>to the code"]:::blocked
-    N75["🔨 #75 V7 Two-duty<br/>control_step"]:::blocked
+    N75["🔨 #75 V7 Two-duty<br/>control_step"]:::open
     N76["🔨 #76 V8 Two-leg plant"]:::blocked
     N77["🔨 #77 V9 Simulator obeys<br/>the code"]:::blocked
     N78["🔨 #78 V10 Two checklists,<br/>chips"]:::blocked
     N79["🔨 #79 V11 Three curves,<br/>one table"]:::blocked
     N80["🔨 #80 V12 Wiring diagrams"]:::blocked
-    N81["🔨 #81 V13 Branch lanes"]:::blocked
+    N81["🔨 #81 V13 Branch lanes"]:::open
     N82["🔨👤 #82 V14 Slice 2 acceptance"]:::blocked
-    N48["🔨 #48 Extensions view<br/>on Open VSX"]:::blocked
+    N48["🔨 #48 Extensions view<br/>on Open VSX"]:::open
   end
 
   subgraph S5["Slice 5 · timing on the Spin"]

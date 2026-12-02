@@ -379,6 +379,8 @@ Decided in rounds 11–20 ([decision log](decision-log.md)), specified in [SPEC 
 
 For slice 1, Luiz's retest of 2026-12-01 was his last full session (Q238): its remarks become fixes, and [an automated run](https://github.com/luizvilla/Theia/issues/68) accepts the slice (the nine steps, every remark, and an off-path pass), without power. Slice 2 is specified meanwhile; its build units wait for that run.
 
+**Done 2026-12-02:** slice 1 accepted by the automated run, four complete runs in a row; [report](step-5-slice-1-acceptance.md).
+
 | Slice | Content | Done when |
 |---|---|---|
 | 0 | Paper: storyboards, glossary, ADRs 0025–0032, SPEC 2.0, menu map, this commit plan | Luiz has reviewed it |
