@@ -77,7 +77,7 @@ flowchart LR
   end
 
   subgraph S2["Slice 2 · canvas and code, three curves"]
-    N69["🔨 #69 V1 Predicted response"]:::open
+    N69["✓ #69 V1 Predicted response"]:::done
     N70["🔨 #70 V2 Small things, supported<br/>examples only"]:::open
     N71["🔨 #71 V3 Board's L and C,<br/>what-if"]:::open
     N72["🔨 #72 V4 Editing values"]:::blocked
