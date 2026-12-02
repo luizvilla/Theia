@@ -15,13 +15,17 @@ import { ProcedureProgress, statusText } from '../common/procedure-protocol.js';
 import { eventWindow, Waveform, parseWaveform } from '../common/waveform.js';
 import { Band, TestRecord, bands, clip, compareCases, formatConditions, twinPath } from '../common/overlay.js';
 import { OPEN_PULSIMGUI_COMMAND } from './pulsimgui-contribution.js';
+import { SetupService } from '../common/setup-protocol.js';
+import { ControlLoopSheet, PredictedStep, predictedAt, predictionArgs } from '../common/design-sheet.js';
 
 export const PROCEDURE_WIDGET_ID = 'ownstudio.procedure';
 // Theia's esbuild pipeline selects uPlot's ESM entry even for this CommonJS
 // TypeScript output, so the constructor is its default export at runtime.
 const UPlot = ((uPlot as unknown as { default?: typeof uPlot }).default ?? uPlot) as typeof uPlot;
 
-interface PlotProps { waveform: Waveform; }
+interface PlotProps { waveform: Waveform; predicted?: PredictedStep; }
+
+const PREDICTED = { name: 'Predicted V_LOW1_V', stroke: '#b49cf0' };
 
 /** uPlot owns its canvas: React only gives it a mount and the accessible controls around it. */
 class InteractiveCapturePlot extends React.Component<PlotProps> {
@@ -31,16 +35,24 @@ class InteractiveCapturePlot extends React.Component<PlotProps> {
 
     componentDidMount(): void { this.build(); }
     componentDidUpdate(previous: PlotProps): void {
-        if (previous.waveform !== this.props.waveform) {
+        if (previous.waveform !== this.props.waveform || previous.predicted !== this.props.predicted) {
             this.plot?.destroy();
             this.build();
         }
     }
     componentWillUnmount(): void { this.plot?.destroy(); }
 
+    /** The filed channels, then (V1) the predicted step read at the same times, dashed. */
+    protected channels(): { name: string; values: number[]; stroke?: string; dash?: number[] }[] {
+        const t = this.props.waveform.t;
+        const filed = this.props.waveform.series?.filter(channel => channel.values.length === t.length) ?? [];
+        const predicted = this.props.predicted;
+        return predicted ? [...filed, { ...PREDICTED, values: predictedAt(predicted, t), dash: [6, 3] }] : filed;
+    }
+
     protected build(): void {
         const mount = this.mount.current;
-        const series = this.props.waveform.series?.filter(channel => channel.values.length === this.props.waveform.t.length) ?? [];
+        const series = this.channels();
         if (!mount || !series.length) {
             return;
         }
@@ -59,7 +71,8 @@ class InteractiveCapturePlot extends React.Component<PlotProps> {
             cursor: { drag: { x: true, y: false, setScale: true } },
             legend: { show: true },
             series: [{ label: 'Time' }, ...series.map((channel, index) => ({
-                label: channel.name, scale: scaleOf(channel.name), stroke: colours[index % colours.length], width: 2,
+                label: channel.name, scale: scaleOf(channel.name), stroke: channel.stroke ?? colours[index % colours.length], width: 2,
+                ...(channel.dash ? { dash: channel.dash } : {}),
             }))],
             hooks: {
                 ready: [plot => {
@@ -115,7 +128,7 @@ class InteractiveCapturePlot extends React.Component<PlotProps> {
     }
 
     render(): React.ReactNode {
-        const series = this.props.waveform.series ?? [];
+        const series = this.channels();
         const initial = eventWindow(this.props.waveform.t);
         return <div className='ownstudio-capture-result' data-view-start={initial[0]} data-view-end={initial[1]}>
             <div className='ownstudio-button-row ownstudio-plot-controls'>
@@ -142,8 +155,11 @@ export class ProcedureWidget extends ReactWidget {
     @inject(FileService) protected readonly files: FileService;
     @inject(MissionService) protected readonly missions: MissionService;
     @inject(CommandService) protected readonly commands: CommandService;
+    @inject(SetupService) protected readonly setups: SetupService;
 
     protected waveforms = new Map<string, Waveform | null>();
+    /** V1: each capture record's step as the Control loop sheet predicts it at the record's conditions. */
+    protected predictions = new Map<string, PredictedStep | null>();
     protected recordFiles = new Map<string, TestRecord | null>();
     protected numberAnswer = '';
     protected reloadedSimulation = -1;
@@ -182,6 +198,7 @@ export class ProcedureWidget extends ReactWidget {
             for (const record of run.records) {
                 this.recordFiles.delete(record.path);
                 this.waveforms.delete(record.path);
+                this.predictions.delete(record.path);
             }
         }
         for (const r of this.model.current?.records ?? []) {
@@ -210,6 +227,27 @@ export class ProcedureWidget extends ReactWidget {
             // not written yet, or no waveform for this record
         }
         this.update();
+        void this.predict(path);
+    }
+
+    /** V1 (Q260): the predicted step at the record's own conditions and gains; nothing when the setup cannot say. */
+    protected async predict(path: string): Promise<void> {
+        const record = this.recordFiles.get(path);
+        const args = predictionArgs(record?.conditions, record?.mission);
+        const folder = this.missions.root?.path.fsPath();
+        if (!args || !folder || this.predictions.has(path)) {
+            return;
+        }
+        this.predictions.set(path, null);
+        try {
+            const sheet = await this.setups.runDesignSheet(folder, 'control_loop', args) as ControlLoopSheet;
+            if (sheet.step) {
+                this.predictions.set(path, sheet.step);
+                this.update();
+            }
+        } catch {
+            // a setup without the Control loop sheet, or control.cpp without its two gains: no prediction
+        }
     }
 
     /** A simulator record shown as the twin of a board record of this run: drawn with it, not alone. */
@@ -293,9 +331,10 @@ export class ProcedureWidget extends ReactWidget {
             {twin
                 ? <>
                     <div className='ownstudio-muted'>Simulated at the same conditions: {sim ? <>{this.renderVerdict(sim.verdict)} {this.renderLink(twin)}</> : 'reading…'}</div>
-                    {this.renderPlot(this.waveforms.get(path), this.waveforms.get(twin), rec ? rec.cases : [])}
+                    {this.renderPlot(this.waveforms.get(path), this.waveforms.get(twin), rec ? rec.cases : [], this.predictions.get(path) ?? undefined)}
                     {rec && this.renderComparison(rec, sim)}</>
-                : <>{this.renderPlot(this.waveforms.get(path), undefined, rec?.cases ?? [])}{rec && this.renderMetrics(rec)}</>}
+                : <>{this.renderPlot(this.waveforms.get(path), undefined, rec?.cases ?? [], this.predictions.get(path) ?? undefined)}{rec && this.renderMetrics(rec)}</>}
+            {this.renderPredictedNote(this.predictions.get(path) ?? undefined, rec)}
             {rec?.target !== 'board' && rec?.report && <div className='ownstudio-button-row'><button className='theia-button secondary' onClick={() => this.openReport(rec.report!)}>
                 <span className={codicon('report')} /> Open HTML report</button></div>}
         </div>;
@@ -306,6 +345,20 @@ export class ProcedureWidget extends ReactWidget {
         if (uri) {
             open(this.opener, uri);
         }
+    }
+
+    /** V1: says where the dashed violet curve comes from, and with which gains; never a verdict. */
+    protected renderPredictedNote(step: PredictedStep | undefined, record: TestRecord | null | undefined): React.ReactNode {
+        if (!step) {
+            return undefined;
+        }
+        const filed = typeof record?.conditions?.kp === 'number' || (!!record?.mission?.commit && !record.mission.dirty);
+        const m = step.metrics;
+        return <div className='ownstudio-muted' data-predicted-note>
+            Predicted (dashed violet): the Control loop sheet's formulas at this run's conditions ({step.v_in_V} V, {step.load_ohm} Ω,
+            {' '}{step.from_V} → {step.to_V} V) with Kp {step.kp}, Ti {step.ti_s} s{filed ? '' : ', the gains in control.cpp today'};
+            {' '}rise {m.rise_ms === null ? 'not reached' : `${m.rise_ms.toFixed(1)} ms`}, overshoot {m.overshoot_pct.toFixed(1)} %.
+        </div>;
     }
 
     protected renderMetrics(record: TestRecord): React.ReactNode {
@@ -375,18 +428,20 @@ export class ProcedureWidget extends ReactWidget {
      * LOW1 against time. With a simulation: the board's window, the simulation clipped to it
      * (dashed), and the requirement bands of the cases (shaded, each over its own window).
      */
-    protected renderPlot(w: Waveform | null | undefined, sim: Waveform | null | undefined, cases: TestRecord['cases']): React.ReactNode {
+    protected renderPlot(w: Waveform | null | undefined, sim: Waveform | null | undefined, cases: TestRecord['cases'],
+        predicted?: PredictedStep): React.ReactNode {
         if (!w || w.t.length < 2) {
             return undefined;
         }
         if (!sim && w.series?.length) {
-            return <InteractiveCapturePlot waveform={w} />;
+            return <InteractiveCapturePlot waveform={w} predicted={predicted} />;
         }
+        const p = predicted ? { t: w.t, v: predictedAt(predicted, w.t) } : undefined;
         const W = 720, H = 200, left = 48, right = 10, top = 22, bottom = 22;
         const t0 = w.t[0], t1 = w.t[w.t.length - 1];
         const s = sim ? clip(sim, t0, t1) : undefined;
         const bs: Band[] = bands(cases, t0, t1);
-        const all = [...w.v, ...(s?.v ?? []), ...bs.flatMap(b => [b.low, b.high])];
+        const all = [...w.v, ...(s?.v ?? []), ...(p?.v.filter(Number.isFinite) ?? []), ...bs.flatMap(b => [b.low, b.high])];
         const vmin = Math.min(...all), vmax = Math.max(...all);
         const pad = (vmax - vmin) * 0.05 || 1;
         const lo = vmin - pad, hi = vmax + pad;
@@ -406,6 +461,8 @@ export class ProcedureWidget extends ReactWidget {
             {/* The measurement first, the simulation on top: a board's sample noise would hide it. */}
             <polyline fill='none' className={sim ? 'os-trace-board os-trace-under' : 'os-trace-board'} strokeWidth='1.2' points={line(w)} />
             {s && s.t.length > 1 && <polyline fill='none' className='os-trace-sim' strokeWidth='2' strokeDasharray='6 3' points={line(s)} />}
+            {p && <polyline fill='none' className='os-trace-predicted' strokeWidth='2' strokeDasharray='2 3' data-predicted
+                points={line({ t: p.t.filter((_, i) => Number.isFinite(p.v[i])), v: p.v.filter(Number.isFinite) })} />}
             <text x={left + 4} y={14} className='os-axis os-plot-title'>{label}</text>
         </svg>;
     }

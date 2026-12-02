@@ -10,7 +10,7 @@ import URI from '@theia/core/lib/common/uri';
 import { WORKBENCHES, commandId, widgetId } from './workbenches.js';
 import { SetupService } from '../common/setup-protocol.js';
 import {
-    BodeCurve, ControlLoopSheet, FilterTrial, OutputFilterSheet, SheetResult,
+    BodeCurve, ControlLoopSheet, FilterTrial, OutputFilterSheet, PredictedStep, SheetResult,
     filterArgs, fromSlider, gainLines, gainsDiffer, loopArgs, rippleOnCurve, toSlider
 } from '../common/design-sheet.js';
 import { eng, parseEng } from '../common/units.js';
@@ -418,10 +418,52 @@ export class DesignWidget extends ReactWidget {
                     <span className={`ownstudio-cc-chip ${m.gain_margin_dB !== null && m.gain_margin_dB < 6 ? 'os-test-fail' : ''}`} data-result='gain_margin'>
                         Gain margin {m.gain_margin_dB === null ? '—' : `${m.gain_margin_dB.toFixed(1)} dB`}</span>
                     <span className='ownstudio-cc-chip'>Filter resonance {eng(l.resonance_Hz, 'Hz')}</span>
+                    {this.renderStep(l.step)}
                 </div>
             </div>
             {this.renderBode(l)}
         </>;
+    }
+
+    /** V1 (frame 21): the reference step these formulas predict, moving with the sliders. Never a verdict. */
+    protected renderStep(step: PredictedStep | undefined): React.ReactNode {
+        if (!step) {
+            return <p className='ownstudio-muted' data-predicted-step='missing'>This setup's control_loop.py was copied before the
+                predicted step existed: no step to show.</p>;
+        }
+        const m = step.metrics;
+        const ms = (v: number | null) => v === null ? 'not reached' : `${v.toFixed(1)} ms`;
+        const W = 520, H = 170, left = 44, right = 8, top = 18, bottom = 20;
+        const t = step.t_s, v = step.v_out_V;
+        const t0 = t[0], t1 = t[t.length - 1];
+        const vmin = Math.min(...v, step.from_V, step.to_V), vmax = Math.max(...v, step.from_V, step.to_V);
+        const pad = (vmax - vmin) * 0.08 || 0.5;
+        const lo = vmin - pad, hi = vmax + pad;
+        const x = (u: number) => left + (u - t0) / (t1 - t0) * (W - left - right);
+        const y = (u: number) => top + (hi - u) / (hi - lo) * (H - top - bottom);
+        const reference = `${x(t0)},${y(step.from_V)} ${x(0)},${y(step.from_V)} ${x(0)},${y(step.to_V)} ${x(t1)},${y(step.to_V)}`;
+        return <div className='ownstudio-predicted-step' data-predicted-step='shown' data-rise-ms={m.rise_ms ?? ''}>
+            <div className='ownstudio-cc-summary'>
+                <span className='ownstudio-cc-chip' data-result='rise'>Rise {ms(m.rise_ms)}</span>
+                <span className='ownstudio-cc-chip' data-result='overshoot'>Overshoot {m.overshoot_pct.toFixed(1)} %</span>
+                <span className='ownstudio-cc-chip' data-result='settling'>Settling 2 % {ms(m.settling_ms)}</span>
+                <span className='ownstudio-cc-chip' data-result='peak_current'>Peak current {eng(m.peak_current_A, 'A')}</span>
+            </div>
+            <svg viewBox={`0 0 ${W} ${H}`} className='ownstudio-bode' role='img'
+                aria-label={`Predicted step ${step.from_V} → ${step.to_V} V`}>
+                {[lo + pad, (lo + hi) / 2, hi - pad].map(u => <g key={u}><line x1={left} x2={W - right} y1={y(u)} y2={y(u)} className='os-grid' />
+                    <text x={left - 4} y={y(u) + 3} textAnchor='end' className='os-axis'>{u.toFixed(2)} V</text></g>)}
+                {[t0, 0, t1].map((u, i) => <text key={u} x={x(u)} y={H - 6} className='os-axis'
+                    textAnchor={i === 0 ? 'start' : i === 2 ? 'end' : 'middle'}>{(u * 1e3).toFixed(0)} ms</text>)}
+                <polyline fill='none' className='os-reference' points={reference} />
+                <polyline fill='none' className='os-trace-predicted' strokeWidth='2' strokeDasharray='6 3'
+                    points={t.map((u, i) => `${x(u).toFixed(1)},${y(v[i]).toFixed(1)}`).join(' ')} />
+                <text x={left + 4} y={12} className='os-axis os-plot-title'>
+                    Predicted step {step.from_V} → {step.to_V} V at {eng(step.v_in_V, 'V')}, {eng(step.load_ohm, 'Ω')}</text>
+            </svg>
+            <p className='ownstudio-muted'>From the formulas above, stepped in time with the duty limited to 0–1; it does not run
+                control.cpp. Check it against the simulator in the Lab.</p>
+        </div>;
     }
 
     protected gainLink(gain: 'kp' | 'ti', text: string): React.ReactNode {

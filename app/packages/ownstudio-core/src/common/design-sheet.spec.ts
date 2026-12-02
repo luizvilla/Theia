@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
-import { filterArgs, fromSlider, gainLines, gainsDiffer, loopArgs, rippleOnCurve, toSlider } from './design-sheet.js';
+import { filterArgs, fromSlider, gainLines, gainsDiffer, loopArgs, predictedAt, predictionArgs, rippleOnCurve, toSlider } from './design-sheet.js';
 import { eng, parseEng } from './units.js';
 
 test('the filter sheet sends the canvas values unless the user is trying others', () => {
@@ -52,4 +52,24 @@ test('F11: the links to Kp and Ti find their lines in control.cpp', () => {
         '    PidParams params(period_s, kp, Ti, Td, N, lower_bound, upper_bound);'].join('\n');
     assert.deepEqual(gainLines(text), { kp: 3, ti: 4 });
     assert.deepEqual(gainLines('int main() {}'), {});
+});
+
+test('V1: the Lab predicts at the run\'s own conditions and gains', () => {
+    const conditions = { v_high_V: 29.9, load_ohm: 10, reference_from_V: 10, reference_to_V: 12, kp: 0.0003, ti_s: 8e-5, source_limit_A: 2 };
+    assert.deepEqual(predictionArgs(conditions),
+        ['--step-from', 10, '--step-to', 12, '--v-in', 29.9, '--load', 10, '--kp', 0.0003, '--ti', 8e-5]);
+    // A record made before the gains were filed: control.cpp at its commit; today's when its tree was dirty.
+    const older = { reference_from_V: 10, reference_to_V: 12 };
+    assert.deepEqual(predictionArgs(older, { commit: '844f6f6', dirty: false }), ['--step-from', 10, '--step-to', 12, '--gains-at', '844f6f6']);
+    assert.deepEqual(predictionArgs(older, { commit: '844f6f6', dirty: true }), ['--step-from', 10, '--step-to', 12]);
+    assert.deepEqual(predictionArgs(conditions, { commit: '844f6f6', dirty: false })?.includes('--gains-at'), false);
+    // Not a reference step: nothing to predict.
+    assert.equal(predictionArgs({ v_high_V: 30 }), undefined);
+    assert.equal(predictionArgs(undefined), undefined);
+});
+
+test('V1: the predicted curve is read at the measurement\'s own times', () => {
+    const step = { t_s: [-0.01, 0, 0.01, 0.02], v_out_V: [10, 10, 11, 12] };
+    assert.deepEqual(predictedAt(step, [-0.02, -0.005, 0.005, 0.015, 0.02, 0.03]).map((v: number) => Number.isNaN(v) ? 'gap' : v),
+        ['gap', 10, 10.5, 11.5, 12, 'gap']);
 });

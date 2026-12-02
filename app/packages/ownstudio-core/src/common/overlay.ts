@@ -28,6 +28,8 @@ export interface TestRecord {
     twin?: string;
     report?: string;
     board?: { serial_number?: string; commit?: string };
+    /** The setup's commit when the run was made, and whether its tree had changes. */
+    mission?: { commit?: string; dirty?: boolean };
     cases: RecordCase[];
 }
 

@@ -30,6 +30,60 @@ export interface ControlLoopSheet {
     margins: { crossover_Hz: number | null; phase_margin_deg: number | null;
         phase_crossover_Hz: number | null; gain_margin_dB: number | null };
     gains_in_control_cpp: { kp: number; ti: number };
+    /** V1: the predicted reference step; absent from a sheet copied into a setup before V1. */
+    step?: PredictedStep;
+}
+
+/** V1 (Q260): the Control loop sheet's formulas stepped in time. Never control.cpp, never a verdict. */
+export interface PredictedStep {
+    t_s: number[]; v_out_V: number[]; i_L_A: number[]; duty: number[];
+    metrics: { rise_ms: number | null; overshoot_pct: number; settling_ms: number | null; peak_current_A: number; final_V: number };
+    from_V: number; to_V: number; v_in_V: number; load_ohm: number; kp: number; ti_s: number;
+}
+
+/**
+ * The control_loop.py arguments that predict a capture record's step at its own conditions: its reference step,
+ * source and load, and the gains it was built with: filed since V1; for an older record, control.cpp at its commit,
+ * or today's when its tree was dirty.
+ * Undefined for a record that is not a reference step.
+ */
+export function predictionArgs(conditions: Record<string, number | string> | undefined,
+    mission?: { commit?: string; dirty?: boolean }): (string | number)[] | undefined {
+    const n = (key: string) => typeof conditions?.[key] === 'number' ? conditions[key] as number : undefined;
+    const from = n('reference_from_V'), to = n('reference_to_V');
+    if (from === undefined || to === undefined) {
+        return undefined;
+    }
+    const args: (string | number)[] = ['--step-from', from, '--step-to', to];
+    for (const [flag, key] of [['--v-in', 'v_high_V'], ['--load', 'load_ohm'], ['--kp', 'kp'], ['--ti', 'ti_s']]) {
+        const value = n(key);
+        if (value !== undefined) {
+            args.push(flag, value);
+        }
+    }
+    if (n('kp') === undefined && mission?.commit && !mission.dirty) {
+        args.push('--gains-at', mission.commit);
+    }
+    return args;
+}
+
+/** The predicted output at each of the times t (linear between its points); NaN outside it, so no line is drawn there. */
+export function predictedAt(step: Pick<PredictedStep, 't_s' | 'v_out_V'>, t: number[]): number[] {
+    const xs = step.t_s, ys = step.v_out_V;
+    let k = 1;
+    return t.map(time => {
+        if (!xs.length || time < xs[0] || time > xs[xs.length - 1]) {
+            return NaN;
+        }
+        while (k < xs.length - 1 && xs[k] < time) {
+            k++;
+        }
+        const a = Math.max(0, k - 1);
+        if (xs[k] === xs[a]) {
+            return ys[k];
+        }
+        return ys[a] + (time - xs[a]) / (xs[k] - xs[a]) * (ys[k] - ys[a]);
+    });
 }
 
 /** What the user is trying on the output filter sheet; L and C undefined = the canvas's. */

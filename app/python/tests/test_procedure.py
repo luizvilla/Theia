@@ -225,6 +225,8 @@ class DefaultCapture(Fixture):
                 - {id: load, part: resistor, values: {ohm: 33}}
               wires: []
             """))
+        (self.m / "src").mkdir()
+        (self.m / "src" / "control.cpp").write_text("static const float kp = 0.000215F;\nstatic const float Ti = 7.5175e-5F;\n")
         subprocess.run(["git", "-C", str(self.m), "add", "-A"], check=True)
         subprocess.run(["git", "-C", str(self.m), "-c", "user.name=test", "-c", "user.email=test@example.invalid",
                         "commit", "-qm", "fixture"], check=True)
@@ -243,6 +245,8 @@ class DefaultCapture(Fixture):
         self.assertEqual(len(waveform), 1025)
         record = json.loads((record_folder / "record.json").read_text())
         self.assertEqual(record["conditions"]["load_ohm"], 33)
+        # V1: the gains the run was built with, for the Lab's predicted step at the run's own conditions.
+        self.assertEqual((record["conditions"]["kp"], record["conditions"]["ti_s"]), (0.000215, 7.5175e-5))
         report = self.m / record["report"]
         self.assertTrue(report.is_file())
         self.assertIn("Captured waveform", report.read_text())

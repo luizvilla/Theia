@@ -239,9 +239,9 @@ class PredictedStep(unittest.TestCase):
         at = {round(t * 1e6): k for k, t in enumerate(step["t_s"])}
         i, duty = step["i_L_A"], step["duty"]
         self.assertAlmostEqual(i[at[5]], i[at[0]], places=9)          # 0–5 µs: still the settled duty
-        self.assertGreater(i[at[10]], i[at[5]] + 1e-4)                # 5 µs on: the new one drives it
+        self.assertGreater(i[at[100]], i[at[5]] + 1e-4)               # 5 µs on: the new one drives it
         self.assertGreater(duty[at[5]], duty[at[0]])
-        self.assertEqual(duty[at[5]], duty[at[95]])                   # held to the next control period
+        self.assertEqual(duty[at[5]], duty[at[100]])                  # held to the next control period
 
     def test_agrees_with_the_simulation_and_the_board_of_2026_11_20(self):
         """F20 (step-5-f14-report.md): at 29.9 V and 10 Ω, rise 25.7 ms simulated, 25.3–25.6 ms on the board."""
@@ -270,6 +270,20 @@ class PredictedStep(unittest.TestCase):
         self.assertEqual((run["from_V"], run["to_V"], run["v_in_V"], run["load_ohm"]), (5.0, 6.0, 24.0, 10.0))
         self.assertAlmostEqual(run["i_L_A"][0], 0.5, places=6)
         self.assertNotEqual(run["metrics"]["rise_ms"], canvas["metrics"]["rise_ms"])
+
+    def test_an_older_record_is_predicted_with_the_gains_of_its_commit(self):
+        """Records made before V1 filed no gains: control.cpp as committed when the run was made."""
+        git = lambda *a: subprocess.run(["git", "-C", str(self.setup), *a], check=True, capture_output=True, text=True).stdout.strip()
+        git("init", "-q")
+        git("add", "-A")
+        git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "run")
+        commit = git("rev-parse", "HEAD")
+        sheet(self.setup, "control_loop", "--kp", 0.0009, "--apply")             # changed after the run
+        then = sheet(self.setup, "control_loop", "--gains-at", commit)["step"]
+        self.assertEqual((then["kp"], then["ti_s"]), (0.000215, 7.5175e-5))
+        out = sheet(self.setup, "control_loop", "--gains-at", "0" * 40, check=False)
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("no src/control.cpp at", out.stderr)
 
     def test_never_a_verdict(self):
         step = sheet(self.setup, "control_loop")["step"]

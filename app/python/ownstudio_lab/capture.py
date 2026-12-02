@@ -12,6 +12,7 @@ import csv
 import io
 import os
 import pathlib
+import re
 
 import numpy as np
 import yaml
@@ -101,6 +102,22 @@ def _canvas_conditions(mission: pathlib.Path) -> dict:
         elif node.get("part") == "resistor" and "load_ohm" not in conditions:
             conditions["load_ohm"] = values.get("ohm")
     return {key: value for key, value in conditions.items() if value is not None}
+
+
+_GAIN = re.compile(r"static const float (kp|Ti)\s*=\s*([-+0-9.eE]+)F?;")
+
+
+def _gains(mission: pathlib.Path) -> dict:
+    """V1: Kp and Ti as src/control.cpp has them for this run (the Control loop sheet's two numbers), so the
+    Lab predicts the step with the gains that ran. Empty when the file does not have exactly one of each."""
+    try:
+        found = _GAIN.findall((mission / "src" / "control.cpp").read_text(encoding="utf-8"))
+    except OSError:
+        return {}
+    if sorted(name for name, _ in found) != ["Ti", "kp"]:
+        return {}
+    values = dict(found)
+    return {"kp": float(values["kp"]), "ti_s": float(values["Ti"])}
 
 
 def waveform_csv(wave: dict, channels: list[dict]) -> str:
@@ -263,7 +280,7 @@ def run(target, ctx):
     if available is None:
         raise CaptureError("the firmware scope returned none of the configured probe channels")
     files = {"waveform.csv": waveform_csv(wave, config["channels"])}
-    conditions = {**_canvas_conditions(ctx.mission), "reference_from_V": before, "reference_to_V": after,
+    conditions = {**_canvas_conditions(ctx.mission), **_gains(ctx.mission), "reference_from_V": before, "reference_to_V": after,
                   "sample_period_s": float(wave.get("period_s", config["sample_period_s"]))}
     if target.kind == "board" and "rVHigh_V" in wave:
         conditions["v_high_V"] = float(np.asarray(wave["rVHigh_V"], dtype=float)[-1])

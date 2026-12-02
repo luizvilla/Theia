@@ -30,6 +30,7 @@ import json
 import math
 import pathlib
 import re
+import subprocess
 import sys
 
 import numpy as np
@@ -53,13 +54,37 @@ def read_gains(path: pathlib.Path) -> dict:
     @param path  the setup's src/control.cpp
     @return {"kp": Kp in duty per V, "ti": Ti in s}
     """
-    found = _GAIN.findall(path.read_text(encoding="utf-8"))
-    names = [name for name, _ in found]
+    return gains_in(path.read_text(encoding="utf-8"), path.name)
+
+
+def gains_in(text: str, name: str = "control.cpp") -> dict:
+    """@brief Kp and Ti in the text of a control.cpp; each must appear exactly once.
+
+    @param text  the file's content
+    @param name  the file's name, for the error
+    @return {"kp": Kp in duty per V, "ti": Ti in s}
+    """
+    found = _GAIN.findall(text)
+    names = [n for n, _ in found]
     if sorted(names) != ["Ti", "kp"]:
-        raise ValueError(f"{path.name} needs exactly one 'static const float kp = …F;' "
+        raise ValueError(f"{name} needs exactly one 'static const float kp = …F;' "
                          f"and one 'static const float Ti = …F;' (found {names or 'neither'})")
     values = dict(found)
     return {"kp": float(values["kp"]), "ti": float(values["Ti"])}
+
+
+def gains_at(setup: pathlib.Path, commit: str) -> dict:
+    """@brief Kp and Ti in src/control.cpp as committed at commit: the gains a run made there was built with.
+
+    @param setup   the setup folder (a git repository)
+    @param commit  the commit a record names
+    @return {"kp": Kp in duty per V, "ti": Ti in s}
+    """
+    shown = subprocess.run(["git", "-C", str(setup), "show", f"{commit}:src/control.cpp"],
+                           capture_output=True, text=True)
+    if shown.returncode:
+        raise ValueError(f"no src/control.cpp at {commit[:12]}")
+    return gains_in(shown.stdout, f"control.cpp at {commit[:12]}")
 
 
 def write_gains(path: pathlib.Path, kp: float, ti: float) -> None:
@@ -259,7 +284,7 @@ def predicted_step(op: dict, kp: float, ti: float, v_from: float, v_to: float,
                    before_s: float = STEP_BEFORE_S, after_s: float = STEP_AFTER_S) -> dict:
     """@brief The reference step v_from → v_to as this sheet's formulas predict it, stepped in time (V1, Q260).
 
-    The averaged plant above, integrated exactly over each PWM period; the PI of control_library as control.cpp
+    The averaged plant above, integrated exactly between duty changes; the PI of control_library as control.cpp
     uses it (same anti-windup), sampled every control period, its duty limited to 0–1 and applied one PWM period
     later. It does not run control.cpp, ignores the switching ripple, and is never a verdict.
     It starts settled at v_from: d = v_from/V_in, i_L = v_from/R_load, the integral holding that duty.
@@ -274,31 +299,33 @@ def predicted_step(op: dict, kp: float, ti: float, v_from: float, v_to: float,
     @return {t_s, v_out_V, i_L_A, duty, metrics, from_V, to_V, v_in_V, load_ohm, kp, ti_s}
     """
     T = op["control_period_s"]
-    per = max(1, round(T * op["switching_freq_Hz"]))   # PWM periods in one control period
-    h = T / per
-    Ad, Bd = held(*averaged_buck(op), h)
+    delay = min(T, 1.0 / op["switching_freq_Hz"])     # the new duty waits one PWM period
+    A, B = averaged_buck(op)
+    first_A, first_B = held(A, B, delay)              # [t, t + delay): the previous duty
+    rest_A, rest_B = held(A, B, T - delay)            # [t + delay, t + T): the new one
     duty = min(1.0, max(0.0, v_from / op["v_in_V"]))
     x = np.array([v_from / op["load_ohm"], v_from, v_from])
     integral = ti * duty / kp                         # Pid::reset(duty): the integral that holds it
-    first = -math.ceil(before_s / T - 1e-9)
     ts, vs, iss, ds = [], [], [], []
-    for k in range(first, math.ceil(after_s / T - 1e-9)):
-        t = k * T
+    for k in range(-math.ceil(before_s / T - 1e-9), math.ceil(after_s / T - 1e-9)):
         error = (v_to if k >= 0 else v_from) - x[1]   # the output sampled at the start of the period
         integral += T * error
         raw = kp * (error + integral / ti)
         new = min(1.0, max(0.0, raw))
         if new != raw:                                # control_library's anti-windup
             integral = ti * (new / kp - error)
-        for j in range(per):
-            ts.append(t + j * h)
-            vs.append(float(x[1]))
-            iss.append(float(x[0]))
-            ds.append(duty)
-            x = Ad @ x + Bd * duty
-            if j == 0:
-                duty = new                            # applied from the next PWM period on
-    metrics = step_metrics(ts, vs, iss, v_from)      # on every PWM period; the curves are thinned for drawing
+        ts.append(k * T)
+        vs.append(float(x[1]))
+        iss.append(float(x[0]))
+        ds.append(duty)
+        x = first_A @ x + first_B * duty
+        duty = new
+        ts.append(k * T + delay)
+        vs.append(float(x[1]))
+        iss.append(float(x[0]))
+        ds.append(duty)
+        x = rest_A @ x + rest_B * duty
+    metrics = step_metrics(ts, vs, iss, v_from)      # on two points per period; the curves are thinned for drawing
     keep = max(1, len(ts) // STEP_POINTS)
     ts, vs, iss, ds = ts[::keep], vs[::keep], iss[::keep], ds[::keep]
     return {"t_s": ts, "v_out_V": vs, "i_L_A": iss, "duty": ds, "metrics": metrics,
@@ -346,6 +373,7 @@ def main(argv=None) -> int:
     parser.add_argument("--load", type=float, help="load on LOW1, in Ω (default: the canvas)")
     parser.add_argument("--step-from", type=float, default=STEP_FROM_V, help="predicted step: reference before, in V")
     parser.add_argument("--step-to", type=float, default=STEP_TO_V, help="predicted step: reference after, in V")
+    parser.add_argument("--gains-at", metavar="COMMIT", help="Kp and Ti as committed there (a record's run), not as today")
     parser.add_argument("--apply", action="store_true", help="write --kp and --ti into src/control.cpp")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
@@ -356,7 +384,7 @@ def main(argv=None) -> int:
                        ("v_in_V", args.v_in), ("load_ohm", args.load)):
         if value is not None:
             op[key] = value
-    gains = read_gains(control)
+    gains = gains_at(setup, args.gains_at) if args.gains_at else read_gains(control)
     kp = gains["kp"] if args.kp is None else args.kp
     ti = gains["ti"] if args.ti is None else args.ti
     if args.apply:
