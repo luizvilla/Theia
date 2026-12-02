@@ -111,7 +111,7 @@ def stages(run, trial):
         ("design", throwaway("design", "8: sheets, sliders, Apply", "design-test.mjs")),
         ("timeline", throwaway("timeline", "9: preview, restore, 200 moves", "timeline-test.mjs", timeout=2400)),
         ("canvas-edit", throwaway("canvas-edit", "#57 canvas edits and undo", "canvas-edit-test.mjs", branch="buck-voltage-mode-3", of_trial=True)),
-        ("builds", plain("builds", "#58 second build, real PlatformIO", lambda: ["node", str(ROOT / "tools/acceptance/second_build.mjs"), str(run.copy("builds"))], env=REAL_PIO)),
+        ("builds", plain("builds", "#58 second build on the trial's setup, real PlatformIO", lambda: ["node", str(ROOT / "tools/acceptance/second_build.mjs"), str(run.copy("builds", trial=trial, branch="buck-voltage-mode-3"))], env=REAL_PIO)),
         ("examples", throwaway("examples", "#59 example with files open, twice", "example-editors-test.mjs", branch="f14-bench")),
         ("reports", throwaway("reports", "#60 reports as pages", "report-test.mjs", branch="buck-voltage-mode-3", of_trial=True)),
         ("words", throwaway("words", "#61 #63 #64 Lab, arrows, words, Cancel", "trial-words-test.mjs", branch="buck-voltage-mode-3", of_trial=True)),
