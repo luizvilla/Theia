@@ -7,7 +7,7 @@ import {
 } from '@theia/core/lib/browser';
 import { TabBarToolbarContribution, TabBarToolbarRegistry } from '@theia/core/lib/browser/shell/tab-bar-toolbar';
 import { WORKBENCHES, Workbench, commandId, iconClass, widgetId } from './workbenches.js';
-import { BOTTOM_SLOTS, RIGHT_SLOTS, STATUS_ACTIONS, WorkbenchId, bottomSlotOf, workbenchOfLeftWidget } from '../common/window-layout.js';
+import { BOTTOM_SLOTS, RIGHT_SLOTS, SCM_STATUS, STATUS_ACTIONS, WorkbenchId, bottomSlotOf, workbenchOfLeftWidget } from '../common/window-layout.js';
 import { CanvasWidget } from './canvas-widget.js';
 import { TabBar } from '@theia/core/shared/@lumino/widgets';
 import { WorkspaceService } from '@theia/workspace/lib/browser';
@@ -84,6 +84,12 @@ export class WorkbenchContribution implements CommandContribution, KeybindingCon
             const target = slot && WORKBENCHES.find(w => w.id === slot.id);
             if (target && target !== this.active) {
                 this.switchTo(target);
+            }
+            // V2: a view opened for a moment (Source Control from the status bar, Search from the View menu)
+            // leaves the bar when the user goes back to a workbench, so the bar stays Design, Code, Lab.
+            const previous = args.previousTitle?.owner;
+            if (slot && previous && !workbenchOfLeftWidget(previous.id)) {
+                setTimeout(() => previous.close());
             }
         });
         this.renderStatus();
@@ -293,5 +299,9 @@ export class WorkbenchContribution implements CommandContribution, KeybindingCon
             tooltip: a.tooltip,
             className: 'ownstudio-status-action',
         }));
+        this.statusBar.setElement(SCM_STATUS.id, {
+            text: `$(${SCM_STATUS.codicon})`, alignment: StatusBarAlignment.LEFT, priority: SCM_STATUS.priority,
+            command: SCM_STATUS.command, tooltip: SCM_STATUS.tooltip, className: 'ownstudio-status-scm',
+        });
     }
 }

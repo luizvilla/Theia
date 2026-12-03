@@ -32,7 +32,12 @@ export interface ControlLoopSheet {
     gains_in_control_cpp: { kp: number; ti: number };
     /** V1: the predicted reference step; absent from a sheet copied into a setup before V1. */
     step?: PredictedStep;
+    /** V2: the one comment Apply wrote above the gains; absent from a sheet copied into a setup before V2. */
+    apply_comment?: ApplyComment;
 }
+
+/** V2 (Q264): "current" while control.cpp still has the gains it names; a hand edit makes it "out of date". */
+export interface ApplyComment { state: 'none' | 'current' | 'out of date'; line: number | null; text: string | null }
 
 /** V1 (Q260): the Control loop sheet's formulas stepped in time. Never control.cpp, never a verdict. */
 export interface PredictedStep {

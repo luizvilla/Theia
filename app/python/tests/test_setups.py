@@ -112,6 +112,18 @@ class Setups(unittest.TestCase):
         with self.assertRaises(su.SetupError):
             su.commit_event(self.setup, "lunch", "not an event")
 
+    def test_a_commit_of_the_users_own_is_a_code_dot_and_cores_history_is_not(self):
+        # V2 (frame 19): a commit made from Source Control (or a terminal) has no trailer; after the setup's first
+        # dot it is the user's own and gets a dot, labelled with its message. Core's commits before it get none.
+        self.edit_canvas(33)
+        su.git(self.setup, "add", "-A")
+        su.git(self.setup, "-c", "user.name=u", "-c", "user.email=u@example.invalid", "commit", "-qm", "my own change")
+        su.commit_event(self.setup, "build", "build")
+        dots = su.timeline(self.setup)
+        self.assertEqual([(d.event, d.summary) for d in dots][:2], [("create", dots[0].summary), ("code", "my own change")])
+        self.assertEqual([d.event for d in dots], ["create", "code", "build"])
+        self.assertEqual(su.strip(self.setup)["dots"][1]["event"], "code")
+
     def test_an_event_can_leave_a_path_for_the_next_event(self):
         # F2: canvas edits get their dot before a PulsimGui save is synced, without that save.
         self.edit_canvas(33)

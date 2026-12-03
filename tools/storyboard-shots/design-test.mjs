@@ -110,8 +110,15 @@ while (Date.now() < applyDeadline) {
     }
     await sleep(200);
 }
-const diff = cppBefore.split('\n').map((line, i) => [line, cppAfter.split('\n')[i]]).filter(([a, b]) => a !== b);
+// V2: Apply also writes its one dated comment line just above the gains; apart from it, only the kp number changes.
+const isApply = line => line.trimStart().startsWith('// OwnStudio Apply');
+const afterLines = cppAfter.split('\n'), applyLines = afterLines.filter(isApply);
+const diff = cppBefore.split('\n').filter(l => !isApply(l)).map((line, i) => [line, afterLines.filter(l => !isApply(l))[i]]).filter(([a, b]) => a !== b);
 if (diff.length !== 1 || !diff[0][1]?.includes('kp = 0.0005F')) failures.push(`control.cpp changed as ${JSON.stringify(diff)}`);
+const above = afterLines[afterLines.findIndex(isApply) + 1] ?? '';
+if (applyLines.length !== 1 || !/Kp 0\.0005, Ti /.test(applyLines[0]) || !above.includes('kp = 0.0005F')) {
+    failures.push(`Apply's comment is not one line above kp: ${JSON.stringify(applyLines)} / ${above}`);
+}
 if (!designDots()[0]?.includes('Kp 0.0005')) failures.push(`no design dot for the gains (latest: ${designDots()[0]})`);
 const disabledAgain = await waitFor(`document.querySelector('[data-action="apply"]')?.disabled === true`);
 if (!disabledAgain) failures.push('Apply stayed enabled after the gains were written');

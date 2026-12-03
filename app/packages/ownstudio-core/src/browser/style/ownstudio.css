@@ -485,3 +485,13 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-inside-view #ownstudio-energy-arrow path { fill: #f08a4b; }
 /* #67: notifications stand above the timeline strip (44 px) and the status bar: they covered Back to latest. */
 .theia-notifications-container { bottom: 76px; }
+
+/* V2 (plan, 2026-11-19): an empty editor area shows OwnTech's logomark faintly in its centre, as VS Code shows its own.
+   A mask, so it takes the theme's foreground colour in light and dark; drawn only while the main area has no tab. */
+#theia-main-content-panel:not(:has(.lm-TabBar))::before {
+    content: ''; position: absolute; left: 50%; top: 50%; width: min(36%, 260px); aspect-ratio: 1;
+    transform: translate(-50%, -50%); pointer-events: none; opacity: .09;
+    background-color: var(--theia-foreground);
+    -webkit-mask: url('../../../branding/logos/logomark.svg') center / contain no-repeat;
+    mask: url('../../../branding/logos/logomark.svg') center / contain no-repeat;
+}

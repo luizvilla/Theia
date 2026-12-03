@@ -11,7 +11,7 @@ import { WORKBENCHES, commandId, widgetId } from './workbenches.js';
 import { SetupService } from '../common/setup-protocol.js';
 import {
     BodeCurve, ControlLoopSheet, FilterTrial, OutputFilterSheet, PredictedStep, SheetResult,
-    filterArgs, fromSlider, gainLines, gainsDiffer, loopArgs, rippleOnCurve, toSlider
+    ApplyComment, filterArgs, fromSlider, gainLines, gainsDiffer, loopArgs, rippleOnCurve, toSlider
 } from '../common/design-sheet.js';
 import { eng, parseEng } from '../common/units.js';
 import { DesignModel } from './design-model.js';
@@ -386,6 +386,20 @@ export class DesignWidget extends ReactWidget {
         </svg>;
     }
 
+    /** V2: the comment Apply wrote above the gains, and whether a hand edit has made it out of date. */
+    protected renderApplyComment(c: ApplyComment | undefined): React.ReactNode {
+        if (!c || c.state === 'none') {
+            return undefined;
+        }
+        const out = c.state === 'out of date';
+        return <p className={`ownstudio-muted ownstudio-apply-comment${out ? ' os-test-fail' : ''}`} data-apply-comment={c.state}
+            title={c.text ?? ''}>
+            {out
+                ? <><span className={codicon('warning')} /> The Apply comment at line {c.line} names other gains than the code: it is out of date. The next Apply replaces it.</>
+                : <>Line {c.line} is a comment written by Apply; the next Apply replaces it.</>}
+        </p>;
+    }
+
     protected renderLoop(): React.ReactNode {
         const l = this.loop;
         if (!l || this.kp === undefined || this.ti === undefined) {
@@ -410,6 +424,7 @@ export class DesignWidget extends ReactWidget {
                         <span className={codicon('save')} /> Apply to the code</button>
                     <p className='ownstudio-muted' data-gains-in-code>control.cpp has {this.gainLink('kp', `Kp = ${l.gains_in_control_cpp.kp}`)},
                         {' '}{this.gainLink('ti', `Ti = ${l.gains_in_control_cpp.ti} s`)}.</p>
+                    {this.renderApplyComment(l.apply_comment)}
                 </div>
                 <div className='ownstudio-cc-summary ownstudio-sheet-margins'>
                     <span className='ownstudio-cc-chip' data-result='crossover'>Crossover {m.crossover_Hz === null ? 'none' : eng(m.crossover_Hz, 'Hz')}</span>

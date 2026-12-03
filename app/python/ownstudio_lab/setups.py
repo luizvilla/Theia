@@ -22,7 +22,7 @@ import re
 import shutil
 import subprocess
 import sys
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 import yaml
 
@@ -282,7 +282,11 @@ def commit_event(repo, event, summary, extra_trailers=None, exclude=()):
 
 
 def timeline(repo, ref="HEAD", limit=None):
-    """The dots of ``ref``'s history, oldest first: commits that carry an OwnStudio event."""
+    """The dots of ``ref``'s history, oldest first: commits that carry an OwnStudio event.
+
+    V2 (frame 19): after the setup's first dot, a commit without the trailer is the user's own (made from Source
+    Control or a terminal): a "code" dot with its message. Core's history before the first dot has no dots.
+    With ``limit``, an untrailered commit is only a dot when an event dot is older than it within the limit."""
     sep, end = "\x1f", "\x1e"
     fmt = sep.join(["%H", "%s", f"%(trailers:key={EVENT_TRAILER},valueonly,separator=%x2C)", "%cI"]) + end
     args = ["log", f"--format={fmt}", ref] + ([f"-n{limit}"] if limit else [])
@@ -292,9 +296,10 @@ def timeline(repo, ref="HEAD", limit=None):
         if not entry:
             continue
         commit, summary, event, date = entry.split(sep)
-        if event.strip():
-            dots.append(Dot(commit=commit, event=event.strip(), summary=summary, date=date))
-    return list(reversed(dots))
+        dots.append(Dot(commit=commit, event=event.strip(), summary=summary, date=date))
+    dots.reverse()
+    first = next((i for i, d in enumerate(dots) if d.event), len(dots))
+    return [d if d.event else replace(d, event="code") for d in dots[first:]]
 
 
 # --- restore (S7) ----------------------------------------------------------------

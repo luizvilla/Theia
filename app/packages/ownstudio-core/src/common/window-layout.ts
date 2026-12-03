@@ -65,6 +65,15 @@ export const STATUS_ACTIONS: StatusAction[] = [
     { id: 'ownstudio.status.serial', label: 'Serial', codicon: 'plug', command: 'ownstudio.setup.serial', tooltip: 'Open the serial monitor' },
 ];
 
+/**
+ * V2 (frame 19): Git's Source Control view opens from the status bar, just left of Git Graph (which sits at
+ * priority 1 on the left). Its commits become "your own commit" dots on the timeline, as a terminal commit does.
+ */
+export const SCM_STATUS: StatusAction & { priority: number } = {
+    id: 'ownstudio.status.scm', label: 'Source Control', codicon: 'source-control', command: 'scmView:toggle',
+    tooltip: 'Source Control: Git\'s changes and commits (each commit becomes a dot on the timeline)', priority: 2,
+};
+
 /** The canvas tint of each workbench (SPEC §6: the canvas changes colour per tab). */
 export const CANVAS_TINT: Record<WorkbenchId, string> = {
     design: '#1f2a3a',
