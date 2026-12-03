@@ -34,11 +34,27 @@ const type = async text => { await focusEditor(); await app.send('Input.insertTe
 const openFile = async file => { await app.evaluate(`document.querySelector('[data-file="${file}"]')?.click()`); await sleep(1800); };
 /** What the file holds first, as the editor would show it. */
 const onDisk = file => fs.readFileSync(path.join(setup, file), 'utf8').split('\n').slice(0, 8).join('\n').trim();
-const same = async file => { await focusEditor(); const s = ((await shown()) ?? '').trim(); return s.split('\n').slice(0, 4).map(l => l.trim()).join('|') === onDisk(file).split('\n').slice(0, 4).map(l => l.trim()).join('|') || `editor "${s.slice(0, 80)}" disk "${onDisk(file).slice(0, 80)}"`; };
+const sameNow = async file => { await focusEditor(); const s = ((await shown()) ?? '').trim(); return s.split('\n').slice(0, 4).map(l => l.trim()).join('|') === onDisk(file).split('\n').slice(0, 4).map(l => l.trim()).join('|') || `editor "${s.slice(0, 80)}" disk "${onDisk(file).slice(0, 80)}"`; };
+/** The editor shows the file's text within 10 s (it is read again from disk after the load). */
+const same = async file => { let r; for (const until10 = Date.now() + 10000; Date.now() < until10; await sleep(500)) { r = await sameNow(file); if (r === true) { break; } } return r; };
+/**
+ * Tabs Theia still marks "(Deleted)" although their file is there, once the load has settled (up to 8 s): a
+ * checkout deletes and writes files, so the mark may show for a moment; it must not stay (2026-12-03).
+ */
+const stuckDeleted = async () => {
+    const stuck = async () => (await tabs()).filter(t => /\(Deleted\)$/.test(t ?? '')).map(t => t.replace(/\(Deleted\)$/, ''))
+        .filter(name => ['main.cpp', 'control.cpp', 'data_objects.cpp', 'app.conf', 'mine.cpp'].includes(name) && fs.existsSync(path.join(setup, 'src', name)));
+    return until(stuck, v => v.length === 0, 8000);
+};
 const loadExample = async (filter, label) => {
-    await chooseMenu(app, 'File', 'Examples', 'Examples of the board…');
-    await app.send('Emulation.setFocusEmulationEnabled', { enabled: true });
-    await until(() => app.evaluate(`document.querySelectorAll('.quick-input-list .monaco-list-row').length`), v => v > 0);
+    // Type only into an open picker (on a busy machine it opened after the test typed into control.cpp).
+    const rowCount = () => app.evaluate(`document.querySelector('.quick-input-widget')?.style.display !== 'none' && document.querySelectorAll('.quick-input-list .monaco-list-row').length`);
+    for (let attempt = 0; attempt < 2 && !await rowCount(); attempt++) {
+        await chooseMenu(app, 'File', 'Examples', 'Examples of the board…');
+        await app.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+        await until(rowCount, v => v > 0, 30000);
+    }
+    check(await rowCount() > 0, 'the picker of examples opens');
     const rows = await app.evaluate(`[...document.querySelectorAll('.quick-input-list .monaco-list-row')].map(r => r.textContent.trim())`);
     await app.evaluate(`document.querySelector('.quick-input-box input')?.focus()`);
     await app.send('Input.insertText', { text: filter });
@@ -65,6 +81,7 @@ await showTab('main.cpp');
 await type('// EDITED BEFORE LOADING\n');
 const start = await branch();
 const first = await loadExample('Buck with PID', 'Buck with PID controlled output voltage');
+check((await stuckDeleted()).length === 0, `after the first load, no editor says its file is deleted while it is there (${JSON.stringify(await tabs())})`);
 check(first.now.startsWith('buck-voltage-mode'), `the example is loaded (${start} → ${first.now})`);
 check(first.rows.some(r => /regulates voltage by comparing/.test(r)), 'the picker says what an example does');
 check(git('show', `${start}:src/main.cpp`).startsWith('// EDITED BEFORE LOADING'), 'the edited text is kept on the branch left');
@@ -77,6 +94,7 @@ for (const file of ['src/data_objects.cpp', 'src/control.cpp']) { await openFile
 await type('// EDITED CONTROL\n');
 const second = await loadExample('Buck with PID', 'Buck with PID controlled output voltage');
 check(second.now !== first.now, `loaded again on ${second.now}`);
+check((await stuckDeleted()).length === 0, `no editor says its file is deleted while it is there (${JSON.stringify(await tabs())})`);
 for (const file of ['main.cpp', 'control.cpp', 'data_objects.cpp']) { if (await showTab(file)) { const ok = await same(`src/${file}`); check(ok === true, `${file} shows the example's text again${ok === true ? '' : `: ${ok}`}`); } }
 check(git('show', `${second.before}:src/control.cpp`).startsWith('// EDITED CONTROL'), 'the edit stays on the branch left');
 await sleep(4000);
