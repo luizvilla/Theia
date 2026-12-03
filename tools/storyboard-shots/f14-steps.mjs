@@ -221,7 +221,7 @@ if (step === '6') {
 if (step === 'load') {
     // 5's first line, supply off (#55): before any capture, Rload becomes the bench's 10 Ω through PulsimGui
     // and the canvas, setup.yaml and the Lab's Load line follow. PulsimGui's Save is Project.save, so the
-    // save here is the same code on the same file. Then: can the canvas's 1 A source limit change in slice 1?
+    // save here is the same code on the same file. Then: the 1 A source limit, which slice 1 could not change, is a field in the Inspector since V4 (Q257).
     const records = path.join(setup, 'ownstudio/records');
     check(!fs.existsSync(records) || fs.readdirSync(records).filter(f => !f.startsWith('.')).length === 0, 'no capture has run in this setup');
     await workbench('lab');
@@ -251,8 +251,9 @@ project.save()
     await shot('step-5-load-10-ohm');
     await app.clickOn('.react-flow__node[data-id="dc-source"]');
     await sleep(800);
-    const fields = await app.evaluate(`document.querySelectorAll('#ownstudio\\\\.inspector input, .react-flow__node[data-id="dc-source"] input').length`);
-    check(fields === 0, `the source's limit has no field on the canvas or in the Inspector (${fields})`);
+    const fields = await app.evaluate(`({ limit: !!document.querySelector('#ownstudio\\\\.inspector [data-field-label="Limit"] input'),
+        node: document.querySelectorAll('.react-flow__node[data-id="dc-source"] input').length })`);
+    check(fields.limit && fields.node === 0, `V4: the source's limit is a field in the Inspector, not on the node until it is double-clicked (${JSON.stringify(fields)})`);
     const inspector = (await text('#ownstudio\\.inspector')).replace(/\s+/g, ' ');
     console.log(`     Inspector on the source: "${inspector.slice(0, 120)}"`);
     for (const l of procs) { try { process.kill(Number(l.split(' ')[0])); } catch { /* gone */ } }

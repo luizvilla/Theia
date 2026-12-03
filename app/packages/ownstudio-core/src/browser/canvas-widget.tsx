@@ -596,12 +596,12 @@ export class CanvasWidget extends ReactWidget {
         }
         const board = !!menu.part && partDef(this.canvas.nodes.find(n => n.id === menu.part)?.part ?? '')?.kind === 'board';
         return <div className='ownstudio-canvas-menu' role='menu' style={{ left: menu.x, top: menu.y }}>
-            {menu.part && !board && <button role='menuitem' data-menu='edit-value' onClick={() => this.startEdit(menu.part!)}>
-                Edit value<kbd>Double-click</kbd></button>}
             <button role='menuitem' disabled={board} title={board ? 'A setup has one board.' : undefined} onClick={() => {
                 this.menu = undefined;
                 if (menu.wire) { this.deleteWire(menu.wire); } else if (menu.part) { this.deletePart(menu.part); }
             }}>Delete {menu.wire ? 'wire' : this.labelOf(menu.part!)}<kbd>Del</kbd></button>
+            {menu.part && !board && <button role='menuitem' data-menu='edit-value' onClick={() => this.startEdit(menu.part!)}>
+                Edit value<kbd>Double-click</kbd></button>}
         </div>;
     }
 
