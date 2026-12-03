@@ -97,6 +97,14 @@ def stages(run, trial):
         lambda: (lambda folder: run.app(stage, title, script, folder, folder, env=env, timeout=timeout))(
             run.copy(stage, branch=branch, trial=trial if of_trial else None, first_dot=first_dot)))
     failing = {"OWNSTUDIO_PIO": str(SHOTS / "failing-pio.mjs")}
+    def trial_copy(stage):
+        # As the app tests use it: the fake Twist stands in, so no board binding and no build manifest.
+        folder = run.copy(stage, trial=trial)
+        for path in (folder / ".git/ownstudio-board", folder / ".pio/ownstudio/manifest.json"):
+            path.unlink(missing_ok=True)
+        return folder
+    slice2 = lambda stage, title, script, env=None, timeout=1200: (
+        lambda: (lambda folder: run.app(stage, title, script, folder, folder, run.shots, env=env, timeout=timeout))(trial_copy(stage)))
     plain = lambda stage, title, argv, env=None, timeout=1800: (lambda: run.command(stage, title, argv() if callable(argv) else argv, env, timeout))
     tests = ROOT / "app/python/tests"
     out = [
@@ -125,6 +133,10 @@ def stages(run, trial):
         ("code-tools", throwaway("code-tools", "hover, definition, colours", "code-tools-test.mjs")),
         ("plant", throwaway("plant", "the plant follows the canvas", "plant-follows-canvas-test.mjs", first_dot=True)),
         ("offpath", throwaway("offpath", "off-path pass", "offpath-test.mjs")),
+        # Slice 2: each ticket's app test, on a copy of Luiz's trial setup (shots go to the run's shots folder).
+        ("v2", slice2("v2", "V2 small things: examples, Apply comment, logo, Source Control", "v2-test.mjs")),
+        ("v3", slice2("v3", "V3 what-if L and C, sensor gains", "v3-test.mjs",
+                      env={"OWNSTUDIO_STORYBOARD_BOARD": "1", "OWNSTUDIO_STORYBOARD_HIGH": "29.9"})),
     ]
     return out
 
