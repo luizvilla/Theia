@@ -25,7 +25,8 @@ import {
 import { INSIDE_VIEW, InsideBlockId, InsideModel, insideLayout, insideModel } from '../common/inside-model.js';
 import { BoardDefinition, SetupService } from '../common/setup-protocol.js';
 import { WORKBENCHES, commandId, iconClass } from './workbenches.js';
-import { InspectorAction, InspectorRow, InspectorWidget } from './window-widgets.js';
+import { InspectorAction, InspectorEditor, InspectorRow, InspectorWidget } from './window-widgets.js';
+import { LOAD_VOLTAGE, ValueCheck, checkValue, loadPower, valueSummary } from '../common/value-edit.js';
 import { BuildService } from '../common/build-protocol.js';
 import { eng } from '../common/units.js';
 import { WhatIf, boardHardware, whatIfs } from '../common/what-if.js';
@@ -35,7 +36,43 @@ import { TimelineModel } from './timeline-model.js';
 export const PART_MIME = 'application/ownstudio-part';
 const COMMIT_AFTER_MS = 10_000;
 
-type PartData = { def: PartDef; values: Record<string, number>; selected?: boolean; firmware?: string; wired: string[]; whatIf?: WhatIf[] };
+type PartData = {
+    def: PartDef; values: Record<string, number>; selected?: boolean; firmware?: string; wired: string[]; whatIf?: WhatIf[];
+    /** V4: the value being typed on this node, if any, and how a value edit starts and ends. */
+    editing?: { key: string; refused: boolean };
+    startEdit?: (key: string) => void;
+    finishEdit?: (key: string, text: string | undefined) => void;
+};
+
+/** V4 (frame 17): a value typed on the node; Enter accepts, Esc cancels, leaving it accepts what was typed. */
+function NodeValueInput({ initial, refused, onDone }: { initial: string; refused: boolean; onDone: (text: string | undefined) => void }): React.ReactElement {
+    const [text, setText] = React.useState(initial);
+    const ref = React.useRef<HTMLInputElement>(null);
+    // autoFocus does not reach an input inside a React Flow node (the node is still being laid out when it
+    // mounts): try until the input holds the focus, for half a second at most.
+    React.useEffect(() => {
+        let tries = 0;
+        const timer = setInterval(() => {
+            const input = ref.current;
+            if (input && document.activeElement !== input) {
+                input.focus();
+                input.select();
+            }
+            if (!input || document.activeElement === input || ++tries > 25) {
+                clearInterval(timer);
+            }
+        }, 20);
+        return () => clearInterval(timer);
+    }, []);
+    return <input ref={ref} className={'nodrag nopan ownstudio-node-input' + (refused ? ' ownstudio-refused' : '')} value={text} spellCheck={false}
+        data-node-edit onChange={e => setText(e.currentTarget.value)} onFocus={e => e.currentTarget.select()}
+        onKeyDown={e => {
+            e.stopPropagation();
+            if (e.key === 'Enter') { e.preventDefault(); onDone(text); }
+            if (e.key === 'Escape') { e.preventDefault(); onDone(undefined); }
+        }}
+        onBlur={() => onDone(text === initial ? undefined : text)} />;
+}
 
 function PartNode({ data, selected }: NodeProps<Node<PartData>>): React.ReactElement {
     const { def, values } = data;
@@ -48,9 +85,16 @@ function PartNode({ data, selected }: NodeProps<Node<PartData>>): React.ReactEle
             {def.values.map(v => {
                 // V3 (frame 20): a value the board does not have is a what-if, violet, with the board's own beside it.
                 const w = data.whatIf?.find(candidate => candidate.key === v.key);
+                const shown = eng(values[v.key] ?? v.default, v.unit);
+                const editable = def.kind !== 'board' && !!data.startEdit;
                 return <div key={v.key} data-value={v.key} data-what-if={w ? 'yes' : undefined} className={w ? 'ownstudio-what-if' : undefined}
-                    title={w ? `What-if: the ${def.label} has ${eng(w.board, w.unit)}. Predictions and simulations follow it; the board does not.` : undefined}>
-                    <span>{v.label}</span><b>{eng(values[v.key] ?? v.default, v.unit)}{w && ` ≠ ${eng(w.board, w.unit)}`}</b></div>;
+                    title={w ? `What-if: the ${def.label} has ${eng(w.board, w.unit)}. Predictions and simulations follow it; the board does not.`
+                        : editable ? 'Double-click to change' : undefined}
+                    onDoubleClick={editable ? e => { e.stopPropagation(); data.startEdit!(v.key); } : undefined}>
+                    <span>{v.label}</span>
+                    {data.editing?.key === v.key
+                        ? <NodeValueInput initial={shown} refused={data.editing.refused} onDone={text => data.finishEdit?.(v.key, text)} />
+                        : <b>{shown}{w && ` ≠ ${eng(w.board, w.unit)}`}</b>}</div>;
             })}
             {def.kind === 'board' && <div className='ownstudio-node-ports'><span>HIGH</span><span>LOW1 · LOW2</span></div>}
             {def.kind === 'board' && data.firmware && <div className='ownstudio-node-firmware'>{data.firmware}</div>}
@@ -88,6 +132,8 @@ export class CanvasWidget extends ReactWidget {
     /** #57: the wire whose end is being dragged, while it is. */
     protected movingWire: CanvasWire | undefined;
     protected menu: { x: number; y: number; part?: string; wire?: CanvasWire } | undefined;
+    /** V4: the value being typed on a node. */
+    protected editing: { node: string; key: string; refused: boolean } | undefined;
     /** #57 (Q241): undo steps of the canvas and of the Design sheets, each undone from its own surface. */
     protected readonly histories = { canvas: new CanvasHistory(), design: new CanvasHistory() };
     protected firmware: string | undefined;
@@ -283,7 +329,10 @@ export class CanvasWidget extends ReactWidget {
             return def ? [{
                 id: n.id, type: 'part', position: { x: n.x ?? 0, y: n.y ?? 0 }, selected: n.id === this.selected,
                 data: { def, values: n.values ?? {}, firmware: this.firmware, whatIf: def.kind === 'board' ? this.whatIfs(n.values) : undefined,
-                    wired: this.canvas.wires.flatMap(w => [w.from, w.to]).filter(end => end.node === n.id).map(end => end.port) },
+                    wired: this.canvas.wires.flatMap(w => [w.from, w.to]).filter(end => end.node === n.id).map(end => end.port),
+                    editing: this.editing?.node === n.id ? { key: this.editing.key, refused: this.editing.refused } : undefined,
+                    startEdit: (key: string) => this.startEdit(n.id, key),
+                    finishEdit: (key: string, text: string | undefined) => this.finishEdit(n.id, key, text) },
             }] : [];
         });
     }
@@ -322,10 +371,15 @@ export class CanvasWidget extends ReactWidget {
             this.inspector.select(undefined);
         }
         this.selectedWire = undefined;
+        this.editing = undefined;
         if (surface === 'design') {
             void this.designChanged(result.canvas, result.summary);
         } else {
             this.changed(result.canvas, result.summary, false);
+        }
+        // V4: the Inspector shows the values as they are now, not the ones undone.
+        if (this.selected && this.level === 'setup') {
+            this.select(this.selected);
         }
         return true;
     }
@@ -542,6 +596,8 @@ export class CanvasWidget extends ReactWidget {
         }
         const board = !!menu.part && partDef(this.canvas.nodes.find(n => n.id === menu.part)?.part ?? '')?.kind === 'board';
         return <div className='ownstudio-canvas-menu' role='menu' style={{ left: menu.x, top: menu.y }}>
+            {menu.part && !board && <button role='menuitem' data-menu='edit-value' onClick={() => this.startEdit(menu.part!)}>
+                Edit value<kbd>Double-click</kbd></button>}
             <button role='menuitem' disabled={board} title={board ? 'A setup has one board.' : undefined} onClick={() => {
                 this.menu = undefined;
                 if (menu.wire) { this.deleteWire(menu.wire); } else if (menu.part) { this.deletePart(menu.part); }
@@ -583,7 +639,88 @@ export class CanvasWidget extends ReactWidget {
         const def = node && partDef(node.part);
         if (node && def) {
             const { rows, back } = this.valueRows(node);
-            this.inspector.select(def.label, rows, back);
+            if (def.kind === 'load') {
+                rows.push([`Power at ${LOAD_VOLTAGE} V`, eng(loadPower(node.values?.ohm ?? def.values[0].default), 'W')]);
+            }
+            // V4 (Q257): the source's and the loads' values are typed here; the board's L and C belong to the Design sheets.
+            const editors: InspectorEditor[] = def.kind === 'board' ? [] : def.values.map(v => ({
+                field: v.label, key: v.key, apply: (text: string) => this.applyValue(id, v.key, text),
+            }));
+            this.inspector.select(def.label, rows, back, editors, id);
+        }
+    }
+
+    /**
+     * V4 (frame 17): a value typed in the Inspector or on the node. A value the board's ratings refuse leaves
+     * the canvas as it was and says why; an accepted one is a canvas change (Ctrl+Z undoes it), with a remark
+     * when it is unusual. The sentence shows under the value in the Inspector.
+     */
+    applyValue(nodeId: string, key: string, text: string): ValueCheck {
+        const field = partDef(this.canvas.nodes.find(n => n.id === nodeId)?.part ?? '')?.values.find(v => v.key === key)?.label ?? key;
+        const result = checkValue(this.canvas, nodeId, key, text,
+            { ratings: this.definition?.port_ratings, boardLabel: this.boardName() });
+        if (!result.ok) {
+            this.inspector.note(field, { kind: 'refused', text: result.reason });
+            return result;
+        }
+        const node = this.canvas.nodes.find(n => n.id === nodeId)!;
+        if (node.values?.[key] !== result.value) {
+            const summary = valueSummary(this.canvas, nodeId, key, result.value);
+            this.changed({ ...this.canvas, nodes: this.canvas.nodes.map(n => n === node ? { ...n, values: { ...n.values, [key]: result.value } } : n) },
+                summary);
+        }
+        if (this.selected === nodeId) {
+            this.select(nodeId);
+        }
+        this.inspector.note(field, result.remark ? { kind: 'remark', text: result.remark } : undefined);
+        return result;
+    }
+
+    /** "Twist", as the ratings sentences name the board. */
+    protected boardName(): string {
+        const board = this.canvas.nodes.find(n => partDef(n.part)?.kind === 'board');
+        return (board && partDef(board.part)?.label.split(' ')[0]) ?? 'board';
+    }
+
+    /** V4: a double-click on a node's value, or Edit value in its menu, types it on the node. */
+    startEdit(nodeId: string, key?: string): void {
+        const node = this.canvas.nodes.find(n => n.id === nodeId);
+        const def = node && partDef(node.part);
+        if (!node || !def || def.kind === 'board' || this.level !== 'setup') {
+            return;
+        }
+        this.menu = undefined;
+        this.selected = nodeId;
+        this.select(nodeId);
+        this.editing = { node: nodeId, key: key ?? def.values[0].key, refused: false };
+        this.syncNodes();
+        this.update();
+    }
+
+    protected finishEdit(nodeId: string, key: string, text: string | undefined): void {
+        if (!this.editing || this.editing.node !== nodeId || this.editing.key !== key) {
+            return;
+        }
+        if (text === undefined) {
+            this.editing = undefined;
+            const field = partDef(this.canvas.nodes.find(n => n.id === nodeId)?.part ?? '')?.values.find(v => v.key === key)?.label;
+            if (field) {
+                this.inspector.note(field, undefined);
+            }
+        } else {
+            const result = this.applyValue(nodeId, key, text);
+            if (result.ok) {
+                this.editing = undefined;
+            } else {
+                // Refused: the typed text stays, marked, until it is corrected or Esc gives up.
+                this.editing = { node: nodeId, key, refused: true };
+                this.refuse(result.reason);
+            }
+        }
+        this.syncNodes();
+        this.update();
+        if (!this.editing) {
+            this.node.focus();
         }
     }
 

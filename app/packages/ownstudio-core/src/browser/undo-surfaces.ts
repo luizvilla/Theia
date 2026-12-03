@@ -9,9 +9,13 @@ import { WidgetManager } from '@theia/core/lib/browser';
 import { BOTTOM_SLOTS } from '../common/window-layout.js';
 import type { CanvasWidget } from './canvas-widget.js';
 import { WORKBENCHES, widgetId } from './workbenches.js';
+import { RIGHT_SLOTS } from '../common/window-layout.js';
 import type { DesignWidget } from './design-widget.js';
 
 const DESIGN_WIDGET_ID = widgetId(WORKBENCHES.find(w => w.id === 'design')!);
+const INSPECTOR_ID = RIGHT_SLOTS[1].widgetId;
+/** Text being typed: undone as text by the input itself (Theia's handler for inputs), never as a canvas change. */
+const TEXT_INPUT = 'input:not([type=range]):not([type=checkbox]), textarea';
 type Surface = 'canvas' | 'design';
 const MENUS = '.lm-MenuBar, .lm-Menu, #theia-top-panel';
 
@@ -40,7 +44,8 @@ export class SetupUndoHandler implements UndoRedoHandler<Surface> {
     }
 
     protected surfaceOf(element: Element): Surface | undefined {
-        if (this.canvas?.node.contains(element)) {
+        // V4: the Inspector edits the canvas's values, so Ctrl+Z there undoes on the canvas.
+        if (this.canvas?.node.contains(element) || this.widgets.tryGetWidget(INSPECTOR_ID)?.node.contains(element)) {
             return 'canvas';
         }
         return this.widgets.tryGetWidget<DesignWidget>(DESIGN_WIDGET_ID)?.node.contains(element) ? 'design' : undefined;
@@ -52,7 +57,10 @@ export class SetupUndoHandler implements UndoRedoHandler<Surface> {
         // the surface is then the one that had the focus before.
         const surface = !active || active === document.body || active.closest(MENUS) ? this.lastSurface : this.surfaceOf(active);
         // A value being typed is undone as text, by the input itself.
-        return surface === 'design' && this.widgets.tryGetWidget<DesignWidget>(DESIGN_WIDGET_ID)?.typing ? undefined : surface;
+        if (surface === 'design' && this.widgets.tryGetWidget<DesignWidget>(DESIGN_WIDGET_ID)?.typing) {
+            return undefined;
+        }
+        return surface === 'canvas' && active?.matches(TEXT_INPUT) ? undefined : surface;
     }
 
     undo(surface: Surface): void {

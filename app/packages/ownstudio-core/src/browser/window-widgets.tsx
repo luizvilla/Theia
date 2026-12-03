@@ -13,6 +13,7 @@ import { LabChecklistModel } from './lab-checklist-model.js';
 import { CHECK_ACTIONS } from '../common/lab-checklist.js';
 import { ProcedureModel } from './procedure-model.js';
 import { DesignModel } from './design-model.js';
+import { ValueCheck } from '../common/value-edit.js';
 import { CommandRegistry } from '@theia/core/lib/common/command';
 import { addPartCommand } from '../common/menu-map.js';
 
@@ -67,28 +68,98 @@ export class PartsWidget extends WindowPanel {
     }
 }
 
+/** V4 (frame 17): a value the Inspector edits; `apply` returns the check (refusal or remark) of what was typed. */
+export interface InspectorEditor { field: string; key: string; apply: (text: string) => ValueCheck }
+export interface InspectorNote { kind: 'remark' | 'refused'; text: string }
+
 @injectable()
 export class InspectorWidget extends WindowPanel {
     protected readonly slot = RIGHT_SLOTS[1];
     protected selection: string | undefined;
+    protected subject: string | undefined;
     protected rows: InspectorRow[] = [];
     protected actions: InspectorAction[] = [];
+    protected editors: InspectorEditor[] = [];
+    /** What is being typed in each field, and the sentence a field's last value got; both kept while the subject stays. */
+    protected drafts: Record<string, string> = {};
+    protected notes: Record<string, InspectorNote> = {};
 
-    select(selection: string | undefined, rows: InspectorRow[] = [], actions: InspectorAction[] = []): void {
+    /** `subject` names what is shown (a node id): selecting it again keeps the drafts and sentences. */
+    select(selection: string | undefined, rows: InspectorRow[] = [], actions: InspectorAction[] = [], editors: InspectorEditor[] = [],
+        subject = selection): void {
+        if (subject !== this.subject) {
+            this.drafts = {};
+            this.notes = {};
+        }
         this.selection = selection;
+        this.subject = subject;
         this.rows = rows;
         this.actions = actions;
+        this.editors = editors;
         this.update();
+    }
+
+    /** The sentence under a field (a remark on an accepted value, or why a value was refused); none clears it. */
+    note(field: string, note: InspectorNote | undefined): void {
+        if (note) {
+            this.notes[field] = note;
+        } else {
+            delete this.notes[field];
+        }
+        this.update();
+    }
+
+    /** True while a value is being typed here: Ctrl+Z then undoes the typing, not the canvas. */
+    get typing(): boolean {
+        return !!document.activeElement?.closest('.ownstudio-inspector-input') && this.node.contains(document.activeElement);
+    }
+
+    protected take(editor: InspectorEditor, input: HTMLInputElement): void {
+        const text = this.drafts[editor.field];
+        if (text === undefined) {
+            return;
+        }
+        const result = editor.apply(text);
+        if (result.ok) {
+            delete this.drafts[editor.field];
+        } else {
+            input.select();
+        }
+        this.update();
+    }
+
+    protected cancel(editor: InspectorEditor, input: HTMLInputElement): void {
+        delete this.drafts[editor.field];
+        delete this.notes[editor.field];
+        this.update();
+        input.blur();
     }
 
     protected render(): React.ReactNode {
         return <div className='ownstudio-panel-body' data-inspector-selection={this.selection ?? ''}>
             {this.selection && <div className='ownstudio-panel-head'>{this.selection}</div>}
-            {this.rows.map(([k, v, whatIf]) => <React.Fragment key={k}>
-                <div className={'ownstudio-field' + (whatIf ? ' ownstudio-what-if' : '')} data-field-label={k} data-what-if={whatIf ? 'yes' : undefined}>
-                    <span>{k}</span><b>{v}{whatIf && <em className='ownstudio-what-if-tag'>what-if</em>}</b></div>
-                {whatIf && <p className='ownstudio-what-if-note'>{whatIf} Predictions and simulations follow this value; the board on the bench does not.</p>}
-            </React.Fragment>)}
+            {this.rows.map(([k, v, whatIf]) => {
+                const editor = this.editors.find(e => e.field === k);
+                const note = this.notes[k];
+                return <React.Fragment key={k}>
+                    <div className={'ownstudio-field' + (whatIf ? ' ownstudio-what-if' : '')} data-field-label={k} data-what-if={whatIf ? 'yes' : undefined}>
+                        <span>{k}</span>
+                        {editor
+                            ? <input className={'theia-input ownstudio-inspector-input' + (note?.kind === 'refused' && k in this.drafts ? ' ownstudio-refused' : '')}
+                                data-edit={editor.key} aria-label={k} value={this.drafts[k] ?? v} spellCheck={false}
+                                onChange={e => { this.drafts[k] = e.currentTarget.value; this.update(); }}
+                                onFocus={e => e.currentTarget.select()}
+                                onBlur={e => this.take(editor, e.currentTarget)}
+                                onKeyDown={e => {
+                                    if (e.key === 'Enter') { e.preventDefault(); this.take(editor, e.currentTarget); }
+                                    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.cancel(editor, e.currentTarget); }
+                                }} />
+                            : <b>{v}{whatIf && <em className='ownstudio-what-if-tag'>what-if</em>}</b>}
+                    </div>
+                    {whatIf && <p className='ownstudio-what-if-note'>{whatIf} Predictions and simulations follow this value; the board on the bench does not.</p>}
+                    {note && <p className={`ownstudio-inspector-note ownstudio-${note.kind}`} data-note={note.kind} data-note-field={k}>{note.text}</p>}
+                </React.Fragment>;
+            })}
             {!!this.actions.length && <div className='ownstudio-inspector-actions'>
                 {this.actions.map(action => <button key={action.label} data-action={action.label} onClick={action.run}>{action.label}</button>)}
             </div>}

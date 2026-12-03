@@ -504,3 +504,13 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-what-if-note { margin: 2px 0 8px; font-size: 11px; color: var(--theia-descriptionForeground); }
 .ownstudio-what-if-banner, .ownstudio-what-if-notice { margin: 0 0 10px; padding: 6px 10px; border-left: 3px solid #b49cf0;
     background: color-mix(in srgb, #b49cf0 12%, transparent); }
+
+/* V4 (frame 17): values typed in the Inspector or on a node; a remark in yellow, a refusal in red. */
+.ownstudio-field .ownstudio-inspector-input { width: 96px; text-align: right; padding: 1px 6px; font-size: 12px; }
+.ownstudio-node-input { width: 64px; text-align: right; font: inherit; font-size: 10px; padding: 0 3px; color: var(--theia-input-foreground, #e2ebe8);
+    background: var(--theia-input-background, #141b1a); border: 1px solid var(--ownstudio-yellow, #f0dc55); border-radius: 3px; outline: none; }
+.ownstudio-inspector-input.ownstudio-refused, .ownstudio-node-input.ownstudio-refused { border-color: #ef6b5b; outline-color: #ef6b5b; }
+.ownstudio-inspector-note { margin: 2px 0 8px; font-size: 11px; line-height: 1.35; }
+.ownstudio-inspector-note.ownstudio-remark { color: #f0dc55; }
+.ownstudio-inspector-note.ownstudio-refused { color: #ffb4a8; }
+.ownstudio-node-rows [data-value][title='Double-click to change'] b { cursor: text; }
