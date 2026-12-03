@@ -41,8 +41,9 @@ const git = (...args) => execFileSync('git', ['-C', setup, ...args], { encoding:
 const box = sel => app.evaluate(`(() => { const e = document.querySelector(${q(sel)}); if (!e) return null; e.scrollIntoView({ block: 'nearest' });
     const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
 const pointer = (type, at, button = 'left', buttons = 0, clickCount = 1) => app.send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button, buttons, clickCount: type === 'mouseMoved' ? 0 : clickCount });
-const click = async (at, button = 'left') => { await pointer('mouseMoved', at, 'none'); await sleep(100); await pointer('mousePressed', at, button, button === 'left' ? 1 : 2); await pointer('mouseReleased', at, button); await sleep(350); };
+const click = async (at, button = 'left') => { if (!at) { return; } await pointer('mouseMoved', at, 'none'); await sleep(100); await pointer('mousePressed', at, button, button === 'left' ? 1 : 2); await pointer('mouseReleased', at, button); await sleep(350); };
 const doubleClick = async at => {
+    if (!at) { return; }
     await pointer('mouseMoved', at, 'none'); await sleep(100);
     for (const n of [1, 2]) { await pointer('mousePressed', at, 'left', 1, n); await pointer('mouseReleased', at, 'left', 0, n); await sleep(60); }
     await sleep(350);

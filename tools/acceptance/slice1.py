@@ -137,6 +137,7 @@ def stages(run, trial):
         ("v2", slice2("v2", "V2 small things: examples, Apply comment, logo, Source Control", "v2-test.mjs")),
         ("v3", slice2("v3", "V3 what-if L and C, sensor gains", "v3-test.mjs",
                       env={"OWNSTUDIO_STORYBOARD_BOARD": "1", "OWNSTUDIO_STORYBOARD_HIGH": "29.9"})),
+        ("v4", slice2("v4", "V4 values typed in the Inspector and on the nodes, ratings, undo", "v4-test.mjs")),
     ]
     return out
 
