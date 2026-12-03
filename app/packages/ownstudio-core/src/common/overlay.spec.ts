@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
-import { TestRecord, bands, clip, compareCases, tolerance, twinPath } from './overlay.js';
+import { TestRecord, bands, clip, compareCases, formatConditions, tolerance, twinPath, whatIfNotice } from './overlay.js';
 
 const board: TestRecord = {
     procedure: 'BUCK-REF-01', target: 'board', verdict: 'PASS', twin: 'buck-ref-01-simulator',
@@ -55,4 +55,27 @@ test('clips a waveform to the board window', () => {
 test('the twin lives next to the record, in the same campaign', () => {
     assert.equal(twinPath('/m/records/2026-11-07_abc_1200/buck-ref-01-board', 'buck-ref-01-simulator'),
         '/m/records/2026-11-07_abc_1200/buck-ref-01-simulator');
+});
+
+test('V3: a result\'s conditions are shown with their units, the what-if apart', () => {
+    assert.equal(formatConditions({ v_high_V: 29.9, load_ohm: 10, inductance_H: 83.1e-6, capacitance_F: 14.1e-6, kp: 0.000215, ti_s: 7.5e-5,
+        what_if: 'L 83.1 µH (the board has 33 µH)' }), 'source 29.9 V · load 10 Ω · L 83.1 µH · C 14.1 µF · Kp 0.000215 · Ti 75 µs');
+    assert.equal(formatConditions({ tau_s: 0.05 }), 'tau 50 ms');
+    assert.equal(formatConditions({ mode: 'buck' }), 'mode buck');
+});
+
+test('V3: a result made with a what-if says so first, in the words of what it overlays', () => {
+    const named = { what_if: 'L 83.1 µH (the board has 33 µH)' };
+    assert.equal(whatIfNotice({ target: 'board', conditions: named }, { predicted: true, simulated: true }),
+        'Simulated and predicted with a what-if: L 83.1 µH (the board has 33 µH). The measurement is the board\'s own.');
+    assert.equal(whatIfNotice({ target: 'board', conditions: named }, { predicted: true, simulated: false }),
+        'Predicted with a what-if: L 83.1 µH (the board has 33 µH). The measurement is the board\'s own.');
+    assert.equal(whatIfNotice({ target: 'simulator', conditions: named }, { predicted: false, simulated: true }),
+        'Simulated with a what-if: L 83.1 µH (the board has 33 µH).');
+    // A board run alone is the board's own: nothing to say. No what-if: nothing either.
+    assert.equal(whatIfNotice({ target: 'board', conditions: named }, { predicted: false, simulated: false }), undefined);
+    assert.equal(whatIfNotice({ target: 'board', conditions: {} }, { predicted: true, simulated: true }), undefined);
+    // The twin's own conditions count when the board record has none (a twin simulated after a what-if).
+    assert.equal(whatIfNotice({ target: 'board', conditions: {} }, { predicted: false, simulated: true }, { conditions: named }),
+        'Simulated with a what-if: L 83.1 µH (the board has 33 µH). The measurement is the board\'s own.');
 });

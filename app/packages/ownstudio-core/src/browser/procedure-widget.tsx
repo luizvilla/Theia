@@ -13,7 +13,7 @@ import { ProcedureModel } from './procedure-model.js';
 import { MissionService } from './mission-service.js';
 import { ProcedureProgress, statusText } from '../common/procedure-protocol.js';
 import { eventWindow, Waveform, parseWaveform } from '../common/waveform.js';
-import { Band, TestRecord, bands, clip, compareCases, formatConditions, twinPath } from '../common/overlay.js';
+import { Band, TestRecord, bands, clip, compareCases, formatConditions, twinPath, whatIfNotice } from '../common/overlay.js';
 import { OPEN_PULSIMGUI_COMMAND } from './pulsimgui-contribution.js';
 import { SetupService } from '../common/setup-protocol.js';
 import { ControlLoopSheet, PredictedStep, predictedAt, predictionArgs } from '../common/design-sheet.js';
@@ -300,6 +300,16 @@ export class ProcedureWidget extends ReactWidget {
             {path.split(/[\\/]/).slice(-2).join('/')}</a>;
     }
 
+    /** V3 (Q256): a result drawn with a what-if says so before anything else. */
+    protected renderWhatIfNotice(rec: TestRecord | undefined, sim: TestRecord | undefined, path: string): React.ReactNode {
+        if (!rec) {
+            return undefined;
+        }
+        const text = whatIfNotice(rec, { predicted: !!this.predictions.get(path), simulated: rec.target !== 'board' || !!sim }, sim);
+        return text && <p className='ownstudio-what-if-notice' data-what-if-notice>
+            <span className={codicon('beaker')} /> {text}</p>;
+    }
+
     protected renderRecord(path: string, verdict: string): React.ReactNode {
         const run = this.model.current;
         const shown = this.recordFiles.get(path);
@@ -318,7 +328,8 @@ export class ProcedureWidget extends ReactWidget {
                 {this.renderVerdict(rec?.verdict ?? verdict)} {this.renderLink(path)}
                 {rec?.board?.serial_number && <span className='ownstudio-muted'> · board {rec.board.serial_number}</span>}
             </div>
-            {rec?.conditions && <div className='ownstudio-muted'>Conditions: {formatConditions(rec.conditions)}</div>}
+            {this.renderWhatIfNotice(rec ?? undefined, sim, path)}
+            {rec?.conditions && <div className='ownstudio-muted' data-conditions>Conditions: {formatConditions(rec.conditions)}</div>}
             {rec?.target === 'board' && <div className='ownstudio-button-row ownstudio-result-actions'>
                 {!twin && run?.done && run.info.targets.includes('simulator') &&
                     <button className='theia-button' data-simulate-record={path} onClick={() => this.model.simulateRecord(path)}>

@@ -48,7 +48,7 @@ export interface PredictedStep {
 
 /**
  * The control_loop.py arguments that predict a capture record's step at its own conditions: its reference step,
- * source and load, and the gains it was built with: filed since V1; for an older record, control.cpp at its commit,
+ * source, load, L and C (V3: a what-if, or the board's own), and the gains it was built with: filed since V1; for an older record, control.cpp at its commit,
  * or today's when its tree was dirty.
  * Undefined for a record that is not a reference step.
  */
@@ -60,7 +60,8 @@ export function predictionArgs(conditions: Record<string, number | string> | und
         return undefined;
     }
     const args: (string | number)[] = ['--step-from', from, '--step-to', to];
-    for (const [flag, key] of [['--v-in', 'v_high_V'], ['--load', 'load_ohm'], ['--kp', 'kp'], ['--ti', 'ti_s']]) {
+    for (const [flag, key] of [['--v-in', 'v_high_V'], ['--load', 'load_ohm'], ['--kp', 'kp'], ['--ti', 'ti_s'],
+        ['--L', 'inductance_H'], ['--C', 'capacitance_F']]) {
         const value = n(key);
         if (value !== undefined) {
             args.push(flag, value);

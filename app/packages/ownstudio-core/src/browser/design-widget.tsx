@@ -14,6 +14,7 @@ import {
     ApplyComment, filterArgs, fromSlider, gainLines, gainsDiffer, loopArgs, rippleOnCurve, toSlider
 } from '../common/design-sheet.js';
 import { eng, parseEng } from '../common/units.js';
+import { whatIfs } from '../common/what-if.js';
 import { DesignModel } from './design-model.js';
 import { CanvasWidget } from './canvas-widget.js';
 
@@ -325,7 +326,12 @@ export class DesignWidget extends ReactWidget {
         const L = this.trial.L ?? f.values.inductance_H;
         const C = this.trial.C ?? f.values.capacitance_F;
         const result = (id: string) => f.results.find(r => r.id === id);
+        // V3 (frame 20): an L or C the board does not have is a what-if; the sheet says so above everything.
+        const whatIf = whatIfs({ inductance_H: L, capacitance_F: C }, { inductance_H: f.board.inductance_H, capacitance_F: f.board.capacitance_F });
         return <>
+            {!!whatIf.length && <p className='ownstudio-what-if-banner' data-what-if-banner>
+                What-if: {whatIf.map(w => `${w.label} ${eng(w.value, w.unit)}`).join(', ')}. The Twist on the bench
+                has {whatIf.map(w => `${eng(w.board, w.unit)}`).join(' and ')}, so only predictions and simulations follow it.</p>}
             <div className='ownstudio-sheet-grid'>
                 <div className='ownstudio-sheet-controls'>
                     {this.renderSlider('L', 'L per leg', 'H', L, RANGE.L, f.board.inductance_H, v => this.tryValue('L', v), v => this.takeValue('L', v))}

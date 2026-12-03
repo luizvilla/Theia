@@ -63,6 +63,9 @@ test('V1: the Lab predicts at the run\'s own conditions and gains', () => {
     assert.deepEqual(predictionArgs(older, { commit: '844f6f6', dirty: false }), ['--step-from', 10, '--step-to', 12, '--gains-at', '844f6f6']);
     assert.deepEqual(predictionArgs(older, { commit: '844f6f6', dirty: true }), ['--step-from', 10, '--step-to', 12]);
     assert.deepEqual(predictionArgs(conditions, { commit: '844f6f6', dirty: false })?.includes('--gains-at'), false);
+    // V3: at the L and C the run had (a what-if, or the board's own), not today's canvas.
+    assert.deepEqual(predictionArgs({ ...conditions, inductance_H: 83.1e-6, capacitance_F: 14.1e-6 })?.slice(-4),
+        ['--L', 83.1e-6, '--C', 14.1e-6]);
     // Not a reference step: nothing to predict.
     assert.equal(predictionArgs({ v_high_V: 30 }), undefined);
     assert.equal(predictionArgs(undefined), undefined);

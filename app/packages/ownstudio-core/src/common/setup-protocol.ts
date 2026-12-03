@@ -114,7 +114,7 @@ export interface BoardLeg {
     enabled: boolean;
 }
 
-export interface BoardSensor { name: string; adc: string | null; enabled: boolean }
+export interface BoardSensor { name: string; adc: string | null; enabled: boolean; gain?: number | null; offset?: number | null }
 export interface BoardThreshold { sensor: string; low: number; high: number; enabled: boolean }
 export interface PortSensorRating { sensor: string; low: number; high: number }
 export interface InsideBlockDescription { label: string; side: 'power' | 'control' | 'centre'; at: [number, number] }
@@ -133,6 +133,8 @@ export interface BoardDefinition {
         label: string;
         controller: string;
         ports: Record<string, unknown>;
+        /** V3: the board's own L and C (board.yaml), the reference a what-if is told apart from. */
+        hardware?: Record<string, unknown>;
         inside: {
             blocks: Record<string, InsideBlockDescription>;
             signals: [string, string, string][];

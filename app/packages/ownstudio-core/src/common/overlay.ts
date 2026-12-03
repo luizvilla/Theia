@@ -2,6 +2,7 @@
 // A board run next to its simulation: requirement bands, both waveforms on one
 // time axis, and each case on both targets (records linked by "twin").
 
+import { eng } from './units.js';
 import { Waveform } from './waveform.js';
 
 export interface RecordCase {
@@ -125,7 +126,43 @@ export function twinPath(recordPath: string, twin: string): string {
     return `${recordPath.replace(/[\\/][^\\/]*[\\/]?$/, '')}/${twin}`;
 }
 
-/** The conditions a record was run at, for display: "v_high_V 29.4 · load_ohm 33". */
+/** Names and units of the conditions a run records; any other "<name>_<unit>" key keeps its name. */
+const CONDITION_NAMES: Record<string, [string, string]> = {
+    v_high_V: ['source', 'V'], source_limit_A: ['limit', 'A'], load_ohm: ['load', 'Ω'],
+    inductance_H: ['L', 'H'], capacitance_F: ['C', 'F'], kp: ['Kp', ''], ti_s: ['Ti', 's'],
+};
+const UNIT_SUFFIXES: Record<string, string> = { V: 'V', A: 'A', ohm: 'Ω', H: 'H', F: 'F', s: 's', Hz: 'Hz', W: 'W' };
+
+function conditionText(key: string, value: number | string): string {
+    let [name, unit] = CONDITION_NAMES[key] ?? [key, undefined];
+    if (unit === undefined) {
+        const m = /^(.+)_([A-Za-z]+)$/.exec(key);
+        [name, unit] = m && UNIT_SUFFIXES[m[2]] ? [m[1], UNIT_SUFFIXES[m[2]]] : [key, ''];
+    }
+    if (typeof value !== 'number') {
+        return `${name} ${value}`;
+    }
+    return `${name} ${unit ? eng(value, unit) : Number(value.toPrecision(3))}`;
+}
+
+/** The conditions a record was run at, for display: "source 29.4 V · load 33 Ω · L 33 µH". The what-if
+ *  sentence is not a condition: the result says it first (whatIfNotice). */
 export function formatConditions(conditions: TestRecord['conditions']): string {
-    return Object.entries(conditions ?? {}).map(([k, v]) => `${k} ${v}`).join(' · ');
+    return Object.entries(conditions ?? {}).filter(([k]) => k !== 'what_if').map(([k, v]) => conditionText(k, v)).join(' · ');
+}
+
+/** V3 (Q256): what a result made with a what-if says first. A board record overlaid with its prediction or
+ *  twin names the what-if those were made with; the measurement itself is always the board's own. */
+export function whatIfNotice(record: Pick<TestRecord, 'target' | 'conditions'>, shown: { predicted: boolean; simulated: boolean },
+    twin?: Pick<TestRecord, 'conditions'>): string | undefined {
+    const sentence = record.conditions?.what_if ?? twin?.conditions?.what_if;
+    if (typeof sentence !== 'string' || !sentence) {
+        return undefined;
+    }
+    if (record.target !== 'board') {
+        return `Simulated with a what-if: ${sentence}.`;
+    }
+    const what = shown.simulated && shown.predicted && record.conditions?.what_if ? 'Simulated and predicted'
+        : shown.simulated ? 'Simulated' : shown.predicted && record.conditions?.what_if ? 'Predicted' : undefined;
+    return what ? `${what} with a what-if: ${sentence}. The measurement is the board's own.` : undefined;
 }

@@ -25,15 +25,17 @@ import {
 import { INSIDE_VIEW, InsideBlockId, InsideModel, insideLayout, insideModel } from '../common/inside-model.js';
 import { BoardDefinition, SetupService } from '../common/setup-protocol.js';
 import { WORKBENCHES, commandId, iconClass } from './workbenches.js';
-import { InspectorAction, InspectorWidget } from './window-widgets.js';
+import { InspectorAction, InspectorRow, InspectorWidget } from './window-widgets.js';
 import { BuildService } from '../common/build-protocol.js';
 import { eng } from '../common/units.js';
+import { WhatIf, boardHardware, whatIfs } from '../common/what-if.js';
+import { DesignModel } from './design-model.js';
 import { TimelineModel } from './timeline-model.js';
 
 export const PART_MIME = 'application/ownstudio-part';
 const COMMIT_AFTER_MS = 10_000;
 
-type PartData = { def: PartDef; values: Record<string, number>; selected?: boolean; firmware?: string; wired: string[] };
+type PartData = { def: PartDef; values: Record<string, number>; selected?: boolean; firmware?: string; wired: string[]; whatIf?: WhatIf[] };
 
 function PartNode({ data, selected }: NodeProps<Node<PartData>>): React.ReactElement {
     const { def, values } = data;
@@ -43,7 +45,13 @@ function PartNode({ data, selected }: NodeProps<Node<PartData>>): React.ReactEle
     return <div className={'ownstudio-node' + (selected ? ' ownstudio-node-selected' : '')} data-node-part={def.part}>
         <div className='ownstudio-node-head' style={{ background: def.colour }}>{def.label}</div>
         <div className='ownstudio-node-rows'>
-            {def.values.map(v => <div key={v.key} data-value={v.key}><span>{v.label}</span><b>{eng(values[v.key] ?? v.default, v.unit)}</b></div>)}
+            {def.values.map(v => {
+                // V3 (frame 20): a value the board does not have is a what-if, violet, with the board's own beside it.
+                const w = data.whatIf?.find(candidate => candidate.key === v.key);
+                return <div key={v.key} data-value={v.key} data-what-if={w ? 'yes' : undefined} className={w ? 'ownstudio-what-if' : undefined}
+                    title={w ? `What-if: the ${def.label} has ${eng(w.board, w.unit)}. Predictions and simulations follow it; the board does not.` : undefined}>
+                    <span>{v.label}</span><b>{eng(values[v.key] ?? v.default, v.unit)}{w && ` ≠ ${eng(w.board, w.unit)}`}</b></div>;
+            })}
             {def.kind === 'board' && <div className='ownstudio-node-ports'><span>HIGH</span><span>LOW1 · LOW2</span></div>}
             {def.kind === 'board' && data.firmware && <div className='ownstudio-node-firmware'>{data.firmware}</div>}
         </div>
@@ -64,6 +72,7 @@ export class CanvasWidget extends ReactWidget {
     @inject(CommandRegistry) protected readonly commands: CommandRegistry;
     @inject(BuildService) protected readonly builds: BuildService;
     @inject(TimelineModel) protected readonly timeline: TimelineModel;
+    @inject(DesignModel) protected readonly design: DesignModel;
 
     protected readonly slot = BOTTOM_SLOTS[0];
     protected workbench: WorkbenchId = 'code';
@@ -273,10 +282,22 @@ export class CanvasWidget extends ReactWidget {
             const def = partDef(n.part);
             return def ? [{
                 id: n.id, type: 'part', position: { x: n.x ?? 0, y: n.y ?? 0 }, selected: n.id === this.selected,
-                data: { def, values: n.values ?? {}, firmware: this.firmware,
+                data: { def, values: n.values ?? {}, firmware: this.firmware, whatIf: def.kind === 'board' ? this.whatIfs(n.values) : undefined,
                     wired: this.canvas.wires.flatMap(w => [w.from, w.to]).filter(end => end.node === n.id).map(end => end.port) },
             }] : [];
         });
+    }
+
+    /** V3: the board node's values that are not the board's own (board.yaml's hardware). */
+    protected whatIfs(values: Record<string, number> | undefined): WhatIf[] {
+        return whatIfs(values, boardHardware(this.definition?.description as { hardware?: Record<string, unknown> } | undefined));
+    }
+
+    /** V3: one click puts the board's own values back, as a design dot. */
+    protected backToBoard(list: WhatIf[]): Promise<void> {
+        const values = Object.fromEntries(list.map(w => [w.key, w.board]));
+        const summary = list.map(w => `${w.label} back to the board's ${eng(w.board, w.unit)}`).join(', ');
+        return this.setBoardValues(values, summary);
     }
 
     /** U10: the build identity follows the board on the canvas. */
@@ -561,7 +582,17 @@ export class CanvasWidget extends ReactWidget {
         const node = this.canvas.nodes.find(n => n.id === id);
         const def = node && partDef(node.part);
         if (node && def) {
-            this.inspector.select(def.label, def.values.map(v => [v.label, eng(node.values?.[v.key] ?? v.default, v.unit)]));
+            const list = def.kind === 'board' ? this.whatIfs(node.values) : [];
+            const rows = def.values.map((v): InspectorRow => {
+                const w = list.find(candidate => candidate.key === v.key);
+                const shown = eng(node.values?.[v.key] ?? v.default, v.unit);
+                return w ? [v.label, shown, `What-if: the ${def.label} has ${eng(w.board, w.unit)}.`] : [v.label, shown];
+            });
+            const back: InspectorAction[] = list.length ? [{
+                label: list.length > 1 ? 'Back to the board\'s values' : 'Back to the board\'s value',
+                run: () => void this.backToBoard(list).catch(error => this.refuse(String(error instanceof Error ? error.message : error))),
+            }] : [];
+            this.inspector.select(def.label, rows, back);
         }
     }
 
@@ -592,12 +623,17 @@ export class CanvasWidget extends ReactWidget {
         this.update();
     };
 
-    protected actions(): InspectorAction[] {
+    /** The workbench buttons of an Inspector; `sheet` is the design sheet Design opens on (Q185: the power block's output filter). */
+    protected actions(sheet?: string): InspectorAction[] {
         const action = (label: string, workbench: WorkbenchId): InspectorAction => ({
             label,
-            run: () => {
+            run: async () => {
                 const target = WORKBENCHES.find(candidate => candidate.id === workbench)!;
-                void this.commands.executeCommand(commandId(target));
+                await this.commands.executeCommand(commandId(target));
+                if (workbench === 'design' && sheet) {
+                    await this.design.ready();
+                    this.design.select(sheet);
+                }
             },
         });
         return [action('Design', 'design'), action('Code', 'code'), action('Tests', 'lab')];
@@ -609,7 +645,7 @@ export class CanvasWidget extends ReactWidget {
             return;
         }
         this.insideSelection = id;
-        this.inspector.select(block.label, block.details, this.actions());
+        this.inspector.select(block.label, block.details, this.actions(id === 'power' ? 'output_filter' : undefined));
         this.shell.expandPanel('right');
         this.shell.rightPanelHandler.activate(this.inspector.id);
         this.update();

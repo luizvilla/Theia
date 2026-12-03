@@ -71,10 +71,10 @@ export class PartsWidget extends WindowPanel {
 export class InspectorWidget extends WindowPanel {
     protected readonly slot = RIGHT_SLOTS[1];
     protected selection: string | undefined;
-    protected rows: [string, string][] = [];
+    protected rows: InspectorRow[] = [];
     protected actions: InspectorAction[] = [];
 
-    select(selection: string | undefined, rows: [string, string][] = [], actions: InspectorAction[] = []): void {
+    select(selection: string | undefined, rows: InspectorRow[] = [], actions: InspectorAction[] = []): void {
         this.selection = selection;
         this.rows = rows;
         this.actions = actions;
@@ -84,9 +84,13 @@ export class InspectorWidget extends WindowPanel {
     protected render(): React.ReactNode {
         return <div className='ownstudio-panel-body' data-inspector-selection={this.selection ?? ''}>
             {this.selection && <div className='ownstudio-panel-head'>{this.selection}</div>}
-            {this.rows.map(([k, v]) => <div key={k} className='ownstudio-field'><span>{k}</span><b>{v}</b></div>)}
+            {this.rows.map(([k, v, whatIf]) => <React.Fragment key={k}>
+                <div className={'ownstudio-field' + (whatIf ? ' ownstudio-what-if' : '')} data-field-label={k} data-what-if={whatIf ? 'yes' : undefined}>
+                    <span>{k}</span><b>{v}{whatIf && <em className='ownstudio-what-if-tag'>what-if</em>}</b></div>
+                {whatIf && <p className='ownstudio-what-if-note'>{whatIf} Predictions and simulations follow this value; the board on the bench does not.</p>}
+            </React.Fragment>)}
             {!!this.actions.length && <div className='ownstudio-inspector-actions'>
-                {this.actions.map(action => <button key={action.label} onClick={action.run}>{action.label}</button>)}
+                {this.actions.map(action => <button key={action.label} data-action={action.label} onClick={action.run}>{action.label}</button>)}
             </div>}
             <p className='ownstudio-muted' data-inspector-empty={!this.selection}>
                 {this.selection ? '' : 'Select a block on the canvas to see its details.'}</p>
@@ -95,6 +99,8 @@ export class InspectorWidget extends WindowPanel {
 }
 
 export interface InspectorAction { label: string; run: () => void }
+/** A label and its value; a third text marks the value as a what-if (V3) and says what the board has. */
+export type InspectorRow = [string, string] | [string, string, string];
 
 @injectable()
 export class DesignPanelWidget extends WindowPanel {

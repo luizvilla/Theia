@@ -2,6 +2,8 @@
 // The Twist's inside view as UI-ready data (plan U9). Geometry and connections
 // come from board.yaml; hardware values come from the setup Core's devicetree.
 import { BoardDefinition, InsideBlockDescription } from './setup-protocol.js';
+import { eng } from './units.js';
+import { boardHardware } from './what-if.js';
 
 export const INSIDE_BLOCKS = ['power', 'measurement', 'feeder', 'driver', 'controller'] as const;
 export type InsideBlockId = typeof INSIDE_BLOCKS[number];
@@ -23,6 +25,15 @@ const frequency = (hz: number): string => hz % 1000 === 0 ? `${hz / 1000} kHz` :
 const sourceName = (path: string): string => path.split('/').pop() ?? path;
 const modulation = (value: string): string => value.replace(/UpDwn/i, 'up-down').replace(/_/g, ' ').toLowerCase();
 
+const number = (value: number): string => String(Number(value.toPrecision(3)));
+
+/** Q185: the power stage's output filter, from board.yaml's hardware section (the devicetree does not say). */
+function outputFilter(board: BoardDefinition): [string, string][] {
+    const hw = boardHardware(board.description);
+    return hw.inductance_H !== undefined && hw.capacitance_F !== undefined
+        ? [['Output filter', `L ${eng(hw.inductance_H, 'H')} · C ${eng(hw.capacitance_F, 'F')} (board.yaml)`]] : [];
+}
+
 function details(id: InsideBlockId, board: BoardDefinition): [string, string][] {
     const legs = board.legs.filter(leg => leg.enabled);
     const first = legs[0];
@@ -35,13 +46,17 @@ function details(id: InsideBlockId, board: BoardDefinition): [string, string][] 
             ['Legs', legs.map(leg => leg.name).join(' · ')],
             ['Switching frequency', frequency(board.default_frequency_hz)],
             ['Ports', Object.keys(board.description.ports).join(' · ')],
+            ...outputFilter(board),
             ['Source', source],
         ];
         case 'measurement': return [
             ['Function', 'signal conditioning'],
             ['Sensors', String(board.sensors.filter(sensor => sensor.enabled).length)],
             ['ADCs', [...new Set(board.sensors.map(sensor => sensor.adc).filter(Boolean))].join(' · ')],
-            ['Calibration', 'gain and offset from devicetree'],
+            ...board.sensors.filter(sensor => sensor.enabled && typeof sensor.gain === 'number')
+                .map(sensor => [sensor.name, `gain ${number(sensor.gain!)} · offset ${number(sensor.offset ?? 0)}`] as [string, string]),
+            // Q266: calibration belongs to the board; slice 3 stores it there. Until then every value is the devicetree's.
+            ['Calibration', 'the devicetree\'s defaults; not calibrated on this board yet'],
             ['Source', source],
         ];
         case 'feeder': return [

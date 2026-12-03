@@ -495,3 +495,12 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
     -webkit-mask: url('../../../branding/logos/logomark.svg') center / contain no-repeat;
     mask: url('../../../branding/logos/logomark.svg') center / contain no-repeat;
 }
+
+/* V3 (frame 20): a what-if value, violet as predictions are: on the Twist node, in the Inspector, above a sheet. */
+.ownstudio-node-rows .ownstudio-what-if b, .ownstudio-node-rows .ownstudio-what-if span { color: #b49cf0; }
+.ownstudio-field.ownstudio-what-if b { color: #b49cf0; }
+.ownstudio-what-if-tag { margin-left: 6px; font-style: normal; font-size: 10px; padding: 0 5px; border-radius: 6px;
+    border: 1px solid #b49cf0; color: #b49cf0; }
+.ownstudio-what-if-note { margin: 2px 0 8px; font-size: 11px; color: var(--theia-descriptionForeground); }
+.ownstudio-what-if-banner, .ownstudio-what-if-notice { margin: 0 0 10px; padding: 6px 10px; border-left: 3px solid #b49cf0;
+    background: color-mix(in srgb, #b49cf0 12%, transparent); }

@@ -104,3 +104,28 @@ test('#63: signals loop clockwise; energy goes from the power block to the feede
     assert.deepEqual(layout.energy.map(a => `${a.from} → ${a.to}`).sort(),
         ['feeder → controller', 'feeder → driver', 'feeder → measurement', 'power → feeder']);
 });
+
+test('V3 (Q185): the power block shows the output filter from board.yaml', () => {
+    const b = board();
+    b.description.hardware = { inductance_H: 33e-6, capacitance_F: 14.1e-6 };
+    const power = insideModel(b).blocks.find(block => block.id === 'power')!;
+    assert.deepEqual(power.details.find(row => row[0] === 'Output filter'), ['Output filter', 'L 33 µH · C 14.1 µF (board.yaml)']);
+    // Without the hardware section, no row rather than a made-up value.
+    assert.equal(insideModel(board()).blocks.find(block => block.id === 'power')!.details.some(row => row[0] === 'Output filter'), false);
+});
+
+test('V3 (Q266): the measurement block lists each sensor\'s gain, offset and origin', () => {
+    const b = board();
+    b.sensors = [
+        { name: 'V_HIGH', adc: 'ADC_1', enabled: true, gain: 0.0306, offset: -0.0102 },
+        { name: 'I_HIGH', adc: 'ADC_2', enabled: true, gain: 0.00533, offset: -10.5 },
+        { name: 'TEMP', adc: 'ADC_3', enabled: false, gain: null, offset: null },
+    ];
+    const rows = insideModel(b).blocks.find(block => block.id === 'measurement')!.details;
+    assert.deepEqual(rows.filter(row => row[0].startsWith('V_') || row[0].startsWith('I_') || row[0] === 'TEMP'), [
+        ['V_HIGH', 'gain 0.0306 · offset -0.0102'],
+        ['I_HIGH', 'gain 0.00533 · offset -10.5'],
+    ]);
+    assert.deepEqual(rows.find(row => row[0] === 'Calibration'),
+        ['Calibration', 'the devicetree\'s defaults; not calibrated on this board yet']);
+});
