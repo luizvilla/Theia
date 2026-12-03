@@ -82,7 +82,7 @@ flowchart LR
     N71["✓ #71 V3 Board's L and C,<br/>what-if"]:::done
     N72["✓ #72 V4 Editing values"]:::done
     N73["🔨 #73 V5 Read setup_routine()"]:::wip
-    N74["🔨 #74 V6 Write back<br/>to the code"]:::blocked
+    N74["🔨 #74 V6 Write back<br/>to the code"]:::wip
     N75["🔨 #75 V7 Two-duty<br/>control_step"]:::open
     N76["🔨 #76 V8 Two-leg plant"]:::blocked
     N77["🔨 #77 V9 Simulator obeys<br/>the code"]:::blocked
