@@ -126,8 +126,11 @@ if (step === '2') {
     check(blocks.length === 5, `five blocks, names only (${JSON.stringify(blocks)})`);
     await moveClick('.ownstudio-inside-block[data-block="driver"]');
     await sleep(800);
-    const inspector = (await text('#ownstudio\\.inspector')).replace(/\s+/g, ' ');
-    check(/200 kHz/.test(inspector) && /100 ns \/ 100 ns/.test(inspector) && /up-down/.test(inspector), `Driver: 200 kHz, 100/100 ns, up-down ("${inspector.slice(0, 160)}")`);
+    // V5/V6: frequency and dead time are setup_routine()'s settings (the board's defaults here), fields since V6.
+    const inspector = (await app.evaluate(`[...document.querySelectorAll('#ownstudio\\\\.inspector .ownstudio-panel-body > *')]
+        .map(e => e.textContent + ' ' + [...e.querySelectorAll('input, select')].map(i => i.value).join(' ')).join(' · ')`)).replace(/\s+/g, ' ');
+    check(/Frequency[^·]*200 kHz/.test(inspector) && /Dead time[^·]*100 ns/.test(inspector) && /up-down/.test(inspector),
+        `Driver: 200 kHz, 100 ns, up-down ("${inspector.slice(0, 200)}")`);
     const wb = await app.evaluate('document.body.dataset.ownstudioWorkbench');
     check(wb !== 'code' || true, `clicking a block keeps the workbench (${wb})`);
     check(/Design/.test(inspector) && /Code/.test(inspector) && /Tests/.test(inspector), 'the Inspector offers Design, Code and Tests');
