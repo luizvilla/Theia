@@ -10,7 +10,9 @@ import '@xyflow/react/dist/style.css';
 import * as React from '@theia/core/shared/react';
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
 import { CommandRegistry, Emitter } from '@theia/core/lib/common';
-import { ApplicationShell } from '@theia/core/lib/browser';
+import { ApplicationShell, OpenerService, open } from '@theia/core/lib/browser';
+import URI from '@theia/core/lib/common/uri';
+import { FileService } from '@theia/filesystem/lib/browser/file-service';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { Message } from '@theia/core/shared/@lumino/messaging';
 import { WorkspaceService } from '@theia/workspace/lib/browser';
@@ -24,6 +26,7 @@ import {
 } from '../common/canvas-model.js';
 import { INSIDE_VIEW, InsideBlockId, InsideModel, insideLayout, insideModel } from '../common/inside-model.js';
 import { BoardDefinition, SetupService } from '../common/setup-protocol.js';
+import { SetupReading, controllerRows, driverRows, powerRows } from '../common/setup-reading.js';
 import { WORKBENCHES, commandId, iconClass } from './workbenches.js';
 import { InspectorAction, InspectorEditor, InspectorRow, InspectorWidget } from './window-widgets.js';
 import { LOAD_VOLTAGE, ValueCheck, checkValue, loadPower, valueSummary } from '../common/value-edit.js';
@@ -117,6 +120,8 @@ export class CanvasWidget extends ReactWidget {
     @inject(BuildService) protected readonly builds: BuildService;
     @inject(TimelineModel) protected readonly timeline: TimelineModel;
     @inject(DesignModel) protected readonly design: DesignModel;
+    @inject(FileService) protected readonly files: FileService;
+    @inject(OpenerService) protected readonly opener: OpenerService;
 
     protected readonly slot = BOTTOM_SLOTS[0];
     protected workbench: WorkbenchId = 'code';
@@ -124,6 +129,8 @@ export class CanvasWidget extends ReactWidget {
     protected canvas: Canvas = { nodes: [], wires: [] };
     protected definition: BoardDefinition | undefined;
     protected inside: InsideModel | undefined;
+    /** V5: what setup_routine() sets, re-read when main.cpp changes on disk (a save, an agent, a restore). */
+    protected reading: SetupReading | undefined;
     protected level: 'setup' | 'inside' = 'setup';
     protected insideSelection: InsideBlockId | undefined;
     protected rfNodes: Node<PartData>[] = [];
@@ -192,6 +199,38 @@ export class CanvasWidget extends ReactWidget {
         // U18: a restore or a branch moves the setup under the canvas.
         this.timeline.onWillMove(event => event.waitUntil(this.flushPending()));
         this.timeline.onDidMove(event => event.waitUntil(this.reload()));
+        this.files.onDidFilesChange(event => {
+            if (this.folder && event.contains(new URI(`file://${this.folder}/src/main.cpp`))) {
+                void this.reread();
+            }
+        });
+        this.inspector.openCode = line => void this.openMain(line);
+    }
+
+    /** V5: main.cpp changed on disk: the board's settings follow, and the Inspector with them. */
+    protected async reread(): Promise<void> {
+        const folder = this.folder;
+        const reading = folder ? await this.setups.readSetup(folder).catch(() => undefined) : undefined;
+        if (folder !== this.folder || !reading) {
+            return;
+        }
+        this.reading = reading;
+        if (this.level === 'inside' && this.insideSelection) {
+            this.showInside(this.insideSelection);
+        }
+        this.onDidChangeEmitter.fire();
+    }
+
+    /** For tests and the Inspector: what setup_routine() sets. */
+    get setupReading(): SetupReading | undefined { return this.reading; }
+
+    protected async openMain(line: number): Promise<void> {
+        if (!this.folder) {
+            return;
+        }
+        await this.commands.executeCommand(commandId(WORKBENCHES.find(w => w.id === 'code')!));
+        await open(this.opener, new URI(`file://${this.folder}/src/main.cpp`),
+            { selection: { start: { line: line - 1, character: 0 }, end: { line: line - 1, character: 0 } }, mode: 'activate' });
     }
 
     protected override onActivateRequest(msg: Message): void {
@@ -230,6 +269,10 @@ export class CanvasWidget extends ReactWidget {
                 return undefined;
             }),
             this.builds.lastBuild(folder).catch(() => undefined),
+            this.setups.readSetup(folder).catch(error => {
+                console.error('setup_routine() not read', error);
+                return undefined;
+            }),
         ]);
         this.canvas = normaliseCanvas(await this.setups.readCanvas(folder));
         // The board of a new setup has no place yet: put it in the middle.
@@ -237,11 +280,12 @@ export class CanvasWidget extends ReactWidget {
         this.syncNodes();
         this.update();
         this.onDidChangeEmitter.fire();
-        const [definition, built] = await details;
+        const [definition, built, reading] = await details;
         if (this.folder !== folder) {
             return;
         }
         this.definition = definition;
+        this.reading = reading;
         this.inside = definition ? insideModel(definition) : undefined;
         this.firmware = built ? `${built.identity.source_hash} ✓` : undefined;
         this.syncNodes();
@@ -783,21 +827,47 @@ export class CanvasWidget extends ReactWidget {
         return [action('Design', 'design'), action('Code', 'code'), action('Tests', 'lab')];
     }
 
-    protected selectInside = (id: InsideBlockId): void => {
+    /** V5 (frames 18, 19): the board's settings a block shows, each with its origin; a custom setup says so first. */
+    protected settingRows(id: InsideBlockId): InspectorRow[] {
+        const reading = this.reading;
+        if (!reading || !['power', 'driver', 'controller'].includes(id)) {
+            return [];
+        }
+        if (!reading.found) {
+            return [{ setting: { label: 'Settings', value: 'custom setup', origin: 'computed',
+                note: 'main.cpp has no setup_routine(), so OwnStudio cannot read the board\'s settings. They are not shown, and they cannot be changed here.' } }];
+        }
+        const rows = id === 'driver' ? driverRows(reading, this.definition) : id === 'controller' ? controllerRows(reading, this.definition)
+            : powerRows(reading, this.definition);
+        return rows.map(setting => ({ setting }));
+    }
+
+    /** Fills the Inspector with a block of the inside view; false when there is no such block. */
+    protected showInside(id: InsideBlockId): boolean {
         const block = this.inside?.blocks.find(candidate => candidate.id === id);
         if (!block) {
-            return;
+            return false;
         }
         this.insideSelection = id;
+        const settings = this.settingRows(id);
         if (id === 'power') {
             // Frame 20: the power stage's L and C as the canvas has them (a what-if marked), then board.yaml's own.
             const board = this.canvas.nodes.find(n => partDef(n.part)?.kind === 'board');
             const { rows, back } = board ? this.valueRows(board) : { rows: [], back: [] };
             const at = block.details.findIndex(row => row[0] === 'Output filter');
             const details: InspectorRow[] = at < 0 ? [...block.details, ...rows] : [...block.details.slice(0, at), ...rows, ...block.details.slice(at)];
-            this.inspector.select(block.label, details, [...back, ...this.actions({ id: 'output_filter', label: 'Output filter' })]);
+            this.inspector.select(block.label, [...details, ...settings], [...back, ...this.actions({ id: 'output_filter', label: 'Output filter' })]);
+        } else if (id === 'controller') {
+            this.inspector.select(block.label, [...settings, ...block.details], this.actions());
         } else {
-            this.inspector.select(block.label, block.details, this.actions());
+            this.inspector.select(block.label, [...block.details, ...settings], this.actions());
+        }
+        return true;
+    }
+
+    protected selectInside = (id: InsideBlockId): void => {
+        if (!this.showInside(id)) {
+            return;
         }
         this.shell.expandPanel('right');
         this.shell.rightPanelHandler.activate(this.inspector.id);

@@ -29,6 +29,7 @@
     "@theia/plugin-ext": "1.77.0",
     "@theia/terminal": "1.77.0",
     "@theia/workspace": "1.77.0",
+    "@vscode/tree-sitter-wasm": "0.3.1",
     "@xyflow/react": "12.12.0",
     "js-yaml": "^4.1.0",
     "tar": "^7.5.23",

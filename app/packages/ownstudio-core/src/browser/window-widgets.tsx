@@ -3,6 +3,7 @@
 // frame the later commits fill: Parts and the canvas get React Flow in U8, the
 // inspector its details in U9, the timeline its dots in U18, the Lab panel its
 // checklist in U11, the Design panel its sheets in U16.
+import { SettingRow } from '../common/setup-reading.js';
 import * as React from '@theia/core/shared/react';
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
@@ -135,10 +136,41 @@ export class InspectorWidget extends WindowPanel {
         input.blur();
     }
 
+    /** V5: opens main.cpp at a line (set by the canvas, which knows the setup). */
+    openCode: ((line: number) => void) | undefined;
+
+    /** "main.cpp:118" in a sentence becomes a link to that line. */
+    protected linked(text: string): React.ReactNode[] {
+        return text.split(/(main\.cpp:\d+)/).map((part, i) => {
+            const line = /^main\.cpp:(\d+)$/.exec(part);
+            return line ? <a key={i} className='ownstudio-code-link' data-code-line={line[1]} role='button' tabIndex={0}
+                onClick={() => this.openCode?.(Number(line[1]))}>{part}</a> : part;
+        });
+    }
+
+    /** V5 (frame 19): a board setting and where it comes from: a line of main.cpp, the board's default, or the code's own calculation. */
+    protected renderSetting(s: SettingRow): React.ReactNode {
+        return <React.Fragment key={s.label}>
+            <div className={`ownstudio-field ownstudio-setting ownstudio-origin-${s.origin}`} data-field-label={s.label} data-origin={s.origin}
+                data-line={s.line ?? ''}>
+                <span>{s.label}</span>
+                <b>{s.value}{s.origin === 'default' && <em className='ownstudio-origin-tag'>default</em>}
+                    {s.origin === 'code' && s.line && <>{' '}{this.linked(`main.cpp:${s.line}`)}</>}</b>
+            </div>
+            {s.note && <p className='ownstudio-setting-note' data-setting-note={s.label}>{s.expr && s.note.includes(s.expr)
+                ? <>{this.linked(s.note.slice(0, s.note.indexOf(s.expr)))}<code>{s.expr}</code>{s.note.slice(s.note.indexOf(s.expr) + s.expr.length)}</>
+                : this.linked(s.note)}</p>}
+        </React.Fragment>;
+    }
+
     protected render(): React.ReactNode {
         return <div className='ownstudio-panel-body' data-inspector-selection={this.selection ?? ''}>
             {this.selection && <div className='ownstudio-panel-head'>{this.selection}</div>}
-            {this.rows.map(([k, v, whatIf]) => {
+            {this.rows.map(row => {
+                if (!Array.isArray(row)) {
+                    return this.renderSetting(row.setting);
+                }
+                const [k, v, whatIf] = row;
                 const editor = this.editors.find(e => e.field === k);
                 const note = this.notes[k];
                 return <React.Fragment key={k}>
@@ -170,8 +202,8 @@ export class InspectorWidget extends WindowPanel {
 }
 
 export interface InspectorAction { label: string; run: () => void }
-/** A label and its value; a third text marks the value as a what-if (V3) and says what the board has. */
-export type InspectorRow = [string, string] | [string, string, string];
+/** A label and its value; a third text marks the value as a what-if (V3) and says what the board has. V5: a board setting with its origin. */
+export type InspectorRow = [string, string] | [string, string, string] | { setting: SettingRow };
 
 @injectable()
 export class DesignPanelWidget extends WindowPanel {

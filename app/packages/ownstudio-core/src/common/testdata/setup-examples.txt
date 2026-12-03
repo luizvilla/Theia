@@ -1,0 +1,210 @@
+# V5: what setup_routine() sets in each of the 38 OwnTech examples, written by hand from the code
+# (OwnTech examples at 4a180f7, OWNSTUDIO_EXAMPLES, default ~/code/examples). One example per block;
+# a setting not listed is the board's default. Line numbers are main.cpp's.
+#
+#   buck LEGS L / buck-current LEGS L / boost LEGS L    initBuck / initBuck(.., CURRENT_MODE) / initBoost
+#   deadtime LEG RISE/FALL L    phase LEG DEG L    slope LEGS SET/RESET L    cap LEGS connected|disconnected L
+#   freq HZ L    sensors L    critical TASK PERIOD L [via NAME@L]    critical TASK computed L: EXPR
+#   ALL is LEG1 LEG2 on the Twist and the Spin, LEG1 LEG2 LEG3 on the Ownverter.
+#
+# Not settings, on purpose (custom code): the Spin's timer-unit calls (spin.pwm.setPhaseShift(PWMC, ..),
+# initUnit, setMode, ...) until the Spin is a board of its own; enableDefaultOwnverterSensors; the PIDs.
+# Block-commented calls (SPIN/DAC, LED, TIMER) are not read.
+
+OWNVERTER/basic/measurements_enable
+  buck ALL 115
+  critical loop_critical_task 100 119
+
+OWNVERTER/basic/power_open_loop_manual_duty
+  buck ALL 82
+  critical loop_critical_task 100 92
+
+OWNVERTER/basic/sine_modulation_ot_sin
+  buck ALL 88
+  critical loop_critical_task 100 101
+
+OWNVERTER/BLDC_hall_sensor
+  buck ALL 118
+  critical loop_critical_task 100 126
+
+OWNVERTER/FOC_hall_sensor
+  buck ALL 463
+  critical loop_critical_task computed 68: (uint32_t)(Ts * 1.e6F)
+
+OWNVERTER/three phase inverter/grid following
+  deadtime LEG1 20/20 580
+  deadtime LEG2 20/20 581
+  deadtime LEG3 20/20 582
+  buck ALL 584
+  critical loop_critical_task 100 594 via CONTROL_TASK_PERIOD_US@110
+
+OWNVERTER/three phase inverter/grid forming
+  buck ALL 454
+  freq 200000 456
+  critical loop_critical_task 100 465 via CONTROL_TASK_PERIOD_US@103
+
+SPIN/ADC/adc_hrtim_trigger
+  freq 200000 58
+  critical loop_critical_task 100 82
+
+SPIN/ADC/adc_software_trigger
+  critical loop_critical_task 100 64
+
+SPIN/DAC/signal_generation
+
+SPIN/LED/blinky
+
+SPIN/PWM/burst_mode
+  freq 200000 86
+  critical loop_critical_task 100 124
+
+SPIN/PWM/duty_cycle_setting
+  freq 200000 65
+  critical loop_critical_task 100 75
+
+SPIN/PWM/multiple_pwm
+  critical loop_critical_task 100 122
+
+SPIN/PWM/phase_shift
+  freq 200000 67
+  critical loop_critical_task 100 83
+
+SPIN/TIMER/incremental_encoder
+
+TWIST/Basic/measurements_enable
+  buck ALL 71
+  sensors 73
+  critical loop_critical_task 100 77
+
+TWIST/Basic/Open-Loop PWM
+  buck ALL 104
+  sensors 106
+  critical loop_critical_task 100 111
+
+TWIST/Communication/CAN
+  buck ALL 70
+  sensors 71
+  critical loop_critical_task 100 86
+
+TWIST/Communication/python_comm_library
+  sensors 137
+  buck LEG1 140
+  buck LEG2 141
+  buck LEG3 144
+  critical loop_control_task 100 149 via control_task_period@56
+
+TWIST/Communication/RS485
+  buck ALL 137
+  sensors 138
+  critical loop_critical_task 100 141 via control_task_period@80
+
+TWIST/Communication/ThingSet_Serial
+  buck ALL 37
+  sensors 38
+  critical loop_critical_task 100 41
+
+TWIST/DC_DC/boost_voltage_mode
+  boost ALL 112
+  sensors 114
+  critical loop_critical_task 100 121
+
+TWIST/DC_DC/buck_current_mode
+  buck-current ALL 106
+  sensors 108
+  slope ALL 1.4/1 111
+  critical loop_critical_task 100 116
+
+TWIST/DC_DC/buck_voltage_mode
+  buck ALL 115
+  cap ALL connected 117
+  sensors 119
+  critical loop_critical_task 100 127
+
+TWIST/DC_DC/current_ripple_measurement
+  buck ALL 148
+  critical loop_critical_task 100 170
+
+TWIST/DC_DC/independent
+  buck ALL 120
+  sensors 122
+  critical loop_critical_task 100 130
+
+TWIST/DC_DC/interleaved
+  buck ALL 115
+  phase LEG2 180 117
+  sensors 119
+  critical loop_critical_task 100 126
+
+TWIST/DC_DC/scope_simple_example
+  buck LEG1 149
+  cap LEG1 disconnected 150
+  sensors 152
+  critical loop_critical_task 100 169
+
+TWIST/Inverter/DQ/Grid Following
+  freq 50000 541
+  deadtime LEG1 20/20 542
+  deadtime LEG2 20/20 543
+  sensors 544
+  cap LEG1 connected 545
+  cap LEG2 connected 546
+  buck LEG1 547
+  buck LEG2 548
+  critical loop_critical_task 100 559 via CONTROL_TASK_PERIOD_US@114
+
+TWIST/Inverter/DQ/Grid Forming
+  freq 200000 427
+  deadtime LEG1 100/100 428
+  deadtime LEG2 100/100 429
+  sensors 430
+  cap LEG1 disconnected 431
+  cap LEG2 disconnected 432
+  buck LEG1 433
+  buck LEG2 434
+  critical loop_critical_task 100 443 via CONTROL_TASK_PERIOD_US@103
+
+TWIST/Inverter/DQ/Open-Loop
+  freq 50000 330
+  deadtime LEG1 20/20 331
+  deadtime LEG2 20/20 332
+  sensors 333
+  cap LEG1 connected 334
+  cap LEG2 connected 335
+  buck LEG1 336
+  buck LEG2 337
+  critical loop_critical_task 100 343 via CONTROL_TASK_PERIOD_US@92
+
+TWIST/Inverter/Proportional Resonant/grid_following
+  sensors 149
+  buck LEG1 151
+  boost LEG2 152
+  critical loop_critical_task 100 171
+
+TWIST/Inverter/Proportional Resonant/grid_forming
+  sensors 250
+  buck LEG1 272
+  boost LEG2 273
+  cap ALL disconnected 275
+  critical loop_critical_task 100 280 via control_task_period@64
+
+TWIST/Microgrid/AC_client_server
+  sensors 185
+  buck LEG1 188
+  boost LEG2 189
+  critical loop_critical_task 100 215
+
+TWIST/Microgrid/AC_peer_to_peer
+  sensors 204
+  buck LEG1 207
+  boost LEG2 208
+  critical loop_critical_task 100 223
+
+TWIST/Microgrid/DC_client_server
+  buck ALL 121
+  sensors 123
+  critical loop_critical_task 100 140
+
+TWIST/Microgrid/DC_droop
+  buck ALL 127
+  sensors 129
+  critical loop_critical_task 100 136

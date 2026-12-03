@@ -21,7 +21,6 @@ export interface InsideModel {
     isolation: boolean;
 }
 
-const frequency = (hz: number): string => hz % 1000 === 0 ? `${hz / 1000} kHz` : `${hz} Hz`;
 const sourceName = (path: string): string => path.split('/').pop() ?? path;
 const modulation = (value: string): string => value.replace(/UpDwn/i, 'up-down').replace(/_/g, ' ').toLowerCase();
 
@@ -44,7 +43,6 @@ function details(id: InsideBlockId, board: BoardDefinition): [string, string][] 
         case 'power': return [
             ['Function', 'power conversion, both legs'],
             ['Legs', legs.map(leg => leg.name).join(' · ')],
-            ['Switching frequency', frequency(board.default_frequency_hz)],
             ['Ports', Object.keys(board.description.ports).join(' · ')],
             ...outputFilter(board),
             ['Source', source],
@@ -67,10 +65,8 @@ function details(id: InsideBlockId, board: BoardDefinition): [string, string][] 
         case 'driver': return [
             ['Function', 'gate drivers, both legs'],
             ['Timer', timer],
-            ['Switching frequency', frequency(board.default_frequency_hz)],
-            ['Dead time', first ? first.dead_time_ns.map(ns => `${ns} ns`).join(' / ') : '—'],
             ['Modulation', first ? modulation(first.modulation) : '—'],
-            ['Set in', 'setup() · main.cpp:42'],
+            // V5: frequency, dead time and phase shift come from setup_routine() (setup-reading.ts), each with its origin.
             ['Source', source],
         ];
         case 'controller': return [

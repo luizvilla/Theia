@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 // Plan U9: board.yaml lays out the five blocks; devicetree values fill the inspector.
+import { driverRows, emptyReading } from './setup-reading.js';
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { BoardDefinition } from './setup-protocol.js';
@@ -42,12 +43,16 @@ test('board.yaml places the five named blocks and the clockwise signal loop', ()
     assert.equal(model.isolation, true);
 });
 
-test('the driver inspector reads frequency and dead time from the devicetree definition', () => {
+test('the driver inspector: the devicetree\'s timer and modulation; the settings are read from setup_routine() (V5)', () => {
     const driver = insideModel(board()).blocks.find(block => block.id === 'driver')!;
     assert.deepEqual(driver.details, [
-        ['Function', 'gate drivers, both legs'], ['Timer', 'HRTIM'], ['Switching frequency', '200 kHz'],
-        ['Dead time', '100 ns / 100 ns'], ['Modulation', 'up-down'], ['Set in', 'setup() · main.cpp:42'],
-        ['Source', 'twist_v1_4_2.overlay'],
+        ['Function', 'gate drivers, both legs'], ['Timer', 'HRTIM'], ['Modulation', 'up-down'], ['Source', 'twist_v1_4_2.overlay'],
+    ]);
+    // A default is the devicetree's: shown with the board definition's values.
+    const rows = driverRows(emptyReading(true), board());
+    assert.deepEqual(rows.map(r => `${r.label}: ${r.value} (${r.origin})`), [
+        'LEG1: not set up (default)', 'LEG2: not set up (default)', 'Frequency: 200 kHz (default)',
+        'Dead time LEG1: 100 ns (default)', 'Phase shift LEG1: 0° (default)', 'Dead time LEG2: 100 ns (default)', 'Phase shift LEG2: 0° (default)',
     ]);
 });
 

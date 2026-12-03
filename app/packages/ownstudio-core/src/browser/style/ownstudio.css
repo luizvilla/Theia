@@ -514,3 +514,13 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-inspector-note.ownstudio-remark { color: #f0dc55; }
 .ownstudio-inspector-note.ownstudio-refused { color: #ffb4a8; }
 .ownstudio-node-rows [data-value][title='Double-click to change'] b { cursor: text; }
+
+/* V5 (frame 19): each board setting says where it comes from. */
+.ownstudio-setting.ownstudio-origin-computed b { color: #b49cf0; font-weight: 500; }
+.ownstudio-origin-tag { margin-left: 6px; font-style: normal; font-weight: 400; font-size: 10px; color: #8ea29c; }
+.ownstudio-code-link { color: var(--theia-textLink-foreground); cursor: pointer; font-weight: 400; font-size: 11px; text-decoration: none; }
+.ownstudio-code-link:hover { text-decoration: underline; }
+.ownstudio-setting-note { margin: -2px 0 6px; font-size: 11px; color: var(--theia-descriptionForeground); }
+.ownstudio-setting-note span.ownstudio-expr, .ownstudio-setting-note code { font-family: var(--theia-code-font-family); }
+.ownstudio-custom-setup { margin: 4px 0 8px; padding: 6px 8px; border-radius: 4px; font-size: 11px;
+    background: color-mix(in srgb, #b49cf0 14%, transparent); }

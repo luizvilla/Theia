@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 // Setups and the Start page (ADR 0025, ADR 0030): the backend runs
 // ownstudio_lab.start and ownstudio_lab.setups and returns their JSON.
+import type { SetupReading } from './setup-reading.js';
 import { DesignSheets } from './design-sheet.js';
 
 export const SETUP_SERVICE_PATH = '/services/ownstudio-setup';
@@ -58,6 +59,8 @@ export interface SetupService {
     setBoardChoice(folder: string, serial: string | undefined): Promise<void>;
     /** Board description plus the setup Core clone's devicetree values (plan U9). */
     boardDefinition(folder: string): Promise<BoardDefinition>;
+    /** V5 (ADR 0027): what setup_routine() in src/main.cpp sets, each setting with its origin. */
+    readSetup(folder: string): Promise<SetupReading>;
     /** Opens the setup-owned plant in the pip-installed PulsimGui (plan U14). */
     openPulsimGui(folder: string): Promise<void>;
     /** Copies a saved plant's named Vin/Rload/L/C values back to the canvas. */

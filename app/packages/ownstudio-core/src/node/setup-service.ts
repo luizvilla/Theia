@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-only
+import { emptyReading, SetupReading } from '../common/setup-reading.js';
+import { readSetup } from './setup-reader.js';
 import { execFile, spawn } from 'child_process';
 import { createHash } from 'crypto';
 import * as fs from 'fs';
@@ -199,6 +201,11 @@ export class SetupServiceImpl implements SetupService {
 
     async commitEvent(folder: string, event: string, summary: string, exclude: string[] = []): Promise<void> {
         await this.run('ownstudio_lab.setups', ['event', folder, event, summary, ...exclude]);
+    }
+
+    async readSetup(folder: string): Promise<SetupReading> {
+        const main = path.join(folder, 'src', 'main.cpp');
+        return fs.existsSync(main) ? readSetup(fs.readFileSync(main, 'utf8')) : emptyReading(false);
     }
 
     async boardDefinition(folder: string): Promise<BoardDefinition> {

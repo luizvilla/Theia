@@ -108,7 +108,9 @@ def stages(run, trial):
     plain = lambda stage, title, argv, env=None, timeout=1800: (lambda: run.command(stage, title, argv() if callable(argv) else argv, env, timeout))
     tests = ROOT / "app/python/tests"
     out = [
-        ("unit", plain("unit", "unit tests, app", ["npm", "--prefix", str(ROOT / "app/packages/ownstudio-core"), "test"])),
+        # V5: the 38 OwnTech examples are read against the table checked by hand; here a missing clone fails, not skips.
+        ("unit", plain("unit", "unit tests, app", ["npm", "--prefix", str(ROOT / "app/packages/ownstudio-core"), "test"],
+                       env={"OWNSTUDIO_REQUIRE_EXAMPLES": "1"})),
         ("python", plain("python", "unit tests, Python", [PY, "-m", "unittest", "discover", "-v", "-s", str(tests), "-t", str(tests)], timeout=2400)),
         ("step-new", f14("new")), ("step-1", f14("1")), ("step-2", f14("2")), ("step-3", f14("3")), ("step-load", f14("load")), ("step-4", f14("4")),
     ]
@@ -138,6 +140,7 @@ def stages(run, trial):
         ("v3", slice2("v3", "V3 what-if L and C, sensor gains", "v3-test.mjs",
                       env={"OWNSTUDIO_STORYBOARD_BOARD": "1", "OWNSTUDIO_STORYBOARD_HIGH": "29.9"})),
         ("v4", slice2("v4", "V4 values typed in the Inspector and on the nodes, ratings, undo", "v4-test.mjs")),
+        ("v5", slice2("v5", "V5 the canvas shows what setup_routine() sets", "v5-test.mjs")),
     ]
     return out
 
