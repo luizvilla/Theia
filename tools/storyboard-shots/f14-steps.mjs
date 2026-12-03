@@ -22,6 +22,11 @@ const until = async (read, ok, ms = 10000) => { let v; for (const end = Date.now
 const text = selector => app.evaluate(`document.querySelector(${JSON.stringify(selector)})?.textContent ?? ''`);
 const notes = () => app.evaluate(`[...document.querySelectorAll('.theia-notification-list-item')].map(e => e.textContent).join(' | ')`);
 const status = () => app.evaluate(`[...document.querySelectorAll('#theia-statusBar .element')].map(e => e.textContent.trim()).filter(Boolean).join(' · ')`);
+/**
+ * PulsimGui writes the canvas's values into the plant once Qt is up, before its window shows; a save can only come
+ * after that (on a busy machine the start takes 10 s or more, and a save made earlier was overwritten, 2026-12-03).
+ */
+const pulsimWindow = () => until(() => { try { return Promise.resolve(/"PulsimGui - [^"]+\.pulsim"/.test(execFileSync('xwininfo', ['-root', '-tree'], { encoding: 'utf8' }))); } catch { return Promise.resolve(false); } }, v => v, 60000);
 const git = (...args) => execFileSync('git', ['-C', setup, ...args], { encoding: 'utf8' }).trim();
 const moveClick = async selector => {
     const at = await app.evaluate(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; e.scrollIntoView?.({ block: 'nearest' });
@@ -190,10 +195,7 @@ if (step === '6') {
     await app.evaluate(`document.querySelector('button[data-open-pulsimgui]')?.scrollIntoView({ block: 'center' })`);
     check(await moveClick('button[data-open-pulsimgui]'), 'Open in PulsimGui, in the Lab');
     const procs = await until(() => { try { return Promise.resolve(mine()); } catch { return Promise.resolve([]); } }, v => v.length > 0, 20000);
-    // PulsimGui writes the canvas's values into the plant once Qt is up, before its window shows; a save can
-    // only come after that (on a busy machine the start takes 10 s or more: a save made before was overwritten).
-    const shown = await until(() => { try { return Promise.resolve(/"PulsimGui - [^"]+\.pulsim"/.test(execFileSync('xwininfo', ['-root', '-tree'], { encoding: 'utf8' }))); } catch { return Promise.resolve(false); } }, v => v, 60000);
-    check(shown, 'the PulsimGui window shows');
+    check(await pulsimWindow(), 'the PulsimGui window shows');
     const p = plant();
     check(procs.length > 0, `PulsimGui runs on the setup's plant (${(procs[0] ?? 'no process').slice(0, 140)})`);
     const canvasV = Number((await text('.react-flow__node[data-id="dc-source"]')).match(/Voltage\s*([\d.]+)/)?.[1]);
@@ -229,7 +231,8 @@ if (step === 'load') {
     check(await moveClick('button[data-open-pulsimgui]'), 'Open in PulsimGui, in the Lab, before any capture');
     const procs = await until(() => Promise.resolve(mine()), v => v.length > 0, 20000);
     check(procs.length > 0, 'PulsimGui runs');
-    await sleep(5000);
+    check(await pulsimWindow(), 'the PulsimGui window shows');
+    await sleep(1000);
     execFileSync(process.env.OWNSTUDIO_PYTHON, ['-c', `
 import pathlib, sys
 from ownstudio_lab.simulation import load_project
