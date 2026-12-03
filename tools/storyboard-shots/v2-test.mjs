@@ -163,6 +163,12 @@ const dot = await waitFor(`(() => { const d = document.querySelector('.ownstudio
 check(dot?.event === 'code' && dot.title.includes(message), `it becomes a "your own commit" dot with its message: ${JSON.stringify(dot)}`);
 await app.evaluate(`(() => { const s = document.querySelector('.ownstudio-timeline-dots'), d = s?.querySelector('[data-commit="${head}"]'); if (d) s.scrollLeft = d.offsetLeft - s.clientWidth / 2; })()`);
 await shot('v2-scm-dot.png');
+// Luiz, 2026-12-03: a setup's origin is the Core copy new setups come from; Source Control offers no Sync or Publish
+// (its big button, or the status bar's ⟳ 0↓ 3↑).
+await sleep(3000);
+const offers = await app.evaluate(`[...document.querySelectorAll('.theia-scm button, .theia-scm .theia-button, #theia-statusBar .element')]
+    .map(e => (e.textContent + ' ' + (e.title || '')).trim()).filter(t => /Sync|Publish|Push|\\d+↓\\s*\\d+↑/.test(t))`);
+check(!offers.length, `Source Control offers no Sync, Publish or Push (${JSON.stringify(offers)})`);
 // Back to a workbench: Source Control leaves the left bar, which shows Design, Code, Lab again; the icon reopens it.
 const leftTabs = `[...document.querySelectorAll('#theia-left-content-panel .lm-TabBar-tab[id^="shell-tab-"]')].map(t => t.id.replace('shell-tab-', '')).filter(id => !id.endsWith('-hidden'))`;
 await app.clickOn('[id="shell-tab-explorer-view-container"]');

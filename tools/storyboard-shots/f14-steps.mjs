@@ -190,6 +190,10 @@ if (step === '6') {
     await app.evaluate(`document.querySelector('button[data-open-pulsimgui]')?.scrollIntoView({ block: 'center' })`);
     check(await moveClick('button[data-open-pulsimgui]'), 'Open in PulsimGui, in the Lab');
     const procs = await until(() => { try { return Promise.resolve(mine()); } catch { return Promise.resolve([]); } }, v => v.length > 0, 20000);
+    // PulsimGui writes the canvas's values into the plant once Qt is up, before its window shows; a save can
+    // only come after that (on a busy machine the start takes 10 s or more: a save made before was overwritten).
+    const shown = await until(() => { try { return Promise.resolve(/"PulsimGui - [^"]+\.pulsim"/.test(execFileSync('xwininfo', ['-root', '-tree'], { encoding: 'utf8' }))); } catch { return Promise.resolve(false); } }, v => v, 60000);
+    check(shown, 'the PulsimGui window shows');
     const p = plant();
     check(procs.length > 0, `PulsimGui runs on the setup's plant (${(procs[0] ?? 'no process').slice(0, 140)})`);
     const canvasV = Number((await text('.react-flow__node[data-id="dc-source"]')).match(/Voltage\s*([\d.]+)/)?.[1]);

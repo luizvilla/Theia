@@ -107,7 +107,7 @@ def stages(run, trial):
     if run.board:
         out.append(("step-4u", lambda: ((run.setup / ".git" / "ownstudio-board").write_text(run.board), f14("4u")())[1]))
     # The background code index needs about a minute after the build; without step-4u nothing kept the app open.
-    out.append(("index", lambda: run.app("index", "code index of the built setup", "../acceptance/code_index.mjs", run.setup, run.setup, timeout=600)))
+    out.append(("index", lambda: run.app("index", "code index of the built setup", "../acceptance/code_index.mjs", run.setup, run.setup, env=REAL_PIO, timeout=600)))
     out += [
         ("step-6", f14("6")), ("step-7", f14("7")), ("step-w", f14("w")),
         ("design", throwaway("design", "8: sheets, sliders, Apply", "design-test.mjs")),

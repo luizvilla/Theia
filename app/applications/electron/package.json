@@ -37,7 +37,13 @@
           },
           "editor.inlayHints.enabled": "off",
           "editor.enablePreview": false,
-          "basedpyright.importStrategy": "useBundled"
+          "basedpyright.importStrategy": "useBundled",
+          "git.showActionButton": {
+            "commit": true,
+            "publish": false,
+            "sync": false
+          },
+          "git.enableStatusBarSync": false
         }
       }
     }
