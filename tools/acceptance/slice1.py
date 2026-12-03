@@ -111,7 +111,9 @@ def stages(run, trial):
         # V5: the 38 OwnTech examples are read against the table checked by hand; here a missing clone fails, not skips.
         ("unit", plain("unit", "unit tests, app", ["npm", "--prefix", str(ROOT / "app/packages/ownstudio-core"), "test"],
                        env={"OWNSTUDIO_REQUIRE_EXAMPLES": "1"})),
-        ("python", plain("python", "unit tests, Python", [PY, "-m", "unittest", "discover", "-v", "-s", str(tests), "-t", str(tests)], timeout=2400)),
+        # V7: the two control_step shapes are compared on the examples; a missing clone fails, not skips.
+        ("python", plain("python", "unit tests, Python", [PY, "-m", "unittest", "discover", "-v", "-s", str(tests), "-t", str(tests)],
+                         env={"OWNSTUDIO_REQUIRE_EXAMPLES": "1"}, timeout=2400)),
         ("step-new", f14("new")), ("step-1", f14("1")), ("step-2", f14("2")), ("step-3", f14("3")), ("step-load", f14("load")), ("step-4", f14("4")),
     ]
     if run.board:

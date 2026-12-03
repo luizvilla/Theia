@@ -4,15 +4,34 @@
  *
  * The runner compiles this file beside src/control.cpp.  It contains no
  * controller or hardware policy: only ABI checks and type conversion.
+ *
+ * V7 (ADR 0018, Q274): control_step takes a reference per leg and returns a
+ * duty per leg, `Duties control_step(const References &, const Measurements &)`.
+ * The older shape, `float control_step(float, const Measurements &)`, is
+ * accepted too: the one the setup declares is found at compile time. The
+ * plant has one leg until the two-leg plant (V8): it takes leg 1's duty.
  */
 #include "control.h"
 
+#include <concepts>
 #include <new>
 
 namespace {
 struct Context {
     bool initialized = false;
 };
+
+/* Leg 1's duty for `reference` given to every leg, whichever shape control.h declares. */
+template <typename M>
+float leg1_duty(float reference, const M &m)
+{
+    if constexpr (requires { { control_step(reference, m) } -> std::convertible_to<float>; }) {
+        return static_cast<float>(control_step(reference, m));
+    } else {
+        const auto duties = control_step({reference, reference}, m);
+        return static_cast<float>(duties.leg1);
+    }
+}
 }
 
 extern "C" {
@@ -50,7 +69,7 @@ void pulsim_cblock_step(const double *in, int n_in, double *out, int n_out,
         static_cast<float>(in[3]), static_cast<float>(in[4]),
         static_cast<float>(in[5]), static_cast<float>(in[6]),
     };
-    out[0] = static_cast<double>(control_step(static_cast<float>(in[0]), measurements));
+    out[0] = static_cast<double>(leg1_duty(static_cast<float>(in[0]), measurements));
 }
 
 }

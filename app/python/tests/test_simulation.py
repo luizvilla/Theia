@@ -274,5 +274,71 @@ class NativePlant(unittest.TestCase):
                 new.close()
 
 
+    # V7 (ADR 0018, Q274): control_step takes a reference per leg and returns a duty per leg. The buck example
+    # changed to it; the board's C-Block wrapper accepts both shapes, and a setup made before keeps its own
+    # wrapper and its old control_step.
+    BEFORE_V7 = "001505c"       # the examples' commit before the buck example changed shape (ownstudio/buck-extras)
+
+    def _example(self, revision=None):
+        examples = pathlib.Path(os.environ.get("OWNSTUDIO_EXAMPLES", pathlib.Path.home() / "code" / "examples"))
+        files = {}
+        for name in ("control.h", "control.cpp"):
+            path = f"TWIST/DC_DC/buck_voltage_mode/{name}"
+            if revision:
+                files[name] = subprocess.run(["git", "-C", str(examples), "show", f"{revision}:{path}"],
+                                             capture_output=True, text=True, check=True).stdout
+            else:
+                files[name] = (examples / path).read_text()
+        return files
+
+    def _step(self, files, wrapper=None):
+        for name, text in files.items():
+            (self.setup / "src" / name).write_text(text)
+        if wrapper is not None:
+            (self.setup / "ownstudio" / "plant" / "control_block.cpp").write_text(wrapper)
+        harness = Harness(self.setup, v_in=40.0, load_ohm=12.0, step_load_ohm=24.0, store_every=8,
+                          build_dir=tempfile.mkdtemp(dir=self.tmp.name))
+        try:
+            harness.update("Converter", {"wVoltageRef_V": 12.0, "Mode": 1})
+            harness.advance(0.012)
+            harness.environment("load_step", True)
+            harness.advance(0.006)
+            wave = harness.capture()
+            return [float(v) for v in wave["rV1Low_V"]], harness.block.n_fires
+        finally:
+            harness.close()
+
+    def test_v7_both_control_step_shapes_simulate_the_same_step(self):
+        examples = pathlib.Path(os.environ.get("OWNSTUDIO_EXAMPLES", pathlib.Path.home() / "code" / "examples"))
+        control_library = os.environ.get("OWNSTUDIO_CONTROL_LIBRARY")
+        if not (examples / "TWIST").is_dir() or not control_library:
+            if os.environ.get("OWNSTUDIO_REQUIRE_EXAMPLES"):
+                self.fail(f"needs the examples ({examples}) and OWNSTUDIO_CONTROL_LIBRARY")
+            self.skipTest("set OWNSTUDIO_CONTROL_LIBRARY and have the OwnTech examples to compare the shapes")
+        new, old = self._example(), self._example(self.BEFORE_V7)
+        self.assertIn("Duties control_step(const References &r, const Measurements &m);", new["control.h"])
+        self.assertIn("float control_step(float reference, const Measurements &m);", old["control.h"])
+        root = pathlib.Path(__file__).resolve().parents[3]
+        wrapper_before = subprocess.run(["git", "-C", str(root), "show", "d5576c3:boards/twist/plant/control_block.cpp"],
+                                        capture_output=True, text=True, check=True).stdout
+        self.assertNotIn("References", wrapper_before)
+        with mock.patch.dict(os.environ, {"OWNSTUDIO_CONTROL_LIBRARY": control_library}):
+            runs = {
+                "new shape, board's wrapper": self._step(new),
+                "old shape, board's wrapper": self._step(old),
+                "a setup made before: old shape, its own old wrapper": self._step(old, wrapper_before),
+            }
+        reference, fires = runs["new shape, board's wrapper"]
+        self.assertGreater(fires, 150)
+        # The example's PI is slow on purpose (the mission's exercise): 12 ms in, LOW1 is on its way to 12 V.
+        self.assertGreater(max(reference), 8.0, "the loop drives LOW1 up towards 12 V")
+        for label, (wave, n) in runs.items():
+            self.assertEqual(n, fires, label)
+            self.assertEqual(len(wave), len(reference), label)
+            worst = max(abs(a - b) for a, b in zip(wave, reference))
+            print(f"\n  {label}: {len(wave)} samples, largest difference {worst:.3g} V", end="")
+            self.assertLess(worst, 1e-6, label)
+
+
 if __name__ == "__main__":
     unittest.main()
