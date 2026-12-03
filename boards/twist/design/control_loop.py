@@ -147,15 +147,18 @@ def write_gains(path: pathlib.Path, kp: float, ti: float, comment: str | None = 
         if math.isclose(float(m.group(2)), new, rel_tol=1e-6):
             return m.group(0)  # unchanged: keep it exactly as written
         return f"static const float {m.group(1)} = {new:.6g}F;"
-    text = _GAIN.sub(replace, path.read_text(encoding="utf-8"))
+    # newline="": the file's own line endings (CRLF from a Windows checkout) are read and written as they are.
+    with path.open(encoding="utf-8", newline="") as f:
+        text = _GAIN.sub(replace, f.read())
     if comment is not None:
         lines = [l for l in text.split("\n") if not l.lstrip().startswith(APPLY_COMMENT)]
         k = next(i for i, l in enumerate(lines) if re.search(r"static const float kp\s*=", l))
         indent = lines[k][:len(lines[k]) - len(lines[k].lstrip())]
-        lines.insert(k, indent + comment)
+        lines.insert(k, indent + comment + ("\r" if lines[k].endswith("\r") else ""))
         text = "\n".join(lines)
     temporary = path.with_name(path.name + ".ownstudio-tmp")
-    temporary.write_text(text, encoding="utf-8")
+    with temporary.open("w", encoding="utf-8", newline="") as f:
+        f.write(text)
     temporary.replace(path)
 
 

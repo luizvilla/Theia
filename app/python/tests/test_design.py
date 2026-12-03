@@ -204,6 +204,19 @@ class ApplyComment(unittest.TestCase):
         for mine in ("/* PI coefficients for an 8.6 ms step response. */", "// my note on Ti", '#include "control.h"'):
             self.assertIn(mine, self.control.read_text())
 
+    def test_windows_line_endings_and_tab_indents_are_kept(self):
+        # A setup checked out on Windows has CRLF lines: Apply must not rewrite every line ending.
+        original = ("#include \"control.h\"\r\nvoid f() {\r\n\tstatic const float kp = 0.000215F;\r\n"
+                    "\tstatic const float Ti = 7.5175e-5F;\r\n}\r\n")
+        self.control.write_bytes(original.encode())
+        sheet(self.setup, "control_loop", "--kp", 0.0003, "--apply")
+        after = self.control.read_bytes().decode()
+        self.assertEqual(after.count("\r\n"), after.count("\n"), repr(after))
+        lines = after.split("\r\n")
+        k = lines.index("\tstatic const float kp = 0.0003F;")
+        self.assertTrue(lines[k - 1].startswith("\t// OwnStudio Apply"), lines[k - 1])
+        self.assertEqual([l for l in lines if l not in original.split("\r\n")], [lines[k - 1], lines[k]])
+
     def test_a_moved_or_copied_comment_is_never_duplicated(self):
         sheet(self.setup, "control_loop", "--kp", 0.0003, "--apply")
         text = self.control.read_text()
