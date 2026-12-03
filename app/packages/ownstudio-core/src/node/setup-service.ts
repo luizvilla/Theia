@@ -116,20 +116,40 @@ export class SetupServiceImpl implements SetupService {
     protected async writePlant(folder: string): Promise<void> {
         try {
             const result = await this.run('ownstudio_lab.plant_values', ['write', folder]) as { plant: string };
-            this.ownPlantWrite.set(folder, this.digest(path.join(folder, result.plant)));
+            this.ownPlantWrite.set(folder, { digest: this.digest(path.join(folder, result.plant)), head: await this.headCommit(folder) });
         } catch (error) {
             console.warn(`OwnStudio: the plant of ${folder} does not follow the canvas: ${error instanceof Error ? error.message : error}`);
         }
     }
 
-    protected readonly ownPlantWrite = new Map<string, string>();
+    /**
+     * Where HEAD is and how often it has moved: its commit and the size of its reflog, which grows with every
+     * commit and checkout (H0 → a dot → back to H0 is a move). '' when it cannot be read.
+     */
+    protected headCommit(folder: string): Promise<string> {
+        return new Promise(resolve => execFile('git', ['-C', folder, 'rev-parse', 'HEAD', '--git-path', 'logs/HEAD'], (error, out) => {
+            const [head, log] = error ? [] : out.trim().split('\n');
+            if (!head) {
+                return resolve('');
+            }
+            fs.promises.stat(path.resolve(folder, log)).then(s => resolve(`${head}:${s.size}`), () => resolve(head));
+        }));
+    }
+
+    /** The plant OwnStudio last wrote, and where HEAD was then (headCommit). */
+    protected readonly ownPlantWrite = new Map<string, { digest: string; head: string }>();
 
     async isOwnPlantWrite(folder: string): Promise<boolean> {
         const plant = this.plantFile(folder);
         const now = this.digest(plant);
         const own = this.ownPlantWrite.get(folder);
-        if (own && own === now) {
+        if (own && own.digest === now) {
             return true;
+        }
+        // HEAD has not moved since OwnStudio's own write (no commit, no checkout): a different file is a
+        // PulsimGui save, even one back to what HEAD has (the canvas's dot may still be pending).
+        if (own && own.head && own.head === await this.headCommit(folder)) {
+            return false;
         }
         // #67: as the current commit has it, the file comes from a checkout (a restore, another branch, an
         // example), not from PulsimGui; the canvas it goes with was read then.

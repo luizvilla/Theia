@@ -161,8 +161,8 @@ if (step === '4') {
     // 4. Build with the real PlatformIO; the canvas shows the identity; the Lab names both builds.
     await workbench('code');
     await moveClick('[data-file="src/control.cpp"]');
-    await sleep(3000);
-    const colours = await app.evaluate(`new Set([...document.querySelectorAll('#theia-main-content-panel .monaco-editor .view-line span span')].map(s => getComputedStyle(s).color)).size`);
+    // The grammar colours the file once it is loaded: up to 15 s on a busy machine.
+    const colours = await until(() => app.evaluate(`new Set([...document.querySelectorAll('#theia-main-content-panel .monaco-editor .view-line span span')].map(s => getComputedStyle(s).color)).size`), n => n > 3, 15000);
     check(colours > 3, `control.cpp is coloured (${colours} colours)`);
     check(await chooseMenu(app, 'Board', 'Build'), 'Board › Build');
     const started = Date.now();
