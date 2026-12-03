@@ -129,7 +129,7 @@ export function twinPath(recordPath: string, twin: string): string {
 /** Names and units of the conditions a run records; any other "<name>_<unit>" key keeps its name. */
 const CONDITION_NAMES: Record<string, [string, string]> = {
     v_high_V: ['source', 'V'], source_limit_A: ['limit', 'A'], load_ohm: ['load', 'Ω'],
-    inductance_H: ['L', 'H'], capacitance_F: ['C', 'F'], kp: ['Kp', ''], ti_s: ['Ti', 's'],
+    inductance_H: ['L', 'H'], capacitance_F: ['C', 'F'], kp: ['Kp', ''], ti_s: ['Ti', 's'], sample_period_s: ['sample period', 's'],
 };
 const UNIT_SUFFIXES: Record<string, string> = { V: 'V', A: 'A', ohm: 'Ω', H: 'H', F: 'F', s: 's', Hz: 'Hz', W: 'W' };
 
@@ -148,7 +148,14 @@ function conditionText(key: string, value: number | string): string {
 /** The conditions a record was run at, for display: "source 29.4 V · load 33 Ω · L 33 µH". The what-if
  *  sentence is not a condition: the result says it first (whatIfNotice). */
 export function formatConditions(conditions: TestRecord['conditions']): string {
-    return Object.entries(conditions ?? {}).filter(([k]) => k !== 'what_if').map(([k, v]) => conditionText(k, v)).join(' · ');
+    const { what_if: _sentence, reference_from_V: from, reference_to_V: to, ...rest } = conditions ?? {};
+    const parts = Object.entries(rest).map(([k, v]) => conditionText(k, v));
+    if (typeof from === 'number' && typeof to === 'number') {
+        parts.push(`step ${eng(from, 'V')} → ${eng(to, 'V')}`);
+    } else {
+        parts.push(...Object.entries({ reference_from_V: from, reference_to_V: to }).filter(([, v]) => v !== undefined).map(([k, v]) => conditionText(k, v!)));
+    }
+    return parts.join(' · ');
 }
 
 /** V3 (Q256): what a result made with a what-if says first. A board record overlaid with its prediction or

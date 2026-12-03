@@ -61,6 +61,8 @@ test('V3: a result\'s conditions are shown with their units, the what-if apart',
     assert.equal(formatConditions({ v_high_V: 29.9, load_ohm: 10, inductance_H: 83.1e-6, capacitance_F: 14.1e-6, kp: 0.000215, ti_s: 7.5e-5,
         what_if: 'L 83.1 µH (the board has 33 µH)' }), 'source 29.9 V · load 10 Ω · L 83.1 µH · C 14.1 µF · Kp 0.000215 · Ti 75 µs');
     assert.equal(formatConditions({ tau_s: 0.05 }), 'tau 50 ms');
+    assert.equal(formatConditions({ load_ohm: 10, reference_from_V: 10, reference_to_V: 12, sample_period_s: 1e-4 }),
+        'load 10 Ω · sample period 100 µs · step 10 V → 12 V');
     assert.equal(formatConditions({ mode: 'buck' }), 'mode buck');
 });
 

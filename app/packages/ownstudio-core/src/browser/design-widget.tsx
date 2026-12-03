@@ -14,7 +14,7 @@ import {
     ApplyComment, filterArgs, fromSlider, gainLines, gainsDiffer, loopArgs, rippleOnCurve, toSlider
 } from '../common/design-sheet.js';
 import { eng, parseEng } from '../common/units.js';
-import { whatIfs } from '../common/what-if.js';
+import { boardHardware, whatIfs } from '../common/what-if.js';
 import { DesignModel } from './design-model.js';
 import { CanvasWidget } from './canvas-widget.js';
 
@@ -77,7 +77,9 @@ export class DesignWidget extends ReactWidget {
         this.model.onDidChange(() => this.schedule(0));
         // The canvas (a PulsimGui save, a restore, another sheet) may change L, C, the source or the load.
         this.canvas.onDidChange(() => this.isVisible && this.schedule(LIVE_MS));
-        void this.model.ready();
+        // The model may have loaded before this widget existed (the canvas needs it too): its change event is
+        // then already past, so draw the selected sheet once it is ready, not only when it next changes.
+        void this.model.ready().then(() => this.schedule(0));
     }
 
     protected override onAfterShow(msg: Message): void {
@@ -327,15 +329,17 @@ export class DesignWidget extends ReactWidget {
         const C = this.trial.C ?? f.values.capacitance_F;
         const result = (id: string) => f.results.find(r => r.id === id);
         // V3 (frame 20): an L or C the board does not have is a what-if; the sheet says so above everything.
-        const whatIf = whatIfs({ inductance_H: L, capacitance_F: C }, { inductance_H: f.board.inductance_H, capacitance_F: f.board.capacitance_F });
+        // The sheet's `board` is the Twist node's values; the board's own are board.yaml's (V3, Q256).
+        const own = { inductance_H: f.board.inductance_H, capacitance_F: f.board.capacitance_F, ...boardHardware(this.canvas.boardDefinition?.description) };
+        const whatIf = whatIfs({ inductance_H: L, capacitance_F: C }, own);
         return <>
             {!!whatIf.length && <p className='ownstudio-what-if-banner' data-what-if-banner>
                 What-if: {whatIf.map(w => `${w.label} ${eng(w.value, w.unit)}`).join(', ')}. The Twist on the bench
                 has {whatIf.map(w => `${eng(w.board, w.unit)}`).join(' and ')}, so only predictions and simulations follow it.</p>}
             <div className='ownstudio-sheet-grid'>
                 <div className='ownstudio-sheet-controls'>
-                    {this.renderSlider('L', 'L per leg', 'H', L, RANGE.L, f.board.inductance_H, v => this.tryValue('L', v), v => this.takeValue('L', v))}
-                    {this.renderSlider('C', 'C per leg (ceramics)', 'F', C, RANGE.C, f.board.capacitance_F, v => this.tryValue('C', v), v => this.takeValue('C', v))}
+                    {this.renderSlider('L', 'L per leg', 'H', L, RANGE.L, own.inductance_H, v => this.tryValue('L', v), v => this.takeValue('L', v))}
+                    {this.renderSlider('C', 'C per leg (ceramics)', 'F', C, RANGE.C, own.capacitance_F, v => this.tryValue('C', v), v => this.takeValue('C', v))}
                     <div className='ownstudio-sheet-fixed'><span>f_sw</span><b>{eng(f.inputs.f_sw_Hz, 'Hz')}</b>
                         <small>from the plant</small></div>
                     <div className='ownstudio-sheet-fixed'><span>V_in · load</span><b>{eng(f.inputs.v_in_V, 'V')} · {eng(f.inputs.load_ohm, 'Ω')}</b>
@@ -364,6 +368,8 @@ export class DesignWidget extends ReactWidget {
     }
 
     protected renderRippleCurve(f: OutputFilterSheet, L: number): React.ReactNode {
+        // V3: the reference line is the Twist's own L (board.yaml), not a what-if on the canvas.
+        const ownL = boardHardware(this.canvas.boardDefinition?.description).inductance_H ?? f.board.inductance_H;
         const W = 420, H = 230, left = 46, right = 12, top = 22, bottom = 28;
         const xs = f.curve.inductance_H, ys = f.curve.ripple_V;
         const limit = f.inputs.ripple_max_V;
@@ -383,8 +389,8 @@ export class DesignWidget extends ReactWidget {
             {[0, 0.5, 1].map(k => <text key={k} x={left - 4} y={y(k * yMax) + 3} textAnchor='end' className='os-axis'>{eng(k * yMax, 'V')}</text>)}
             <line x1={left} x2={W - right} y1={y(limit)} y2={y(limit)} className='os-limit' />
             <text x={W - right} y={y(limit) - 4} textAnchor='end' className='os-axis os-limit-label'>limit {eng(limit, 'V')}</text>
-            <line x1={x(f.board.inductance_H)} x2={x(f.board.inductance_H)} y1={top} y2={H - bottom} className='os-ref' />
-            <text x={x(f.board.inductance_H) + 4} y={H - bottom - 4} className='os-axis'>Twist {eng(f.board.inductance_H, 'H')}</text>
+            <line x1={x(ownL)} x2={x(ownL)} y1={top} y2={H - bottom} className='os-ref' />
+            <text x={x(ownL) + 4} y={H - bottom - 4} className='os-axis' data-board-l>Twist {eng(ownL, 'H')}</text>
             <polyline fill='none' stroke='#f0dc55' strokeWidth={2}
                 points={xs.map((h, i) => `${x(h).toFixed(1)},${y(ys[i]).toFixed(1)}`).join(' ')} />
             <circle cx={x(Lshown)} cy={y(now)} r={5} fill='#f0dc55' data-ripple-dot={now} />
