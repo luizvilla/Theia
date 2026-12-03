@@ -239,6 +239,8 @@ export class BuildServiceImpl implements BuildService {
     async clean(folder: string): Promise<void> {
         this.validate(folder);
         this.emit('clean', `> ${this.pio} run --target clean`);
+        // As a build does: an index still running would write into .pio/ownstudio after it is emptied.
+        await this.stopCodeTools();
         const generated = await this.snapshotGeneratedCoreFiles(folder);
         try {
             await this.run('clean', this.pio, ['run', '--target', 'clean'], folder);

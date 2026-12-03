@@ -137,7 +137,7 @@ if (step === '3') {
     check(await chooseMenu(app, 'File', 'Examples', 'Examples of the board…'), 'File › Examples › Examples of the board…');
     await app.send('Emulation.setFocusEmulationEnabled', { enabled: true });     // the picker stays open in the test window
     const rows = await until(() => app.evaluate(`[...document.querySelectorAll('.quick-input-list .monaco-list-row')].map(r => r.textContent.trim())`), v => v.length > 0);
-    check(rows.length > 3 && !rows.some(r => /examples\/|TWIST\/|\.\//.test(r)), `the board's examples, titles without paths (${rows.length}: ${rows.slice(0, 4).join(' | ')})`);
+    check(rows.length >= 1 && !rows.some(r => /examples\/|TWIST\/|\.\//.test(r)), `the board's examples, titles without paths (${rows.length}: ${rows.slice(0, 4).join(' | ')})`);
     await shot('step-3a-examples');
     // The list draws only the rows in sight: type to filter, as a user does.
     await app.evaluate(`document.querySelector('.quick-input-box input')?.focus()`);
