@@ -209,6 +209,16 @@ class NativePlant(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("GUI Run executed the OwnStudio runner", result.stdout)
 
+    def test_a_records_l_and_c_reach_the_plant(self):
+        # V3: a board run's twin is simulated at the L and C its record names, what-if or not.
+        harness = Harness(self.setup, inductance_H=83.1e-6, capacitance_F=22e-6, store_every=40)
+        try:
+            self.assertEqual((harness.q["inductance_H"], harness.q["ceramic_capacitance_F"]), (83.1e-6, 22e-6))
+            parts = harness.model.parts
+            self.assertEqual((parts["L"].parameters["inductance"], parts["C"].parameters["capacitance"]), (83.1e-6, 22e-6))
+        finally:
+            harness.close()
+
     def test_native_block_drives_the_plant_and_exact_edges_are_not_quantized(self):
         harness = Harness(self.setup, store_every=40)
         try:

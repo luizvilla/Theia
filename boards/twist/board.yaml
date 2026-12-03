@@ -50,6 +50,13 @@ inside:
   ports_on: power
   isolation: true
 
+# V3 (Q256): the Twist's own power components, per leg, as the hardware has them. Another value on the
+# canvas is a what-if: marked violet, named in every result's conditions, one click back to these.
+# The board plant (plant/twist_buck.pulsim) has the same values (tested).
+hardware:
+  inductance_H: 33.0e-6
+  capacitance_F: 14.1e-6
+
 plant:
   file: plant/twist_buck.pulsim
   wrapper: plant/control_block.cpp

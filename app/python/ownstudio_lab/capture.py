@@ -17,6 +17,8 @@ import re
 import numpy as np
 import yaml
 
+from ownstudio_lab import what_if
+
 
 PROCEDURE = {
     "title": "Capture: reference step",
@@ -24,7 +26,7 @@ PROCEDURE = {
     "tests": [],
     "level": "L1",
     "power_on": {"group": "Converter", "name": "Mode", "value": 1},
-    "twin": {"v_in": "v_high_V", "load_ohm": "load_ohm"},
+    "twin": {"v_in": "v_high_V", "load_ohm": "load_ohm", "inductance_H": "inductance_H", "capacitance_F": "capacitance_F"},
 }
 
 
@@ -280,13 +282,17 @@ def run(target, ctx):
     if available is None:
         raise CaptureError("the firmware scope returned none of the configured probe channels")
     files = {"waveform.csv": waveform_csv(wave, config["channels"])}
-    conditions = {**_canvas_conditions(ctx.mission), **_gains(ctx.mission), "reference_from_V": before, "reference_to_V": after,
+    # V3: the L and C the canvas had, and the what-if sentence when they are not the board's own.
+    conditions = {**_canvas_conditions(ctx.mission), **_gains(ctx.mission), **what_if.conditions(ctx.mission),
+                  "reference_from_V": before, "reference_to_V": after,
                   "sample_period_s": float(wave.get("period_s", config["sample_period_s"]))}
     if target.kind == "board" and "rVHigh_V" in wave:
         conditions["v_high_V"] = float(np.asarray(wave["rVHigh_V"], dtype=float)[-1])
     elif target.kind == "simulator":
         conditions["v_high_V"] = ctx.options.get("v_in", conditions.get("v_high_V"))
         conditions["load_ohm"] = ctx.options.get("load_ohm", conditions.get("load_ohm"))
+        conditions.pop("what_if", None)
+        conditions.update(what_if.conditions(ctx.mission, {k: ctx.options.get(k) for k in ("inductance_H", "capacitance_F")}))
     conditions = {key: value for key, value in conditions.items() if value is not None}
     ctx.record(f"capture-{target.kind}", "CAPTURE", "L1", _metrics(wave, available, before, after),
                conditions=conditions, files=files)

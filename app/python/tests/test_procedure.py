@@ -247,6 +247,9 @@ class DefaultCapture(Fixture):
         self.assertEqual(record["conditions"]["load_ohm"], 33)
         # V1: the gains the run was built with, for the Lab's predicted step at the run's own conditions.
         self.assertEqual((record["conditions"]["kp"], record["conditions"]["ti_s"]), (0.000215, 7.5175e-5))
+        # V3: the L and C the canvas had (the board's own here: no what-if is named).
+        self.assertEqual((record["conditions"]["inductance_H"], record["conditions"]["capacitance_F"]), (33e-6, 14.1e-6))
+        self.assertNotIn("what_if", record["conditions"])
         report = self.m / record["report"]
         self.assertTrue(report.is_file())
         self.assertIn("Captured waveform", report.read_text())

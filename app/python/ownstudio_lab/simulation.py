@@ -322,7 +322,7 @@ class Harness:
 
     def __init__(self, mission, v_in: float | None = None, load_ohm: float | None = None,
                  step_load_ohm: float | None = None, build_dir: str | None = None, store_every: int = 4,
-                 project=None):
+                 project=None, inductance_H: float | None = None, capacitance_F: float | None = None):
         self.mission = pathlib.Path(mission).resolve()
         self.on_progress = None     # F4: fn(simulated time) after each chunk
         self.is_cancelled = None    # F4: fn() -> True to stop the run
@@ -342,6 +342,11 @@ class Harness:
             parts["Rload"].parameters["resistance"] = values["Rload"] = float(load_ohm)
         if step_load_ohm is not None:
             parts["Rstep"].parameters["resistance"] = float(step_load_ohm)
+        # V3: a record's L and C (a what-if, or the board's own), for a twin at the record's conditions.
+        if inductance_H is not None:
+            parts["L"].parameters["inductance"] = values["L"] = float(inductance_H)
+        if capacitance_F is not None:
+            parts["C"].parameters["capacitance"] = values["C"] = float(capacitance_F)
         model = TwistModel(project, p, ComponentType, build_node_map, build_node_alias_map)
         self.model, self.b = model, model.builder
         pwm = parts["PWM"].parameters
