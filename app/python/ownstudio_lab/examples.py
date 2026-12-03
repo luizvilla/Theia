@@ -9,8 +9,11 @@ Its title is the first heading of its README.
 """
 import configparser
 import os
+import pathlib
 import re
 from dataclasses import dataclass
+
+import yaml
 
 TOP_FOLDERS = {"TWIST": "twist", "SPIN": "spin", "OWNVERTER": "ownverter"}
 
@@ -79,8 +82,32 @@ def _description_of(folder):
     return ""
 
 
-def index(root, board=None):
-    """Every example under ``root``, sorted by group then title; only ``board``'s when given."""
+def board_dirs():
+    """Where board descriptions are: OWNSTUDIO_BOARDS (path list), then this source tree's boards/."""
+    configured = [p for p in os.environ.get("OWNSTUDIO_BOARDS", "").split(os.pathsep) if p]
+    return configured + [str(pathlib.Path(__file__).resolve().parents[3] / "boards")]
+
+
+def supported(dirs=None):
+    """V2 (Q286): the examples each board description names as supported, {path: board}.
+
+    Only these are listed and loaded: those that work from canvas to capture in the current slice."""
+    out = {}
+    for folder in dirs if dirs is not None else board_dirs():
+        for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+            path = os.path.join(folder, name, "board.yaml")
+            if not os.path.isfile(path):
+                continue
+            with open(path, encoding="utf-8") as f:
+                description = yaml.safe_load(f) or {}
+            for example in description.get("examples") or []:
+                out.setdefault(str(example).strip("/"), description.get("board", name))
+    return out
+
+
+def index(root, board=None, only=None):
+    """Every example under ``root``, sorted by group then title; only ``board``'s when given, and only
+    the paths in ``only`` (the supported ones) when given."""
     out = []
     for top in sorted(os.listdir(root)):
         if top not in TOP_FOLDERS:
@@ -100,6 +127,6 @@ def index(root, board=None):
                 description=_description_of(dirpath),
                 extras=any(os.path.isdir(os.path.join(dirpath, d)) for d in ("ownstudio", "mission")),
             )
-            if board is None or example.board == board:
+            if (board is None or example.board == board) and (only is None or example.path in only):
                 out.append(example)
     return sorted(out, key=lambda e: (e.group.lower(), e.title.lower()))

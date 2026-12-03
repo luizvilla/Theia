@@ -453,6 +453,10 @@ def load_example(repo, examples_root, example):
     source = os.path.join(examples_root, example)
     if not os.path.isfile(os.path.join(source, "main.cpp")):
         raise SetupError(f"{example} is not an example (no main.cpp)")
+    from . import examples as ex
+    if example.strip("/") not in ex.supported():
+        raise SetupError(f"{example} is not supported by OwnStudio yet: only the examples its board "
+                         "description names work from canvas to capture.")
     if is_dirty(repo):
         commit_event(repo, "save", "unsaved work, kept before loading an example")
     previous = current_branch(repo)

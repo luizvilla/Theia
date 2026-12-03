@@ -151,8 +151,8 @@ class ControlLoop(unittest.TestCase):
         self.assertEqual(self.control.read_text(), before)
         data = sheet(self.setup, "control_loop", "--kp", 0.001, "--ti", 2e-4, "--apply")
         self.assertEqual(data["gains_in_control_cpp"], {"kp": 0.001, "ti": 2e-4})
-        after = self.control.read_text()
-        changed = [(a, b) for a, b in zip(before.splitlines(), after.splitlines()) if a != b]
+        after = [l for l in self.control.read_text().splitlines() if not l.startswith("// OwnStudio Apply")]
+        changed = [(a, b) for a, b in zip(before.splitlines(), after) if a != b]
         self.assertEqual(changed, [("static const float kp = 0.000215F;", "static const float kp = 0.001F;"),
                                    ("static const float Ti = 7.5175e-5F;", "static const float Ti = 0.0002F;")])
 
@@ -172,6 +172,58 @@ class ControlLoop(unittest.TestCase):
         low = sheet(self.setup, "control_loop")["margins"]["crossover_Hz"]
         high = sheet(self.setup, "control_loop", "--kp", 0.00215)["margins"]["crossover_Hz"]
         self.assertGreater(high, low)
+
+
+class ApplyComment(unittest.TestCase):
+    """V2 (Q264, frame 21): Apply writes one comment line above the gains, replaced each time; the sheet
+    says when hand edits make it out of date; the user's own comments are untouched."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.setup = wired_setup(self.tmp.name)
+        self.control = self.setup / "src" / "control.cpp"
+        self.control.write_text("#include \"control.h\"\n/* PI coefficients for an 8.6 ms step response. */\n"
+                                "static const float kp = 0.000215F;\n// my note on Ti\nstatic const float Ti = 7.5175e-5F;\n")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def comments(self):
+        return [l for l in self.control.read_text().splitlines() if l.startswith("// OwnStudio Apply")]
+
+    def test_one_comment_above_the_gains_replaced_each_time(self):
+        sheet(self.setup, "control_loop", "--kp", 0.0003, "--apply")
+        lines = self.control.read_text().splitlines()
+        k = lines.index("static const float kp = 0.0003F;")
+        self.assertTrue(lines[k - 1].startswith("// OwnStudio Apply"), lines[k - 1])
+        self.assertRegex(lines[k - 1], r"Kp 0\.0003, Ti 7\.5175e-05 s .*crossover .* Hz, phase margin .*°, at 30 V, 27\.5 Ω")
+        data = sheet(self.setup, "control_loop", "--kp", 0.0004, "--ti", 1e-4, "--apply")
+        self.assertEqual(len(self.comments()), 1)
+        self.assertIn("Kp 0.0004, Ti 0.0001 s", self.comments()[0])
+        self.assertEqual(data["apply_comment"]["state"], "current")
+        for mine in ("/* PI coefficients for an 8.6 ms step response. */", "// my note on Ti", '#include "control.h"'):
+            self.assertIn(mine, self.control.read_text())
+
+    def test_a_moved_or_copied_comment_is_never_duplicated(self):
+        sheet(self.setup, "control_loop", "--kp", 0.0003, "--apply")
+        text = self.control.read_text()
+        self.control.write_text(self.comments()[0] + "\n" + text)          # copied to the top by hand
+        sheet(self.setup, "control_loop", "--kp", 0.0005, "--apply")
+        self.assertEqual(len(self.comments()), 1)
+
+    def test_the_sheet_says_when_hand_edits_make_it_out_of_date(self):
+        self.assertEqual(sheet(self.setup, "control_loop")["apply_comment"]["state"], "none")
+        sheet(self.setup, "control_loop", "--kp", 0.0003, "--apply")
+        self.control.write_text(self.control.read_text().replace("kp = 0.0003F", "kp = 0.00031F"))
+        comment = sheet(self.setup, "control_loop")["apply_comment"]
+        self.assertEqual(comment["state"], "out of date")
+        self.assertEqual(comment["line"], 3)
+
+    def test_unchanged_gains_still_refresh_nothing_else(self):
+        """Apply with the gains already there writes no number; the comment is still one line."""
+        sheet(self.setup, "control_loop", "--apply")
+        self.assertIn("static const float Ti = 7.5175e-5F;", self.control.read_text())
+        self.assertEqual(len(self.comments()), 1)
 
 
 def loop_module():

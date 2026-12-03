@@ -77,6 +77,25 @@ class RealIndex(unittest.TestCase):
         self.assertTrue(ex.index(REAL_EXAMPLES, "spin"))
 
 
+class SupportedExamples(unittest.TestCase):
+    """V2 (Q286, SPEC §12): only the examples the board description names are listed."""
+
+    def test_the_twist_supports_the_buck_example(self):
+        self.assertEqual(ex.supported([str(BOARDS)]), {"TWIST/DC_DC/buck_voltage_mode": "twist"})
+
+    def test_the_start_page_lists_only_supported_examples(self):
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as home:
+            for example in ("TWIST/DC_DC/buck_voltage_mode", "TWIST/DC_DC/boost_voltage_mode", "TWIST/Basic/Open-Loop PWM"):
+                write(f"{root}/{example}/main.cpp", "")
+            info = start.start_info(home, str(BOARDS), root)
+            self.assertEqual([e["path"] for e in info["examples"]], ["TWIST/DC_DC/buck_voltage_mode"])
+
+    @unittest.skipUnless(REAL_EXAMPLES, "set OWNSTUDIO_EXAMPLES to a clone of owntech-foundation/examples")
+    def test_every_supported_example_exists_in_the_real_repository(self):
+        for path in ex.supported([str(BOARDS)]):
+            self.assertTrue(os.path.isfile(os.path.join(REAL_EXAMPLES, path, "main.cpp")), path)
+
+
 class StartInfo(unittest.TestCase):
     def test_boards_recent_setups_newest_first(self):
         with tempfile.TemporaryDirectory() as home:

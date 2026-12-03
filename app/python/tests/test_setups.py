@@ -360,6 +360,18 @@ class Examples(unittest.TestCase):
         with self.assertRaises(su.SetupError):
             su.load_example(self.setup, self.examples, "TWIST/DC_DC")
 
+    def test_an_example_the_board_does_not_support_yet_is_refused(self):
+        """V2 (Q286): nobody loads an example that does not work yet, from the app, an agent or the command line."""
+        other = os.path.join(self.examples, "TWIST", "DC_DC", "boost_voltage_mode")
+        os.makedirs(other)
+        with open(os.path.join(other, "main.cpp"), "w") as f:
+            f.write("// boost\n")
+        before = su.current_branch(self.setup)
+        with self.assertRaises(su.SetupError) as refused:
+            su.load_example(self.setup, self.examples, "TWIST/DC_DC/boost_voltage_mode")
+        self.assertIn("not supported by OwnStudio yet", str(refused.exception))
+        self.assertEqual(su.current_branch(self.setup), before)
+
     @unittest.skipUnless(REAL_EXAMPLES, "set OWNSTUDIO_EXAMPLES to a clone of owntech-foundation/examples")
     def test_the_real_buck_example_loads(self):
         out = su.load_example(self.setup, REAL_EXAMPLES, "TWIST/DC_DC/buck_voltage_mode")

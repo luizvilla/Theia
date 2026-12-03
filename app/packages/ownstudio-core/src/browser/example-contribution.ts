@@ -82,7 +82,7 @@ export class ExampleContribution implements CommandContribution {
             // F10 (Q182): the title alone; the example's folder says nothing a user needs.
             items.push({ label: e.title, description: e.extras ? '+ OwnStudio extras' : undefined, detail: e.description || undefined, example: e });
         }
-        const chosen = await this.input.showQuickPick(items, { placeholder: `Examples of the ${boardLabel} (${examples.length} in OwnTech examples)` });
+        const chosen = await this.input.showQuickPick(items, { placeholder: `Examples that work in OwnStudio on the ${boardLabel} (${examples.length}); others join as their support arrives` });
         return (chosen as { example?: ExampleEntry } | undefined)?.example;
     }
 }

@@ -26,6 +26,7 @@ and ``static const float Ti = …F;`` of src/control.cpp.
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import math
 import pathlib
@@ -87,12 +88,54 @@ def gains_at(setup: pathlib.Path, commit: str) -> dict:
     return gains_in(shown.stdout, f"control.cpp at {commit[:12]}")
 
 
-def write_gains(path: pathlib.Path, kp: float, ti: float) -> None:
-    """@brief Changes only the two numbers in control.cpp; everything else stays as written.
+APPLY_COMMENT = "// OwnStudio Apply"
+_APPLIED = re.compile(r"Kp ([-+0-9.eE]+), Ti ([-+0-9.eE]+) s")
 
-    @param path  the setup's src/control.cpp
-    @param kp    proportional gain Kp, in duty per V
-    @param ti    integral time Ti, in s
+
+def apply_comment(kp: float, ti: float, result: dict, op: dict) -> str:
+    """@brief The one comment line Apply writes above the gains (V2, Q264, frame 21): what they are and where from.
+
+    @param kp      proportional gain Kp, in duty per V
+    @param ti      integral time Ti, in s
+    @param result  the sheet at these gains, as analyse() returns it
+    @param op      operating point (SI units)
+    @return the line, without its end of line
+    """
+    m = result["margins"]
+    crossover = "no crossover" if m["crossover_Hz"] is None else f"crossover {m['crossover_Hz']:.0f} Hz"
+    margin = "" if m["phase_margin_deg"] is None else f", phase margin {m['phase_margin_deg']:.0f}°"
+    return (f"{APPLY_COMMENT}, {datetime.date.today().isoformat()}: Kp {kp:g}, Ti {ti:g} s from the Control loop sheet; "
+            f"{crossover}{margin}, at {op['v_in_V']:g} V, {op['load_ohm']:g} Ω")
+
+
+def apply_comment_state(text: str) -> dict:
+    """@brief Whether control.cpp still has the gains its Apply comment names (a hand edit makes it out of date).
+
+    @param text  control.cpp's content
+    @return {"state": "none" | "current" | "out of date", "line": 1-based line of the comment or None, "text"}
+    """
+    lines = text.splitlines()
+    k = next((i for i, l in enumerate(lines) if l.lstrip().startswith(APPLY_COMMENT)), None)
+    if k is None:
+        return {"state": "none", "line": None, "text": None}
+    named = _APPLIED.search(lines[k])
+    gains = gains_in(text)
+    current = bool(named) and math.isclose(float(named.group(1)), gains["kp"], rel_tol=1e-5) \
+        and math.isclose(float(named.group(2)), gains["ti"], rel_tol=1e-5)
+    return {"state": "current" if current else "out of date", "line": k + 1, "text": lines[k].strip()}
+
+
+def write_gains(path: pathlib.Path, kp: float, ti: float, comment: str | None = None) -> None:
+    """@brief Changes only the two numbers in control.cpp and, with a comment, its one Apply comment line.
+
+    Every earlier Apply comment is removed, wherever it was moved or copied, and the new one goes right above
+    the kp line; the user's own comments and code stay as written. The file is replaced in one step, so a
+    reader never sees it half written.
+
+    @param path     the setup's src/control.cpp
+    @param kp       proportional gain Kp, in duty per V
+    @param ti       integral time Ti, in s
+    @param comment  the Apply comment line (apply_comment()), or None to leave comments alone
     """
     if not (kp > 0 and ti > 0 and math.isfinite(kp) and math.isfinite(ti)):
         raise ValueError("Kp and Ti must be positive")
@@ -104,8 +147,16 @@ def write_gains(path: pathlib.Path, kp: float, ti: float) -> None:
         if math.isclose(float(m.group(2)), new, rel_tol=1e-6):
             return m.group(0)  # unchanged: keep it exactly as written
         return f"static const float {m.group(1)} = {new:.6g}F;"
-    text = path.read_text(encoding="utf-8")
-    path.write_text(_GAIN.sub(replace, text), encoding="utf-8")
+    text = _GAIN.sub(replace, path.read_text(encoding="utf-8"))
+    if comment is not None:
+        lines = [l for l in text.split("\n") if not l.lstrip().startswith(APPLY_COMMENT)]
+        k = next(i for i, l in enumerate(lines) if re.search(r"static const float kp\s*=", l))
+        indent = lines[k][:len(lines[k]) - len(lines[k].lstrip())]
+        lines.insert(k, indent + comment)
+        text = "\n".join(lines)
+    temporary = path.with_name(path.name + ".ownstudio-tmp")
+    temporary.write_text(text, encoding="utf-8")
+    temporary.replace(path)
 
 
 def plant(s: np.ndarray, op: dict) -> np.ndarray:
@@ -387,11 +438,12 @@ def main(argv=None) -> int:
     gains = gains_at(setup, args.gains_at) if args.gains_at else read_gains(control)
     kp = gains["kp"] if args.kp is None else args.kp
     ti = gains["ti"] if args.ti is None else args.ti
-    if args.apply:
-        write_gains(control, kp, ti)
     result = analyse(op, kp, ti)
+    if args.apply:
+        write_gains(control, kp, ti, apply_comment(kp, ti, result, op))
     result["step"] = predicted_step(op, kp, ti, args.step_from, args.step_to)
     result["gains_in_control_cpp"] = read_gains(control)
+    result["apply_comment"] = apply_comment_state(control.read_text(encoding="utf-8"))
     if args.json:
         print(json.dumps(result))
         return 0

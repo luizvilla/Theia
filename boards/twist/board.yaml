@@ -66,6 +66,10 @@ design:
 # Instructions for the user's own coding agents (plan U17), copied to the root
 # of each setup as AGENTS.md (Codex) with a CLAUDE.md that imports it (Claude Code).
 agents: AGENTS.md
+# V2 (Q286, SPEC §12): the examples that work from canvas to capture in this slice, as paths in
+# owntech-foundation/examples. Only these are listed and loaded; others join as their support arrives.
+examples:
+  - TWIST/DC_DC/buck_voltage_mode
 wiring_templates: []   # draw.io templates arrive in slice 2
 
 # Every Twist setup gets this procedure without adding files to an example.

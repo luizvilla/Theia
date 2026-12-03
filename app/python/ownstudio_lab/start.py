@@ -57,7 +57,8 @@ def start_info(home, boards_dir, examples_dir=None):
     return {
         "boards": boards(boards_dir),
         "recent": recent_setups(home),
-        "examples": [asdict(e) for e in ex.index(examples_dir)] if examples_dir and os.path.isdir(examples_dir) else [],
+        "examples": [asdict(e) for e in ex.index(examples_dir, only=ex.supported([boards_dir]))]
+        if examples_dir and os.path.isdir(examples_dir) else [],
         "examplesFound": bool(examples_dir and os.path.isdir(examples_dir)),
     }
 
