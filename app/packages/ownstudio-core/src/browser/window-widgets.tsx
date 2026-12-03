@@ -70,7 +70,13 @@ export class PartsWidget extends WindowPanel {
 }
 
 /** V4 (frame 17): a value the Inspector edits; `apply` returns the check (refusal or remark) of what was typed. */
-export interface InspectorEditor { field: string; key: string; apply: (text: string) => ValueCheck }
+export interface InspectorEditor {
+    field: string; key: string; apply: (text: string) => ValueCheck;
+    /** V6: a list to choose from instead of a field (a leg's mode, a capacitor). */
+    choices?: string[];
+    /** V6 (Q268): "Use the board's default", under a setting the code sets. */
+    reset?: { label: string; run: () => void };
+}
 export interface InspectorNote { kind: 'remark' | 'refused'; text: string }
 
 @injectable()
@@ -84,6 +90,7 @@ export class InspectorWidget extends WindowPanel {
     /** What is being typed in each field, and the sentence a field's last value got; both kept while the subject stays. */
     protected drafts: Record<string, string> = {};
     protected notes: Record<string, InspectorNote> = {};
+    protected choiceTimers: Record<string, ReturnType<typeof setTimeout>> = {};
 
     /** `subject` names what is shown (a node id): selecting it again keeps the drafts and sentences. */
     select(selection: string | undefined, rows: InspectorRow[] = [], actions: InspectorAction[] = [], editors: InspectorEditor[] = [],
@@ -110,9 +117,14 @@ export class InspectorWidget extends WindowPanel {
         this.update();
     }
 
-    /** True while a value is being typed here: Ctrl+Z then undoes the typing, not the canvas. */
+    /**
+     * True while a value is being typed here: Ctrl+Z then undoes the typing, not the canvas. A field that only has
+     * the focus (its value taken with Enter, nothing typed since) is not typing: Ctrl+Z there undoes on the canvas (V6).
+     */
     get typing(): boolean {
-        return !!document.activeElement?.closest('.ownstudio-inspector-input') && this.node.contains(document.activeElement);
+        const active = document.activeElement;
+        const field = active?.closest('.ownstudio-inspector-input');
+        return !!field && this.node.contains(field) && (field.getAttribute('aria-label') ?? '') in this.drafts;
     }
 
     protected take(editor: InspectorEditor, input: HTMLInputElement): void {
@@ -149,17 +161,52 @@ export class InspectorWidget extends WindowPanel {
     }
 
     /** V5 (frame 19): a board setting and where it comes from: a line of main.cpp, the board's default, or the code's own calculation. */
+    protected renderInput(k: string, v: string, editor: InspectorEditor, note: InspectorNote | undefined): React.ReactNode {
+        if (editor.choices) {
+            // Arrow keys move through a list one choice at a time, each a change: the choice is taken once it
+            // stays for a moment, so passing over one does not write it (V6: a leg's mode goes into main.cpp).
+            return <select className='theia-select ownstudio-inspector-input' data-edit={editor.key} aria-label={k} value={this.drafts[k] ?? v}
+                onChange={e => {
+                    const value = e.currentTarget.value;
+                    this.drafts[k] = value;
+                    clearTimeout(this.choiceTimers[k]);
+                    this.choiceTimers[k] = setTimeout(() => { delete this.drafts[k]; editor.apply(value); this.update(); }, 600);
+                    this.update();
+                }}>
+                {!editor.choices.includes(v) && <option value={v}>{v || 'choose…'}</option>}
+                {editor.choices.map(choice => <option key={choice} value={choice}>{choice}</option>)}
+            </select>;
+        }
+        return <input className={'theia-input ownstudio-inspector-input' + (note?.kind === 'refused' && k in this.drafts ? ' ownstudio-refused' : '')}
+            data-edit={editor.key} aria-label={k} value={this.drafts[k] ?? v} spellCheck={false}
+            onChange={e => { this.drafts[k] = e.currentTarget.value; this.update(); }}
+            onFocus={e => e.currentTarget.select()}
+            onBlur={e => this.take(editor, e.currentTarget)}
+            onKeyDown={e => {
+                if (e.key === 'Enter') { e.preventDefault(); this.take(editor, e.currentTarget); }
+                if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.cancel(editor, e.currentTarget); }
+            }} />;
+    }
+
+    /** V5 (frame 19): a board setting and where it comes from: a line of main.cpp, the board's default, or the code's own calculation.
+     *  V6 (frame 18): what the canvas may change is a field (or a list), with "Use the board's default" under it. */
     protected renderSetting(s: SettingRow): React.ReactNode {
+        const editor = this.editors.find(e => e.field === s.label);
+        const note = this.notes[s.label];
         return <React.Fragment key={s.label}>
             <div className={`ownstudio-field ownstudio-setting ownstudio-origin-${s.origin}`} data-field-label={s.label} data-origin={s.origin}
                 data-line={s.line ?? ''}>
                 <span>{s.label}</span>
-                <b>{s.value}{s.origin === 'default' && <em className='ownstudio-origin-tag'>default</em>}
+                <b>{editor ? this.renderInput(s.label, s.edit?.text ?? s.value, editor, note) : s.value}
+                    {s.origin === 'default' && <em className='ownstudio-origin-tag'>default</em>}
                     {s.origin === 'code' && s.line && <>{' '}{this.linked(`main.cpp:${s.line}`)}</>}</b>
             </div>
             {s.note && <p className='ownstudio-setting-note' data-setting-note={s.label}>{s.expr && s.note.includes(s.expr)
                 ? <>{this.linked(s.note.slice(0, s.note.indexOf(s.expr)))}<code>{s.expr}</code>{s.note.slice(s.note.indexOf(s.expr) + s.expr.length)}</>
                 : this.linked(s.note)}</p>}
+            {editor?.reset && <p className='ownstudio-setting-note'><a className='ownstudio-code-link' role='button' tabIndex={0} data-reset={s.label}
+                onClick={editor.reset.run}>{editor.reset.label}</a></p>}
+            {note && <p className={`ownstudio-inspector-note ownstudio-${note.kind}`} data-note={note.kind} data-note-field={s.label}>{note.text}</p>}
         </React.Fragment>;
     }
 
@@ -177,15 +224,7 @@ export class InspectorWidget extends WindowPanel {
                     <div className={'ownstudio-field' + (whatIf ? ' ownstudio-what-if' : '')} data-field-label={k} data-what-if={whatIf ? 'yes' : undefined}>
                         <span>{k}</span>
                         {editor
-                            ? <input className={'theia-input ownstudio-inspector-input' + (note?.kind === 'refused' && k in this.drafts ? ' ownstudio-refused' : '')}
-                                data-edit={editor.key} aria-label={k} value={this.drafts[k] ?? v} spellCheck={false}
-                                onChange={e => { this.drafts[k] = e.currentTarget.value; this.update(); }}
-                                onFocus={e => e.currentTarget.select()}
-                                onBlur={e => this.take(editor, e.currentTarget)}
-                                onKeyDown={e => {
-                                    if (e.key === 'Enter') { e.preventDefault(); this.take(editor, e.currentTarget); }
-                                    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.cancel(editor, e.currentTarget); }
-                                }} />
+                            ? this.renderInput(k, v, editor, note)
                             : <b>{v}{whatIf && <em className='ownstudio-what-if-tag'>what-if</em>}</b>}
                     </div>
                     {whatIf && <p className='ownstudio-what-if-note'>{whatIf} Predictions and simulations follow this value; the board on the bench does not.</p>}

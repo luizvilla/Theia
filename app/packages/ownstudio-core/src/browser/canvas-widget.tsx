@@ -13,6 +13,11 @@ import { CommandRegistry, Emitter } from '@theia/core/lib/common';
 import { ApplicationShell, OpenerService, open } from '@theia/core/lib/browser';
 import URI from '@theia/core/lib/common/uri';
 import { FileService } from '@theia/filesystem/lib/browser/file-service';
+import { MonacoTextModelService } from '@theia/monaco/lib/browser/monaco-text-model-service';
+import { MonacoEditorModel } from '@theia/monaco/lib/browser/monaco-editor-model';
+import { MonacoEditor } from '@theia/monaco/lib/browser/monaco-editor';
+import { EditorManager } from '@theia/editor/lib/browser';
+import { Disposable } from '@theia/core/lib/common/disposable';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { Message } from '@theia/core/shared/@lumino/messaging';
 import { WorkspaceService } from '@theia/workspace/lib/browser';
@@ -26,7 +31,9 @@ import {
 } from '../common/canvas-model.js';
 import { INSIDE_VIEW, InsideBlockId, InsideModel, insideLayout, insideModel } from '../common/inside-model.js';
 import { BoardDefinition, SetupService } from '../common/setup-protocol.js';
-import { SetupReading, controllerRows, driverRows, powerRows } from '../common/setup-reading.js';
+import {
+    LineEdit, SettingChange, SettingRow, SetupReading, controllerRows, driverRows, editsStillApply, invertLineEdits, powerRows, settingChange
+} from '../common/setup-reading.js';
 import { WORKBENCHES, commandId, iconClass } from './workbenches.js';
 import { InspectorAction, InspectorEditor, InspectorRow, InspectorWidget } from './window-widgets.js';
 import { LOAD_VOLTAGE, ValueCheck, checkValue, loadPower, valueSummary } from '../common/value-edit.js';
@@ -122,6 +129,8 @@ export class CanvasWidget extends ReactWidget {
     @inject(DesignModel) protected readonly design: DesignModel;
     @inject(FileService) protected readonly files: FileService;
     @inject(OpenerService) protected readonly opener: OpenerService;
+    @inject(MonacoTextModelService) protected readonly textModels: MonacoTextModelService;
+    @inject(EditorManager) protected readonly editors: EditorManager;
 
     protected readonly slot = BOTTOM_SLOTS[0];
     protected workbench: WorkbenchId = 'code';
@@ -131,6 +140,10 @@ export class CanvasWidget extends ReactWidget {
     protected inside: InsideModel | undefined;
     /** V5: what setup_routine() sets, re-read when main.cpp changes on disk (a save, an agent, a restore). */
     protected reading: SetupReading | undefined;
+    /** V6: main.cpp's editor model, held while the canvas's history may undo a setting written into it. */
+    protected mainModel: { folder: string; model: MonacoEditorModel; ref: Disposable } | undefined;
+    /** V6 (Q254): a setting written into main.cpp that has unsaved edits: the Inspector says so until it is saved. */
+    protected unsavedSetting = false;
     protected level: 'setup' | 'inside' = 'setup';
     protected insideSelection: InsideBlockId | undefined;
     protected rfNodes: Node<PartData>[] = [];
@@ -215,10 +228,127 @@ export class CanvasWidget extends ReactWidget {
             return;
         }
         this.reading = reading;
+        this.unsavedSetting = false;
         if (this.level === 'inside' && this.insideSelection) {
             this.showInside(this.insideSelection);
         }
         this.onDidChangeEmitter.fire();
+    }
+
+    protected async mainCpp(): Promise<MonacoEditorModel | undefined> {
+        const folder = this.folder;
+        if (!folder) {
+            return undefined;
+        }
+        if (this.mainModel?.folder !== folder) {
+            this.mainModel?.ref.dispose();
+            const ref = await this.textModels.createModelReference(new URI(`file://${folder}/src/main.cpp`));
+            this.mainModel = { folder, model: ref.object, ref };
+        }
+        return this.mainModel.model;
+    }
+
+    /** Applies line edits to main.cpp's model, as one undoable edit of its editor; the changed lines flash green. */
+    protected editMain(model: MonacoEditorModel, edits: LineEdit[]): void {
+        const text = model.textEditorModel;
+        const ops = [...edits].sort((a, b) => b.line - a.line).map(e => {
+            const end = e.line + e.remove;
+            const atEnd = end > text.getLineCount();
+            const range = atEnd
+                ? { startLineNumber: e.line, startColumn: 1, endLineNumber: text.getLineCount(), endColumn: text.getLineMaxColumn(text.getLineCount()) }
+                : { startLineNumber: e.line, startColumn: 1, endLineNumber: end, endColumn: 1 };
+            return { range, text: e.insert.map(l => l + (atEnd ? '' : '\n')).join(atEnd ? '\n' : '') };
+        });
+        text.pushStackElement();
+        text.pushEditOperations([], ops, () => null);
+        text.pushStackElement();
+        // Frame 18: the line written shows green for a few seconds.
+        let shift = 0;
+        const lines = [...edits].sort((a, b) => a.line - b.line).flatMap(e => {
+            const at = e.line + shift;
+            shift += e.insert.length - e.remove;
+            return e.insert.map((_, i) => at + i);
+        });
+        // An open main.cpp shows the line written.
+        const uri = model.uri.toString();
+        for (const editor of this.editors.all) {
+            if (editor.editor.uri.toString() === uri && editor.editor instanceof MonacoEditor && lines.length) {
+                editor.editor.getControl().revealLineInCenterIfOutsideViewport(lines[0]);
+            }
+        }
+        const ids = text.deltaDecorations([], lines.map(line => ({
+            range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 },
+            options: { isWholeLine: true, className: 'ownstudio-line-written' },
+        })));
+        setTimeout(() => text.deltaDecorations(ids, []), 3000);
+    }
+
+    /**
+     * V6 (frame 18, Q254): a setting changed in the Inspector is written into setup_routine(). The edit goes into
+     * main.cpp's editor, undoable there; the file is saved when it had no unsaved edits, else the Inspector says
+     * it is not saved yet. The canvas's Ctrl+Z takes it back.
+     */
+    protected async applySetting(field: string, change: SettingChange): Promise<void> {
+        const model = await this.mainCpp();
+        if (!model) {
+            return;
+        }
+        // A model with no unsaved edits may not have caught up with the file yet (an agent, a restore, a save
+        // elsewhere): the edit starts from the file as it is, so it never writes over what is on disk.
+        if (!model.dirty) {
+            await model.sync();
+        }
+        const before = model.getText();
+        const wasDirty = model.dirty;
+        const result = await this.setups.writeSetting(before, change);
+        if (!result.ok) {
+            this.inspector.note(field, { kind: 'refused', text: result.reason });
+            return;
+        }
+        this.editMain(model, result.edits);
+        this.histories.canvas.record({ from: this.canvas, to: this.canvas, summary: result.summary,
+            code: { edits: result.edits, inverse: invertLineEdits(before, result.edits) } });
+        await this.afterCodeEdit(model, wasDirty);
+    }
+
+    /** Saves main.cpp when it was clean (the file watcher then re-reads it); else reads the editor's text and says so. */
+    protected async afterCodeEdit(model: MonacoEditorModel, wasDirty: boolean): Promise<void> {
+        if (!wasDirty) {
+            await model.save();
+            this.reading = await this.setups.readSetupText(model.getText());
+            this.unsavedSetting = false;
+        } else {
+            this.reading = await this.setups.readSetupText(model.getText());
+            this.unsavedSetting = true;
+        }
+        if (this.level === 'inside' && this.insideSelection) {
+            this.showInside(this.insideSelection);
+        }
+        this.onDidChangeEmitter.fire();
+    }
+
+    /** V6: the canvas's undo or redo of a setting written into main.cpp, where its lines still read as it left them. */
+    protected stepCode(direction: 'undo' | 'redo'): boolean {
+        const change = this.histories.canvas.peek(direction);
+        const model = this.mainModel?.model;
+        if (!change?.code) {
+            return false;
+        }
+        const step = CanvasHistory.codeStep(change.code, direction);
+        void (async () => {
+            if (model && !model.dirty) {
+                await model.sync();     // as for a new edit: start from the file as it is
+            }
+            if (!model || this.histories.canvas.peek(direction) !== change || !editsStillApply(model.getText(), step.apply, step.expect)) {
+                this.refuse(`Cannot ${direction} "${change.summary}": main.cpp was changed there since. Use the editor's own ${direction}.`);
+                return;
+            }
+            this.histories.canvas[direction](this.canvas);
+            const wasDirty = model.dirty;
+            this.editMain(model, step.apply);
+            await this.afterCodeEdit(model, wasDirty);
+        })();
+        return true;
     }
 
     /** For tests and the Inspector: what setup_routine() sets. */
@@ -402,6 +532,9 @@ export class CanvasWidget extends ReactWidget {
 
     /** #57: undoes or redoes the last change made on a surface; false when there is none. */
     step(surface: 'canvas' | 'design', direction: 'undo' | 'redo'): boolean {
+        if (surface === 'canvas' && this.histories.canvas.peek(direction)?.code) {
+            return this.stepCode(direction);
+        }
         const result = this.histories[surface][direction](this.canvas);
         if (!result) {
             return false;
@@ -842,6 +975,33 @@ export class CanvasWidget extends ReactWidget {
         return rows.map(setting => ({ setting }));
     }
 
+    /** V6: a field (or a list) for each setting the canvas may change, and "Use the board's default" under one the code sets. */
+    protected settingEditors(rows: InspectorRow[]): InspectorEditor[] {
+        return rows.filter((r): r is { setting: SettingRow } => !Array.isArray(r) && !!r.setting.edit).map(({ setting }) => {
+            const edit = setting.edit!;
+            return {
+                field: setting.label, key: edit.key, choices: edit.choices,
+                apply: (text: string): ValueCheck => {
+                    const change = settingChange(edit, text, this.definition);
+                    if ('reason' in change) {
+                        this.inspector.note(setting.label, { kind: 'refused', text: change.reason });
+                        return { ok: false, reason: change.reason };
+                    }
+                    if (text.trim() === edit.text && setting.origin === 'code') {
+                        return { ok: true, value: 0 };
+                    }
+                    this.inspector.note(setting.label, undefined);
+                    void this.applySetting(setting.label, change);
+                    return { ok: true, value: 0 };
+                },
+                reset: edit.reset && setting.origin === 'code' && edit.key !== 'mode' && edit.key !== 'period' ? {
+                    label: edit.reset,
+                    run: () => void this.applySetting(setting.label, { key: edit.key, legs: edit.legs, value: 'default' }),
+                } : undefined,
+            };
+        });
+    }
+
     /** Fills the Inspector with a block of the inside view; false when there is no such block. */
     protected showInside(id: InsideBlockId): boolean {
         const block = this.inside?.blocks.find(candidate => candidate.id === id);
@@ -850,17 +1010,22 @@ export class CanvasWidget extends ReactWidget {
         }
         this.insideSelection = id;
         const settings = this.settingRows(id);
+        const editors = this.settingEditors(settings);
+        if (this.unsavedSetting && settings.length) {
+            settings.push(['main.cpp', 'not saved in main.cpp yet']);
+        }
         if (id === 'power') {
             // Frame 20: the power stage's L and C as the canvas has them (a what-if marked), then board.yaml's own.
             const board = this.canvas.nodes.find(n => partDef(n.part)?.kind === 'board');
             const { rows, back } = board ? this.valueRows(board) : { rows: [], back: [] };
             const at = block.details.findIndex(row => row[0] === 'Output filter');
             const details: InspectorRow[] = at < 0 ? [...block.details, ...rows] : [...block.details.slice(0, at), ...rows, ...block.details.slice(at)];
-            this.inspector.select(block.label, [...details, ...settings], [...back, ...this.actions({ id: 'output_filter', label: 'Output filter' })]);
+            this.inspector.select(block.label, [...details, ...settings], [...back, ...this.actions({ id: 'output_filter', label: 'Output filter' })],
+                editors);
         } else if (id === 'controller') {
-            this.inspector.select(block.label, [...settings, ...block.details], this.actions());
+            this.inspector.select(block.label, [...settings, ...block.details], this.actions(), editors);
         } else {
-            this.inspector.select(block.label, [...block.details, ...settings], this.actions());
+            this.inspector.select(block.label, [...block.details, ...settings], this.actions(), editors);
         }
         return true;
     }

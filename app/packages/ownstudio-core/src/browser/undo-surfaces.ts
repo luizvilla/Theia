@@ -11,6 +11,7 @@ import type { CanvasWidget } from './canvas-widget.js';
 import { WORKBENCHES, widgetId } from './workbenches.js';
 import { RIGHT_SLOTS } from '../common/window-layout.js';
 import type { DesignWidget } from './design-widget.js';
+import type { InspectorWidget } from './window-widgets.js';
 
 const DESIGN_WIDGET_ID = widgetId(WORKBENCHES.find(w => w.id === 'design')!);
 const INSPECTOR_ID = RIGHT_SLOTS[1].widgetId;
@@ -60,7 +61,12 @@ export class SetupUndoHandler implements UndoRedoHandler<Surface> {
         if (surface === 'design' && this.widgets.tryGetWidget<DesignWidget>(DESIGN_WIDGET_ID)?.typing) {
             return undefined;
         }
-        return surface === 'canvas' && active?.matches(TEXT_INPUT) ? undefined : surface;
+        if (surface === 'canvas' && active?.matches(TEXT_INPUT)) {
+            // V6: an Inspector field whose value was taken (nothing typed since) undoes on the canvas, as frame 18 has it.
+            const inspector = this.widgets.tryGetWidget<InspectorWidget>(INSPECTOR_ID);
+            return inspector?.node.contains(active) && !inspector.typing ? surface : undefined;
+        }
+        return surface;
     }
 
     undo(surface: Surface): void {

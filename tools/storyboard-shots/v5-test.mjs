@@ -51,7 +51,9 @@ const settings = () => app.evaluate(`(() => {
     for (const row of document.querySelectorAll('#ownstudio\\\\.inspector .ownstudio-setting')) {
         const label = row.dataset.fieldLabel;
         const note = document.querySelector('#ownstudio\\\\.inspector [data-setting-note="' + label + '"]');
-        out[label] = { value: row.querySelector('b')?.childNodes[0]?.textContent ?? '', origin: row.dataset.origin, line: row.dataset.line,
+        // V6: a setting the canvas may change is a field or a list, its value the field's.
+        const input = row.querySelector('input, select');
+        out[label] = { value: input ? input.value : row.querySelector('b')?.childNodes[0]?.textContent ?? '', origin: row.dataset.origin, line: row.dataset.line,
             text: row.textContent, note: note?.textContent ?? '' };
     }
     return JSON.stringify(out);
@@ -84,20 +86,20 @@ check(s.Sensors?.origin === 'code' && s.Sensors?.line === String(lineOf(original
 await shot('v5-controller.png');
 
 await app.clickOn('.ownstudio-inside-block[data-block="driver"]');
-s = await until(x => x.LEG1);
+s = await until(x => x.Legs);
 const buckLine = String(lineOf(original, 'initBuck(ALL)'));
-check(s.LEG1?.value === 'buck' && s.LEG1?.line === buckLine && s.LEG2?.value === 'buck' && s.LEG2?.line === buckLine,
-    `Driver: LEG1 and LEG2 in buck, main.cpp:${buckLine}`);
-check(s['Dead time LEG1']?.origin === 'default' && /^\d+ ns$/.test(s['Dead time LEG1']?.value ?? ''),
-    `  dead time the board's default (${s['Dead time LEG1']?.value})`);
+// V6 (frame 18): one row for both legs while they agree.
+check(s.Legs?.value === 'buck' && s.Legs?.line === buckLine, `Driver: LEG1 and LEG2 in buck, main.cpp:${buckLine} (${JSON.stringify(s.Legs)})`);
+check(s['Dead time']?.origin === 'default' && /^\d+ ns$/.test(s['Dead time']?.value ?? ''),
+    `  dead time the board's default (${s['Dead time']?.value})`);
 check(s['Phase shift LEG2']?.value === '0°' && s['Phase shift LEG2']?.origin === 'default', '  phase shift LEG2 0°, default');
 const driverText = await app.evaluate(`document.querySelector('#ownstudio\\\\.inspector')?.textContent ?? ''`);
 check(!/main\.cpp:42/.test(driverText) && !/Set in/.test(driverText), '  the old fixed "Set in setup() · main.cpp:42" is gone');
 await shot('v5-driver.png');
 
 await app.clickOn('.ownstudio-inside-block[data-block="power"]');
-s = await until(x => x['Capacitor LEG1']);
-check(s['Capacitor LEG1']?.value === 'connected' && s['Capacitor LEG1']?.line === String(lineOf(original, 'connectCapacitor(ALL)')),
+s = await until(x => x['Capacitor']);
+check(s['Capacitor']?.value === 'connected' && s['Capacitor']?.line === String(lineOf(original, 'connectCapacitor(ALL)')),
     `Power: the capacitors connected by main.cpp:${lineOf(original, 'connectCapacitor(ALL)')}`);
 
 // --- 2. a change on disk, as an agent makes it ---------------------------------------------------------------------
@@ -119,12 +121,12 @@ check(purple, '  shown violet, as frame 19 has it');
 await shot('v5-set-by-your-code.png');
 await app.clickOn('.ownstudio-inside-block[data-block="driver"]');
 const deadLine = lineOf(agent, 'setDeadTime');
-s = await until(x => x['Dead time LEG1']?.origin === 'code');
-check(s['Dead time LEG1']?.value === '200 ns' && s['Dead time LEG1']?.line === String(deadLine) && s['Dead time LEG2']?.value === '200 ns',
+s = await until(x => x['Dead time']?.origin === 'code');
+check(s['Dead time']?.value === '200 ns' && s['Dead time']?.line === String(deadLine),
     `the dead time the code sets: 200 ns, main.cpp:${deadLine}`);
 
 // --- 3. the line opens main.cpp in Code ----------------------------------------------------------------------------
-await app.clickOn(`#ownstudio\\.inspector [data-field-label="Dead time LEG1"] .ownstudio-code-link`);
+await app.clickOn(`#ownstudio\\.inspector [data-field-label="Dead time"] .ownstudio-code-link`);
 const active = await waitFor(`(() => { const t = document.querySelector('#theia-main-content-panel .p-TabBar-tab.p-mod-current .p-TabBar-tabLabel, #theia-main-content-panel .lm-TabBar-tab.lm-mod-current .lm-TabBar-tabLabel');
     const n = document.querySelector('#theia-main-content-panel .monaco-editor .active-line-number');
     return t && n && t.textContent === 'main.cpp' && n.textContent.trim() === '${deadLine}' && t.textContent + ':' + n.textContent.trim(); })()`);
@@ -139,29 +141,29 @@ await sleep(1500);
 s = await settings();
 const unsaved = fs.readFileSync(MAIN, 'utf8');
 check(unsaved.includes('setDeadTime(ALL, 200, 200)'), '  typed, not saved yet: the file still has 200 ns');
-check(s['Dead time LEG1']?.value === '200 ns', `  and the Inspector too, before the save (${s['Dead time LEG1']?.value})`);
+check(s['Dead time']?.value === '200 ns', `  and the Inspector too, before the save (${s['Dead time']?.value})`);
 await key('s', 'KeyS', 83, 2);      // Ctrl+S
-s = await until(x => x['Dead time LEG1']?.value === '150 ns');
+s = await until(x => x['Dead time']?.value === '150 ns');
 check(fs.readFileSync(MAIN, 'utf8').includes('setDeadTime(ALL, 150, 150);'), '  Ctrl+S saves it');
-check(s['Dead time LEG1']?.value === '150 ns' && s['Dead time LEG1']?.line === String(deadLine), `  and the Inspector follows on save (${s['Dead time LEG1']?.value})`);
+check(s['Dead time']?.value === '150 ns' && s['Dead time']?.line === String(deadLine), `  and the Inspector follows on save (${s['Dead time']?.value})`);
 await shot('v5-saved.png');
 
 // --- 5. unfinished code; a custom setup; put back -------------------------------------------------------------------
 const unfinished = fs.readFileSync(MAIN, 'utf8').replace('shield.power.setDeadTime(ALL, 150, 150);', 'shield.power.setDeadTime(ALL, 150, 150);\n    shield.power.setPhaseShift(LEG2, ');
 fs.writeFileSync(MAIN, unfinished);
-s = await until(x => x['Phase shift LEG2'] && x.LEG1, 4000);
+s = await until(x => x['Phase shift LEG2'] && x.Legs, 4000);
 await sleep(1500);
 s = await settings();
-check(s['Dead time LEG1']?.value === '150 ns' && s.LEG1?.value === 'buck' && s['Phase shift LEG2']?.origin === 'default',
-    `unfinished code (a call left open) does not mislead the rest (${s['Dead time LEG1']?.value}, ${s.LEG1?.value}, phase ${s['Phase shift LEG2']?.value})`);
+check(s['Dead time']?.value === '150 ns' && s.Legs?.value === 'buck' && s['Phase shift LEG2']?.origin === 'default',
+    `unfinished code (a call left open) does not mislead the rest (${s['Dead time']?.value}, ${s.Legs?.value}, phase ${s['Phase shift LEG2']?.value})`);
 fs.writeFileSync(MAIN, original.replaceAll('setup_routine()', 'my_setup()'));
 s = await until(x => x.Settings);
 check(s.Settings?.value === 'custom setup' && /no setup_routine\(\)/.test(s.Settings?.note ?? ''), `no setup_routine(): "custom setup" (${s.Settings?.note})`);
-check(!s['Dead time LEG1'] && !s.LEG1, '  and no setting is shown as if read');
+check(!s['Dead time'] && !s.Legs, '  and no setting is shown as if read');
 await shot('v5-custom-setup.png');
 git('checkout', '--', 'src/main.cpp');
-s = await until(x => x.LEG1?.value === 'buck');
-check(s.LEG1?.value === 'buck' && s['Dead time LEG1']?.origin === 'default', 'the file put back (git checkout): the settings come back');
+s = await until(x => x.Legs?.value === 'buck');
+check(s.Legs?.value === 'buck' && s['Dead time']?.origin === 'default', 'the file put back (git checkout): the settings come back');
 
 // --- 6. across workbenches ------------------------------------------------------------------------------------------
 await app.clickOn('.ownstudio-inside-block[data-block="controller"]');

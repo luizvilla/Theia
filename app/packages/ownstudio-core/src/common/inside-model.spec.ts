@@ -50,9 +50,9 @@ test('the driver inspector: the devicetree\'s timer and modulation; the settings
     ]);
     // A default is the devicetree's: shown with the board definition's values.
     const rows = driverRows(emptyReading(true), board());
+    // Frame 18: one row for both legs while they agree; LEG1 is the phase reference.
     assert.deepEqual(rows.map(r => `${r.label}: ${r.value} (${r.origin})`), [
-        'LEG1: not set up (default)', 'LEG2: not set up (default)', 'Frequency: 200 kHz (default)',
-        'Dead time LEG1: 100 ns (default)', 'Phase shift LEG1: 0° (default)', 'Dead time LEG2: 100 ns (default)', 'Phase shift LEG2: 0° (default)',
+        'Legs: not set up (default)', 'Frequency: 200 kHz (default)', 'Dead time: 100 ns (default)', 'Phase shift LEG2: 0° (default)',
     ]);
 });
 

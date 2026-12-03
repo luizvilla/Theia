@@ -153,9 +153,9 @@ test('the last call for a setting wins, per leg; other statements are custom cod
     assert.deepEqual(r.legs.LEG2.deadTime.value, [250, 250]);
     assert.deepEqual(r.custom, [{ line: 8, text: 'control_init(Ts);' }]);
     const rows = driverRows(r);
+    // Frame 18: one row for both legs while they agree, one per leg once they differ.
     assert.deepEqual(rows.map(x => `${x.label}: ${x.value}`), [
-        'LEG1: buck', 'LEG2: buck', 'Frequency: the board\'s', 'Dead time LEG1: 100 ns', 'Phase shift LEG1: 0°',
-        'Dead time LEG2: 250 ns', 'Phase shift LEG2: 0°',
+        'Legs: LEG1 + LEG2, buck', 'Frequency: the board\'s', 'Dead time LEG1: 100 ns', 'Dead time LEG2: 250 ns', 'Phase shift LEG2: 0°',
     ]);
 });
 

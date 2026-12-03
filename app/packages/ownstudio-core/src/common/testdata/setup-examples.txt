@@ -1,5 +1,5 @@
 # V5: what setup_routine() sets in each of the 38 OwnTech examples, written by hand from the code
-# (OwnTech examples at 4a180f7, OWNSTUDIO_EXAMPLES, default ~/code/examples). One example per block;
+# (OwnTech examples at ownstudio/buck-extras, OWNSTUDIO_EXAMPLES, default ~/code/examples). One example per block;
 # a setting not listed is the board's default. Line numbers are main.cpp's.
 #
 #   buck LEGS L / buck-current LEGS L / boost LEGS L    initBuck / initBuck(.., CURRENT_MODE) / initBoost
@@ -118,7 +118,7 @@ TWIST/DC_DC/buck_voltage_mode
   buck ALL 115
   cap ALL connected 117
   sensors 119
-  critical loop_critical_task 100 127
+  critical loop_critical_task 100 127 via control_task_period@60
 
 TWIST/DC_DC/current_ripple_measurement
   buck ALL 148

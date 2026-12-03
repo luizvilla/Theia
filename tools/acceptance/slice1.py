@@ -141,6 +141,7 @@ def stages(run, trial):
                       env={"OWNSTUDIO_STORYBOARD_BOARD": "1", "OWNSTUDIO_STORYBOARD_HIGH": "29.9"})),
         ("v4", slice2("v4", "V4 values typed in the Inspector and on the nodes, ratings, undo", "v4-test.mjs")),
         ("v5", slice2("v5", "V5 the canvas shows what setup_routine() sets", "v5-test.mjs")),
+        ("v6", slice2("v6", "V6 board settings written into setup_routine()", "v6-test.mjs")),
     ]
     return out
 

@@ -10,18 +10,19 @@ import { emptyReading, LegName, LEGS, Origin, Setting, SetupReading } from '../c
 // Kept out of the backend bundle (esbuild.mjs): the package loads its .wasm files next to itself.
 const require = createRequire(import.meta.url);
 
-// The subset of web-tree-sitter's API used here.
-interface TSNode {
-    type: string; text: string; startPosition: { row: number }; hasError: boolean; isError: boolean; isMissing: boolean;
+// The subset of web-tree-sitter's API used here and by the writer (setup-writer.ts).
+export interface TSNode {
+    type: string; text: string; startPosition: { row: number; column: number }; endPosition: { row: number; column: number };
+    startIndex: number; endIndex: number; hasError: boolean; isError: boolean; isMissing: boolean;
     parent: TSNode | null; namedChildren: TSNode[]; children: TSNode[];
     childForFieldName(name: string): TSNode | null;
     descendantsOfType(type: string | string[]): TSNode[];
 }
-interface TSParser { parse(text: string): { rootNode: TSNode; delete(): void } | null }
+export interface TSParser { parse(text: string): { rootNode: TSNode; delete(): void } | null }
 
 let parser: Promise<TSParser> | undefined;
 
-function cppParser(): Promise<TSParser> {
+export function cppParser(): Promise<TSParser> {
     parser ??= (async () => {
         const ts = require('@vscode/tree-sitter-wasm');
         const dir = path.dirname(require.resolve('@vscode/tree-sitter-wasm'));
@@ -35,17 +36,17 @@ function cppParser(): Promise<TSParser> {
 }
 
 const SYMBOLS = new Set(['ALL', 'LEG1', 'LEG2', 'LEG3', 'VOLTAGE_MODE', 'CURRENT_MODE']);
-const CONDITIONS = new Set(['if_statement', 'for_statement', 'while_statement', 'do_statement', 'switch_statement',
+export const CONDITIONS = new Set(['if_statement', 'for_statement', 'while_statement', 'do_statement', 'switch_statement',
     'conditional_expression', 'for_range_loop', 'lambda_expression']);
 
 type Value = { kind: 'number'; value: number; via?: { name: string; line: number } } | { kind: 'symbol'; name: string }
     | { kind: 'computed'; expr: string; line?: number };
 
-const lineOf = (n: TSNode): number => n.startPosition.row + 1;
-const squash = (text: string): string => text.replace(/\s+/g, ' ').trim();
+export const lineOf = (n: TSNode): number => n.startPosition.row + 1;
+export const squash = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
 /** "100", "100U", "1.4f", "-20", "200e3", "0x10" → a number; anything else → undefined. */
-function literal(n: TSNode): number | undefined {
+export function literal(n: TSNode): number | undefined {
     if (n.type === 'number_literal') {
         const t = n.text.replace(/'/g, '');
         const v = /^0x/i.test(t) ? parseInt(t.replace(/[uUlL]+$/, ''), 16) : Number(t.replace(/[uUlLfF]+$/, ''));
@@ -62,7 +63,7 @@ function literal(n: TSNode): number | undefined {
 }
 
 /** Inside no function, or inside `fn` itself: where a name read by setup_routine() can be declared. */
-function visible(n: TSNode, fn: TSNode): boolean {
+export function visible(n: TSNode, fn: TSNode): boolean {
     for (let up = n.parent; up; up = up.parent) {
         if (up.type === 'function_definition') {
             return up === fn;
@@ -114,7 +115,7 @@ function valueOf(root: TSNode, fn: TSNode, arg: TSNode | undefined, line: number
     return { kind: 'computed', expr: squash(arg.text) };
 }
 
-const RECOGNISED = new Set([
+export const RECOGNISED = new Set([
     'shield.power.initBuck', 'shield.power.initBoost', 'shield.power.setFrequency', 'spin.pwm.setFrequency', 'spin.pwm.initFixedFrequency',
     'shield.power.setDeadTime', 'shield.power.setPhaseShift', 'shield.power.connectCapacitor', 'shield.power.disconnectCapacitor',
     'shield.power.setSlopeCompensation', 'shield.sensors.enableDefaultTwistSensors', 'task.createCritical',
@@ -134,7 +135,7 @@ export async function readSetup(text: string): Promise<SetupReading> {
     }
 }
 
-function setupFunction(root: TSNode): TSNode | undefined {
+export function setupFunction(root: TSNode): TSNode | undefined {
     return root.descendantsOfType('function_definition').find(f => {
         const d = f.childForFieldName('declarator');
         const name = d?.type === 'function_declarator' ? d.childForFieldName('declarator')?.text : undefined;

@@ -524,3 +524,6 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-setting-note span.ownstudio-expr, .ownstudio-setting-note code { font-family: var(--theia-code-font-family); }
 .ownstudio-custom-setup { margin: 4px 0 8px; padding: 6px 8px; border-radius: 4px; font-size: 11px;
     background: color-mix(in srgb, #b49cf0 14%, transparent); }
+/* V6 (frame 18): a line the canvas wrote into main.cpp, green for a few seconds. */
+.monaco-editor .ownstudio-line-written { background: color-mix(in srgb, #4caf50 28%, transparent); }
+.ownstudio-setting select.ownstudio-inspector-input { width: 120px; max-width: 100%; text-align: left; }

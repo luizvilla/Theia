@@ -2,6 +2,7 @@
 // The setup canvas as data (ADR 0026, SPEC §6): parts with typed ports, the
 // first topology rules, and the canvas section of ownstudio/setup.yaml.
 // The canvas widget draws this; the rules decide what may be added and wired.
+import type { LineEdit } from './setup-reading.js';
 
 export type PartKind = 'source' | 'board' | 'load';
 export type PortType = 'power';
@@ -306,7 +307,14 @@ export function applyChange(canvas: Canvas, from: Canvas, to: Canvas): { canvas:
     return { canvas: next };
 }
 
-export interface CanvasChange { from: Canvas; to: Canvas; summary: string }
+/**
+ * V6: a board setting written into main.cpp is a change of the canvas surface too: `code` holds the line edits
+ * made and the ones that take them back. Its canvases are the same (the canvas itself does not change).
+ */
+export interface CodeChange { edits: LineEdit[]; inverse: LineEdit[] }
+export interface CanvasChange { from: Canvas; to: Canvas; summary: string; code?: CodeChange }
+/** What undoing or redoing a code change does to main.cpp: these edits, where the lines still read `expect`. */
+export interface CodeStep { apply: LineEdit[]; expect: string[][] }
 
 /** The changes made on one surface (the canvas, or a Design sheet), newest last. */
 export class CanvasHistory {
@@ -321,6 +329,20 @@ export class CanvasHistory {
     clear(): void {
         this.done = [];
         this.undone = [];
+    }
+
+    /** The change an undo or a redo would take, without taking it. */
+    peek(direction: 'undo' | 'redo'): CanvasChange | undefined {
+        const stack = direction === 'undo' ? this.done : this.undone;
+        return stack[stack.length - 1];
+    }
+
+    /** What an undo or a redo of a code change does to main.cpp. */
+    static codeStep(change: CodeChange, direction: 'undo' | 'redo'): CodeStep {
+        // invertLineEdits gives the inverse in line order: the edits are taken in the same order, so they pair up.
+        const edits = [...change.edits].sort((a, b) => a.line - b.line);
+        const [apply, made] = direction === 'undo' ? [change.inverse, edits] : [edits, change.inverse];
+        return { apply, expect: made.map(e => e.insert) };
     }
 
     undo(canvas: Canvas): { canvas: Canvas; summary: string } | { reason: string } | undefined {
