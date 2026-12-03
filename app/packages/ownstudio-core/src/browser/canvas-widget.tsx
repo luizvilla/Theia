@@ -20,7 +20,7 @@ import {
 } from '@xyflow/react';
 import { BOTTOM_SLOTS, CANVAS_TINT, WORKBENCH_SLOTS, WorkbenchId } from '../common/window-layout.js';
 import {
-    Canvas, CanvasHistory, CanvasWire, PartDef, addPart, connect, normaliseCanvas, partDef, removePart, removeWire, sameWire, withBenchSourceAndLoad
+    Canvas, CanvasHistory, CanvasNode, CanvasWire, PartDef, addPart, connect, normaliseCanvas, partDef, removePart, removeWire, sameWire, withBenchSourceAndLoad
 } from '../common/canvas-model.js';
 import { INSIDE_VIEW, InsideBlockId, InsideModel, insideLayout, insideModel } from '../common/inside-model.js';
 import { BoardDefinition, SetupService } from '../common/setup-protocol.js';
@@ -582,18 +582,25 @@ export class CanvasWidget extends ReactWidget {
         const node = this.canvas.nodes.find(n => n.id === id);
         const def = node && partDef(node.part);
         if (node && def) {
-            const list = def.kind === 'board' ? this.whatIfs(node.values) : [];
-            const rows = def.values.map((v): InspectorRow => {
-                const w = list.find(candidate => candidate.key === v.key);
-                const shown = eng(node.values?.[v.key] ?? v.default, v.unit);
-                return w ? [v.label, shown, `What-if: the ${def.label} has ${eng(w.board, w.unit)}.`] : [v.label, shown];
-            });
-            const back: InspectorAction[] = list.length ? [{
-                label: list.length > 1 ? 'Back to the board\'s values' : 'Back to the board\'s value',
-                run: () => void this.backToBoard(list).catch(error => this.refuse(String(error instanceof Error ? error.message : error))),
-            }] : [];
+            const { rows, back } = this.valueRows(node);
             this.inspector.select(def.label, rows, back);
         }
+    }
+
+    /** A node's values for the Inspector; on the board, each what-if is marked and one action puts the board's values back (V3). */
+    protected valueRows(node: CanvasNode): { rows: InspectorRow[]; back: InspectorAction[] } {
+        const def = partDef(node.part)!;
+        const list = def.kind === 'board' ? this.whatIfs(node.values) : [];
+        const rows = def.values.map((v): InspectorRow => {
+            const w = list.find(candidate => candidate.key === v.key);
+            const shown = eng(node.values?.[v.key] ?? v.default, v.unit);
+            return w ? [v.label, shown, `What-if: the ${def.label} has ${eng(w.board, w.unit)}.`] : [v.label, shown];
+        });
+        const back: InspectorAction[] = list.length ? [{
+            label: list.length > 1 ? 'Back to the board\'s values' : 'Back to the board\'s value',
+            run: () => void this.backToBoard(list).catch(error => this.refuse(String(error instanceof Error ? error.message : error))),
+        }] : [];
+        return { rows, back };
     }
 
     protected openInside = (_event: React.MouseEvent, node: Node<PartData>): void => {
@@ -624,15 +631,15 @@ export class CanvasWidget extends ReactWidget {
     };
 
     /** The workbench buttons of an Inspector; `sheet` is the design sheet Design opens on (Q185: the power block's output filter). */
-    protected actions(sheet?: string): InspectorAction[] {
+    protected actions(sheet?: { id: string; label: string }): InspectorAction[] {
         const action = (label: string, workbench: WorkbenchId): InspectorAction => ({
-            label,
+            label: workbench === 'design' && sheet ? `${label}: ${sheet.label}` : label,
             run: async () => {
                 const target = WORKBENCHES.find(candidate => candidate.id === workbench)!;
                 await this.commands.executeCommand(commandId(target));
                 if (workbench === 'design' && sheet) {
                     await this.design.ready();
-                    this.design.select(sheet);
+                    this.design.select(sheet.id);
                 }
             },
         });
@@ -645,7 +652,16 @@ export class CanvasWidget extends ReactWidget {
             return;
         }
         this.insideSelection = id;
-        this.inspector.select(block.label, block.details, this.actions(id === 'power' ? 'output_filter' : undefined));
+        if (id === 'power') {
+            // Frame 20: the power stage's L and C as the canvas has them (a what-if marked), then board.yaml's own.
+            const board = this.canvas.nodes.find(n => partDef(n.part)?.kind === 'board');
+            const { rows, back } = board ? this.valueRows(board) : { rows: [], back: [] };
+            const at = block.details.findIndex(row => row[0] === 'Output filter');
+            const details: InspectorRow[] = at < 0 ? [...block.details, ...rows] : [...block.details.slice(0, at), ...rows, ...block.details.slice(at)];
+            this.inspector.select(block.label, details, [...back, ...this.actions({ id: 'output_filter', label: 'Output filter' })]);
+        } else {
+            this.inspector.select(block.label, block.details, this.actions());
+        }
         this.shell.expandPanel('right');
         this.shell.rightPanelHandler.activate(this.inspector.id);
         this.update();

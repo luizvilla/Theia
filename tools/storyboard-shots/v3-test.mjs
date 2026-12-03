@@ -162,6 +162,17 @@ await app.clickOn('[id="shell-tab-ownstudio.left.design"]');
 await sleep(1000);
 await app.clickOn('[id="shell-tab-ownstudio.canvas"]');
 await sleep(800);
+// Frame 20: inside the Twist, the Power block shows the what-if too, with the way back and its sheet.
+await app.doubleClickOn('.react-flow__node[data-id="board"]');
+await waitFor(`!!document.querySelector('.ownstudio-inside-view')`);
+await app.clickOn('.ownstudio-inside-block[data-block="power"]');
+const powerIf = await waitFor(`(() => { const f = document.querySelector('#ownstudio\\\\.inspector [data-what-if="yes"]'); return f && f.parentElement.textContent; })()`);
+check(/L per leg83\.1 µH/.test(powerIf ?? '') && /has 33 µH/.test(powerIf ?? ''), `the Power block marks the what-if: "${(powerIf ?? '').slice(0, 120)}"`);
+const powerActions = await app.evaluate(`[...document.querySelectorAll('#ownstudio\\\\.inspector [data-action]')].map(b => b.dataset.action)`);
+check(powerActions.includes("Back to the board's value") && powerActions.includes('Design: Output filter'), `  with ${JSON.stringify(powerActions)}`);
+await shot('v3-inside-power-what-if.png');
+await app.clickOn('.ownstudio-inside-breadcrumb button');
+await waitFor(`!document.querySelector('.ownstudio-inside-view')`);
 await app.clickOn('.react-flow__node[data-id="board"] .ownstudio-node-head');
 await waitFor(`!!document.querySelector('#ownstudio\\\\.inspector [data-action^="Back to the board"]')`);
 await app.clickOn('#ownstudio\\.inspector [data-action^="Back to the board"]');
@@ -185,10 +196,11 @@ await shot('v3-inside-measurement.png');
 await app.clickOn('.ownstudio-inside-block[data-block="power"]');
 const power = await waitFor(`(() => { const t = document.querySelector('#ownstudio\\\\.inspector')?.textContent ?? ''; return /Output filter/.test(t) && t; })()`);
 check(/L 33 µH · C 14\.1 µF \(board\.yaml\)/.test(power || ''), 'the power block shows the output filter from board.yaml');
+check(!/what-if/.test(power || ''), '  and, back at the board\'s values, no what-if');
 await shot('v3-inside-power.png');
 // Start from another sheet, so the button has to choose the Output filter.
 await app.evaluate(`document.querySelector('.ownstudio-sheet-item[data-sheet="control_loop"]')?.click(); true`);
-await app.clickOn('#ownstudio\\.inspector [data-action="Design"]');
+await app.clickOn('#ownstudio\\.inspector [data-action="Design: Output filter"]');
 check(await waitFor(`!!document.querySelector('.ownstudio-sheet-item.ownstudio-selected[data-sheet="output_filter"]') && !!document.querySelector('[data-sheet="output_filter"] [data-field="L"]')`),
     'its Design button opens the Output filter sheet');
 await shot('v3-power-design.png');

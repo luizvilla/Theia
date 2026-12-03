@@ -365,10 +365,10 @@ body.theia-dark .ownstudio-start-body h1 { color: var(--ownstudio-yellow); }
 .ownstudio-field { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid rgba(128,128,128,0.15); font-size: 12px; }
 .ownstudio-field span { opacity: 0.7; }
 .ownstudio-field b { max-width: 66%; text-align: right; overflow-wrap: anywhere; font-weight: 500; }
-.ownstudio-inspector-actions { display: flex; gap: 4px; margin-top: 12px; }
+.ownstudio-inspector-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
 .ownstudio-inspector-actions button, .ownstudio-inside-breadcrumb button { border: 1px solid var(--theia-panel-border, #53615e); border-radius: 4px;
     color: var(--theia-foreground); background: var(--theia-button-secondaryBackground, #263532); cursor: pointer; font: inherit; }
-.ownstudio-inspector-actions button { flex: 1; padding: 4px 2px; font-size: 11px; }
+.ownstudio-inspector-actions button { flex: 1 0 auto; padding: 4px 8px; font-size: 11px; white-space: nowrap; }
 .ownstudio-inspector-actions button:hover, .ownstudio-inside-breadcrumb button:hover { border-color: var(--ownstudio-yellow); }
 
 /* Inside the Twist (plan U9): board.yaml's five-block reference layout. */
