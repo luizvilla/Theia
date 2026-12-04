@@ -88,8 +88,8 @@ flowchart LR
     N77["✓ #77 V9 Simulator obeys<br/>the code"]:::done
     N78["✓ #78 V10 Two checklists,<br/>chips"]:::done
     N79["✓ #79 V11 Three curves,<br/>one table"]:::done
-    N80["🔨 #80 V12 Wiring diagrams"]:::wip
-    N81["🔨 #81 V13 Branch lanes"]:::wip
+    N80["✓ #80 V12 Wiring diagrams"]:::done
+    N81["✓ #81 V13 Branch lanes"]:::done
     N82["🔨👤 #82 V14 Slice 2 acceptance"]:::blocked
     N48["🔨 #48 Extensions view<br/>on Open VSX"]:::open
   end
