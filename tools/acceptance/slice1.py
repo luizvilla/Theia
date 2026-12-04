@@ -107,6 +107,13 @@ def stages(run, trial):
         lambda: (lambda folder: run.app(stage, title, script, folder, folder, run.shots, env=env, timeout=timeout))(trial_copy(stage)))
     plain = lambda stage, title, argv, env=None, timeout=1800: (lambda: run.command(stage, title, argv() if callable(argv) else argv, env, timeout))
 
+    def drawio_stand_in():
+        # Writes the arguments it was opened with beside itself, as v12-test.mjs reads them.
+        stand_in = run.out / "drawio-stand-in"
+        stand_in.write_text('#!/bin/sh\necho "$@" > "$0.args"\n')
+        stand_in.chmod(0o755)
+        return stand_in
+
     def today_plant(stage):
         # V8: the trial copy with the board's plant of today (two legs), as a setup made now has it.
         folder = trial_copy(stage)
@@ -164,6 +171,11 @@ def stages(run, trial):
         ("v11", lambda: (lambda folder: run.app("v11", "V11 predicted, simulated, measured: the table and its sentences", "v11-test.mjs",
                                                 folder, folder, run.shots, env={"OWNSTUDIO_STORYBOARD_BOARD": "1", "OWNSTUDIO_STORYBOARD_HIGH": "29.9"},
                                                 timeout=1800))(today_plant("v11"))),
+        # V12: draw.io's desktop app is a stand-in that records what it is asked to open; then with no draw.io at all.
+        ("v12", lambda: (lambda folder: run.app("v12", "V12 wiring diagram: labels follow the canvas, SVG, PDF, Edit in draw.io", "v12-test.mjs",
+                                                folder, folder, run.shots, env={"OWNSTUDIO_DRAWIO": str(drawio_stand_in())}))(today_plant("v12"))),
+        ("v12-none", lambda: (lambda folder: run.app("v12-none", "V12 wiring diagram with no draw.io installed", "v12-test.mjs",
+                                                     folder, folder, run.out / "shots-v12-none", env={"OWNSTUDIO_DRAWIO": ""}))(today_plant("v12-none"))),
     ]
     return out
 

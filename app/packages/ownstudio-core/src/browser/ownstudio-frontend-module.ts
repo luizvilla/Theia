@@ -26,6 +26,7 @@ import { LanguageGrammarDefinitionContribution } from '@theia/monaco/lib/browser
 import { CodeToolsContribution, OwnStudioStatusBar } from './code-tools-contribution.js';
 import { SetupGrammars } from './grammars-contribution.js';
 import { REPORT_WIDGET_ID, ReportOpenHandler, ReportOptions, ReportWidget } from './report-widget.js';
+import { WIRING_WIDGET_ID, WiringContribution, WiringWidget } from './wiring-widget.js';
 import { SetupUndoHandler } from './undo-surfaces.js';
 import { CanvasWidget } from './canvas-widget.js';
 import { BOTTOM_SLOTS, RIGHT_SLOTS, WORKBENCH_SLOTS } from '../common/window-layout.js';
@@ -182,6 +183,12 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     })).inSingletonScope();
     bind(ReportOpenHandler).toSelf().inSingletonScope();
     bind(OpenHandler).toService(ReportOpenHandler);
+
+    // V12: the wiring diagram, one in the centre.
+    bind(WiringWidget).toSelf().inSingletonScope();
+    bind(WidgetFactory).toDynamicValue(ctx => ({ id: WIRING_WIDGET_ID, createWidget: () => ctx.container.get(WiringWidget) })).inSingletonScope();
+    bind(WiringContribution).toSelf().inSingletonScope();
+    bind(CommandContribution).toService(WiringContribution);
 
     // #57: undo on the canvas and the Design sheets.
     bind(SetupUndoHandler).toSelf().inSingletonScope();

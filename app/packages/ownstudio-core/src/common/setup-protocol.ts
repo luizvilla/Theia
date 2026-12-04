@@ -67,6 +67,12 @@ export interface SetupService {
     checkControl(folder: string): Promise<ControlCheck>;
     /** V6 (frame 18): the line edits that write `change` into setup_routine() of `text`, or why not. */
     writeSetting(text: string, change: SettingChange): Promise<WriteResult>;
+    /** V12 (frame 25): the wiring diagram the canvas needs, rendered with draw.io's viewer; or why there is none. */
+    wiringDiagram(canvas: unknown): Promise<WiringShown>;
+    /** V12: writes it to <setup>/ownstudio/wiring/<template>.svg|pdf|drawio; the file's path. */
+    exportWiring(folder: string, canvas: unknown, format: 'svg' | 'pdf' | 'drawio'): Promise<string>;
+    /** V12: writes the filled .drawio to the setup and opens it in draw.io, when installed; the file's path. */
+    editWiring(folder: string, canvas: unknown): Promise<string>;
     /** Opens the setup-owned plant in the pip-installed PulsimGui (plan U14). */
     openPulsimGui(folder: string): Promise<void>;
     /** Copies a saved plant's named Vin/Rload/L/C values back to the canvas. */
@@ -91,6 +97,10 @@ export interface SetupService {
     /** Runs ownstudio/design/<sheet>.py --json in the setup with these arguments; its JSON. */
     runDesignSheet(folder: string, sheet: string, args: (string | number)[]): Promise<unknown>;
 }
+
+/** V12: the wiring diagram as the Lab shows it; `drawio` says whether draw.io's desktop app is installed. */
+export type WiringShown = { ok: true; template: string; title: string; from: string; labels: Record<string, string>; svg: string; drawio: boolean }
+    | { ok: false; reason: string; drawio: boolean };
 
 export interface TimelineDot { commit: string; event: string; summary: string; date: string }
 export interface SetupHead { head: string; branch: string | null }

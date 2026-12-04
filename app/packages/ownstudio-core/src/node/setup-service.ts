@@ -11,10 +11,12 @@ import { injectable } from '@theia/core/shared/inversify';
 import { dump, load } from 'js-yaml';
 import {
     BoardDefinition, DotPreview, ExampleLoaded, MoveResult, PlantSync, SetupHead, SetupService, SetupSummary, StartInfo, TimelineStrip, setupSlug,
-    ControlCheck,
+    ControlCheck, WiringShown,
 } from '../common/setup-protocol.js';
 import { DesignSheets } from '../common/design-sheet.js';
 import { fileURLToPath } from 'node:url';
+import { WiringDiagrams } from './wiring.js';
+import { normaliseCanvas } from '../common/canvas-model.js';
 
 // ES module: where this file is (the bundle, for the backend).
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -232,6 +234,20 @@ export class SetupServiceImpl implements SetupService {
             throw new Error(`No board description for ${setup.board}.`);
         }
         return await this.run('ownstudio_lab.board_definition', [description, folder]) as BoardDefinition;
+    }
+
+    protected readonly wiring = new WiringDiagrams(() => this.boards);
+
+    wiringDiagram(canvas: unknown): Promise<WiringShown> {
+        return this.wiring.show(normaliseCanvas(canvas));
+    }
+
+    exportWiring(folder: string, canvas: unknown, format: 'svg' | 'pdf' | 'drawio'): Promise<string> {
+        return this.wiring.export(folder, normaliseCanvas(canvas), format);
+    }
+
+    editWiring(folder: string, canvas: unknown): Promise<string> {
+        return this.wiring.edit(folder, normaliseCanvas(canvas));
     }
 
     async openPulsimGui(folder: string): Promise<void> {

@@ -545,3 +545,14 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-step-result { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; }
 .ownstudio-step-table td:not(:first-child), .ownstudio-step-table th { text-align: right; font-variant-numeric: tabular-nums; }
 .ownstudio-step-sentence { margin: 4px 0 0; }
+
+/* V12 (frame 25): the wiring diagram, TWIST's drawing on white, its panel beside it. */
+.ownstudio-wiring { overflow: auto; }
+.ownstudio-wiring-body { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 16px; padding: 12px 16px; }
+.ownstudio-wiring-card { background: #fff; border-radius: 6px; padding: 10px; }
+.ownstudio-wiring-card img { width: 100%; display: block; }
+.ownstudio-wiring-none { padding: 24px; border: 1px dashed rgba(128,128,128,0.4); border-radius: 6px; }
+.ownstudio-wiring-side { font-size: 12px; }
+.ownstudio-wiring-actions { display: grid; gap: 6px; margin: 10px 0; }
+.ownstudio-wiring-actions .theia-button { margin: 0; }
+.ownstudio-lab-wiring { margin-top: 6px; margin-left: 0; }

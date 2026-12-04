@@ -7,6 +7,7 @@ import { SettingRow } from '../common/setup-reading.js';
 import * as React from '@theia/core/shared/react';
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
+import { codicon } from '@theia/core/lib/browser/widgets/widget';
 import { Message } from '@theia/core/shared/@lumino/messaging';
 import { RIGHT_SLOTS, WORKBENCH_SLOTS, WindowSlot } from '../common/window-layout.js';
 import { iconClass } from './workbenches.js';
@@ -329,6 +330,10 @@ export class LabPanelWidget extends WindowPanel {
             <button className={`theia-button ownstudio-lab-run ownstudio-run-${ready ? 'ready' : 'blocked'}`} data-run-list={id}
                 disabled={!ready || !procedure || this.procedures.running}
                 onClick={e => { e.stopPropagation(); this.commands.executeCommand(RUN_PROCEDURE_COMMAND.id, procedure, target); }}>{run}</button>
+            {/* V12 (frame 25): how the bench is wired, as TWIST draws it, with the canvas's values. */}
+            {id === 'experiment' && <button className='theia-button secondary ownstudio-lab-wiring' data-wiring-open
+                onClick={e => { e.stopPropagation(); this.commands.executeCommand('ownstudio.setup.wiringDiagram'); }}>
+                <span className={codicon('plug')} /> Wiring diagram</button>}
         </div>;
     }
 }
