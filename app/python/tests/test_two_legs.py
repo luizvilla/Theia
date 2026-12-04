@@ -191,6 +191,46 @@ class TwoLegs(unittest.TestCase):
             self.assertAlmostEqual(r["measured"], r["calculated"], delta=0.05 * r["calculated"], msg=label)
         self.assertLess(shifted["measured"], 0.4 * aligned["measured"], "180° cancels most of the ripple")
 
+    def test_3_a_load_on_each_leg_drives_both_legs_each_into_its_own(self):
+        # Luiz's trial: 10 ohm on LOW1, 33 ohm on LOW2. One PI, the same duty on both legs. The dead time sets them
+        # apart: leg 1's current never reverses, so the low-side diode carries it in the dead time before each
+        # high-side turn-on (duty D - td/T); leg 2's goes negative at its valley, so the high-side diode does
+        # (duty D). LOW2 sits Vin td/T above LOW1, and leg 2's current is LOW2 over its own load.
+        setup = self.make_setup("load-each-leg", [HIGH, LOW1, {"from": {"node": "board", "port": "LOW2"},
+                                                               "to": {"node": "load2", "port": "in"}}])
+        data = yaml.safe_load((setup / "ownstudio" / "setup.yaml").read_text())
+        data["canvas"]["nodes"][2]["values"] = {"ohm": 10.0}
+        data["canvas"]["nodes"].append({"id": "load2", "part": "resistor", "values": {"ohm": 33.0}})
+        (setup / "ownstudio" / "setup.yaml").write_text(yaml.safe_dump(data, sort_keys=False))
+        with mock.patch.dict(os.environ, {"OWNSTUDIO_CONTROL_LIBRARY": CONTROL_LIBRARY}):
+            harness = Harness(setup, store_every=4)
+            dead_time, period, v_in = harness.dead, harness.period, harness.q["port_high_V"]
+            parts = harness.model.parts
+            capacitance = (float(parts["C2"].parameters["capacitance"]) + float(parts["C_elec2"].parameters["capacitance"]))
+            try:
+                self.assertEqual([leg["active"] for leg in harness.legs], [True, True], "both legs switched")
+                harness.update("Converter", {"wVoltageRef_V": 12.0, "Mode": 1})
+                harness.advance(0.015)
+                wave = harness.capture()
+                measured = harness.get("Measurements")
+            finally:
+                harness.close()
+        window = wave["t"] >= wave["t"][-1] - 1e-3
+        v1, v2 = float(np.mean(wave["rV1Low_V"][window])), float(np.mean(wave["rV2Low_V"][window]))
+        i2 = float(np.mean(wave["rI2Low_A"][window]))
+        gap = v_in * dead_time / period
+        print(f"\n  a load on each leg: LOW1 {v1:.3f} V (10 ohm), LOW2 {v2:.3f} V (33 ohm), "
+              f"{v2 - v1:.3f} V apart ({gap:.3f} V calculated), leg 2 {i2:.3f} A", end="")
+        self.assertGreater(v1, 5.0, "the loop drives LOW1 up")
+        self.assertGreater(float(np.min(wave["rI2Low_A"][window])), -5.0)
+        self.assertLess(float(np.min(wave["rI2Low_A"][window])), 0.0, "leg 2's current reverses at its valley")
+        self.assertGreater(float(np.min(wave["rI1Low_A"][window])), 0.0, "leg 1's never does")
+        self.assertAlmostEqual(v2 - v1, gap, delta=0.1 * gap)
+        # LOW2 still rises with the loop: leg 2 also charges its capacitors (ceramics and electrolytic).
+        slope = float(np.polyfit(wave["t"][window], wave["rV2Low_V"][window], 1)[0])
+        self.assertAlmostEqual(i2, v2 / 33.0 + capacitance * slope, delta=0.02 * i2)
+        self.assertAlmostEqual(measured["rV2Low_V"], float(wave["rV2Low_V"][-1]), places=6)
+
 
 if __name__ == "__main__":
     unittest.main()

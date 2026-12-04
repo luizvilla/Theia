@@ -102,7 +102,7 @@ class LoadOnTheLegs(_Plant):
         out = {}
         for wire in circuit["wires"]:
             ends = {(names[wire[e]["component_id"]], wire[e]["pin_index"]) for e in ("start_connection", "end_connection")}
-            for attached in ("Rload", "Rstep"):
+            for attached in ("Rload", "Rstep", "Rload2"):
                 if (attached, 0) in ends:
                     other = (ends - {(attached, 0)}).pop()
                     out.setdefault(attached, set()).add(other)
@@ -128,12 +128,21 @@ class LoadOnTheLegs(_Plant):
         self.assertIsNone(result["missing"])
         self.assertEqual(self.load_ports(), {"Rload": {("L2", 1)}, "Rstep": {("L2", 1)}})
 
-    def test_a_load_on_each_leg_is_refused_with_one_sentence(self):
+    def test_a_load_on_each_leg_is_attached_to_its_own_leg(self):
+        # Luiz's trial wires 10 ohm on LOW1 and 33 ohm on LOW2: both legs switch, each into its own load.
         other = {"id": "load2", "part": "resistor", "values": {"ohm": 20.0}}
         wires = WIRES + [{"from": {"node": "board", "port": "LOW2"}, "to": {"node": "load2", "port": "in"}}]
         setup = self.canvas([SOURCE, {"id": "board", "part": "twist"}, LOAD, other], wires)
-        self.assertEqual(missing_for_simulation(setup),
-                         "A load on each leg (independent legs) is not simulated yet: one resistor on LOW1, LOW2 or both is.")
+        self.assertIsNone(missing_for_simulation(setup))
+        result = write_plant(self.setup)
+        self.assertEqual(result["written"], {"Vin": 30.0, "Rload": 33.0, "Rload2": 20.0})
+        self.assertEqual(self.load_ports(), {"Rload": {("L", 1)}, "Rstep": {("L", 1)}, "Rload2": {("L2", 1)}})
+        # LOW2's load taken away: Rload2 leaves the plant, its wires with it.
+        self.canvas([SOURCE, {"id": "board", "part": "twist"}, LOAD, other], WIRES)
+        write_plant(self.setup)
+        names = [c["name"] for c in json.loads(self.plant.read_text())["circuits"]["main"]["components"]]
+        self.assertNotIn("Rload2", names)
+        self.assertEqual(self.load_ports(), {"Rload": {("L", 1)}, "Rstep": {("L", 1)}})
 
     def test_a_plant_from_before_has_leg_1_only(self):
         one_leg = json.loads(self.plant.read_text())
@@ -146,4 +155,11 @@ class LoadOnTheLegs(_Plant):
         self.canvas([SOURCE, {"id": "board", "part": "twist"}, LOAD], WIRES + [LOW2])
         result = write_plant(self.setup)
         self.assertEqual(result["missing"], "This setup's plant has leg 1 only: wire the load to LOW1 alone.")
+        self.assertEqual(self.load_ports(), {"Rload": {("L", 1)}, "Rstep": {("L", 1)}})
+        # A load on each leg, as Luiz's trial (a setup made before V8): leg 1 and its load, as before.
+        other = {"id": "load2", "part": "resistor", "values": {"ohm": 20.0}}
+        self.canvas([SOURCE, {"id": "board", "part": "twist"}, LOAD, other],
+                    WIRES + [{"from": {"node": "board", "port": "LOW2"}, "to": {"node": "load2", "port": "in"}}])
+        result = write_plant(self.setup)
+        self.assertIsNone(result["missing"])
         self.assertEqual(self.load_ports(), {"Rload": {("L", 1)}, "Rstep": {("L", 1)}})

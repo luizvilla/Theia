@@ -29,14 +29,16 @@ NAMED = {
     "Rload": ("load", "ohm", ("resistance",)),
     "L": ("board", "inductance_H", ("inductance",)),
     "C": ("board", "capacitance_F", ("capacitance",)),
+    # V8: the load on LOW2 when LOW1 has another one. OwnStudio adds and removes this part itself.
+    "Rload2": ("load2", "ohm", ("resistance",)),
 }
+OPTIONAL = {"Rload2"}
 MISSING_SOURCE = "Add a source on HIGH"
 MISSING_LOAD = "a load on LOW1"
-# V8 (Q269): the board's two legs; one resistor takes LOW1, LOW2 or both. A load on each leg waits for slice 6.
-INDEPENDENT_LEGS = "A load on each leg (independent legs) is not simulated yet: one resistor on LOW1, LOW2 or both is."
+# V8 (Q269): the board's two legs. One resistor takes LOW1, LOW2 or both; a resistor on each is a load per leg.
 ONE_LEG_PLANT = "This setup's plant has leg 1 only: wire the load to LOW1 alone."
 LEG_OUTPUT = {"LOW1": "L", "LOW2": "L2"}         # the inductor whose pin 1 is that port
-ATTACHED = ("Rload", "Rstep")                     # attached by pin 0 to the load's port(s)
+ATTACHED = ("Rload", "Rstep", "Rload2")           # attached by pin 0 to the load's port(s)
 
 
 class PlantValuesError(RuntimeError):
@@ -77,20 +79,36 @@ def connected_node(setup: dict, board_port: str) -> dict | None:
     return None
 
 
-def load_ports(setup: dict) -> list[str]:
-    """The board's LOW ports wired to the load: LOW1, LOW2, or both when one resistor takes them (V8)."""
+def load_plan(setup: dict, two_legs: bool = True) -> dict[str, list[str]] | str:
+    """V8: which plant resistor takes which LOW port, or the sentence refusing the wiring.
+
+    One resistor on LOW1, LOW2 or both is Rload (and the step load Rstep beside it); a resistor on each
+    is Rload on LOW1 and Rload2 on LOW2. A plant from before V8 has leg 1 only: LOW2 alone or shared is
+    refused, and a second load on LOW2 is left out, as it was.
+    """
     low1, low2 = connected_node(setup, "LOW1"), connected_node(setup, "LOW2")
-    if low1 is not None and low2 is not None:
-        return ["LOW1", "LOW2"] if low1.get("id") == low2.get("id") else ["LOW1"]
-    return ["LOW1"] if low1 is not None else ["LOW2"] if low2 is not None else []
+    shared = low1 is not None and low2 is not None and low1.get("id") == low2.get("id")
+    if low1 is None and low2 is None:
+        return {}
+    if not two_legs and (shared or low1 is None):
+        return ONE_LEG_PLANT
+    if shared:
+        return {"Rload": ["LOW1", "LOW2"], "Rstep": ["LOW1", "LOW2"]}
+    if low1 is None:
+        return {"Rload": ["LOW2"], "Rstep": ["LOW2"]}
+    plan = {"Rload": ["LOW1"], "Rstep": ["LOW1"]}
+    if low2 is not None and two_legs:
+        plan["Rload2"] = ["LOW2"]
+    return plan
 
 
 def canvas_nodes(setup: dict) -> dict[str, dict | None]:
     """The canvas node behind each role: the source on HIGH, the load (on LOW1, else LOW2), the board."""
     board = next((node for node in (setup.get("canvas") or {}).get("nodes", [])
                   if isinstance(node, dict) and node.get("part") == setup.get("board")), None)
-    load = connected_node(setup, "LOW1") or connected_node(setup, "LOW2")
-    return {"source": connected_node(setup, "HIGH"), "load": load, "board": board}
+    low1, low2 = connected_node(setup, "LOW1"), connected_node(setup, "LOW2")
+    load2 = low2 if low1 is not None and low2 is not None and low1.get("id") != low2.get("id") else None
+    return {"source": connected_node(setup, "HIGH"), "load": low1 or low2, "load2": load2, "board": board}
 
 
 def canvas_values(setup: dict) -> dict[str, float]:
@@ -112,9 +130,6 @@ def missing_for_simulation(setup: dict) -> str | None:
     """One sentence saying what the canvas lacks before it can be simulated, or None."""
     nodes = canvas_nodes(setup)
     source, load = nodes["source"] is not None, nodes["load"] is not None
-    low1, low2 = connected_node(setup, "LOW1"), connected_node(setup, "LOW2")
-    if low1 is not None and low2 is not None and low1.get("id") != low2.get("id"):
-        return INDEPENDENT_LEGS
     if source and load:
         return None
     if not source and not load:
@@ -141,23 +156,50 @@ def _set(component: dict, path: tuple[str, ...], value: float) -> None:
     node[path[-1]] = value
 
 
-def _attach_load(document: dict, ports: list[str]) -> bool:
-    """Wire Rload (and the step load Rstep) to the leg outputs of `ports`; True when the wiring changed.
+def _second_load(circuit: dict, parts: dict, wanted: bool) -> bool:
+    """Add Rload2 (a copy of Rload beside leg 2, grounded) or take it away with its wires; True on a change."""
+    present = parts.get("Rload2")
+    if wanted == (present is not None):
+        return False
+    if present is None:
+        twin = json.loads(json.dumps(parts["Rload"]))
+        twin["id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, "ownstudio/twist/load/Rload2"))
+        twin["name"], twin["y"] = "Rload2", twin["y"] + 400
+        ground = parts.get("GND2") or parts["GND"]
+        circuit["components"].append(twin)
+        circuit["wires"].append({"id": str(uuid.uuid5(uuid.NAMESPACE_URL, "ownstudio/twist/load/Rload2/gnd")),
+                                 "segments": [{"x1": twin["x"], "y1": twin["y"] + 40, "x2": ground["x"], "y2": ground["y"] - 20}],
+                                 "start_connection": {"component_id": ground["id"], "pin_index": 0},
+                                 "end_connection": {"component_id": twin["id"], "pin_index": 1},
+                                 "junctions": [], "node_name": "gnd", "alias": "GND"})
+        parts["Rload2"] = twin
+    else:
+        circuit["components"] = [c for c in circuit["components"] if c is not present]
+        circuit["wires"] = [w for w in circuit["wires"] if present["id"] not in
+                            {w.get("start_connection", {}).get("component_id"), w.get("end_connection", {}).get("component_id")}]
+        del parts["Rload2"]
+    return True
 
-    Only the wires from Rload's and Rstep's pin 0 to an inductor's output are OwnStudio's: the rest
-    of the plant, as the board ships it or as PulsimGui saved it, is left alone.
+
+def _attach_load(document: dict, plan: dict[str, list[str]]) -> bool:
+    """Wire each plant resistor of `plan` to the leg outputs of its ports; True when the plant changed.
+
+    Only the wires from Rload's, Rstep's and Rload2's pin 0 to an inductor's output are OwnStudio's, and
+    Rload2 itself: the rest of the plant, as the board ships it or as PulsimGui saved it, is left alone.
     """
     circuit = (document.get("circuits") or {}).get(document.get("active_circuit") or "main") or {}
     parts = {c.get("name"): c for c in circuit.get("components", []) if isinstance(c, dict)}
-    if not ports or any(name not in parts for name in ATTACHED) or any(LEG_OUTPUT[p] not in parts for p in ports):
+    if not plan or any(name not in parts for name in ("Rload", "Rstep")) \
+            or any(LEG_OUTPUT[p] not in parts for ports in plan.values() for p in ports):
         return False
+    changed = _second_load(circuit, parts, "Rload2" in plan)
     ids = {name: parts[name]["id"] for name in (*ATTACHED, *LEG_OUTPUT.values()) if name in parts}
     outputs = {ids[n] for n in LEG_OUTPUT.values() if n in ids}
 
     def attached(wire: dict) -> bool:
         ends = {(wire[e]["component_id"], wire[e]["pin_index"]) for e in ("start_connection", "end_connection")
                 if isinstance(wire.get(e), dict)}
-        return any((ids[a], 0) in ends for a in ATTACHED) and any((o, 1) in ends for o in outputs)
+        return any((ids[a], 0) in ends for a in ATTACHED if a in ids) and any((o, 1) in ends for o in outputs)
 
     def wire(name: str, port: str) -> dict:
         inductor, part = parts[LEG_OUTPUT[port]], parts[name]
@@ -169,10 +211,10 @@ def _attach_load(document: dict, ports: list[str]) -> bool:
 
     wires = circuit.get("wires", [])
     kept = [w for w in wires if not attached(w)]
-    want = [wire("Rload", port) for port in ports] + [wire("Rstep", port) for port in ports]
+    want = [wire(name, port) for name, ports in plan.items() for port in ports]
     key = lambda w: (w["start_connection"]["component_id"], w["end_connection"]["component_id"])
     if sorted(map(key, (w for w in wires if attached(w)))) == sorted(map(key, want)):
-        return False
+        return changed
     circuit["wires"] = kept + want
     return True
 
@@ -185,12 +227,20 @@ def write_plant(mission: pathlib.Path) -> dict:
     values = canvas_values(setup)
     document = json.loads(path.read_text(encoding="utf-8"))
     components = _components(document)
-    missing = sorted(set(NAMED) - components.keys())
+    missing = sorted(set(NAMED) - OPTIONAL - components.keys())
     if missing:
         raise PlantValuesError(f"the plant is missing named component(s): {', '.join(missing)}")
+    missing = missing_for_simulation(setup)
+    plan = load_plan(setup, two_legs="L2" in components) if missing is None else {}
+    if isinstance(plan, str):
+        missing, plan = plan, {}
+    rewired = _attach_load(document, plan)
+    components = _components(document)
     written: dict[str, float] = {}
     twins = False
     for name, value in values.items():
+        if name not in components:
+            continue            # Rload2 on a plant from before V8: LOW2's load is not simulated there
         component, parameter = components[name], NAMED[name][2]
         current = _get(component, parameter)
         if current is None or float(current) != value:
@@ -201,15 +251,10 @@ def write_plant(mission: pathlib.Path) -> dict:
         if twin is not None and _get(twin, parameter) != _get(component, parameter):
             _set(twin, parameter, float(_get(component, parameter)))
             twins = True
-    missing = missing_for_simulation(setup)
-    ports = load_ports(setup) if missing is None else []
-    if ports and any(LEG_OUTPUT[port] not in components for port in ports):
-        missing, ports = ONE_LEG_PLANT, []
-    rewired = _attach_load(document, ports)
     if written or twins or rewired:
         path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
     return {"written": written, "values": values, "plant": str(path.relative_to(mission)),
-            "missing": missing, "load_ports": ports}
+            "missing": missing, "loads": plan}
 
 
 def main(argv: list[str] | None = None) -> int:

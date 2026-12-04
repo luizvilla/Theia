@@ -115,6 +115,10 @@ def apply_setup_values(project, setup: dict) -> dict[str, float]:
     parts["Rload"].parameters["resistance"] = values["Rload"]
     parts["L"].parameters["inductance"] = values["L"]
     parts["C"].parameters["capacitance"] = values["C"]
+    if "Rload2" in parts and "Rload2" in values:     # V8: a load on each leg
+        parts["Rload2"].parameters["resistance"] = values["Rload2"]
+    else:
+        values.pop("Rload2", None)
     return values
 
 
@@ -300,9 +304,9 @@ class TwistModel:
         missing = sorted({f"{name}{suffix}" for suffix in self.legs for name in leg} - self.parts.keys())
         if missing:
             raise SimulationError(f"the Twist plant is missing: {', '.join(missing)}")
-        # A leg is switched when its output reaches the load: LOW1, LOW2, or both joined by one resistor.
-        load = self.nodes["Rload"][0] if "Rload" in self.nodes else None
-        self.active = [suffix for suffix in self.legs if self.nodes[f"L{suffix}"][1] == load]
+        # A leg is switched when its output reaches a load: LOW1, LOW2, both joined by one resistor, or one each.
+        loads = {self.nodes[name][0] for name in ("Rload", "Rload2") if name in self.nodes}
+        self.active = [suffix for suffix in self.legs if self.nodes[f"L{suffix}"][1] in loads]
         if not self.active:
             raise SimulationError("the load is wired to neither LOW1 nor LOW2")
         # A leg not switched carries no current (no load, its gates off): it is left out of the solve
@@ -339,9 +343,6 @@ class TwistModel:
         block = self.parts["control_step"].parameters
         if int(block.get("n_inputs", 0)) != 7 or int(block.get("n_outputs", 0)) not in (1, 2):
             raise SimulationError("control_step must have seven measurement/reference inputs and one duty output per leg")
-        # A leg is switched when its output reaches the load: LOW1, LOW2, or both joined by one resistor.
-        load = self.nodes["Rload"][0]
-        self.active = [suffix for suffix in self.legs if self.nodes[f"L{suffix}"][1] == load]
 
 
 class Harness:

@@ -106,6 +106,16 @@ def stages(run, trial):
     slice2 = lambda stage, title, script, env=None, timeout=1200: (
         lambda: (lambda folder: run.app(stage, title, script, folder, folder, run.shots, env=env, timeout=timeout))(trial_copy(stage)))
     plain = lambda stage, title, argv, env=None, timeout=1800: (lambda: run.command(stage, title, argv() if callable(argv) else argv, env, timeout))
+
+    def today_plant(stage):
+        # V8: the trial copy with the board's plant of today (two legs), as a setup made now has it.
+        folder = trial_copy(stage)
+        for name in ("twist_buck.pulsim", "control_block.cpp"):
+            shutil.copy2(ROOT / "boards/twist/plant" / name, folder / "ownstudio/plant" / name)
+        subprocess.run(["git", "-C", str(folder), "add", "-A", "ownstudio/plant"], check=True)
+        subprocess.run(["git", "-C", str(folder), "-c", "user.name=acceptance", "-c", "user.email=acceptance@ownstudio",
+                        "commit", "-qm", "the board's plant of today (two legs)"], check=True)
+        return folder
     tests = ROOT / "app/python/tests"
     out = [
         # V5: the 38 OwnTech examples are read against the table checked by hand; here a missing clone fails, not skips.
@@ -144,6 +154,8 @@ def stages(run, trial):
         ("v4", slice2("v4", "V4 values typed in the Inspector and on the nodes, ratings, undo", "v4-test.mjs")),
         ("v5", slice2("v5", "V5 the canvas shows what setup_routine() sets", "v5-test.mjs")),
         ("v6", slice2("v6", "V6 board settings written into setup_routine()", "v6-test.mjs")),
+        ("v8", lambda: (lambda folder: run.app("v8", "V8 the two-leg plant, the loads where the canvas wires them", "v8-test.mjs",
+                                               folder, folder, run.shots, timeout=1200))(today_plant("v8"))),
     ]
     return out
 

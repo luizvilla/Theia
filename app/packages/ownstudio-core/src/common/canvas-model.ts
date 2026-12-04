@@ -114,7 +114,14 @@ export function canConnect(canvas: Canvas, a: WireEnd, b: WireEnd): Verdict {
         return no(`${port.label} does not take a ${partKind}.`);
     }
     const taken = (end: WireEnd) => canvas.wires.some(w => sameEnd(w.from, end) || sameEnd(w.to, end));
-    if (taken(partEnd)) {
+    const partPorts = canvas.wires.filter(w => sameEnd(w.from, partEnd) || sameEnd(w.to, partEnd))
+        .map(w => (sameEnd(w.from, partEnd) ? w.to : w.from).port);
+    if (partPorts.includes(port.id)) {
+        return no(`That part is already wired to ${port.id}.`);
+    }
+    // V8 (Q269): one load may take LOW1 and LOW2, the two legs sharing it.
+    const lows = ['LOW1', 'LOW2'];
+    if (partPorts.length && !(partKind === 'load' && lows.includes(port.id) && partPorts.every(p => lows.includes(p)))) {
         return no('That part is already wired.');
     }
     if (port.id === 'HIGH' && taken(boardEnd)) {
@@ -169,11 +176,31 @@ export function wiredTo(canvas: Canvas, port: 'HIGH' | 'LOW1' | 'LOW2'): CanvasN
 }
 
 /**
+ * V8 (frame 24): what each leg of the board drives, for the board's Inspector: its LOW port and the load
+ * there, and LEG2's phase shift (from setup_routine(), V5) when both legs switch.
+ */
+export function legRows(canvas: Canvas, phaseShiftDeg?: number): [string, string][] {
+    const ohm = (node: CanvasNode) => {
+        const value = node.values?.ohm ?? partDef(node.part)?.values.find(v => v.key === 'ohm')?.default;
+        return typeof value === 'number' ? `${Number(value.toPrecision(4))} Ω` : partDef(node.part)?.label ?? node.part;
+    };
+    const rows: [string, string][] = (['LOW1', 'LOW2'] as const).map((port, i) => {
+        const load = wiredTo(canvas, port);
+        return [`LEG${i + 1}`, load ? `${port} → ${ohm(load)}` : `${port}: no load, not switched`];
+    });
+    if (wiredTo(canvas, 'LOW1') && wiredTo(canvas, 'LOW2')) {
+        rows.push(['Phase shift', `${phaseShiftDeg ?? 0}°`]);
+    }
+    return rows;
+}
+
+/**
  * F3 (Q173b): one sentence saying what the canvas lacks before it can be simulated, or undefined.
  * The same words as ownstudio_lab.plant_values.missing_for_simulation, which the runner enforces.
  */
 export function simulationMissing(canvas: Canvas): string | undefined {
-    const source = !!wiredTo(canvas, 'HIGH'), load = !!wiredTo(canvas, 'LOW1');
+    // V8 (Q269): a load on LOW1, on LOW2, shared by both, or one on each leg.
+    const source = !!wiredTo(canvas, 'HIGH'), load = !!(wiredTo(canvas, 'LOW1') ?? wiredTo(canvas, 'LOW2'));
     if (source && load) {
         return undefined;
     }
@@ -244,7 +271,12 @@ export function removeWire(canvas: Canvas, wire: CanvasWire): Canvas {
  */
 export function connect(canvas: Canvas, a: WireEnd, b: WireEnd, moved?: CanvasWire): { canvas: Canvas; moved: boolean } | { reason: string } {
     const partEnd = kindOf(canvas, a.node) === 'board' ? b : a;
-    const old = moved ?? (kindOf(canvas, partEnd.node) === 'board' ? undefined
+    // From the part's own port, its wire moves (#57). From the board's LOW port onto a load already on the
+    // other LOW, a second wire joins them: the two legs share that load (V8, Q269, frame 24).
+    const sharing = kindOf(canvas, a.node) === 'board' && kindOf(canvas, b.node) === 'load' && ['LOW1', 'LOW2'].includes(a.port)
+        && canvas.wires.some(w => [w.from, w.to].some(e => kindOf(canvas, e.node) === 'board' && ['LOW1', 'LOW2'].includes(e.port) && e.port !== a.port)
+            && (sameEnd(w.from, b) || sameEnd(w.to, b)));
+    const old = moved ?? (kindOf(canvas, partEnd.node) === 'board' || sharing ? undefined
         : canvas.wires.find(w => sameEnd(w.from, partEnd) || sameEnd(w.to, partEnd)));
     const without = old ? removeWire(canvas, old) : canvas;
     const verdict = canConnect(without, a, b);

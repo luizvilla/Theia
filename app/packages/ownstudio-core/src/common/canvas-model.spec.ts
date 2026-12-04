@@ -2,7 +2,7 @@
 // Plan U8: the first topology rules of the setup canvas (SPEC §6, Q82).
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
-import { Canvas, CanvasHistory, addPart, applyChange, connect, removePart, removeWire, canAdd, canConnect, normaliseCanvas, simulationMissing, withBenchSourceAndLoad } from './canvas-model.js';
+import { Canvas, CanvasHistory, addPart, applyChange, connect, removePart, removeWire, canAdd, canConnect, normaliseCanvas, simulationMissing, withBenchSourceAndLoad, legRows } from './canvas-model.js';
 
 const setup = (): Canvas => ({
     nodes: [
@@ -40,12 +40,19 @@ test('parts connect only through the board, once each; HIGH takes one source', (
     const c = setup();
     assert.match(reason(canConnect(c, { node: 'dc-source', port: 'out' }, { node: 'resistor', port: 'in' })), /through the board/);
     c.wires.push({ from: { node: 'resistor', port: 'in' }, to: { node: 'board', port: 'LOW1' } });
-    assert.match(reason(canConnect(c, { node: 'resistor', port: 'in' }, { node: 'board', port: 'LOW2' })), /already wired/);
+    assert.equal(reason(canConnect(c, { node: 'resistor', port: 'in' }, { node: 'board', port: 'LOW1' })), 'That part is already wired to LOW1.');
+    // V8 (Q269, frame 24): one resistor may take LOW1 and LOW2, both legs sharing it; then it has both.
+    assert.ok(canConnect(c, { node: 'resistor', port: 'in' }, { node: 'board', port: 'LOW2' }).ok);
+    c.wires.push({ from: { node: 'board', port: 'LOW2' }, to: { node: 'resistor', port: 'in' } });
+    assert.equal(reason(canConnect(c, { node: 'resistor', port: 'in' }, { node: 'board', port: 'LOW2' })), 'That part is already wired to LOW2.');
+    c.wires.pop();
     // LOW1 may take a second load (LOW2 may share it: SPEC §6).
     assert.ok(canConnect(c, { node: 'resistor-2', port: 'in' }, { node: 'board', port: 'LOW1' }).ok);
     c.nodes.push({ id: 'dc-source-2', part: 'dc-source' });
     c.wires.push({ from: { node: 'dc-source', port: 'out' }, to: { node: 'board', port: 'HIGH' } });
     assert.match(reason(canConnect(c, { node: 'dc-source-2', port: 'out' }, { node: 'board', port: 'HIGH' })), /already has its source/);
+    assert.equal(reason(canConnect(c, { node: 'dc-source', port: 'out' }, { node: 'board', port: 'LOW1' })),
+        'A source can only connect to HIGH. LOW1 and LOW2 take loads.');
 });
 
 test('one board; adding a part gives it an id, a place and its default values', () => {
@@ -123,6 +130,18 @@ test('#57: a wired part moves to another port, by its own port or by the end of 
     assert.equal(canvasOf(connect(c, c.wires[1].from, c.wires[1].to)), c);
 });
 
+test('V8 (frame 24): dragged from the board\'s LOW2 onto the load on LOW1, a second wire joins them; from the load\'s port, its wire moves', () => {
+    const c = benchWired();
+    const load1 = c.wires[1].from.node === 'board' ? c.wires[1].to.node : c.wires[1].from.node;
+    const low1 = c.wires.findIndex(w => [w.from, w.to].some(e => e.node === 'board' && e.port === 'LOW1'));
+    const free = (removeWire(c, c.wires.find(w => [w.from, w.to].some(e => e.node === 'board' && e.port === 'LOW2'))!));
+    const shared = canvasOf(connect(free, { node: 'board', port: 'LOW2' }, { node: load1, port: 'in' }));
+    assert.equal(shared.wires.length, free.wires.length + 1, 'a wire is added');
+    assert.deepEqual(shared.wires[low1], free.wires[low1], 'LOW1 keeps its wire');
+    const moved = canvasOf(connect(free, { node: load1, port: 'in' }, { node: 'board', port: 'LOW2' }));
+    assert.equal(moved.wires.length, free.wires.length, 'from the part, its wire moves (#57)');
+});
+
 test('#57: undo and redo walk back and forth through add, wire, move, value, delete', () => {
     const history = new CanvasHistory();
     const states: Canvas[] = [{ nodes: [{ id: 'board', part: 'twist', x: 0, y: 0, values: { inductance_H: 33e-6 } }], wires: [] }];
@@ -150,4 +169,21 @@ test('#57: undo touches only its own change, and says so when a port was taken m
     const without = removeWire(c, c.wires[0]);
     const taken = { ...without, nodes: [...without.nodes, { id: 's2', part: 'dc-source' }], wires: [...without.wires, { from: { node: 's2', port: 'out' }, to: { node: 'board', port: 'HIGH' } }] };
     assert.match((applyChange(taken, without, c) as { reason: string }).reason, /HIGH already has its source/);
+});
+
+test('V8 (frame 24): one resistor on LOW1 and LOW2 is both legs; a load on each leg is both legs too', () => {
+    const c = setup();
+    c.wires.push({ from: { node: 'dc-source', port: 'out' }, to: { node: 'board', port: 'HIGH' } });
+    c.nodes.find(n => n.id === 'resistor')!.values = { ohm: 10 };
+    c.wires.push({ from: { node: 'board', port: 'LOW2' }, to: { node: 'resistor', port: 'in' } });
+    assert.equal(simulationMissing(c), undefined, 'a load on LOW2 alone simulates (leg 2)');
+    assert.deepEqual(legRows(c), [['LEG1', 'LOW1: no load, not switched'], ['LEG2', 'LOW2 → 10 Ω']]);
+    c.wires.push({ from: { node: 'resistor', port: 'in' }, to: { node: 'board', port: 'LOW1' } });
+    assert.equal(simulationMissing(c), undefined);
+    assert.deepEqual(legRows(c, 180), [['LEG1', 'LOW1 → 10 Ω'], ['LEG2', 'LOW2 → 10 Ω'], ['Phase shift', '180°']]);
+    // A second resistor on LOW2 instead (Luiz's trial): each leg its own load, both switched.
+    c.wires.splice(1, 1);
+    c.wires.push({ from: { node: 'board', port: 'LOW2' }, to: { node: 'resistor-2', port: 'in' } });
+    assert.equal(simulationMissing(c), undefined);
+    assert.deepEqual(legRows(c, 0), [['LEG1', 'LOW1 → 10 Ω'], ['LEG2', 'LOW2 → 33 Ω'], ['Phase shift', '0°']]);
 });

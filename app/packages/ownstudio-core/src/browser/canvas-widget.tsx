@@ -27,7 +27,8 @@ import {
 } from '@xyflow/react';
 import { BOTTOM_SLOTS, CANVAS_TINT, WORKBENCH_SLOTS, WorkbenchId } from '../common/window-layout.js';
 import {
-    Canvas, CanvasHistory, CanvasNode, CanvasWire, PartDef, addPart, connect, normaliseCanvas, partDef, removePart, removeWire, sameWire, withBenchSourceAndLoad
+    Canvas, CanvasHistory, CanvasNode, CanvasWire, PartDef, addPart, connect, normaliseCanvas, partDef, removePart, removeWire, sameWire, withBenchSourceAndLoad,
+    legRows,
 } from '../common/canvas-model.js';
 import { INSIDE_VIEW, InsideBlockId, InsideModel, insideLayout, insideModel } from '../common/inside-model.js';
 import { BoardDefinition, SetupService } from '../common/setup-protocol.js';
@@ -601,6 +602,11 @@ export class CanvasWidget extends ReactWidget {
         }
         this.canvas = next;
         this.syncNodes();
+        // V8 (frame 24): the Twist's Inspector names what each leg drives; a wire added, moved or undone changes it.
+        const board = this.canvas.nodes.find(n => partDef(n.part)?.kind === 'board');
+        if (board && this.selected === board.id) {
+            this.select(board.id);
+        }
         this.update();
         this.onDidChangeEmitter.fire();
         if (!this.folder) {
@@ -818,6 +824,10 @@ export class CanvasWidget extends ReactWidget {
             const { rows, back } = this.valueRows(node);
             if (def.kind === 'load') {
                 rows.push([`Power at ${LOAD_VOLTAGE} V`, eng(loadPower(node.values?.ohm ?? def.values[0].default), 'W')]);
+            }
+            if (def.kind === 'board') {
+                // V8 (frame 24): what each leg drives, and LEG2's phase shift from setup_routine().
+                rows.push(...legRows(this.canvas, this.reading?.legs.LEG2.phaseShift.value));
             }
             // V4 (Q257): the source's and the loads' values are typed here; the board's L and C belong to the Design sheets.
             const editors: InspectorEditor[] = def.kind === 'board' ? [] : def.values.map(v => ({
