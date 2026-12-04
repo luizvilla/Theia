@@ -16,9 +16,9 @@ test('buck on both legs with a control task is simulated', async () => {
 
 test('each mode the plant cannot model is refused with its sentence and its line', async () => {
     assert.deepEqual(await refusal(main('shield.power.initBoost(ALL);', TASK)),
-        { short: 'boost is not simulated yet', sentence: 'main.cpp:4 sets boost: not simulated yet. Buck, one leg or both, is.' });
+        { kind: 'coverage', short: 'boost is not simulated yet', sentence: 'main.cpp:4 sets boost: not simulated yet. Buck, one leg or both, is.' });
     assert.deepEqual(await refusal(main('shield.power.initBuck(ALL, CURRENT_MODE);', TASK)),
-        { short: 'current mode is not simulated yet', sentence: 'main.cpp:4 sets current mode: not simulated yet. Buck, one leg or both, is.' });
+        { kind: 'coverage', short: 'current mode is not simulated yet', sentence: 'main.cpp:4 sets current mode: not simulated yet. Buck, one leg or both, is.' });
     assert.equal((await refusal('void my_setup() {}\n'))?.sentence,
         'main.cpp has no setup_routine(): a custom setup is not simulated yet. Buck, one leg or both, is.');
     assert.equal((await refusal(main('shield.power.initBuck(ALL);')))?.short, 'no control task');
@@ -29,6 +29,6 @@ test('each mode the plant cannot model is refused with its sentence and its line
 test('a load on a leg setup_routine() does not set up in buck is refused; the other leg alone is simulated', async () => {
     const leg1 = main('shield.power.initBuck(LEG1);', TASK);
     assert.equal(await refusal(leg1, ['LOW1']), undefined);
-    assert.deepEqual(await refusal(leg1, ['LOW1', 'LOW2']), { short: 'LEG2 is not set up',
+    assert.deepEqual(await refusal(leg1, ['LOW1', 'LOW2']), { kind: 'coverage', short: 'LEG2 is not set up',
         sentence: 'The load on LOW2 is on LEG2, which setup_routine() does not set up in buck: set it up in the Driver, or move the load.' });
 });

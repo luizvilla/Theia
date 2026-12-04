@@ -81,6 +81,9 @@ export const CANVAS_TINT: Record<WorkbenchId, string> = {
     lab: '#2a2419',
 };
 
+/** V10 (frame 22): the Lab's canvas while its Simulation checklist is selected. */
+export const SIMULATION_TINT = '#16301f';
+
 /** Widgets OwnStudio removed from 1.0 and must not come back in the window. */
 export const REMOVED_WIDGETS = ['ownstudio.workbench.home', 'ownstudio.mission-steps'];
 

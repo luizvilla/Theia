@@ -354,7 +354,7 @@ if (step === '57') {
     // 5 and 7 (F20): with Luiz at the bench and the supply on. The checklist must be complete
     // before anything switches on; the dialog is read and printed before it is confirmed.
     await workbench('lab');
-    const checks = await until(() => app.evaluate(`[...document.querySelectorAll('[data-check]')].map(e => ({ id: e.dataset.check, ok: e.dataset.ok === 'true', text: e.textContent.replace(/\\s+/g, ' ').trim() }))`),
+    const checks = await until(() => app.evaluate(`[...document.querySelectorAll('[data-lab-list="experiment"] [data-check]')].map(e => ({ id: e.dataset.check, ok: e.dataset.ok === 'true', text: e.textContent.replace(/\\s+/g, ' ').trim() }))`),
         v => v.length >= 6 && v.every(c => c.ok), 60_000);
     for (const c of checks) { console.log(`     ${c.ok ? '✓' : '✗'} ${c.text}`); }
     const ready = checks.length >= 6 && checks.every(c => c.ok);

@@ -527,3 +527,16 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 /* V6 (frame 18): a line the canvas wrote into main.cpp, green for a few seconds. */
 .monaco-editor .ownstudio-line-written { background: color-mix(in srgb, #4caf50 28%, transparent); }
 .ownstudio-setting select.ownstudio-inspector-input { width: 120px; max-width: 100%; text-align: left; }
+
+/* V10 (frame 22, Q275): the Lab's two lists under the procedures; the selected one (yellow) sets the canvas tint and chips. */
+.ownstudio-lab-panel { overflow-y: auto; }
+.ownstudio-lab-list { border: 1px solid var(--theia-panel-border, #33413d); border-radius: 7px; padding: 8px; margin: 10px 0; background: #1b2422; cursor: pointer; }
+.ownstudio-lab-list.ownstudio-selected { outline: 1.5px solid #f0dc55; }
+.ownstudio-lab-list .ownstudio-panel-head { margin-top: 0; }
+.ownstudio-lab-list .ownstudio-lab-checks { margin-bottom: 8px; }
+.ownstudio-lab-list .ownstudio-lab-run { width: 100%; margin: 0; font-weight: 700; }
+.ownstudio-lab-list .ownstudio-lab-run.ownstudio-run-ready { background: #2f8a55; color: #fff; }
+.ownstudio-lab-list .ownstudio-lab-run.ownstudio-run-blocked { background: #7a2e27; color: #fff; opacity: 0.85; }
+/* The fidelity chips on the board's inside view: green as on the board, yellow simplified, grey hatched not simulated. */
+.ownstudio-inside-chip text { font: 600 11px 'JetBrains Mono', monospace; fill: #16211f; }
+.ownstudio-inside-block[data-fidelity='not'] > rect:first-child { stroke-dasharray: 6 4; fill: url(#ownstudio-hatch); }

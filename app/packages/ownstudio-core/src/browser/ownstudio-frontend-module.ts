@@ -63,6 +63,8 @@ import { LabContribution } from './lab-contribution.js';
 import { BUILD_SERVICE_PATH, BuildService } from '../common/build-protocol.js';
 import { BuildClientImpl, BuildContribution } from './build-contribution.js';
 import { LabChecklistModel } from './lab-checklist-model.js';
+import { SimulationChecklistModel } from './simulation-checklist-model.js';
+import { LabListModel } from './lab-list-model.js';
 import { LabChecklistContribution } from './lab-checklist-contribution.js';
 import { CanvasState } from './canvas-state.js';
 import { PulsimGuiContribution } from './pulsimgui-contribution.js';
@@ -102,6 +104,8 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
         ServiceConnectionProvider.createProxy<ProcedureService>(ctx.container, PROCEDURE_SERVICE_PATH, ctx.container.get(ProcedureClientImpl))
     ).inSingletonScope();
     bind(LabChecklistModel).toSelf().inSingletonScope();
+    bind(SimulationChecklistModel).toSelf().inSingletonScope();
+    bind(LabListModel).toSelf().inSingletonScope();
     bind(ProcedureModel).toSelf().inSingletonScope();
     bind(LabChecklistContribution).toSelf().inSingletonScope();
     bind(FrontendApplicationContribution).toService(LabChecklistContribution);

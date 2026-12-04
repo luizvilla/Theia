@@ -224,8 +224,8 @@ def _find_dependency(mission: pathlib.Path, header: str) -> pathlib.Path | None:
     return candidates[0] if candidates else None
 
 
-def build_control_block(mission: pathlib.Path, config: dict, out: pathlib.Path) -> pathlib.Path:
-    """Compile the copied ABI wrapper and the setup's hardware-free control source."""
+def _control_sources(mission: pathlib.Path, config: dict) -> tuple[list, list]:
+    """The C-Block's sources (the wrapper, control.cpp and the .cpp beside each header it includes) and include dirs."""
     wrapper = mission / str(config.get("wrapper", "ownstudio/plant/control_block.cpp"))
     control = mission / str(config.get("control_source", "src/control.cpp"))
     if not wrapper.is_file():
@@ -252,12 +252,43 @@ def build_control_block(mission: pathlib.Path, config: dict, out: pathlib.Path) 
         sibling = found.with_suffix(".cpp")
         if sibling.is_file() and sibling.resolve() not in sources:
             sources.append(sibling.resolve())
+    return sources, sorted(include_dirs)
 
+
+def check_control(mission: pathlib.Path) -> dict:
+    """V10: does the control code compile for the simulator? The simulator's own command, without making the library.
+
+    Returns {"ok": True}, or {"ok": False, "file": ..., "line": N, "message": the compiler's first error}.
+    """
+    mission = pathlib.Path(mission).resolve()
+    try:
+        setup = yaml.safe_load((mission / "ownstudio" / "setup.yaml").read_text()) or {}
+        config = setup.get("plant") if isinstance(setup.get("plant"), dict) else {}
+        sources, include_dirs = _control_sources(mission, config)
+    except (OSError, SimulationError) as exc:
+        return {"ok": False, "file": None, "line": None, "message": str(exc)}
+    compiler = os.environ.get("CXX", "g++")
+    result = subprocess.run([compiler, "-std=c++20", "-fsyntax-only", *[f"-I{path}" for path in include_dirs], *map(str, sources)],
+                            capture_output=True, text=True)
+    if not result.returncode:
+        return {"ok": True}
+    for line in (result.stderr or result.stdout).splitlines():
+        found = re.match(r"^(.*?):(\d+):\d+: (?:fatal )?error: (.*)$", line)
+        if found:
+            path = pathlib.Path(found.group(1))
+            name = str(path.relative_to(mission)) if path.is_absolute() and mission in path.resolve().parents else path.name
+            return {"ok": False, "file": name, "line": int(found.group(2)), "message": found.group(3)}
+    return {"ok": False, "file": None, "line": None, "message": (result.stderr or result.stdout).strip().splitlines()[-1:] or "error"}
+
+
+def build_control_block(mission: pathlib.Path, config: dict, out: pathlib.Path) -> pathlib.Path:
+    """Compile the copied ABI wrapper and the setup's hardware-free control source."""
+    sources, include_dirs = _control_sources(mission, config)
     out.mkdir(parents=True, exist_ok=True)
     target = out / ("control_block.dll" if os.name == "nt" else "libcontrol_block.so")
     compiler = os.environ.get("CXX", "g++")
     cmd = [compiler, "-std=c++20", "-O2", "-shared", "-fPIC",
-           *[f"-I{path}" for path in sorted(include_dirs)], *map(str, sources), "-o", str(target)]
+           *[f"-I{path}" for path in include_dirs], *map(str, sources), "-o", str(target)]
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode:
         raise SimulationError(f"the control C-Block did not compile:\n{result.stderr.strip() or result.stdout.strip()}")

@@ -14,6 +14,8 @@ export interface SimulationRefusal {
     short: string;
     /** The sentence, naming its line. */
     sentence: string;
+    /** V10: the Simulation checklist line it turns red: a setting the simulator cannot take, or what it does not model. */
+    kind: 'settings' | 'coverage';
 }
 
 const line = (o: Origin): string => o.from === 'default' ? 'main.cpp' : `main.cpp:${o.line}`;
@@ -25,28 +27,28 @@ const line = (o: Origin): string => o.from === 'default' ? 'main.cpp' : `main.cp
  */
 export function simulationRefusal(reading: SetupReading, loaded: readonly string[] = []): SimulationRefusal | undefined {
     if (!reading.found) {
-        return { short: 'a custom setup is not simulated yet', sentence: `main.cpp has no setup_routine(): a custom setup is not simulated yet. ${SIMULATED}` };
+        return { kind: 'coverage', short: 'a custom setup is not simulated yet', sentence: `main.cpp has no setup_routine(): a custom setup is not simulated yet. ${SIMULATED}` };
     }
     for (const key of ['period', 'frequency'] as const) {
         const o = reading[key].origin;
         if (o.from === 'computed') {
-            return { short: `the ${WHAT[key]} is calculated`, sentence: `${line(o)} calculates the ${WHAT[key]} (${o.expr}): not simulated yet; write it as a number to simulate.` };
+            return { kind: 'settings', short: `the ${WHAT[key]} is calculated`, sentence: `${line(o)} calculates the ${WHAT[key]} (${o.expr}): not simulated yet; write it as a number to simulate.` };
         }
     }
     if (reading.period.origin.from === 'default' || reading.period.value === undefined) {
-        return { short: 'no control task', sentence: 'setup_routine() starts no control task (task.createCritical): nothing runs the control to simulate.' };
+        return { kind: 'settings', short: 'no control task', sentence: 'setup_routine() starts no control task (task.createCritical): nothing runs the control to simulate.' };
     }
     const buck: LegName[] = [];
     for (const leg of LEGS) {
         const r = reading.legs[leg];
         if (r.mode.origin.from === 'computed') {
-            return { short: `${leg}'s mode is decided in code`, sentence: `${line(r.mode.origin)} decides ${leg}'s mode in code (${r.mode.origin.expr}): not simulated yet. ${SIMULATED}` };
+            return { kind: 'coverage', short: `${leg}'s mode is decided in code`, sentence: `${line(r.mode.origin)} decides ${leg}'s mode in code (${r.mode.origin.expr}): not simulated yet. ${SIMULATED}` };
         }
         if (r.mode.value === 'boost') {
-            return { short: 'boost is not simulated yet', sentence: `${line(r.mode.origin)} sets boost: not simulated yet. ${SIMULATED}` };
+            return { kind: 'coverage', short: 'boost is not simulated yet', sentence: `${line(r.mode.origin)} sets boost: not simulated yet. ${SIMULATED}` };
         }
         if (r.control.value === 'current') {
-            return { short: 'current mode is not simulated yet', sentence: `${line(r.control.origin)} sets current mode: not simulated yet. ${SIMULATED}` };
+            return { kind: 'coverage', short: 'current mode is not simulated yet', sentence: `${line(r.control.origin)} sets current mode: not simulated yet. ${SIMULATED}` };
         }
         if (r.mode.value === 'buck') {
             buck.push(leg);
@@ -54,14 +56,14 @@ export function simulationRefusal(reading: SetupReading, loaded: readonly string
         for (const key of ['deadTime', 'phaseShift'] as const) {
             const o = r[key].origin;
             if (o.from === 'computed') {
-                return { short: `${leg}'s ${WHAT[key]} is calculated`, sentence: `${line(o)} calculates ${leg}'s ${WHAT[key]} (${o.expr}): not simulated yet; write it as a number to simulate.` };
+                return { kind: 'settings', short: `${leg}'s ${WHAT[key]} is calculated`, sentence: `${line(o)} calculates ${leg}'s ${WHAT[key]} (${o.expr}): not simulated yet; write it as a number to simulate.` };
             }
         }
     }
     for (const port of [...loaded].sort()) {
         const leg = `LEG${port.slice(3)}` as LegName;
         if (LEGS.includes(leg) && !buck.includes(leg)) {
-            return { short: `${leg} is not set up`, sentence: `The load on ${port} is on ${leg}, which setup_routine() does not set up in buck: set it up in the Driver, or move the load.` };
+            return { kind: 'coverage', short: `${leg} is not set up`, sentence: `The load on ${port} is on ${leg}, which setup_routine() does not set up in buck: set it up in the Driver, or move the load.` };
         }
     }
     return undefined;

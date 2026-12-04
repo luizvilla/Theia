@@ -63,6 +63,8 @@ export interface SetupService {
     readSetup(folder: string): Promise<SetupReading>;
     /** V6: the same, of main.cpp's text as the editor has it (a canvas edit not saved yet). */
     readSetupText(text: string): Promise<SetupReading>;
+    /** V10: does the control code compile for the simulator (its own command, -fsyntax-only)? The first error if not. */
+    checkControl(folder: string): Promise<ControlCheck>;
     /** V6 (frame 18): the line edits that write `change` into setup_routine() of `text`, or why not. */
     writeSetting(text: string, change: SettingChange): Promise<WriteResult>;
     /** Opens the setup-owned plant in the pip-installed PulsimGui (plan U14). */
@@ -125,6 +127,9 @@ export interface BoardSensor { name: string; adc: string | null; enabled: boolea
 export interface BoardThreshold { sensor: string; low: number; high: number; enabled: boolean }
 export interface PortSensorRating { sensor: string; low: number; high: number }
 export interface InsideBlockDescription { label: string; side: 'power' | 'control' | 'centre'; at: [number, number] }
+/** V10: the Simulation checklist's "Control code" line. */
+export interface ControlCheck { ok: boolean; file?: string | null; line?: number | null; message?: string }
+
 export interface BoardDefinition {
     name: string;
     version: string;

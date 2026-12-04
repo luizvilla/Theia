@@ -109,6 +109,38 @@ class Refusals(unittest.TestCase):
         self.assertEqual(settings.origin["frequency"], "the board's default")
 
 
+class ControlCompiles(unittest.TestCase):
+    """V10: the Simulation checklist's "Control code" line: the simulator's own compile, without making the library."""
+
+    def test_control_cpp_compiles_and_a_broken_one_names_its_line(self):
+        needs(BUCK)
+        if not CONTROL_LIBRARY:
+            if os.environ.get("OWNSTUDIO_REQUIRE_EXAMPLES"):
+                raise AssertionError("V10 needs OWNSTUDIO_CONTROL_LIBRARY")
+            self.skipTest("set OWNSTUDIO_CONTROL_LIBRARY")
+        from ownstudio_lab.simulation import check_control
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"OWNSTUDIO_CONTROL_LIBRARY": CONTROL_LIBRARY}):
+            setup = pathlib.Path(tmp)
+            (setup / "src").mkdir()
+            shutil.copytree(ROOT / "boards/twist/plant", setup / "ownstudio" / "plant")
+            for file in ("control.h", "control.cpp", "main.cpp"):
+                shutil.copy2(BUCK / file, setup / "src")
+            (setup / "ownstudio" / "setup.yaml").write_text(yaml.safe_dump({"plant": {
+                "file": "ownstudio/plant/twist_buck.pulsim", "wrapper": "ownstudio/plant/control_block.cpp",
+                "control_source": "src/control.cpp", "host_include_dirs": ["ownstudio/plant/shim"]}}))
+            self.assertEqual(check_control(setup), {"ok": True})
+            text = (setup / "src" / "control.cpp").read_text()
+            lines = text.splitlines()
+            at = next(i for i, line in enumerate(lines) if line.strip().startswith("return "))
+            lines[at] = lines[at].replace("return ", "retrun ", 1)
+            (setup / "src" / "control.cpp").write_text("\n".join(lines) + "\n")
+            result = check_control(setup)
+            self.assertEqual((result["ok"], result["file"], result["line"]), (False, "src/control.cpp", at + 1))
+            self.assertIn("retrun", result["message"])
+            (setup / "src" / "control.cpp").unlink()
+            self.assertEqual(check_control(setup)["ok"], False)
+
+
 @unittest.skipUnless(RUNTIME, "pulsim and pulsimgui are installed by the OwnStudio bundle")
 class SimulationFollowsTheCode(unittest.TestCase):
     """Changing the period, the frequency, the dead time or the phase shift in main.cpp changes the simulation."""

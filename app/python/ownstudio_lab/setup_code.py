@@ -9,7 +9,8 @@ each leg's dead time and phase shift (the PWM adapter). A setting the code does 
 What the plant cannot model is refused with one sentence naming its line (a refusal is better than a
 wrong curve): boost, current mode, a value the code calculates, no control task, no setup_routine().
 
-    python -m ownstudio_lab.setup_code <setup>      # JSON: the settings, or the refusal
+    python -m ownstudio_lab.setup_code <setup>             # JSON: the settings, or the refusal
+    python -m ownstudio_lab.setup_code --control <setup>   # JSON: does control.cpp compile for the simulator
 """
 from __future__ import annotations
 
@@ -160,6 +161,10 @@ def board_defaults(mission: pathlib.Path, plant_pwm: dict) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv[0] == "--control":     # V10: the Simulation checklist's "control.cpp compiles"
+        from .simulation import check_control
+        print(json.dumps(check_control(pathlib.Path(argv[1]))))
+        return 0
     mission = pathlib.Path(argv[0]).resolve()
     defaults = board_defaults(mission, {"frequency": 200000, "deadtime_s": 100e-9})
     try:

@@ -158,6 +158,8 @@ def stages(run, trial):
                                                folder, folder, run.shots, timeout=1200))(today_plant("v8"))),
         ("v9", lambda: (lambda folder: run.app("v9", "V9 the simulator obeys setup_routine(), refusals with their sentence", "v9-test.mjs",
                                                folder, folder, run.shots, timeout=1200))(today_plant("v9"))),
+        ("v10", lambda: (lambda folder: run.app("v10", "V10 two checklists in the Lab, canvas tint and fidelity chips", "v10-test.mjs",
+                                                folder, folder, run.shots, timeout=1200))(today_plant("v10"))),
     ]
     return out
 

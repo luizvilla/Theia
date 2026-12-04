@@ -10,7 +10,8 @@ import * as path from 'path';
 import { injectable } from '@theia/core/shared/inversify';
 import { dump, load } from 'js-yaml';
 import {
-    BoardDefinition, DotPreview, ExampleLoaded, MoveResult, PlantSync, SetupHead, SetupService, SetupSummary, StartInfo, TimelineStrip, setupSlug
+    BoardDefinition, DotPreview, ExampleLoaded, MoveResult, PlantSync, SetupHead, SetupService, SetupSummary, StartInfo, TimelineStrip, setupSlug,
+    ControlCheck,
 } from '../common/setup-protocol.js';
 import { DesignSheets } from '../common/design-sheet.js';
 import { fileURLToPath } from 'node:url';
@@ -211,6 +212,10 @@ export class SetupServiceImpl implements SetupService {
 
     readSetupText(text: string): Promise<SetupReading> {
         return readSetup(text);
+    }
+
+    async checkControl(folder: string): Promise<ControlCheck> {
+        return await this.run('ownstudio_lab.setup_code', ['--control', folder]) as ControlCheck;
     }
 
     writeSetting(text: string, change: SettingChange): Promise<WriteResult> {

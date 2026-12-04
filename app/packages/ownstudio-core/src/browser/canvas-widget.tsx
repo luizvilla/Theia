@@ -25,7 +25,9 @@ import {
     Background, Connection, ConnectionMode, Edge, EdgeChange, Handle, Node, NodeChange, NodeProps, Position, ReactFlow, ReactFlowInstance,
     ReactFlowProvider, applyNodeChanges
 } from '@xyflow/react';
-import { BOTTOM_SLOTS, CANVAS_TINT, WORKBENCH_SLOTS, WorkbenchId } from '../common/window-layout.js';
+import { BOTTOM_SLOTS, CANVAS_TINT, SIMULATION_TINT, WORKBENCH_SLOTS, WorkbenchId } from '../common/window-layout.js';
+import { LabListModel } from './lab-list-model.js';
+import { FIDELITY_COLOUR, FidelityChip, fidelityChips } from '../common/simulation-checklist.js';
 import {
     Canvas, CanvasHistory, CanvasNode, CanvasWire, PartDef, addPart, connect, normaliseCanvas, partDef, removePart, removeWire, sameWire, withBenchSourceAndLoad,
     legRows,
@@ -128,6 +130,7 @@ export class CanvasWidget extends ReactWidget {
     @inject(BuildService) protected readonly builds: BuildService;
     @inject(TimelineModel) protected readonly timeline: TimelineModel;
     @inject(DesignModel) protected readonly design: DesignModel;
+    @inject(LabListModel) protected readonly lists: LabListModel;
     @inject(FileService) protected readonly files: FileService;
     @inject(OpenerService) protected readonly opener: OpenerService;
     @inject(MonacoTextModelService) protected readonly textModels: MonacoTextModelService;
@@ -185,6 +188,7 @@ export class CanvasWidget extends ReactWidget {
         this.title.closable = false;
         this.addClass('ownstudio-panel');
         this.node.tabIndex = 0;
+        this.lists.onDidChange(() => this.tint());
         // F15: React Flow listens for its keys on the whole document and takes Monaco's new input
         // element (Electron 44's EditContext) for something other than a text field, so it ate
         // every Space typed in the AI prompt. Its keys act only while the canvas has the focus.
@@ -380,9 +384,30 @@ export class CanvasWidget extends ReactWidget {
             this.commitNow();
         }
         this.workbench = workbench;
-        this.node.style.setProperty('--ownstudio-canvas', CANVAS_TINT[workbench]);
-        this.node.dataset.workbench = workbench;
+        this.tint();
+    }
+
+    /** The workbench's tint; in the Lab, the selected list's (V10, Q275): the Simulation checklist's is green. */
+    protected tint(): void {
+        const simulation = this.workbench === 'lab' && this.lists.selected === 'simulation';
+        this.node.style.setProperty('--ownstudio-canvas', simulation ? SIMULATION_TINT : CANVAS_TINT[this.workbench]);
+        this.node.dataset.workbench = this.workbench;
+        this.node.dataset.canvasList = this.workbench === 'lab' ? this.lists.selected : '';
+        if (this.level === 'inside' && this.insideSelection) {
+            this.showInside(this.insideSelection);
+        }
         this.update();
+    }
+
+    /** V10 (frame 22): in the Lab with the Simulation checklist selected, how the simulator models each block. */
+    protected chips(): Record<string, FidelityChip> | undefined {
+        if (this.workbench !== 'lab' || this.lists.selected !== 'simulation') {
+            return undefined;
+        }
+        const leg = this.definition?.legs.find(l => l.name === 'LEG1');
+        return fidelityChips(this.canvas, this.reading, this.definition
+            ? { frequencyHz: this.definition.default_frequency_hz, deadTimeNs: [leg?.dead_time_ns[0] ?? 100, leg?.dead_time_ns[1] ?? leg?.dead_time_ns[0] ?? 100] }
+            : undefined);
     }
 
     protected async load(): Promise<void> {
@@ -1019,7 +1044,9 @@ export class CanvasWidget extends ReactWidget {
             return false;
         }
         this.insideSelection = id;
-        const settings = this.settingRows(id);
+        // V10: with the Simulation checklist selected, the block's chip in words first (frame 22).
+        const chip = this.chips()?.[id];
+        const settings: InspectorRow[] = [...(chip?.rows ?? []), ...this.settingRows(id)];
         const editors = this.settingEditors(settings);
         if (this.unsavedSetting && settings.length) {
             settings.push(['main.cpp', 'not saved in main.cpp yet']);
@@ -1055,6 +1082,7 @@ export class CanvasWidget extends ReactWidget {
         const layout = insideLayout(model);
         const path = (points: [number, number][]) => 'M' + points.map(([x, y]) => `${x} ${y}`).join(' L');
         const { power, control } = layout.sides;
+        const chips = this.chips();
         return <div className='ownstudio-canvas ownstudio-canvas-inside' data-canvas-level='inside'
             data-selected-block={this.insideSelection ?? ''}>
             <div className='ownstudio-inside-breadcrumb'><button onClick={this.closeInside}>Setup</button><span>›</span>
@@ -1065,6 +1093,9 @@ export class CanvasWidget extends ReactWidget {
                     <marker id='ownstudio-signal-arrow' markerWidth='13' markerHeight='12' refX='13' refY='6' orient='auto' markerUnits='userSpaceOnUse'>
                         <path d='M0 0 L13 6 L0 12z' fill='#6bb3e3' />
                     </marker>
+                    <pattern id='ownstudio-hatch' width='8' height='8' patternUnits='userSpaceOnUse' patternTransform='rotate(45)'>
+                        <rect width='8' height='8' fill='#202b29' /><line x1='0' y1='0' x2='0' y2='8' stroke='#3c4d49' strokeWidth='3' />
+                    </pattern>
                     <marker id='ownstudio-energy-arrow' markerWidth='13' markerHeight='12' refX='13' refY='6' orient='auto' markerUnits='userSpaceOnUse'>
                         <path d='M0 0 L13 6 L0 12z' fill='#f08a4b' />
                     </marker>
@@ -1088,13 +1119,21 @@ export class CanvasWidget extends ReactWidget {
                 </g>)}
                 {layout.blocks.map(rect => {
                     const block = model.blocks.find(b => b.id === rect.id)!;
-                    return <g key={rect.id} data-block={rect.id} role='button'
+                    const chip = chips?.[rect.id];
+                    const chipWidth = chip ? chip.text.length * 7 + 16 : 0;
+                    return <g key={rect.id} data-block={rect.id} role='button' data-fidelity={chip?.fidelity ?? ''} data-chip={chip?.text ?? ''}
                         className={'ownstudio-inside-block' + (this.insideSelection === rect.id ? ' selected' : '')}
                         onClick={() => this.selectInside(rect.id)}>
                         <rect x={rect.x} y={rect.y} width={rect.width} height={rect.height} rx='8' />
                         <text className='ownstudio-inside-block-label' x={rect.x + 14} y={rect.y + rect.height / 2 + 5}>{block.label}</text>
-                        {block.id === 'power' && <text className='ownstudio-inside-block-ports' x={rect.x + rect.width - 12}
+                        {block.id === 'power' && !chip && <text className='ownstudio-inside-block-ports' x={rect.x + rect.width - 12}
                             y={rect.y + rect.height / 2 + 4} textAnchor='end'>{model.ports.join(' · ')}</text>}
+                        {chip && <g className='ownstudio-inside-chip'>
+                            <rect x={rect.x + rect.width - 8 - chipWidth} y={rect.y + rect.height / 2 - 9} width={chipWidth} height={18} rx={9}
+                                style={{ fill: FIDELITY_COLOUR[chip.fidelity], stroke: 'none' }} />
+                            <text x={rect.x + rect.width - 8 - chipWidth / 2} y={rect.y + rect.height / 2 + 4} textAnchor='middle'
+                                style={{ fill: '#16211f', font: "600 11px 'JetBrains Mono', monospace" }}>{chip.text}</text>
+                        </g>}
                     </g>;
                 })}
             </svg>

@@ -12,7 +12,10 @@ import { RIGHT_SLOTS, WORKBENCH_SLOTS, WindowSlot } from '../common/window-layou
 import { iconClass } from './workbenches.js';
 import { LabChecklistModel } from './lab-checklist-model.js';
 import { CHECK_ACTIONS } from '../common/lab-checklist.js';
-import { ProcedureModel } from './procedure-model.js';
+import { ProcedureModel, RUN_PROCEDURE_COMMAND } from './procedure-model.js';
+import { SimulationChecklistModel } from './simulation-checklist-model.js';
+import { LabList } from '../common/simulation-checklist.js';
+import { ProcedureInfo } from '../common/procedure-protocol.js';
 import { DesignModel } from './design-model.js';
 import { ValueCheck } from '../common/value-edit.js';
 import { CommandRegistry } from '@theia/core/lib/common/command';
@@ -277,6 +280,7 @@ export class LabPanelWidget extends WindowPanel {
     protected readonly slot = WORKBENCH_SLOTS[2];
 
     @inject(LabChecklistModel) protected readonly checklist: LabChecklistModel;
+    @inject(SimulationChecklistModel) protected readonly simulation: SimulationChecklistModel;
     @inject(ProcedureModel) protected readonly procedures: ProcedureModel;
     @inject(CommandRegistry) protected readonly commands: CommandRegistry;
 
@@ -284,28 +288,47 @@ export class LabPanelWidget extends WindowPanel {
     protected override init(): void {
         super.init();
         this.checklist.onDidChange(() => this.update());
+        this.simulation.onDidChange(() => this.update());
         this.procedures.onDidChange(() => this.update());
     }
 
+    /** V10 (frame 22, Q275): Procedures on top, then the Experiment and Simulation checklists, each with its Run; the panel scrolls. */
     protected render(): React.ReactNode {
-        const procedure = this.procedures.procedures.find(p => p.targets?.includes('board'));
-        const checks = this.checklist.checks(procedure);
-        return <div className='ownstudio-panel-body'>
-            <div className='ownstudio-panel-head'>Lab checklist</div>
-            <div className='ownstudio-lab-checks' data-ready={checks.every(check => check.ok)}>
-                {checks.map(check => <div key={check.id} className={`ownstudio-lab-check ownstudio-lab-check-${check.ok ? 'ok' : 'bad'}`}
-                    data-check={check.id} data-ok={check.ok}>
-                    <span className='ownstudio-dot' /><span><b>{check.label}</b> · {check.sentence}
-                        {check.action && <>{' '}<button className='theia-button' data-check-action={check.action}
-                            onClick={() => this.commands.executeCommand(CHECK_ACTIONS[check.action!].command)}>
-                            {CHECK_ACTIONS[check.action].label}</button></>}</span>
-                </div>)}
-            </div>
+        const board = this.procedures.procedures.find(p => p.targets?.includes('board'));
+        const simulated = this.procedures.procedures.find(p => p.capture && p.targets?.includes('simulator'));
+        const experiment = this.checklist.checks(board);
+        const simulation = this.simulation.checks(simulated);
+        return <div className='ownstudio-panel-body ownstudio-lab-panel'>
             <div className='ownstudio-panel-head'>Procedures</div>
-            {!this.procedures.procedures.length && <p className='ownstudio-muted'>No procedure yet. The default capture arrives with the next plan step.</p>}
+            {!this.procedures.procedures.length && <p className='ownstudio-muted'>This board offers no default procedure and the setup has none of its own.</p>}
             {this.procedures.procedures.map(p => <div key={p.path} className='ownstudio-procedure-item'>
                 <span className='ownstudio-dot' /><span>{p.title}<small>{p.targets?.join(' · ')}</small></span>
             </div>)}
+            {this.list('experiment', 'Experiment checklist', experiment.map(check => <div key={check.id}
+                className={`ownstudio-lab-check ownstudio-lab-check-${check.ok ? 'ok' : 'bad'}`} data-check={check.id} data-ok={check.ok}>
+                <span className='ownstudio-dot' /><span><b>{check.label}</b> · {check.sentence}
+                    {check.action && <>{' '}<button className='theia-button' data-check-action={check.action}
+                        onClick={e => { e.stopPropagation(); this.commands.executeCommand(CHECK_ACTIONS[check.action!].command); }}>
+                        {CHECK_ACTIONS[check.action].label}</button></>}</span>
+            </div>), experiment.every(check => check.ok), board, 'board', 'Run on the board')}
+            {this.list('simulation', 'Simulation checklist', simulation.map(check => <div key={check.id}
+                className={`ownstudio-lab-check ownstudio-lab-check-${check.ok ? 'ok' : 'bad'}`} data-check={check.id} data-ok={check.ok}>
+                <span className='ownstudio-dot' /><span><b>{check.label}</b> · {check.sentence}</span>
+            </div>), simulation.every(check => check.ok), simulated, 'simulator', 'Run on the simulator')}
+        </div>;
+    }
+
+    protected list(id: LabList, title: string, lines: React.ReactNode[], ready: boolean, procedure: ProcedureInfo | undefined,
+        target: 'board' | 'simulator', run: string): React.ReactNode {
+        const selected = this.simulation.selected === id;
+        return <div className={`ownstudio-lab-list${selected ? ' ownstudio-selected' : ''}`} data-lab-list={id} data-selected={selected}
+            data-ready={ready} role='button' tabIndex={0} onClick={() => this.simulation.select(id)}
+            onKeyDown={e => e.key === 'Enter' && this.simulation.select(id)}>
+            <div className='ownstudio-panel-head'>{title}</div>
+            <div className='ownstudio-lab-checks'>{lines}</div>
+            <button className={`theia-button ownstudio-lab-run ownstudio-run-${ready ? 'ready' : 'blocked'}`} data-run-list={id}
+                disabled={!ready || !procedure || this.procedures.running}
+                onClick={e => { e.stopPropagation(); this.commands.executeCommand(RUN_PROCEDURE_COMMAND.id, procedure, target); }}>{run}</button>
         </div>;
     }
 }

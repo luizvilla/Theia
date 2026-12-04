@@ -11,6 +11,7 @@ import { CONTROL_CENTER_WIDGET_ID, OPEN_CONTROL_CENTER_COMMAND } from './control
 import { PROCEDURE_WIDGET_ID } from './procedure-widget.js';
 import { ProcedureModel, RUN_PROCEDURE_COMMAND, RUN_SIMULATOR_COMMAND, SHOW_RECORD_COMMAND } from './procedure-model.js';
 import { ProcedureInfo } from '../common/procedure-protocol.js';
+import { SimulationChecklistModel } from './simulation-checklist-model.js';
 
 
 @injectable()
@@ -21,6 +22,7 @@ export class LabContribution implements CommandContribution {
     @inject(FileService) protected readonly files: FileService;
     @inject(QuickInputService) protected readonly quickInput: QuickInputService;
     @inject(ProcedureModel) protected readonly procedures: ProcedureModel;
+    @inject(SimulationChecklistModel) protected readonly simulation: SimulationChecklistModel;
 
     registerCommands(registry: CommandRegistry): void {
         registry.registerCommand(OPEN_PANEL_COMMAND, { execute: (path?: string) => this.openPanel(path) });
@@ -71,6 +73,10 @@ export class LabContribution implements CommandContribution {
         if (info && !target) {
             target = info.targets.length === 1 ? info.targets[0] as 'simulator' | 'board'
                 : (await this.quickInput.showQuickPick(info.targets.map(t => ({ label: t })), { placeholder: 'Target' }))?.label as 'simulator' | 'board';
+        }
+        if (info && target) {
+            // V10 (Q275): running from a list selects it, and the canvas tint and chips follow.
+            this.simulation.select(target === 'simulator' ? 'simulation' : 'experiment');
         }
         if (info && target && await this.procedures.run(info, target)) {
             await this.show(await this.widgets.getOrCreateWidget(PROCEDURE_WIDGET_ID));
