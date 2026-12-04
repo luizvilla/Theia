@@ -221,8 +221,30 @@ export class CanvasWidget extends ReactWidget {
             if (this.folder && event.contains(new URI(`file://${this.folder}/src/main.cpp`))) {
                 void this.reread();
             }
+            if (this.folder && event.contains(new URI(`file://${this.folder}/ownstudio/setup.yaml`))) {
+                void this.followSetupFile();
+            }
         });
         this.inspector.openCode = line => void this.openMain(line);
+    }
+
+    /**
+     * V14 (off-path): setup.yaml changed on disk by someone else (git, an agent, an editor): the canvas follows it, as
+     * it follows main.cpp, so its next edit does not write the old canvas back. Its own writes read back the same canvas;
+     * an edit made meanwhile is newer than the file and is written next.
+     */
+    protected async followSetupFile(): Promise<void> {
+        const folder = this.folder;
+        await this.persistence;
+        const before = this.canvas;
+        const raw = folder ? await this.setups.readCanvas(folder).catch(() => undefined) : undefined;
+        if (!raw || folder !== this.folder || this.canvas !== before) {
+            return;
+        }
+        const disk = normaliseCanvas(raw);
+        if (JSON.stringify(disk) !== JSON.stringify(this.canvas)) {
+            this.replaceFromPlant(raw);
+        }
     }
 
     /** V5: main.cpp changed on disk: the board's settings follow, and the Inspector with them. */

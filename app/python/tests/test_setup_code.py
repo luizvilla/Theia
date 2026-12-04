@@ -137,6 +137,11 @@ class ControlCompiles(unittest.TestCase):
             result = check_control(setup)
             self.assertEqual((result["ok"], result["file"], result["line"]), (False, "src/control.cpp", at + 1))
             self.assertIn("retrun", result["message"])
+            # V14 (off-path): an empty control.cpp parses, but the simulator calls control_init() and control_step().
+            (setup / "src" / "control.cpp").write_text("")
+            result = check_control(setup)
+            self.assertEqual((result["ok"], result["file"]), (False, "src/control.cpp"))
+            self.assertEqual(result["message"], "control.cpp has no control_init() and control_step(): the simulator calls them")
             (setup / "src" / "control.cpp").unlink()
             self.assertEqual(check_control(setup)["ok"], False)
 

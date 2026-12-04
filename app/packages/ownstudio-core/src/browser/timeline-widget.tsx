@@ -23,6 +23,9 @@ const DOT_W = 30;
 
 export const TIMELINE_WIDGET_ID = 'ownstudio.timeline';
 
+/** A branch's name as setups.py makes it from what is typed (slug()). */
+export const branchSlug = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'setup';
+
 /** Opens the dot preview in the centre. A command, so the strip (owned by the shell) does not depend on the shell. */
 export const OPEN_TIMELINE_PREVIEW = 'ownstudio.timeline.openPreview';
 
@@ -86,9 +89,12 @@ export class TimelineWidget extends ReactWidget {
     }
 
     protected async rename(lane: string): Promise<void> {
+        // V14 (off-path): the names on the strip are refused here, as git would (the setup's other branches by the backend).
+        const taken = new Set([this.model.strip?.branch, ...(this.model.strip?.lanes ?? []).map(l => l.name)].filter(n => n && n !== lane));
         const name = await new SingleTextInputDialog({ title: 'Rename branch', initialValue: lane, confirmButtonLabel: 'Rename',
-            validate: text => text.trim() ? '' : 'A branch needs a name.' }).open();
-        if (name !== undefined && name.trim() !== lane) {
+            validate: text => !text.trim() ? 'A branch needs a name.'
+                : taken.has(branchSlug(text)) ? `A branch named ${branchSlug(text)} exists already.` : '' }).open();
+        if (name !== undefined && branchSlug(name) !== lane) {
             await this.model.renameLane(lane, name);
         }
     }

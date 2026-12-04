@@ -17,6 +17,7 @@ import os
 import pathlib
 import re
 import subprocess
+import sys
 import tempfile
 
 import numpy as np
@@ -255,8 +256,26 @@ def _control_sources(mission: pathlib.Path, config: dict) -> tuple[list, list]:
     return sources, sorted(include_dirs)
 
 
+# Every call of the control code is found when the C-Block is linked, not when the simulator loads it.
+NO_UNDEFINED = [] if sys.platform == "darwin" else ["-Wl,--no-undefined"]
+
+
+def _missing_calls(text: str) -> str | None:
+    """The functions the linker could not find, by name ("undefined reference to `control_step(float, …)'"), as a
+    sentence's subject: "control_init() and control_step()"."""
+    names = []
+    for found in re.finditer(r"undefined (?:reference to|symbol:?) [`'\"]?([A-Za-z_][\w:]*)", text):
+        name = found.group(1).split("::")[-1]
+        if name not in names:
+            names.append(name)
+    if not names:
+        return None
+    calls = [f"{n}()" for n in names]
+    return calls[0] if len(calls) == 1 else ", ".join(calls[:-1]) + f" and {calls[-1]}"
+
+
 def check_control(mission: pathlib.Path) -> dict:
-    """V10: does the control code compile for the simulator? The simulator's own command, without making the library.
+    """V10: does the control code compile for the simulator? The simulator's own command, without optimising.
 
     Returns {"ok": True}, or {"ok": False, "file": ..., "line": N, "message": the compiler's first error}.
     """
@@ -268,17 +287,26 @@ def check_control(mission: pathlib.Path) -> dict:
     except (OSError, SimulationError) as exc:
         return {"ok": False, "file": None, "line": None, "message": str(exc)}
     compiler = os.environ.get("CXX", "g++")
-    result = subprocess.run([compiler, "-std=c++20", "-fsyntax-only", *[f"-I{path}" for path in include_dirs], *map(str, sources)],
-                            capture_output=True, text=True)
+    # V14 (off-path): compiled and linked as the simulator does, without optimising: code that parses may still lack
+    # what the wrapper calls (an emptied control.cpp), and every call must be found.
+    with tempfile.TemporaryDirectory(prefix="ownstudio-check-") as tmp:
+        result = subprocess.run([compiler, "-std=c++20", "-O0", "-shared", "-fPIC", *NO_UNDEFINED,
+                                 *[f"-I{path}" for path in include_dirs], *map(str, sources), "-o", str(pathlib.Path(tmp) / "check.so")],
+                                capture_output=True, text=True)
     if not result.returncode:
         return {"ok": True}
+    missing = _missing_calls(result.stderr or result.stdout)
+    if missing and not re.search(r":\d+:\d+: (?:fatal )?error:", result.stderr or result.stdout):
+        source = str(config.get("control_source", "src/control.cpp"))
+        return {"ok": False, "file": source, "line": None,
+                "message": f"{pathlib.Path(source).name} has no {missing}: the simulator calls {'it' if ' and ' not in missing else 'them'}"}
     for line in (result.stderr or result.stdout).splitlines():
         found = re.match(r"^(.*?):(\d+):\d+: (?:fatal )?error: (.*)$", line)
         if found:
             path = pathlib.Path(found.group(1))
             name = str(path.relative_to(mission)) if path.is_absolute() and mission in path.resolve().parents else path.name
             return {"ok": False, "file": name, "line": int(found.group(2)), "message": found.group(3)}
-    return {"ok": False, "file": None, "line": None, "message": (result.stderr or result.stdout).strip().splitlines()[-1:] or "error"}
+    return {"ok": False, "file": None, "line": None, "message": ((result.stderr or result.stdout).strip().splitlines() or ["error"])[-1]}
 
 
 def build_control_block(mission: pathlib.Path, config: dict, out: pathlib.Path) -> pathlib.Path:
@@ -287,13 +315,20 @@ def build_control_block(mission: pathlib.Path, config: dict, out: pathlib.Path) 
     out.mkdir(parents=True, exist_ok=True)
     target = out / ("control_block.dll" if os.name == "nt" else "libcontrol_block.so")
     compiler = os.environ.get("CXX", "g++")
-    cmd = [compiler, "-std=c++20", "-O2", "-shared", "-fPIC",
+    cmd = [compiler, "-std=c++20", "-O2", "-shared", "-fPIC", *NO_UNDEFINED,
            *[f"-I{path}" for path in include_dirs], *map(str, sources), "-o", str(target)]
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode:
+        missing = _missing_calls(result.stderr or result.stdout)
+        if missing:
+            source = pathlib.Path(str(config.get("control_source", "src/control.cpp"))).name
+            raise SimulationError(f"{source} has no {missing}: the simulator calls {'it' if ' and ' not in missing else 'them'}")
         raise SimulationError(f"the control C-Block did not compile:\n{result.stderr.strip() or result.stdout.strip()}")
 
-    dll = ctypes.CDLL(str(target))
+    try:
+        dll = ctypes.CDLL(str(target))
+    except OSError as exc:
+        raise SimulationError(f"the control C-Block does not load: {exc}") from exc
     # V8: a wrapper gives a duty per leg (two outputs); one from before gives one duty for both legs.
     for name, expected in (("ownstudio_cblock_contract", {1}), ("ownstudio_cblock_inputs", {7}),
                            ("ownstudio_cblock_outputs", {1, 2})):
