@@ -2,11 +2,14 @@
 import { Event } from '@theia/core/lib/common';
 import { Canvas } from '../common/canvas-model.js';
 import { BoardDefinition } from '../common/setup-protocol.js';
+import type { SetupReading } from '../common/setup-reading.js';
 
 /** Cycle-free view of the canvas for services that are also used by its side panels. */
 export const CanvasState = Symbol('CanvasState');
 export interface CanvasState {
     readonly model: Canvas;
     readonly boardDefinition: BoardDefinition | undefined;
+    /** V5: setup_routine() of main.cpp, as the canvas shows it (V9: the Lab's simulator button reads it too). */
+    readonly setupReading: SetupReading | undefined;
     readonly onDidChange: Event<void>;
 }

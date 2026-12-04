@@ -23,6 +23,7 @@ import numpy as np
 import yaml
 
 from .plant_values import canvas_values, connected_node, missing_for_simulation, write_plant
+from .setup_code import LEGS, SetupCodeError, Settings, board_defaults, read_reading, settings_from
 
 CONTROL_PERIOD_S = 100e-6
 DEFAULT_REFERENCE_V = 12.0
@@ -275,6 +276,18 @@ def build_control_block(mission: pathlib.Path, config: dict, out: pathlib.Path) 
     return target
 
 
+def configure_block(target: pathlib.Path, control_period_s: float) -> bool:
+    """V9: give the wrapper setup_routine()'s control period before Pulsim starts it; False for a wrapper from before."""
+    dll = ctypes.CDLL(str(target))       # the same loaded library as Pulsim's: its static is the one Pulsim's calls read
+    try:
+        function = dll.ownstudio_cblock_configure
+    except AttributeError:
+        return False
+    function.argtypes, function.restype = [ctypes.c_double], None
+    function(float(control_period_s))
+    return True
+
+
 def block_outputs(target: pathlib.Path) -> int:
     """How many duties the compiled C-Block gives: one per leg (V8), or one for both (before)."""
     function = ctypes.CDLL(str(target)).ownstudio_cblock_outputs
@@ -351,7 +364,7 @@ class Harness:
     def __init__(self, mission, v_in: float | None = None, load_ohm: float | None = None,
                  step_load_ohm: float | None = None, build_dir: str | None = None, store_every: int = 4,
                  project=None, inductance_H: float | None = None, capacitance_F: float | None = None,
-                 phase_shift_deg: float = 0.0):
+                 phase_shift_deg: float | None = None, settings: Settings | None = None):
         self.mission = pathlib.Path(mission).resolve()
         self.on_progress = None     # F4: fn(simulated time) after each chunk
         self.is_cancelled = None    # F4: fn() -> True to stop the run
@@ -382,10 +395,29 @@ class Harness:
         model = TwistModel(project, p, ComponentType, build_node_map, build_node_alias_map)
         self.model, self.b = model, model.builder
         pwm = parts["PWM"].parameters
+        # V9 (Q255): the control period, the switching frequency, each leg's dead time and phase shift come
+        # from setup_routine(), or the board's defaults; what the plant cannot model is refused with its sentence.
+        if settings is None:
+            if not (self.mission / "src" / "main.cpp").is_file():
+                raise SimulationError("the setup has no src/main.cpp: its setup_routine() says how to simulate it")
+            try:
+                settings = settings_from(read_reading(self.mission), board_defaults(self.mission, pwm))
+            except SetupCodeError as err:
+                raise SimulationError(str(err)) from err
+            if isinstance(settings, str):
+                raise SimulationError(settings)
+        self.settings = settings
+        leg_of = {"": "LEG1", "2": "LEG2"}
+        for suffix in model.active:
+            if leg_of[suffix] not in settings.legs:
+                port = "LOW1" if suffix == "" else "LOW2"
+                raise SimulationError(f"The load on {port} is on {leg_of[suffix]}, which setup_routine() does not set up in buck: "
+                                      f"set it up in the Driver, or move the load.")
         self.q = {
             "port_high_V": values["Vin"], "inductance_H": values["L"],
             "ceramic_capacitance_F": values["C"], "load_ohm": values["Rload"],
-            "switching_freq_Hz": float(pwm["frequency"]), "dead_time_s": float(pwm["deadtime_s"]),
+            "switching_freq_Hz": settings.frequency_hz, "dead_time_s": float(settings.dead_time_s["LEG1"][0]),
+            "control_period_s": settings.control_period_s,
             "step_s": float(project.simulation_settings.dt),
         }
         self.load_ohm = values["Rload"]
@@ -394,6 +426,9 @@ class Harness:
         self.block_dir = pathlib.Path(build_dir) if build_dir else pathlib.Path(tempfile.mkdtemp(prefix="ownstudio-block-"))
         self.block_path = build_control_block(self.mission, config, self.block_dir)
         self.duties = block_outputs(self.block_path)
+        if not configure_block(self.block_path, settings.control_period_s) and abs(settings.control_period_s - CONTROL_PERIOD_S) > 1e-12:
+            raise SimulationError(f"This setup's C-Block wrapper is from before V9 and runs the control every 100 µs; "
+                                  f"setup_routine() asks for {settings.control_period_s * 1e6:g} µs ({settings.origin['period']}).")
         low = model.nodes["L"][1]
         high = model.nodes["Vin"][0]
         two = "2" in model.active
@@ -406,7 +441,7 @@ class Harness:
             # Duty is consumed by the PWM adapter, so the formal C-Block
             # output is a zero-topology signal source rather than an
             # electrical voltage source that would enlarge every solve.
-            outputs=[("i", "0", "0")] * self.duties, dt=CONTROL_PERIOD_S, lib=str(self.block_path),
+            outputs=[("i", "0", "0")] * self.duties, dt=settings.control_period_s, lib=str(self.block_path),
             name="control_step", sim_dt=self.q["step_s"])
 
         names = list(self.b.state_var_names())
@@ -434,11 +469,16 @@ class Harness:
         self.block.step_observer = observed_block
         # V8: each leg switched (its output on the load) has its gates, its duty and its phase.
         self.period = 1.0 / self.q["switching_freq_Hz"]
-        self.q["phase_shift_deg"] = float(phase_shift_deg)
+        phases = dict(settings.phase_shift_deg)
+        if phase_shift_deg is not None:         # a test's own phase shift for leg 2 (V8)
+            phases["LEG2"] = float(phase_shift_deg)
+        self.q["phase_shift_deg"] = float(phases.get("LEG2", 0.0))
         self.legs = [{"leg": 1 if suffix == "" else 2, "active": suffix in model.active,
                       "hs": self.b.switch_index_of(f"S_hs{suffix}") if suffix in model.active else None,
                       "ls": self.b.switch_index_of(f"S_ls{suffix}") if suffix in model.active else None,
-                      "offset": 0.0 if suffix == "" else (float(phase_shift_deg) % 360.0) / 360.0 * self.period,
+                      "offset": (float(phases.get(leg_of[suffix], 0.0)) % 360.0) / 360.0 * self.period,
+                      "rise": float(settings.dead_time_s[leg_of[suffix]][0]),
+                      "fall": float(settings.dead_time_s[leg_of[suffix]][1]),
                       "k": -1, "applied": 0.0}
                      for suffix in model.legs]
         self.switching = [leg for leg in self.legs if leg["active"]]
@@ -534,8 +574,9 @@ class Harness:
             phase = phase if phase > 0.0 else 0.0
             duty = leg["applied"] * period
             switching = on and local >= 0.0
-            self.mask.set(leg["hs"], switching and self.dead <= phase < duty)
-            self.mask.set(leg["ls"], switching and duty + self.dead <= phase < self.period)
+            # The high side waits the rising dead time, the low side the falling one (setDeadTime(leg, rise, fall)).
+            self.mask.set(leg["hs"], switching and leg["rise"] <= phase < duty)
+            self.mask.set(leg["ls"], switching and duty + leg["fall"] <= phase < period)
         first = self.switching[0]
         self.pwm_k, self.applied = first["k"], first["applied"]
         self.mask.set(self.step_sw, self.load_step)
@@ -545,9 +586,9 @@ class Harness:
         if self.mode != 1:
             return math.inf
         earliest = math.inf
-        period, dead = self.period, self.dead
+        period = self.period
         for leg in self.switching:
-            offset, k_applied = leg["offset"], leg["k"]
+            offset, k_applied, rise, fall = leg["offset"], leg["k"], leg["rise"], leg["fall"]
             k = int(math.floor((t0 - offset) / period + 1e-6))
             for kk in (k, k + 1, k + 2):
                 start = kk * period + offset
@@ -555,8 +596,8 @@ class Harness:
                     break
                 duty = leg["applied"] if kk == k_applied else self.leg_command(leg["leg"])
                 on = start + duty * period
-                found = (start if t0 < start < t1 else start + dead if t0 < start + dead < t1
-                         else on if t0 < on < t1 else on + dead if t0 < on + dead < t1 else None)
+                found = (start if t0 < start < t1 else start + rise if t0 < start + rise < t1
+                         else on if t0 < on < t1 else on + fall if t0 < on + fall < t1 else None)
                 if found is not None:
                     earliest = found if found < earliest else earliest
                     break

@@ -156,6 +156,8 @@ def stages(run, trial):
         ("v6", slice2("v6", "V6 board settings written into setup_routine()", "v6-test.mjs")),
         ("v8", lambda: (lambda folder: run.app("v8", "V8 the two-leg plant, the loads where the canvas wires them", "v8-test.mjs",
                                                folder, folder, run.shots, timeout=1200))(today_plant("v8"))),
+        ("v9", lambda: (lambda folder: run.app("v9", "V9 the simulator obeys setup_routine(), refusals with their sentence", "v9-test.mjs",
+                                               folder, folder, run.shots, timeout=1200))(today_plant("v9"))),
     ]
     return out
 

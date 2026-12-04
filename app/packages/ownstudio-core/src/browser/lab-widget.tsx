@@ -17,7 +17,8 @@ import { ProcedureInfo } from '../common/procedure-protocol.js';
 import { LabChecklistModel } from './lab-checklist-model.js';
 import { CHECK_ACTIONS } from '../common/lab-checklist.js';
 import { CanvasState } from './canvas-state.js';
-import { simulationMissing } from '../common/canvas-model.js';
+import { simulationMissing, wiredTo } from '../common/canvas-model.js';
+import { simulationRefusal } from '../common/simulation-coverage.js';
 import { ADD_BENCH_COMMAND } from '../common/menu-map.js';
 import { OPEN_PULSIMGUI_COMMAND } from './pulsimgui-contribution.js';
 
@@ -86,14 +87,27 @@ export class LabWidget extends ReactWidget {
      */
     protected simulateButton(p: ProcedureInfo): React.ReactNode {
         const missing = simulationMissing(this.canvas.model);
-        return <button className='theia-button' data-run-target='simulator' data-ready={!missing}
-            disabled={this.procedures.running || !!missing} title={missing ?? 'Run this capture on the simulator, at the canvas\'s values'}
+        const refused = this.refusal();
+        return <button className='theia-button' data-run-target='simulator' data-ready={!missing && !refused}
+            disabled={this.procedures.running || !!missing || !!refused}
+            title={missing ?? refused?.sentence ?? 'Run this capture on the simulator, at the canvas\'s values'}
             onClick={() => this.commands.executeCommand(RUN_PROCEDURE_COMMAND.id, p, 'simulator')}>
-            <span className={codicon('play')} /> Simulate</button>;
+            <span className={codicon('play')} /> Simulate{!missing && refused ? ` · ${refused.short}` : ''}</button>;
+    }
+
+    /** V9 (frame 24): what setup_routine() sets that the simulator cannot model, with its sentence. */
+    protected refusal(): ReturnType<typeof simulationRefusal> {
+        const reading = this.canvas.setupReading;
+        const loaded = (['LOW1', 'LOW2'] as const).filter(port => wiredTo(this.canvas.model, port));
+        return reading && simulationRefusal(reading, loaded);
     }
 
     protected simulateMissing(): React.ReactNode {
         const missing = simulationMissing(this.canvas.model);
+        const refused = !missing && this.refusal();
+        if (refused) {
+            return <p className='ownstudio-simulate-missing' data-simulate-refused>{refused.sentence}</p>;
+        }
         return missing && <p className='ownstudio-simulate-missing' data-simulate-missing>{missing}{' '}
             <button className='theia-button secondary' data-add-bench onClick={() => this.commands.executeCommand(ADD_BENCH_COMMAND)}>
                 <span className={codicon('add')} /> Add the bench source and load</button></p>;

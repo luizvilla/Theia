@@ -12,6 +12,10 @@
  *
  * V8 (Q269): the plant has both legs, so the block gives a duty per leg; the
  * older shape's one duty goes to both.
+ *
+ * V9 (Q255): the control period is setup_routine()'s (task.createCritical),
+ * given by the runner through ownstudio_cblock_configure() before Pulsim
+ * starts the block; 100 µs when nobody gives one.
  */
 #include "control.h"
 
@@ -22,6 +26,8 @@ namespace {
 struct Context {
     bool initialized = false;
 };
+
+double control_period_s = 100.0e-6;
 
 /* Each leg's duty for `reference` given to every leg, whichever shape control.h declares. */
 template <typename M>
@@ -40,6 +46,7 @@ void leg_duties(float reference, const M &m, double *out)
 extern "C" {
 
 unsigned ownstudio_cblock_contract() { return 1; }
+void ownstudio_cblock_configure(double period_s) { control_period_s = period_s; }
 unsigned ownstudio_cblock_inputs() { return 7; }
 unsigned ownstudio_cblock_outputs() { return 2; }
 
@@ -48,7 +55,7 @@ void *pulsim_cblock_init(int n_in, int n_out)
     if (n_in != 7 || n_out != 2) return nullptr;
     auto *context = new (std::nothrow) Context;
     if (context) {
-        control_init(100.0e-6F);
+        control_init(static_cast<float>(control_period_s));
         context->initialized = true;
     }
     return context;

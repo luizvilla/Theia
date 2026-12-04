@@ -58,6 +58,16 @@ class NativePlant(unittest.TestCase):
             void control_init(float period_s);
             float control_step(float reference, const Measurements &m);
             """))
+        # V9: setup_routine() says how to simulate: both legs in buck, the control every 100 µs.
+        (source / "main.cpp").write_text(textwrap.dedent("""
+            #include "TaskAPI.h"
+            void loop_critical_task() {}
+            void setup_routine()
+            {
+                shield.power.initBuck(ALL);
+                task.createCritical(loop_critical_task, 100);
+            }
+            """))
         (source / "control.cpp").write_text(textwrap.dedent("""
             #include "control.h"
             void control_init(float) {}

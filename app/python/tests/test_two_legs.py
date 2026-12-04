@@ -90,7 +90,7 @@ class TwoLegs(unittest.TestCase):
         shutil.copy2(plant_root / "boards/twist/plant/twist_buck.pulsim", plant)
         shutil.copy2(plant_root / "boards/twist/plant/control_block.cpp", plant)
         shutil.copytree(plant_root / "boards/twist/plant/shim", plant / "shim")
-        for file in ("control.h", "control.cpp"):
+        for file in ("control.h", "control.cpp", "main.cpp"):
             shutil.copy2(BUCK / file, source)
         (setup / "ownstudio" / "setup.yaml").write_text(yaml.safe_dump({
             "name": name, "board": "twist",

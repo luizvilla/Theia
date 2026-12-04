@@ -6,9 +6,11 @@ A setup keeps these sheets in ownstudio/design/. They read:
 - the canvas in ownstudio/setup.yaml: the source on HIGH (its voltage), the
   resistor on LOW1 (its resistance), and the Twist's own values (L and C) when
   the designer has changed them;
-- the board's plant, ownstudio/plant/twist_buck.pulsim, for everything the
-  canvas does not say: the electrolytic and its ESR, the switching frequency,
-  the dead time and the control period of the C-Block.
+- setup_routine() in src/main.cpp (V9), as the simulator reads it: the control
+  period, the switching frequency and LEG1's dead time, when the code sets them;
+- the board's plant, ownstudio/plant/twist_buck.pulsim, for everything else:
+  the electrolytic and its ESR, and the board's own frequency, dead time and
+  control period.
 
 The plant applies the same canvas values by component name (Vin, Rload, L, C),
 so a sheet, the canvas and the simulation always talk about the same circuit.
@@ -58,6 +60,22 @@ def _plant_parts(setup_dir: pathlib.Path, setup: dict) -> dict:
     return {c["name"]: c.get("parameters", {}) for c in circuit["components"]}
 
 
+def _code(setup_dir: pathlib.Path, parts: dict):
+    """@brief What setup_routine() sets (V9), as the simulator reads it, or None when it cannot be read.
+
+    @param setup_dir  the setup's folder
+    @param parts      the plant's components, for the board's defaults
+    @return ownstudio_lab.setup_code.Settings, or None (no main.cpp, no reader, or a setup the simulator refuses)
+    """
+    try:
+        from ownstudio_lab import setup_code
+        defaults = setup_code.board_defaults(setup_dir, parts["PWM"])
+        settings = setup_code.settings_from(setup_code.read_reading(setup_dir), defaults)
+    except Exception:  # the sheets still open without OwnStudio's Python or Node: the plant's values then
+        return None
+    return None if isinstance(settings, str) else settings
+
+
 def read(setup_dir: pathlib.Path | str = SETUP) -> dict:
     """@brief The operating point of the setup: the canvas's values first, the plant's for the rest.
 
@@ -72,6 +90,7 @@ def read(setup_dir: pathlib.Path | str = SETUP) -> dict:
     board_values = board.get("values") or {}
     source = (_connected(setup, "HIGH").get("values") or {})
     load = (_connected(setup, "LOW1").get("values") or {})
+    code = _code(setup_dir, parts)
     return {
         "v_in_V": float(source.get("voltage", parts["Vin"]["waveform"]["value"])),
         "load_ohm": float(load.get("ohm", parts["Rload"]["resistance"])),
@@ -80,12 +99,13 @@ def read(setup_dir: pathlib.Path | str = SETUP) -> dict:
         "electrolytic_capacitance_F": float(parts["C_elec"]["capacitance"]),
         # R_esr in the plant is the electrolytic's ESR plus its connection switch.
         "electrolytic_esr_ohm": float(parts["R_esr"]["resistance"]),
-        "switching_freq_Hz": float(parts["PWM"]["frequency"]),
-        "dead_time_s": float(parts["PWM"].get("deadtime_s", 0.0)),
-        "control_period_s": float(parts["control_step"]["sample_time"]),
+        "switching_freq_Hz": code.frequency_hz if code else float(parts["PWM"]["frequency"]),
+        "dead_time_s": code.dead_time_s["LEG1"][0] if code else float(parts["PWM"].get("deadtime_s", 0.0)),
+        "control_period_s": code.control_period_s if code else float(parts["control_step"]["sample_time"]),
         # The Twist's own values, as the board plant has them, for the sheets to mark.
         "board_inductance_H": float(parts["L"]["inductance"]),
         "board_capacitance_F": float(parts["C"]["capacitance"]),
         "source": {"canvas_source": bool(source), "canvas_load": bool(load),
-                   "canvas_L": "inductance_H" in board_values, "canvas_C": "capacitance_F" in board_values},
+                   "canvas_L": "inductance_H" in board_values, "canvas_C": "capacitance_F" in board_values,
+                   "code": code.origin if code else {}},
     }

@@ -63,8 +63,10 @@ def wired_setup(root, ohm=27.5, volts=30.0, board_values=None):
 
 
 def sheet(setup, name, *args, check=True):
+    # The sheet runs from the setup, as the app runs it, with this tree's ownstudio_lab (V9 reads main.cpp with it).
+    env = {**os.environ, "PYTHONPATH": str(pathlib.Path(__file__).resolve().parents[1])}
     out = subprocess.run([sys.executable, str(setup / "ownstudio" / "design" / f"{name}.py"), "--json", *map(str, args)],
-                         cwd=setup, capture_output=True, text=True)
+                         cwd=setup, capture_output=True, text=True, env=env)
     if check:
         if out.returncode:
             raise AssertionError(out.stderr)
@@ -90,6 +92,33 @@ class OutputFilter(unittest.TestCase):
         self.assertEqual(data["inputs"]["f_sw_Hz"], 200e3)          # the plant's PWM
         self.assertEqual(data["values"]["inductance_H"], 33e-6)     # the plant default: the canvas says nothing
         self.assertEqual(data["board"], {"inductance_H": 33e-6, "capacitance_F": 14.1e-6})
+
+    def test_the_frequency_and_period_come_from_setup_routine(self):
+        """V9: what main.cpp sets is what the sheets use, as the simulator does; what it does not set is the board's."""
+        main = self.setup / "src" / "main.cpp"
+        main.write_text("void loop_critical_task() {}\nvoid setup_routine()\n{\n    shield.power.initBuck(ALL);\n"
+                        "    shield.power.setFrequency(100000);\n    shield.power.setDeadTime(LEG1, 250, 150);\n"
+                        "    task.createCritical(loop_critical_task, 200);\n}\n")
+        from ownstudio_lab import setup_code
+        try:
+            setup_code.read_reading(self.setup)
+        except setup_code.SetupCodeError as exc:
+            if os.environ.get("OWNSTUDIO_REQUIRE_EXAMPLES"):
+                raise
+            self.skipTest(str(exc))
+        data = sheet(self.setup, "output_filter")
+        self.assertEqual(data["inputs"]["f_sw_Hz"], 100e3)
+        sys.path.insert(0, str(self.setup / "ownstudio" / "design"))
+        try:
+            import operating_point
+            op = operating_point.read(self.setup)
+        finally:
+            sys.path.pop(0)
+            sys.modules.pop("operating_point", None)
+        self.assertEqual((op["control_period_s"], op["dead_time_s"]), (200e-6, 250e-9))
+        self.assertEqual(op["source"]["code"]["frequency"], "main.cpp:5")
+        main.write_text(main.read_text().replace("    shield.power.setFrequency(100000);\n", ""))
+        self.assertEqual(sheet(self.setup, "output_filter")["inputs"]["f_sw_Hz"], 200e3, "the board's default")
 
     def test_ripple_is_the_textbook_formula(self):
         data = sheet(self.setup, "output_filter")

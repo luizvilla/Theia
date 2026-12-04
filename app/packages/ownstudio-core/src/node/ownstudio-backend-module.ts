@@ -20,6 +20,9 @@ addBundledToolsToPath();
 addAgentCommandsToPath();
 // #47: Claude Code and Codex are the ones the student installed from the AI tab.
 useInstalledAgents();
+// V9: the simulator and the Design sheets read setup_routine() with this reader, run by the app's own Node
+// (Electron's, with ELECTRON_RUN_AS_NODE); ownstudio_lab.setup_code finds lib/node/read-setup-cli.js itself.
+process.env.OWNSTUDIO_NODE ??= process.execPath;
 
 export default new ContainerModule(bind => {
     // One bridge per frontend connection (one per window).
