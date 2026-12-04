@@ -285,6 +285,17 @@ class CaptureMetrics(unittest.TestCase):
     def cases(self, wave):
         return {c["id"]: c for c in capture._metrics(wave, "v", 10.0, 12.0)}
 
+    def test_the_ripple_where_the_simulation_resolves_it_and_why_a_board_capture_does_not(self):
+        """V11 (Q261): peak to peak over the simulation's own last 0.2 ms; the scope's 100 µs samples cannot see it."""
+        t = np.arange(0.0, 0.01, 1e-7)
+        fine = {"t": t, "v": 12.0 + 0.0205 * np.sin(2 * np.pi * 200e3 * t)}
+        case = capture._ripple(fine, "v", "simulator", 1e-4)
+        self.assertAlmostEqual(case["measured"], 41.0, delta=0.1)
+        self.assertEqual(case["unit"], "mV")
+        board = capture._ripple({"t": np.arange(0.0, 0.01, 1e-4), "v": np.full(100, 12.0)}, "v", "board", 1e-4)
+        self.assertEqual(board["reason"], "not resolved: the scope samples every 100 µs, slower than the switching")
+        self.assertNotIn("measured", board)
+
     def test_rise_time_of_a_first_order_step(self):
         cases = self.cases(self.step())
         self.assertAlmostEqual(cases["CAPTURE.start"]["measured"], 10.0)

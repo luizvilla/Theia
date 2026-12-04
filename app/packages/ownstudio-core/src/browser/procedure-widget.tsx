@@ -17,6 +17,7 @@ import { Band, TestRecord, bands, clip, compareCases, formatConditions, twinPath
 import { OPEN_PULSIMGUI_COMMAND } from './pulsimgui-contribution.js';
 import { SetupService } from '../common/setup-protocol.js';
 import { ControlLoopSheet, PredictedStep, predictedAt, predictionArgs } from '../common/design-sheet.js';
+import { Column, RippleCase, StepCurve, cellText, stepTable } from '../common/step-table.js';
 
 export const PROCEDURE_WIDGET_ID = 'ownstudio.procedure';
 // Theia's esbuild pipeline selects uPlot's ESM entry even for this CommonJS
@@ -340,12 +341,13 @@ export class ProcedureWidget extends ReactWidget {
                 {rec.report && <button className='theia-button secondary' onClick={() => this.openReport(rec.report!)}>
                     <span className={codicon('report')} /> Report</button>}
             </div>}
-            {twin
-                ? <>
-                    <div className='ownstudio-muted'>Simulated at the same conditions: {sim ? <>{this.renderVerdict(sim.verdict)} {this.renderLink(twin)}</> : 'reading…'}</div>
-                    {this.renderPlot(this.waveforms.get(path), this.waveforms.get(twin), rec ? rec.cases : [], this.predictions.get(path) ?? undefined)}
-                    {rec && this.renderComparison(rec, sim)}</>
-                : <>{this.renderPlot(this.waveforms.get(path), undefined, rec?.cases ?? [], this.predictions.get(path) ?? undefined)}{rec && this.renderMetrics(rec)}</>}
+            {twin && <div className='ownstudio-muted'>Simulated at the same conditions: {sim ? <>{this.renderVerdict(sim.verdict)} {this.renderLink(twin)}</> : 'reading…'}</div>}
+            {rec && typeof rec.conditions?.reference_to_V === 'number'
+                ? this.renderStep(rec, path, twin, sim)
+                : twin
+                    ? <>{this.renderPlot(this.waveforms.get(path), this.waveforms.get(twin), rec ? rec.cases : [], this.predictions.get(path) ?? undefined)}
+                        {rec && this.renderComparison(rec, sim)}</>
+                    : <>{this.renderPlot(this.waveforms.get(path), undefined, rec?.cases ?? [], this.predictions.get(path) ?? undefined)}{rec && this.renderMetrics(rec)}</>}
             {this.renderPredictedNote(this.predictions.get(path) ?? undefined, rec)}
             {rec?.target !== 'board' && rec?.report && <div className='ownstudio-button-row'><button className='theia-button secondary' onClick={() => this.openReport(rec.report!)}>
                 <span className={codicon('report')} /> Open HTML report</button></div>}
@@ -370,6 +372,41 @@ export class ProcedureWidget extends ReactWidget {
             Predicted (dashed violet): the Control loop sheet's formulas at this run's conditions ({step.v_in_V} V, {step.load_ohm} Ω,
             {' '}{step.from_V} → {step.to_V} V) with Kp {step.kp}, Ti {step.ti_s} s{filed ? '' : ', the gains in control.cpp today'};
             {' '}rise {m.rise_ms === null ? 'not reached' : `${m.rise_ms.toFixed(1)} ms`}, overshoot {m.overshoot_pct.toFixed(1)} %.
+        </div>;
+    }
+
+    /**
+     * V11 (frame 23, Q261): a reference step: the curves, and one table beside them, Predicted / Simulated / Measured;
+     * under the curves a sentence only where a difference is larger than the noise. No pass or fail without a requirement.
+     */
+    protected renderStep(rec: TestRecord, path: string, twin: string | undefined, sim: TestRecord | undefined): React.ReactNode {
+        const wave = this.waveforms.get(path), simWave = twin ? this.waveforms.get(twin) : undefined;
+        const predicted = this.predictions.get(path) ?? undefined;
+        const curve = (w: Waveform | null | undefined): StepCurve | undefined => w && w.t.length > 2
+            ? { t: w.t, v: w.v, i: w.series?.find(s => /^I_/.test(s.name))?.values } : undefined;
+        const ripple = (r: TestRecord | undefined): RippleCase | undefined => {
+            const c = r?.cases.find(x => x.id === 'CAPTURE.ripple');
+            return c && { measured: typeof c.measured === 'number' ? c.measured : undefined, reason: c.reason };
+        };
+        const board = rec.target === 'board';
+        const table = stepTable({
+            to: rec.conditions!.reference_to_V as number,
+            predicted: predicted && { t: predicted.t_s, v: predicted.v_out_V, i: predicted.i_L_A },
+            simulated: board ? curve(simWave) : curve(wave),
+            measured: board ? curve(wave) : undefined,
+            ripple: { simulated: ripple(board ? sim : rec), measured: board ? ripple(rec) : undefined },
+        });
+        const NAMES: Record<Column, string> = { predicted: 'Predicted', simulated: 'Simulated', measured: 'Measured' };
+        return <div className='ownstudio-step-result'>
+            <div>
+                {this.renderPlot(wave, simWave, rec.cases, predicted)}
+                {table.sentences.map(s => <p key={s} className='ownstudio-muted ownstudio-step-sentence' data-step-sentence>{s}</p>)}
+            </div>
+            <table className='ownstudio-table ownstudio-step-table' data-step-table>
+                <thead><tr><th></th>{table.columns.map(c => <th key={c} data-column={c}>{NAMES[c]}</th>)}</tr></thead>
+                <tbody>{table.rows.map(row => <tr key={row.id} data-metric={row.id}><td>{row.label}</td>
+                    {table.columns.map(c => <td key={c} data-column={c}>{cellText(row, c, c === table.columns.find(x => row.cells[x]?.value !== undefined))}</td>)}</tr>)}</tbody>
+            </table>
         </div>;
     }
 

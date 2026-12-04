@@ -259,6 +259,24 @@ def _metrics(wave: dict, channel: str, before: float, after: float) -> list[dict
     return cases
 
 
+RIPPLE_WINDOW_S = 2e-4
+
+
+def _ripple(raw: dict, channel: str, kind: str, sample_period_s: float) -> dict:
+    """V11 (Q261): the output ripple, peak to peak at the end of the capture, where the simulation resolves it.
+
+    The scope samples once per control period, slower than the switching: a board capture cannot see the ripple, and
+    says so. The simulation's own trace, before it is reduced to the scope's samples, can: its last 0.2 ms."""
+    case = {"id": "CAPTURE.ripple", "title": "Output ripple", "criterion": "information only", "verdict": "INFO"}
+    time = np.asarray(raw.get("t", []), dtype=float)
+    values = np.asarray(raw.get(channel, []), dtype=float)
+    fine = len(time) > 2 and float(np.median(np.diff(time))) < sample_period_s / 10
+    if kind != "simulator" or not fine or len(values) != len(time):
+        return {**case, "reason": f"not resolved: the scope samples every {sample_period_s * 1e6:g} µs, slower than the switching"}
+    last = values[time >= time[-1] - RIPPLE_WINDOW_S]
+    return {**case, "measured": float(last.max() - last.min()) * 1e3, "unit": "mV"}
+
+
 def run(target, ctx):
     config = load_default_capture(ctx.mission)
     reference = config["reference"]
@@ -275,7 +293,8 @@ def run(target, ctx):
     target.arm()
     target.update(reference["group"], {reference["name"]: after})
     target.wait(max(0.0, float(config["duration_s"]) - float(config["pretrigger_s"])))
-    wave = _aligned_waveform(target.capture(), float(config["sample_period_s"]))
+    raw = target.capture()
+    wave = _aligned_waveform(raw, float(config["sample_period_s"]))
     if target.kind == "simulator":
         wave = _window(wave, float(config["pretrigger_s"]))
     available = next((c["object"] for c in config["channels"] if c.get("object") in wave), None)
@@ -294,6 +313,7 @@ def run(target, ctx):
         conditions.pop("what_if", None)
         conditions.update(what_if.conditions(ctx.mission, {k: ctx.options.get(k) for k in ("inductance_H", "capacitance_F")}))
     conditions = {key: value for key, value in conditions.items() if value is not None}
-    ctx.record(f"capture-{target.kind}", "CAPTURE", "L1", _metrics(wave, available, before, after),
+    ctx.record(f"capture-{target.kind}", "CAPTURE", "L1",
+               _metrics(wave, available, before, after) + [_ripple(raw, available, target.kind, float(config["sample_period_s"]))],
                conditions=conditions, files=files)
     ctx.log(f"Filed {len(wave['t'])} samples; power is switching off.")

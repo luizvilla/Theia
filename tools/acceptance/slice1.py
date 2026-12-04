@@ -160,6 +160,10 @@ def stages(run, trial):
                                                folder, folder, run.shots, timeout=1200))(today_plant("v9"))),
         ("v10", lambda: (lambda folder: run.app("v10", "V10 two checklists in the Lab, canvas tint and fidelity chips", "v10-test.mjs",
                                                 folder, folder, run.shots, timeout=1200))(today_plant("v10"))),
+        # V11: a capture on the storyboard's fake Twist (no board is touched), then simulated at its conditions.
+        ("v11", lambda: (lambda folder: run.app("v11", "V11 predicted, simulated, measured: the table and its sentences", "v11-test.mjs",
+                                                folder, folder, run.shots, env={"OWNSTUDIO_STORYBOARD_BOARD": "1", "OWNSTUDIO_STORYBOARD_HIGH": "29.9"},
+                                                timeout=1800))(today_plant("v11"))),
     ]
     return out
 
