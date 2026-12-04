@@ -84,11 +84,11 @@ flowchart LR
     N73["✓ #73 V5 Read setup_routine()"]:::done
     N74["✓ #74 V6 Write back<br/>to the code"]:::done
     N75["✓ #75 V7 Two-duty<br/>control_step"]:::done
-    N76["🔨 #76 V8 Two-leg plant"]:::open
-    N77["🔨 #77 V9 Simulator obeys<br/>the code"]:::blocked
+    N76["✓ #76 V8 Two-leg plant"]:::done
+    N77["🔨 #77 V9 Simulator obeys<br/>the code"]:::wip
     N78["🔨 #78 V10 Two checklists,<br/>chips"]:::blocked
     N79["🔨 #79 V11 Three curves,<br/>one table"]:::blocked
-    N80["🔨 #80 V12 Wiring diagrams"]:::blocked
+    N80["🔨 #80 V12 Wiring diagrams"]:::open
     N81["🔨 #81 V13 Branch lanes"]:::open
     N82["🔨👤 #82 V14 Slice 2 acceptance"]:::blocked
     N48["🔨 #48 Extensions view<br/>on Open VSX"]:::open
