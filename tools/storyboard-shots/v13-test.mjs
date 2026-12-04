@@ -116,6 +116,13 @@ check(git('branch', '--show-current') === 'smaller-l' && s.line === 'smaller-l',
 check(s.rows.length === 1 && s.rows[0]?.name === line, `  the branch left is the lane now (${s.rows[0]?.name})`);
 check(kept(), `  every commit is kept (${commitsBefore.length} before, ${every().length} now)`);
 await shot('v13-switched.png');
+const branchShown = await until(() => app.evaluate(`document.querySelector('#theia-statusBar')?.textContent ?? ''`), v => v.includes('smaller-l') && !v.includes(line), 15000);
+check(branchShown.includes('smaller-l') && !branchShown.includes(line), '  the status bar shows smaller-l');
+// Off the happy path: the restore's notification may still be up; its Undo must not move the setup now.
+const headNow = git('rev-parse', 'HEAD');
+const undoLeft = await app.evaluate(`(() => { const b = [...document.querySelectorAll('.theia-notification-list-item')].find(n => /as it was at this dot/.test(n.textContent))?.querySelector('button.theia-button'); if (!b) return false; b.click(); return true; })()`);
+await sleep(3000);
+check(git('rev-parse', 'HEAD') === headNow && git('branch', '--show-current') === 'smaller-l', `  the restore's Undo, ${undoLeft ? 'still up and clicked' : 'gone'}, leaves the setup where it is`);
 
 check(!exceptions.length, `no browser exception${exceptions.length ? `: ${exceptions.join(' | ')}` : ''}`);
 console.log(failures ? `${failures} failed` : 'all passed');

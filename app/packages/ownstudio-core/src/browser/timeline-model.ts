@@ -190,7 +190,9 @@ export class TimelineModel {
             const undo = 'Undo';
             // #57 (Q241): short-lived, since Back to latest stays on the strip.
             void this.messages.info('The setup is as it was at this dot.', { timeout: 8000 }, undo).then(chosen => {
-                if (chosen === undo) {
+                // The notification can outlive the restore: once the setup has moved (Back to latest, a switch,
+                // another restore), Undo has nothing of its own to undo.
+                if (chosen === undo && this.strip?.head === commit && this.strip?.detached) {
                     void (before.detached ? this.move('Undo', folder => this.setups.restoreDot(folder, before.head, this.selected)) : this.back());
                 }
             });
@@ -210,7 +212,7 @@ export class TimelineModel {
     }
 
     switchBranch(branch: string): Promise<boolean> {
-        return this.move('Undo', folder => this.setups.switchBranch(folder, branch));
+        return this.move('Switch', folder => this.setups.switchBranch(folder, branch));
     }
 
     milestone(name: string): Promise<boolean> {
