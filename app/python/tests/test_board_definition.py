@@ -117,8 +117,11 @@ class OverlayFragments(unittest.TestCase):
         self.assertEqual(parts["Rload"]["parameters"]["resistance"], 6.0)
         self.assertEqual(parts["PWM"]["parameters"]["frequency"], 200_000.0)
         self.assertEqual(parts["control_step"]["parameters"]["sample_time"], 100e-6)
+        # V8: a duty per leg, and both legs (leg 2 as leg 1, its parts ending in 2).
         self.assertEqual((parts["control_step"]["parameters"]["n_inputs"],
-                          parts["control_step"]["parameters"]["n_outputs"]), (7, 1))
+                          parts["control_step"]["parameters"]["n_outputs"]), (7, 2))
+        for name in ("S_hs", "S_ls", "D_hs", "D_ls", "L", "C", "R_esr", "C_elec"):
+            self.assertEqual(parts[f"{name}2"]["parameters"], parts[name]["parameters"], name)
 
 
 if __name__ == "__main__":

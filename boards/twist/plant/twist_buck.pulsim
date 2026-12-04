@@ -1,13 +1,13 @@
 {
   "version": "1.0",
-  "name": "Twist buck · leg 1",
+  "name": "Twist buck \u00b7 two legs",
   "created": "2026-11-12T00:00:00",
   "modified": "2026-11-12T00:00:00",
   "active_circuit": "main",
   "simulation_settings": {
     "tstop": 0.1,
-    "dt": 1e-7,
-    "max_step": 1e-7,
+    "dt": 1e-07,
+    "max_step": 1e-07,
     "solver": "bdf1",
     "step_mode": "fixed",
     "output_points": 100000,
@@ -16,7 +16,7 @@
   },
   "circuits": {
     "main": {
-      "name": "Twist buck · leg 1",
+      "name": "Twist buck \u00b7 two legs",
       "components": [
         {
           "id": "10000000-0000-0000-0000-000000000001",
@@ -109,7 +109,7 @@
           "mirrored_h": false,
           "mirrored_v": false,
           "parameters": {
-            "inductance": 0.000033,
+            "inductance": 3.3e-05,
             "initial_current": 0,
             "enable_thermal_port": false
           }
@@ -124,7 +124,7 @@
           "mirrored_h": false,
           "mirrored_v": false,
           "parameters": {
-            "capacitance": 0.0000141,
+            "capacitance": 1.41e-05,
             "initial_voltage": 0,
             "enable_thermal_port": false
           }
@@ -153,7 +153,7 @@
           "mirrored_h": false,
           "mirrored_v": false,
           "parameters": {
-            "capacitance": 0.000047,
+            "capacitance": 4.7e-05,
             "initial_voltage": 0,
             "enable_thermal_port": false
           }
@@ -224,7 +224,7 @@
           "mirrored_v": false,
           "parameters": {
             "n_inputs": 7,
-            "n_outputs": 1,
+            "n_outputs": 2,
             "implementation": "source",
             "source": "control_block.cpp",
             "lib_path": "ownstudio/build/libcontrol_block.so",
@@ -249,9 +249,143 @@
             "enable_duty_input": true,
             "carrier": "sawtooth",
             "amplitude": 1,
-            "deadtime_s": 1e-7,
+            "deadtime_s": 1e-07,
             "sample_time": 0
           }
+        },
+        {
+          "id": "d346f8d6-b12a-5959-be8e-e95554ad4563",
+          "type": "SWITCH",
+          "name": "S_hs2",
+          "x": 300,
+          "y": 640,
+          "rotation": 90,
+          "mirrored_h": false,
+          "mirrored_v": false,
+          "parameters": {
+            "ron": 0.01,
+            "roff": 1000000000,
+            "initial_state": false,
+            "enable_thermal_port": false
+          }
+        },
+        {
+          "id": "0f2e500f-4bf5-5ca8-9c9a-dcdf4a43099f",
+          "type": "SWITCH",
+          "name": "S_ls2",
+          "x": 300,
+          "y": 740,
+          "rotation": 90,
+          "mirrored_h": false,
+          "mirrored_v": false,
+          "parameters": {
+            "ron": 0.01,
+            "roff": 1000000000,
+            "initial_state": false,
+            "enable_thermal_port": false
+          }
+        },
+        {
+          "id": "9485d345-9bc1-5dfc-8a2f-938c37ade826",
+          "type": "DIODE",
+          "name": "D_hs2",
+          "x": 360,
+          "y": 640,
+          "rotation": 270,
+          "mirrored_h": false,
+          "mirrored_v": false,
+          "parameters": {
+            "ron": 0.01,
+            "roff": 1000000000,
+            "v_forward": 0.7,
+            "enable_thermal_port": false
+          }
+        },
+        {
+          "id": "25e9935d-5523-5b0b-96f2-79b935f33c9f",
+          "type": "DIODE",
+          "name": "D_ls2",
+          "x": 360,
+          "y": 740,
+          "rotation": 270,
+          "mirrored_h": false,
+          "mirrored_v": false,
+          "parameters": {
+            "ron": 0.01,
+            "roff": 1000000000,
+            "v_forward": 0.7,
+            "enable_thermal_port": false
+          }
+        },
+        {
+          "id": "8990616d-ad1f-5bd1-8ff1-4a21c102f5fb",
+          "type": "INDUCTOR",
+          "name": "L2",
+          "x": 440,
+          "y": 690,
+          "rotation": 0,
+          "mirrored_h": false,
+          "mirrored_v": false,
+          "parameters": {
+            "inductance": 3.3e-05,
+            "initial_current": 0,
+            "enable_thermal_port": false
+          }
+        },
+        {
+          "id": "644fe47d-b7e7-5f89-9553-154be67914a4",
+          "type": "CAPACITOR",
+          "name": "C2",
+          "x": 540,
+          "y": 750,
+          "rotation": 90,
+          "mirrored_h": false,
+          "mirrored_v": false,
+          "parameters": {
+            "capacitance": 1.41e-05,
+            "initial_voltage": 0,
+            "enable_thermal_port": false
+          }
+        },
+        {
+          "id": "a6d6c519-97c2-5c9c-b3ea-842bfff00932",
+          "type": "RESISTOR",
+          "name": "R_esr2",
+          "x": 620,
+          "y": 750,
+          "rotation": 90,
+          "mirrored_h": false,
+          "mirrored_v": false,
+          "parameters": {
+            "resistance": 0.92,
+            "enable_thermal_port": false
+          }
+        },
+        {
+          "id": "b908d3c8-a6c6-5c73-bd9b-6bc40c100ce6",
+          "type": "CAPACITOR",
+          "name": "C_elec2",
+          "x": 620,
+          "y": 830,
+          "rotation": 90,
+          "mirrored_h": false,
+          "mirrored_v": false,
+          "parameters": {
+            "capacitance": 4.7e-05,
+            "initial_voltage": 0,
+            "enable_thermal_port": false
+          }
+        },
+        {
+          "id": "c332fca1-7e36-55ca-a917-b6bb0c8556bb",
+          "type": "GROUND",
+          "name": "GND2",
+          "x": 540,
+          "y": 900,
+          "rotation": 0,
+          "mirrored_h": false,
+          "mirrored_v": false,
+          "parameters": {}
         }
       ],
       "wires": [
@@ -672,6 +806,304 @@
           "junctions": [],
           "node_name": "gnd",
           "alias": "GND"
+        },
+        {
+          "id": "4a33fed2-0b28-526e-89b1-9b2053eae10a",
+          "segments": [
+            {
+              "x1": 360,
+              "y1": 620,
+              "x2": 300,
+              "y2": 620
+            }
+          ],
+          "start_connection": {
+            "component_id": "9485d345-9bc1-5dfc-8a2f-938c37ade826",
+            "pin_index": 1
+          },
+          "end_connection": {
+            "component_id": "d346f8d6-b12a-5959-be8e-e95554ad4563",
+            "pin_index": 0
+          },
+          "junctions": [],
+          "node_name": "high",
+          "alias": "HIGH"
+        },
+        {
+          "id": "0a896003-8b07-55e9-8cfa-101b708b4b95",
+          "segments": [
+            {
+              "x1": 300,
+              "y1": 660,
+              "x2": 400,
+              "y2": 690
+            }
+          ],
+          "start_connection": {
+            "component_id": "d346f8d6-b12a-5959-be8e-e95554ad4563",
+            "pin_index": 1
+          },
+          "end_connection": {
+            "component_id": "8990616d-ad1f-5bd1-8ff1-4a21c102f5fb",
+            "pin_index": 0
+          },
+          "junctions": [],
+          "node_name": "sw2",
+          "alias": "SW2"
+        },
+        {
+          "id": "04f5b33a-59c3-5201-8383-da86a0c60481",
+          "segments": [
+            {
+              "x1": 300,
+              "y1": 720,
+              "x2": 400,
+              "y2": 690
+            }
+          ],
+          "start_connection": {
+            "component_id": "0f2e500f-4bf5-5ca8-9c9a-dcdf4a43099f",
+            "pin_index": 0
+          },
+          "end_connection": {
+            "component_id": "8990616d-ad1f-5bd1-8ff1-4a21c102f5fb",
+            "pin_index": 0
+          },
+          "junctions": [],
+          "node_name": "sw2",
+          "alias": "SW2"
+        },
+        {
+          "id": "41fd4a9e-8fab-54ad-83ae-f63c16104604",
+          "segments": [
+            {
+              "x1": 360,
+              "y1": 660,
+              "x2": 300,
+              "y2": 660
+            }
+          ],
+          "start_connection": {
+            "component_id": "9485d345-9bc1-5dfc-8a2f-938c37ade826",
+            "pin_index": 0
+          },
+          "end_connection": {
+            "component_id": "d346f8d6-b12a-5959-be8e-e95554ad4563",
+            "pin_index": 1
+          },
+          "junctions": [],
+          "node_name": "sw2",
+          "alias": "SW2"
+        },
+        {
+          "id": "98aa14b6-a6ca-5b1e-99ad-05054d95a0eb",
+          "segments": [
+            {
+              "x1": 360,
+              "y1": 720,
+              "x2": 300,
+              "y2": 720
+            }
+          ],
+          "start_connection": {
+            "component_id": "25e9935d-5523-5b0b-96f2-79b935f33c9f",
+            "pin_index": 1
+          },
+          "end_connection": {
+            "component_id": "0f2e500f-4bf5-5ca8-9c9a-dcdf4a43099f",
+            "pin_index": 0
+          },
+          "junctions": [],
+          "node_name": "sw2",
+          "alias": "SW2"
+        },
+        {
+          "id": "7727705e-dec6-5798-8918-953d41ae3b70",
+          "segments": [
+            {
+              "x1": 480,
+              "y1": 690,
+              "x2": 540,
+              "y2": 730
+            }
+          ],
+          "start_connection": {
+            "component_id": "8990616d-ad1f-5bd1-8ff1-4a21c102f5fb",
+            "pin_index": 1
+          },
+          "end_connection": {
+            "component_id": "644fe47d-b7e7-5f89-9553-154be67914a4",
+            "pin_index": 0
+          },
+          "junctions": [],
+          "node_name": "low2",
+          "alias": "LOW2"
+        },
+        {
+          "id": "bb14821e-df3f-5df9-a1bb-5708c11bc319",
+          "segments": [
+            {
+              "x1": 480,
+              "y1": 690,
+              "x2": 620,
+              "y2": 720
+            }
+          ],
+          "start_connection": {
+            "component_id": "8990616d-ad1f-5bd1-8ff1-4a21c102f5fb",
+            "pin_index": 1
+          },
+          "end_connection": {
+            "component_id": "a6d6c519-97c2-5c9c-b3ea-842bfff00932",
+            "pin_index": 0
+          },
+          "junctions": [],
+          "node_name": "low2",
+          "alias": "LOW2"
+        },
+        {
+          "id": "36369bc5-64b9-5feb-8838-72de8509eae8",
+          "segments": [
+            {
+              "x1": 620,
+              "y1": 780,
+              "x2": 620,
+              "y2": 810
+            }
+          ],
+          "start_connection": {
+            "component_id": "a6d6c519-97c2-5c9c-b3ea-842bfff00932",
+            "pin_index": 1
+          },
+          "end_connection": {
+            "component_id": "b908d3c8-a6c6-5c73-bd9b-6bc40c100ce6",
+            "pin_index": 0
+          },
+          "junctions": [],
+          "node_name": "elec2",
+          "alias": "ELEC2"
+        },
+        {
+          "id": "e3932c72-738a-56c8-88b0-791f2427b430",
+          "segments": [
+            {
+              "x1": 540,
+              "y1": 890,
+              "x2": 300,
+              "y2": 760
+            }
+          ],
+          "start_connection": {
+            "component_id": "c332fca1-7e36-55ca-a917-b6bb0c8556bb",
+            "pin_index": 0
+          },
+          "end_connection": {
+            "component_id": "0f2e500f-4bf5-5ca8-9c9a-dcdf4a43099f",
+            "pin_index": 1
+          },
+          "junctions": [],
+          "node_name": "gnd",
+          "alias": "GND"
+        },
+        {
+          "id": "6980c9d2-61cf-587e-bbfe-a993561e4c51",
+          "segments": [
+            {
+              "x1": 540,
+              "y1": 890,
+              "x2": 360,
+              "y2": 760
+            }
+          ],
+          "start_connection": {
+            "component_id": "c332fca1-7e36-55ca-a917-b6bb0c8556bb",
+            "pin_index": 0
+          },
+          "end_connection": {
+            "component_id": "25e9935d-5523-5b0b-96f2-79b935f33c9f",
+            "pin_index": 0
+          },
+          "junctions": [],
+          "node_name": "gnd",
+          "alias": "GND"
+        },
+        {
+          "id": "0f55f72f-360f-516b-8f4b-ebe032e868d0",
+          "segments": [
+            {
+              "x1": 540,
+              "y1": 890,
+              "x2": 540,
+              "y2": 770
+            }
+          ],
+          "start_connection": {
+            "component_id": "c332fca1-7e36-55ca-a917-b6bb0c8556bb",
+            "pin_index": 0
+          },
+          "end_connection": {
+            "component_id": "644fe47d-b7e7-5f89-9553-154be67914a4",
+            "pin_index": 1
+          },
+          "junctions": [],
+          "node_name": "gnd",
+          "alias": "GND"
+        },
+        {
+          "id": "42d3cca2-21e4-5127-af47-70c399922b61",
+          "segments": [
+            {
+              "x1": 540,
+              "y1": 890,
+              "x2": 620,
+              "y2": 850
+            }
+          ],
+          "start_connection": {
+            "component_id": "c332fca1-7e36-55ca-a917-b6bb0c8556bb",
+            "pin_index": 0
+          },
+          "end_connection": {
+            "component_id": "b908d3c8-a6c6-5c73-bd9b-6bc40c100ce6",
+            "pin_index": 1
+          },
+          "junctions": [],
+          "node_name": "gnd",
+          "alias": "GND"
+        },
+        {
+          "id": "efbcbcc4-26e9-5004-bd06-9a6e1eae2c44",
+          "segments": [
+            {
+              "x1": 300,
+              "y1": 220,
+              "x2": 240,
+              "y2": 220
+            },
+            {
+              "x1": 240,
+              "y1": 220,
+              "x2": 240,
+              "y2": 620
+            },
+            {
+              "x1": 240,
+              "y1": 620,
+              "x2": 300,
+              "y2": 620
+            }
+          ],
+          "start_connection": {
+            "component_id": "10000000-0000-0000-0000-000000000002",
+            "pin_index": 0
+          },
+          "end_connection": {
+            "component_id": "d346f8d6-b12a-5959-be8e-e95554ad4563",
+            "pin_index": 0
+          },
+          "junctions": [],
+          "node_name": "high",
+          "alias": "HIGH"
         }
       ]
     }

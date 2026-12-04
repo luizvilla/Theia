@@ -156,7 +156,7 @@ def sync_plant_values(mission: pathlib.Path) -> dict:
     if not isinstance(nodes, list):
         raise SimulationError("the setup canvas has no nodes")
     source = connected_node(setup, "HIGH")
-    load = connected_node(setup, "LOW1")
+    load = connected_node(setup, "LOW1") or connected_node(setup, "LOW2")      # V8: a load on leg 2 alone
     board = next((node for node in nodes if isinstance(node, dict)
                   and node.get("part") == setup.get("board")), None)
     if source is None or load is None or board is None:
@@ -258,16 +258,24 @@ def build_control_block(mission: pathlib.Path, config: dict, out: pathlib.Path) 
         raise SimulationError(f"the control C-Block did not compile:\n{result.stderr.strip() or result.stdout.strip()}")
 
     dll = ctypes.CDLL(str(target))
-    for name, expected in (("ownstudio_cblock_contract", 1), ("ownstudio_cblock_inputs", 7),
-                           ("ownstudio_cblock_outputs", 1)):
+    # V8: a wrapper gives a duty per leg (two outputs); one from before gives one duty for both legs.
+    for name, expected in (("ownstudio_cblock_contract", {1}), ("ownstudio_cblock_inputs", {7}),
+                           ("ownstudio_cblock_outputs", {1, 2})):
         try:
             function = getattr(dll, name)
         except AttributeError as err:
             raise SimulationError(f"the compiled C-Block does not export {name}") from err
         function.restype = ctypes.c_uint
-        if function() != expected:
+        if function() not in expected:
             raise SimulationError(f"the compiled C-Block has the wrong {name} value")
     return target
+
+
+def block_outputs(target: pathlib.Path) -> int:
+    """How many duties the compiled C-Block gives: one per leg (V8), or one for both (before)."""
+    function = ctypes.CDLL(str(target)).ownstudio_cblock_outputs
+    function.restype = ctypes.c_uint
+    return int(function())
 
 
 class TwistModel:
@@ -285,8 +293,25 @@ class TwistModel:
                            ComponentType.ELECTRICAL_SCOPE}
         for part in circuit.components.values():
             raw = [node_map[(str(part.id), index)] for index in range(len(part.pins))]
-            nodes = ["0" if node == "0" else aliases.get(node, f"N{node}") for node in raw]
-            self.nodes[part.name] = nodes
+            self.nodes[part.name] = ["0" if node == "0" else aliases.get(node, f"N{node}") for node in raw]
+        # V8 (Q269): the board's two legs; leg 1 keeps its names, leg 2's end in 2. A plant from before has leg 1 only.
+        leg = ["S_hs", "S_ls", "D_hs", "D_ls", "L", "C", "R_esr", "C_elec"]
+        self.legs = ["", "2"] if "S_hs2" in self.parts else [""]
+        missing = sorted({f"{name}{suffix}" for suffix in self.legs for name in leg} - self.parts.keys())
+        if missing:
+            raise SimulationError(f"the Twist plant is missing: {', '.join(missing)}")
+        # A leg is switched when its output reaches the load: LOW1, LOW2, or both joined by one resistor.
+        load = self.nodes["Rload"][0] if "Rload" in self.nodes else None
+        self.active = [suffix for suffix in self.legs if self.nodes[f"L{suffix}"][1] == load]
+        if not self.active:
+            raise SimulationError("the load is wired to neither LOW1 nor LOW2")
+        # A leg not switched carries no current (no load, its gates off): it is left out of the solve
+        # (V8: with it, a one-leg 100 ms run took 49 s instead of 38 s).
+        idle = {f"{name}{suffix}" for suffix in self.legs if suffix not in self.active for name in leg}
+        for part in circuit.components.values():
+            if part.name in idle:
+                continue
+            nodes = self.nodes[part.name]
             q, kind, name = part.parameters, part.type, part.name
             if kind == ComponentType.VOLTAGE_SOURCE:
                 wave = q.get("waveform") or {}
@@ -307,14 +332,16 @@ class TwistModel:
             elif kind not in allowed_markers:
                 raise SimulationError(f"unsupported plant component {kind.name}: {name}")
 
-        expected = {"Vin", "S_hs", "S_ls", "D_hs", "D_ls", "L", "C", "R_esr", "C_elec",
-                    "Rload", "Rstep", "S_step", "control_step", "PWM"}
+        expected = {"Vin", "Rload", "Rstep", "S_step", "control_step", "PWM"}
         missing = sorted(expected - self.parts.keys())
         if missing:
             raise SimulationError(f"the Twist plant is missing: {', '.join(missing)}")
         block = self.parts["control_step"].parameters
-        if (int(block.get("n_inputs", 0)), int(block.get("n_outputs", 0))) != (7, 1):
-            raise SimulationError("control_step must have seven measurement/reference inputs and one duty output")
+        if int(block.get("n_inputs", 0)) != 7 or int(block.get("n_outputs", 0)) not in (1, 2):
+            raise SimulationError("control_step must have seven measurement/reference inputs and one duty output per leg")
+        # A leg is switched when its output reaches the load: LOW1, LOW2, or both joined by one resistor.
+        load = self.nodes["Rload"][0]
+        self.active = [suffix for suffix in self.legs if self.nodes[f"L{suffix}"][1] == load]
 
 
 class Harness:
@@ -322,7 +349,8 @@ class Harness:
 
     def __init__(self, mission, v_in: float | None = None, load_ohm: float | None = None,
                  step_load_ohm: float | None = None, build_dir: str | None = None, store_every: int = 4,
-                 project=None, inductance_H: float | None = None, capacitance_F: float | None = None):
+                 project=None, inductance_H: float | None = None, capacitance_F: float | None = None,
+                 phase_shift_deg: float = 0.0):
         self.mission = pathlib.Path(mission).resolve()
         self.on_progress = None     # F4: fn(simulated time) after each chunk
         self.is_cancelled = None    # F4: fn() -> True to stop the run
@@ -347,6 +375,9 @@ class Harness:
             parts["L"].parameters["inductance"] = values["L"] = float(inductance_H)
         if capacitance_F is not None:
             parts["C"].parameters["capacitance"] = values["C"] = float(capacitance_F)
+        if "L2" in parts:       # V8: the board's two legs are the same: leg 2 has leg 1's L and C
+            parts["L2"].parameters["inductance"] = parts["L"].parameters["inductance"]
+            parts["C2"].parameters["capacitance"] = parts["C"].parameters["capacitance"]
         model = TwistModel(project, p, ComponentType, build_node_map, build_node_alias_map)
         self.model, self.b = model, model.builder
         pwm = parts["PWM"].parameters
@@ -361,17 +392,20 @@ class Harness:
 
         self.block_dir = pathlib.Path(build_dir) if build_dir else pathlib.Path(tempfile.mkdtemp(prefix="ownstudio-block-"))
         self.block_path = build_control_block(self.mission, config, self.block_dir)
+        self.duties = block_outputs(self.block_path)
         low = model.nodes["L"][1]
         high = model.nodes["Vin"][0]
+        two = "2" in model.active
+        low2, l2 = (model.nodes["L2"][1], "L2") if two else (low, "L")
         self.b.add_voltage_source("Reference", "reference", "0", 0.0)
         self.block = p.add_c_block(
             self.b,
-            inputs=[("v", "reference"), ("v", low), ("i", "L"), ("v", low), ("i", "L"),
+            inputs=[("v", "reference"), ("v", low), ("i", "L"), ("v", low2), ("i", l2),
                     ("v", high), ("i", "L")],
             # Duty is consumed by the PWM adapter, so the formal C-Block
             # output is a zero-topology signal source rather than an
             # electrical voltage source that would enlarge every solve.
-            outputs=[("i", "0", "0")], dt=CONTROL_PERIOD_S, lib=str(self.block_path),
+            outputs=[("i", "0", "0")] * self.duties, dt=CONTROL_PERIOD_S, lib=str(self.block_path),
             name="control_step", sim_dt=self.q["step_s"])
 
         names = list(self.b.state_var_names())
@@ -379,6 +413,9 @@ class Harness:
         self.i_v_low = self._index[f"V({low})"]
         self.i_v_high = self._index[f"V({high})"]
         self.i_i_l = self._index["I(L)"]
+        # An idle leg 2 is not in the solve: its voltage and current read 0.
+        self.i_v_low2 = self._index[f"V({low2})"] if two else None
+        self.i_i_l2 = self._index[f"I({l2})"] if two else None
         self.reference_row = self._index["Is(Reference)"]
         self._extra = [0.0] * len(names)
         # The duty output is a GUI/control signal, not an electrical source in
@@ -394,10 +431,18 @@ class Harness:
                 self.ticks.append((float(t), self.command))
 
         self.block.step_observer = observed_block
-        self.hs, self.ls = self.b.switch_index_of("S_hs"), self.b.switch_index_of("S_ls")
+        # V8: each leg switched (its output on the load) has its gates, its duty and its phase.
+        self.period = 1.0 / self.q["switching_freq_Hz"]
+        self.q["phase_shift_deg"] = float(phase_shift_deg)
+        self.legs = [{"leg": 1 if suffix == "" else 2, "active": suffix in model.active,
+                      "hs": self.b.switch_index_of(f"S_hs{suffix}") if suffix in model.active else None,
+                      "ls": self.b.switch_index_of(f"S_ls{suffix}") if suffix in model.active else None,
+                      "offset": 0.0 if suffix == "" else (float(phase_shift_deg) % 360.0) / 360.0 * self.period,
+                      "k": -1, "applied": 0.0}
+                     for suffix in model.legs]
+        self.switching = [leg for leg in self.legs if leg["active"]]
         self.step_sw = self.b.switch_index_of("S_step")
         self.mask = p.SwitchStateMask(self.b.graph.num_switches)
-        self.period = 1.0 / self.q["switching_freq_Hz"]
         self.dead = self.q["dead_time_s"]
         self.exact_edges = "edge_fn" in inspect.signature(p.simulate).parameters
         self.store_every = int(store_every)
@@ -410,19 +455,32 @@ class Harness:
         self.trace_t: list[np.ndarray] = []
         self.trace_v: list[np.ndarray] = []
         self.trace_i: list[np.ndarray] = []
+        self.trace_v2: list[np.ndarray] = []
+        self.trace_i2: list[np.ndarray] = []
         self.ticks: list[tuple[float, float]] = []
         self.edge_times: list[float] = []
 
     @property
     def command(self) -> float:
-        return float(np.clip(self.block.outputs[0], 0.0, 1.0))
+        return self.leg_command(1)
+
+    def leg_command(self, leg: int) -> float:
+        """Leg 1's or leg 2's duty, between 0 and 1: its own output, or the one duty of a wrapper from before V8.
+
+        Called at every solver step by the edge search: a plain float clamp, not numpy's (V8: 13 s of a 100 ms run).
+        """
+        duty = float(self.block.outputs[leg - 1 if self.duties > 1 else 0])
+        return 0.0 if duty < 0.0 else 1.0 if duty > 1.0 else duty
 
     def get(self, group):
         v_low, i_l, v_high = float(self.x[self.i_v_low]), float(self.x[self.i_i_l]), float(self.x[self.i_v_high])
+        v_low2 = float(self.x[self.i_v_low2]) if self.i_v_low2 is not None else 0.0
+        i_l2 = float(self.x[self.i_i_l2]) if self.i_i_l2 is not None else 0.0
         if group == "Measurements":
-            return {"rV1Low_V": v_low, "rV2Low_V": v_low, "rVHigh_V": v_high,
-                    "rI1Low_A": i_l, "rI2Low_A": i_l,
-                    "rIHigh_A": i_l * self.applied if self.mode == 1 else 0.0,
+            i_high = sum((i_l if leg["leg"] == 1 else i_l2) * leg["applied"] for leg in self.legs if leg["active"])
+            return {"rV1Low_V": v_low, "rV2Low_V": v_low2, "rVHigh_V": v_high,
+                    "rI1Low_A": i_l, "rI2Low_A": i_l2,
+                    "rIHigh_A": i_high if self.mode == 1 else 0.0,
                     "rTemp1_degC": 25.0, "rTemp2_degC": 25.0, "rDuty": self.command}
         if group == "Converter":
             return {"Mode": self.mode, "wVoltageRef_V": self.reference}
@@ -463,31 +521,47 @@ class Harness:
                 raise SimulationCancelled("Simulation cancelled")
             if self.on_progress is not None:
                 self.on_progress(t)
-        k = int(math.floor(t / self.period + 1e-6))
-        if k != self.pwm_k:
-            self.pwm_k, self.applied = k, self.command
-        phase = max(0.0, t - k * self.period)
         on = self.mode == 1
-        self.mask.set(self.hs, on and self.dead <= phase < self.applied * self.period)
-        self.mask.set(self.ls, on and self.applied * self.period + self.dead <= phase < self.period)
+        period = self.period
+        for leg in self.switching:
+            # Each leg takes its duty at the start of its own period, shifted by its phase (V8).
+            local = t - leg["offset"]
+            k = int(math.floor(local / period + 1e-6))
+            if k != leg["k"]:
+                leg["k"], leg["applied"] = k, self.leg_command(leg["leg"])
+            phase = local - k * period
+            phase = phase if phase > 0.0 else 0.0
+            duty = leg["applied"] * period
+            switching = on and local >= 0.0
+            self.mask.set(leg["hs"], switching and self.dead <= phase < duty)
+            self.mask.set(leg["ls"], switching and duty + self.dead <= phase < self.period)
+        first = self.switching[0]
+        self.pwm_k, self.applied = first["k"], first["applied"]
         self.mask.set(self.step_sw, self.load_step)
         return self.mask
 
     def _edge_fn(self, t0, t1):
         if self.mode != 1:
             return math.inf
-        k = int(math.floor(t0 / self.period + 1e-6))
-        for kk in (k, k + 1, k + 2):
-            duty = self.applied if kk == self.pwm_k else self.command
-            start = kk * self.period
-            for edge in (start, start + self.dead, start + duty * self.period,
-                         start + duty * self.period + self.dead):
-                if t0 < edge < t1:
-                    self.edge_times.append(edge)
-                    return edge
-            if start > t1:
-                break
-        return math.inf
+        earliest = math.inf
+        period, dead = self.period, self.dead
+        for leg in self.switching:
+            offset, k_applied = leg["offset"], leg["k"]
+            k = int(math.floor((t0 - offset) / period + 1e-6))
+            for kk in (k, k + 1, k + 2):
+                start = kk * period + offset
+                if start > t1:
+                    break
+                duty = leg["applied"] if kk == k_applied else self.leg_command(leg["leg"])
+                on = start + duty * period
+                found = (start if t0 < start < t1 else start + dead if t0 < start + dead < t1
+                         else on if t0 < on < t1 else on + dead if t0 < on + dead < t1 else None)
+                if found is not None:
+                    earliest = found if found < earliest else earliest
+                    break
+        if earliest < math.inf:
+            self.edge_times.append(earliest)
+        return earliest
 
     def _block_extra(self, _t):
         return self._extra
@@ -508,6 +582,9 @@ class Harness:
         self.trace_t.append(np.asarray(result.times))
         self.trace_v.append(states[:, self.i_v_low])
         self.trace_i.append(states[:, self.i_i_l])
+        idle = np.zeros(len(states))
+        self.trace_v2.append(states[:, self.i_v_low2] if self.i_v_low2 is not None else idle)
+        self.trace_i2.append(states[:, self.i_i_l2] if self.i_i_l2 is not None else idle)
         self.x = states[-1]
         self.t = end
 
@@ -515,8 +592,11 @@ class Harness:
         out = {"t": np.concatenate(self.trace_t) if self.trace_t else np.array([]),
                "rV1Low_V": np.concatenate(self.trace_v) if self.trace_v else np.array([]),
                "rI1Low_A": np.concatenate(self.trace_i) if self.trace_i else np.array([]),
+               "rV2Low_V": np.concatenate(self.trace_v2) if self.trace_v2 else np.array([]),
+               "rI2Low_A": np.concatenate(self.trace_i2) if self.trace_i2 else np.array([]),
                "duty": np.asarray(self.ticks)}
         self.trace_t, self.trace_v, self.trace_i, self.ticks = [], [], [], []
+        self.trace_v2, self.trace_i2 = [], []
         return out
 
     def close(self):

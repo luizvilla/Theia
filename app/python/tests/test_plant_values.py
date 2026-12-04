@@ -19,7 +19,7 @@ WIRES = [
 ]
 
 
-class PlantValues(unittest.TestCase):
+class _Plant(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.setup = pathlib.Path(self.tmp.name)
@@ -42,6 +42,8 @@ class PlantValues(unittest.TestCase):
         return {"Vin": parts["Vin"]["waveform"]["value"], "Rload": parts["Rload"]["resistance"],
                 "L": parts["L"]["inductance"], "C": parts["C"]["capacitance"]}
 
+
+class PlantValues(_Plant):
     def test_the_plant_file_follows_every_canvas_value(self):
         board = {"id": "board", "part": "twist", "values": {"inductance_H": 22.7e-6, "capacitance_F": 18.7e-6}}
         self.canvas([SOURCE, board, LOAD], WIRES)
@@ -84,3 +86,64 @@ class PlantValues(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+LOW2 = {"from": {"node": "board", "port": "LOW2"}, "to": {"node": "load", "port": "in"}}
+
+
+class LoadOnTheLegs(_Plant):
+    """V8 (Q269): the plant is the board's two legs; the load is attached where the canvas wires it."""
+
+    def load_ports(self):
+        """The LOW nets Rload and Rstep are wired to in the plant file, by the leg output (L or L2) they meet."""
+        document = json.loads(self.plant.read_text())
+        circuit = document["circuits"]["main"]
+        names = {c["id"]: c["name"] for c in circuit["components"]}
+        out = {}
+        for wire in circuit["wires"]:
+            ends = {(names[wire[e]["component_id"]], wire[e]["pin_index"]) for e in ("start_connection", "end_connection")}
+            for attached in ("Rload", "Rstep"):
+                if (attached, 0) in ends:
+                    other = (ends - {(attached, 0)}).pop()
+                    out.setdefault(attached, set()).add(other)
+        return out
+
+    def test_one_resistor_on_low1_and_low2_takes_both_legs(self):
+        board = {"id": "board", "part": "twist", "values": {"inductance_H": 40e-6, "capacitance_F": 20e-6}}
+        self.canvas([SOURCE, board, LOAD], WIRES + [LOW2])
+        result = write_plant(self.setup)
+        self.assertIsNone(result["missing"])
+        self.assertEqual(self.load_ports()["Rload"], {("L", 1), ("L2", 1)})
+        # The board's two legs are the same: leg 2 follows L and C.
+        parts = {c["name"]: c["parameters"] for c in json.loads(self.plant.read_text())["circuits"]["main"]["components"]}
+        self.assertEqual((parts["L2"]["inductance"], parts["C2"]["capacitance"]), (40e-6, 20e-6))
+        # Back to LOW1 alone: leg 2 is let go, and the file says so.
+        self.canvas([SOURCE, board, LOAD], WIRES)
+        write_plant(self.setup)
+        self.assertEqual(self.load_ports(), {"Rload": {("L", 1)}, "Rstep": {("L", 1)}})
+
+    def test_a_load_on_low2_alone_is_leg_2(self):
+        self.canvas([SOURCE, {"id": "board", "part": "twist"}, LOAD], WIRES[:1] + [LOW2])
+        result = write_plant(self.setup)
+        self.assertIsNone(result["missing"])
+        self.assertEqual(self.load_ports(), {"Rload": {("L2", 1)}, "Rstep": {("L2", 1)}})
+
+    def test_a_load_on_each_leg_is_refused_with_one_sentence(self):
+        other = {"id": "load2", "part": "resistor", "values": {"ohm": 20.0}}
+        wires = WIRES + [{"from": {"node": "board", "port": "LOW2"}, "to": {"node": "load2", "port": "in"}}]
+        setup = self.canvas([SOURCE, {"id": "board", "part": "twist"}, LOAD, other], wires)
+        self.assertEqual(missing_for_simulation(setup),
+                         "A load on each leg (independent legs) is not simulated yet: one resistor on LOW1, LOW2 or both is.")
+
+    def test_a_plant_from_before_has_leg_1_only(self):
+        one_leg = json.loads(self.plant.read_text())
+        circuit = one_leg["circuits"]["main"]
+        leg2 = {c["id"] for c in circuit["components"] if c["name"].endswith("2")}
+        circuit["components"] = [c for c in circuit["components"] if c["id"] not in leg2]
+        circuit["wires"] = [w for w in circuit["wires"] if not {w["start_connection"]["component_id"],
+                                                                w["end_connection"]["component_id"]} & leg2]
+        self.plant.write_text(json.dumps(one_leg))
+        self.canvas([SOURCE, {"id": "board", "part": "twist"}, LOAD], WIRES + [LOW2])
+        result = write_plant(self.setup)
+        self.assertEqual(result["missing"], "This setup's plant has leg 1 only: wire the load to LOW1 alone.")
+        self.assertEqual(self.load_ports(), {"Rload": {("L", 1)}, "Rstep": {("L", 1)}})

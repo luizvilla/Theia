@@ -8,8 +8,10 @@
  * V7 (ADR 0018, Q274): control_step takes a reference per leg and returns a
  * duty per leg, `Duties control_step(const References &, const Measurements &)`.
  * The older shape, `float control_step(float, const Measurements &)`, is
- * accepted too: the one the setup declares is found at compile time. The
- * plant has one leg until the two-leg plant (V8): it takes leg 1's duty.
+ * accepted too: the one the setup declares is found at compile time.
+ *
+ * V8 (Q269): the plant has both legs, so the block gives a duty per leg; the
+ * older shape's one duty goes to both.
  */
 #include "control.h"
 
@@ -21,15 +23,16 @@ struct Context {
     bool initialized = false;
 };
 
-/* Leg 1's duty for `reference` given to every leg, whichever shape control.h declares. */
+/* Each leg's duty for `reference` given to every leg, whichever shape control.h declares. */
 template <typename M>
-float leg1_duty(float reference, const M &m)
+void leg_duties(float reference, const M &m, double *out)
 {
     if constexpr (requires { { control_step(reference, m) } -> std::convertible_to<float>; }) {
-        return static_cast<float>(control_step(reference, m));
+        out[0] = out[1] = static_cast<double>(control_step(reference, m));
     } else {
         const auto duties = control_step({reference, reference}, m);
-        return static_cast<float>(duties.leg1);
+        out[0] = static_cast<double>(duties.leg1);
+        out[1] = static_cast<double>(duties.leg2);
     }
 }
 }
@@ -38,11 +41,11 @@ extern "C" {
 
 unsigned ownstudio_cblock_contract() { return 1; }
 unsigned ownstudio_cblock_inputs() { return 7; }
-unsigned ownstudio_cblock_outputs() { return 1; }
+unsigned ownstudio_cblock_outputs() { return 2; }
 
 void *pulsim_cblock_init(int n_in, int n_out)
 {
-    if (n_in != 7 || n_out != 1) return nullptr;
+    if (n_in != 7 || n_out != 2) return nullptr;
     auto *context = new (std::nothrow) Context;
     if (context) {
         control_init(100.0e-6F);
@@ -60,8 +63,8 @@ void pulsim_cblock_step(const double *in, int n_in, double *out, int n_out,
                         double, double, void **state)
 {
     auto *context = state ? static_cast<Context *>(*state) : nullptr;
-    if (!context || !context->initialized || !in || !out || n_in != 7 || n_out != 1) {
-        if (out && n_out > 0) out[0] = 0.0;
+    if (!context || !context->initialized || !in || !out || n_in != 7 || n_out != 2) {
+        for (int i = 0; out && i < n_out; i++) out[i] = 0.0;
         return;
     }
     const Measurements measurements = {
@@ -69,7 +72,7 @@ void pulsim_cblock_step(const double *in, int n_in, double *out, int n_out,
         static_cast<float>(in[3]), static_cast<float>(in[4]),
         static_cast<float>(in[5]), static_cast<float>(in[6]),
     };
-    out[0] = static_cast<double>(leg1_duty(static_cast<float>(in[0]), measurements));
+    leg_duties(static_cast<float>(in[0]), measurements, out);
 }
 
 }
