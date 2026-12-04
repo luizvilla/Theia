@@ -175,7 +175,11 @@ if (step === '4') {
     check(await chooseMenu(app, 'Board', 'Build'), 'Board › Build');
     const started = Date.now();
     const line = await until(() => app.evaluate(`[...document.querySelectorAll('.theia-output .view-line')].map(e => e.textContent).find(t => /Build\\s[0-9a-f]+\\s✓|^Error:/.test(t)) ?? ''`), v => !!v, 900_000);
-    check(/Build\s[0-9a-f]+\s✓/.test(line), `the build passes ("${line}", ${Math.round((Date.now() - started) / 1000)} s)`);
+    if (!check(/Build\s[0-9a-f]+\s✓/.test(line), `the build passes ("${line}", ${Math.round((Date.now() - started) / 1000)} s)`)) {
+        // V14: what PlatformIO said, so a failure in a long run can be told from a flaky one without rerunning.
+        const output = await app.evaluate(`[...document.querySelectorAll('.theia-output .view-line')].map(e => e.textContent).join('\\n')`);
+        console.log(`     build output, last lines:\n${output.split('\n').slice(-25).map(l => `       ${l}`).join('\n')}`);
+    }
     const green = await app.evaluate(`[...document.querySelectorAll('.theia-output .view-line span span')].some(s => /SUCCESS/.test(s.textContent) && s.className.includes('ansi-green-fg'))`);
     check(green, 'PlatformIO\'s SUCCESS is green');
     await shot('step-4a-build');

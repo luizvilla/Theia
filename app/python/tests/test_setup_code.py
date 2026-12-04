@@ -137,6 +137,9 @@ class ControlCompiles(unittest.TestCase):
             result = check_control(setup)
             self.assertEqual((result["ok"], result["file"], result["line"]), (False, "src/control.cpp", at + 1))
             self.assertIn("retrun", result["message"])
+            # V14: checked again unchanged, the answer comes from .pio/ownstudio/control-check.json, not the compiler.
+            with mock.patch("ownstudio_lab.simulation._check_control", side_effect=AssertionError("compiled again")):
+                self.assertEqual(check_control(setup)["line"], at + 1)
             # V14 (off-path): an empty control.cpp parses, but the simulator calls control_init() and control_step().
             (setup / "src" / "control.cpp").write_text("")
             result = check_control(setup)

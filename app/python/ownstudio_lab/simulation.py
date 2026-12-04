@@ -12,6 +12,7 @@ from __future__ import annotations
 import ctypes
 import hashlib
 import inspect
+import json
 import math
 import os
 import pathlib
@@ -287,6 +288,28 @@ def check_control(mission: pathlib.Path) -> dict:
     except (OSError, SimulationError) as exc:
         return {"ok": False, "file": None, "line": None, "message": str(exc)}
     compiler = os.environ.get("CXX", "g++")
+    # V14: the same sources checked before give the same answer without the compiler (a restore back and forth).
+    digest = hashlib.sha256(compiler.encode())
+    for file in sorted({*map(pathlib.Path, sources), *(h for d in include_dirs for h in pathlib.Path(d).glob("*.h*"))}):
+        digest.update(str(file).encode() + b"\0" + (file.read_bytes() if file.is_file() else b"") + b"\0")
+    cache = mission / ".pio" / "ownstudio" / "control-check.json"
+    try:
+        known = json.loads(cache.read_text())
+    except (OSError, ValueError):
+        known = {}
+    if digest.hexdigest() in known:
+        return known[digest.hexdigest()]
+    result = _check_control(mission, config, compiler, sources, include_dirs)
+    known = {**{k: v for k, v in list(known.items())[-15:]}, digest.hexdigest(): result}
+    try:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps(known))
+    except OSError:
+        pass
+    return result
+
+
+def _check_control(mission, config, compiler, sources, include_dirs) -> dict:
     # V14 (off-path): compiled and linked as the simulator does, without optimising: code that parses may still lack
     # what the wrapper calls (an emptied control.cpp), and every call must be found.
     with tempfile.TemporaryDirectory(prefix="ownstudio-check-") as tmp:
