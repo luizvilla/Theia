@@ -377,9 +377,11 @@ if (step === '57') {
     check(!!dialog, 'Capture from the board opens the power dialog');
     console.log(`     dialog: "${dialog}"`);
     await shot('step-5b-dialog');
-    const confirmed = /switches the converter of board 584350030047002E on/.test(dialog)
+    // The board on the bench, named by its serial (OWNSTUDIO_BENCH_BOARD): the dialog must name that one.
+    const serial = process.env.OWNSTUDIO_BENCH_BOARD ?? '584350030047002E';
+    const confirmed = new RegExp(`switches the converter of board ${serial} on`).test(dialog)
         && await app.evaluate(`(() => { const b = [...document.querySelectorAll('.dialogOverlay button')].find(e => e.textContent.trim() === 'Switch on and run'); b?.click(); return !!b; })()`);
-    check(confirmed, 'the dialog names the Twist …002E; confirmed');
+    check(confirmed, `the dialog names the Twist …${serial.slice(-4)}; confirmed`);
     if (!confirmed) { app.close(); process.exit(1); }
     const started = Date.now();
     const plotted = await until(() => app.evaluate(`!!document.querySelector('.ownstudio-uplot canvas') || !!document.querySelector('.ownstudio-problem')`), v => v, 300_000);
@@ -393,10 +395,20 @@ if (step === '57') {
     // 7. Simulate at these conditions: dashed simulation over the solid measurement.
     check(await moveClick('[data-simulate-record]'), 'Simulate at these conditions');
     const simStarted = Date.now();
-    const both = await until(() => app.evaluate(`[...document.querySelectorAll('.ownstudio-overlay-table thead th')].map(e => e.textContent.trim()).join(',')`),
-        v => /Simulat/i.test(v), 900_000);
-    check(/Simulat/i.test(both), `simulation drawn over the measurement (${Math.round((Date.now() - simStarted) / 1000)} s; columns ${both})`);
+    // V11: the step table gains its Simulated column (the old comparison table's header is gone).
+    const both = await until(() => app.evaluate(`[...document.querySelectorAll('[data-step-table] thead th[data-column]')].map(e => e.dataset.column).join(',')`),
+        v => /simulated/.test(v), 900_000);
+    check(/simulated/.test(both), `simulation drawn over the measurement (${Math.round((Date.now() - simStarted) / 1000)} s; columns ${both})`);
     console.log(`     side by side: ${JSON.stringify(await metrics(), null, 1)}`);
+    // V11 (Q249): predicted, simulated and measured in one table, and its sentences.
+    const table = await until(() => app.evaluate(`(() => { const t = document.querySelector('[data-step-table]'); if (!t) return null;
+        return JSON.stringify({ columns: [...t.querySelectorAll('thead th[data-column]')].map(th => th.dataset.column),
+            rows: [...t.querySelectorAll('tbody tr')].map(r => [...r.children].map(c => c.textContent.trim()).join(' | ')),
+            sentences: [...document.querySelectorAll('[data-step-sentence]')].map(p => p.textContent) }); })()`).then(v => v && JSON.parse(v)),
+        v => v && v.columns.length === 3, 120_000);
+    check(JSON.stringify(table?.columns) === '["predicted","simulated","measured"]', `three columns: ${JSON.stringify(table?.columns)}`);
+    console.log(`     table: ${JSON.stringify(table, null, 1)}`);
+    await app.evaluate(`document.querySelector('[data-step-table]')?.scrollIntoView({ block: 'center' }); true`);
     await sleep(1500);
     await shot('step-7c-overlay');
     console.log(`     records: ${git('status', '--porcelain', '--', 'ownstudio/records').split('\n').length} new files; last commits: ${JSON.stringify(git('log', '--format=%s', '-4').split('\n'))}`);

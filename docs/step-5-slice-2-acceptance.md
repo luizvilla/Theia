@@ -159,3 +159,23 @@ ok   nothing thrown, no error, no broken text, setup.yaml whole
 - The control check's cache test (test_setup_code, V14) was made to fail once on purpose after the runs: with the cache lookup switched off it fails with "compiled again", and passes with it back.
 - An earlier attempt was stopped when the PC suspended at 18:40 during its run 2 (design and timeline could not reach the window); the runs above were made with sleep inhibited.
 - "abe5a14-dirty" is a Python bytecode file under boards/twist/design that the runs rewrite; no source was changed.
+
+## Powered capture (2026-12-04 22:20)
+
+Run by Claude with Luiz's permission, through the app (`f14-steps.mjs 4u` then `57`, `OWNSTUDIO_BENCH_BOARD=5843500300320046`): Twist …0046 flashed with the setup's build (f7e7fbaf, "firmware matches"), the Lab's experiment checklist 6/6, the power dialog naming board 5843500300320046, confirmed; the converter was back at Mode 0 after the run. The supply read 15 V (not the 30 V planned), so the canvas was set to 15 V before the capture: 14.7 V under load, 1 A limit, 33 Ω on LOW1, the board's own L (33 µH). Reference step 10 → 12 V.
+
+| | Predicted | Simulated | Measured |
+|---|---|---|---|
+| Level before | 10.00 V | 9.99 | 10.00 |
+| Final error | 0 mV | −8 | 5 |
+| Rise 10–90 % | 12.7 ms | 12.7 | 11.4 |
+| Overshoot | 0.0 % | 0.0 | 0.0 (±23.6) |
+| Settling 2 % | 22.5 ms | 22.6 | 9.0 |
+| Peak current | 0.36 A | 0.36 | 0.57 |
+| Ripple | – | 15 mV | not resolved |
+
+The Lab's sentences: "Measured settles 13.6 ms sooner than simulated (noise ±3.6 ms)." and "Measured peaks 0.21 A higher than simulated (noise ±0.16 A)."
+
+![Predicted, simulated and measured](images/step-5-slice-2-bench-curves.png)
+
+Read from the curves: the three voltages lie on one another. The measured current sits about 0.07 A above 12 V / 33 Ω both before and after the step, an offset of the uncalibrated current sensor rather than the converter (calibration is the board's accuracy, Q250), and its noise is ±0.1 A; the peak sentence follows from that offset plus noise. The settling sentence is doubtful: the measured voltage's noise (±0.2 V) is as wide as the 2 % band (0.24 V), so its "settled" time is set by the smoothing, not the converter. In the app the plot shrinks to a thumbnail once the table has three columns (the picture above is drawn from the two records and the Control loop sheet).
