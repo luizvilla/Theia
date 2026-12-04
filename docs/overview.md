@@ -83,8 +83,8 @@ flowchart LR
     N72["✓ #72 V4 Editing values"]:::done
     N73["✓ #73 V5 Read setup_routine()"]:::done
     N74["✓ #74 V6 Write back<br/>to the code"]:::done
-    N75["🔨 #75 V7 Two-duty<br/>control_step"]:::open
-    N76["🔨 #76 V8 Two-leg plant"]:::blocked
+    N75["✓ #75 V7 Two-duty<br/>control_step"]:::done
+    N76["🔨 #76 V8 Two-leg plant"]:::open
     N77["🔨 #77 V9 Simulator obeys<br/>the code"]:::blocked
     N78["🔨 #78 V10 Two checklists,<br/>chips"]:::blocked
     N79["🔨 #79 V11 Three curves,<br/>one table"]:::blocked
