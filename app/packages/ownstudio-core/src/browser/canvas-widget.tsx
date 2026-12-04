@@ -230,14 +230,14 @@ export class CanvasWidget extends ReactWidget {
 
     /**
      * V14 (off-path): setup.yaml changed on disk by someone else (git, an agent, an editor): the canvas follows it, as
-     * it follows main.cpp, so its next edit does not write the old canvas back. Its own writes read back the same canvas;
-     * an edit made meanwhile is newer than the file and is written next.
+     * it follows main.cpp, so its next edit does not write the old canvas back. The backend knows its own writes (no
+     * read, no redraw for them); an edit made meanwhile is newer than the file and is written next.
      */
     protected async followSetupFile(): Promise<void> {
         const folder = this.folder;
         await this.persistence;
         const before = this.canvas;
-        const raw = folder ? await this.setups.readCanvas(folder).catch(() => undefined) : undefined;
+        const raw = folder ? await this.setups.canvasWrittenElsewhere(folder).catch(() => undefined) : undefined;
         if (!raw || folder !== this.folder || this.canvas !== before) {
             return;
         }

@@ -48,6 +48,8 @@ export interface SetupService {
     commitEvent(folder: string, event: string, summary: string, exclude?: string[]): Promise<void>;
     /** F2: the plant file is as OwnStudio last wrote it from the canvas (not a PulsimGui save). */
     isOwnPlantWrite(folder: string): Promise<boolean>;
+    /** V14: setup.yaml's canvas when the file is not the one OwnStudio last wrote (git, an agent, an editor); else undefined. */
+    canvasWrittenElsewhere(folder: string): Promise<unknown | undefined>;
     /**
      * F8 (Q179): the serial number of the Spin this setup works with, when several are plugged in.
      * Kept in the setup's .git folder: it belongs to the bench, not to the design, so it is not a

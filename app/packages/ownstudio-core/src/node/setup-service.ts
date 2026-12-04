@@ -109,8 +109,21 @@ export class SetupServiceImpl implements SetupService {
         const file = this.setupFile(folder);
         const setup = (load(fs.readFileSync(file, 'utf8')) ?? {}) as Record<string, unknown>;
         setup.canvas = canvas;
-        fs.writeFileSync(file, dump(setup, { sortKeys: false, lineWidth: 120 }));
+        const text = dump(setup, { sortKeys: false, lineWidth: 120 });
+        fs.writeFileSync(file, text);
+        this.ownSetupWrite.set(folder, createHash('sha256').update(text).digest('hex'));
         await this.writePlant(folder);
+    }
+
+    /** V14: the setup.yaml OwnStudio last wrote, by folder: a file event for it is OwnStudio's own. */
+    protected readonly ownSetupWrite = new Map<string, string>();
+
+    async canvasWrittenElsewhere(folder: string): Promise<unknown | undefined> {
+        const own = this.ownSetupWrite.get(folder);
+        if (this.syncing.has(folder) || (own !== undefined && own === this.digest(this.setupFile(folder)))) {
+            return undefined;
+        }
+        return this.readCanvas(folder).catch(() => undefined);
     }
 
     /**
@@ -270,6 +283,19 @@ export class SetupServiceImpl implements SetupService {
     }
 
     async syncPlantValues(folder: string): Promise<PlantSync> {
+        // V14: setup.yaml is the sync's until it ends (Python writes it, then the canvas's writer does): the canvas does
+        // not follow it half-way, or a value shown early lets a second PulsimGui save land before this one's plant write.
+        this.syncing.add(folder);
+        try {
+            return await this.syncPlant(folder);
+        } finally {
+            this.syncing.delete(folder);
+        }
+    }
+
+    protected readonly syncing = new Set<string>();
+
+    protected async syncPlant(folder: string): Promise<PlantSync> {
         const result = await this.run('ownstudio_lab.gui', ['sync', folder]) as PlantSync;
         const names = Object.keys(result.changed);
         if (names.length) {

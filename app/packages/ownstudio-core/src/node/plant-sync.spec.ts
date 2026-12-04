@@ -65,3 +65,16 @@ test('after a start with no write of its own, a plant as HEAD has it is a checko
     fs.writeFileSync(path.join(folder, PLANT), plant(15));
     assert.equal(await new Service().isOwnPlantWrite(folder), false);
 });
+
+test('V14: setup.yaml as OwnStudio wrote it is its own; changed elsewhere, its canvas is read back', async () => {
+    const folder = setup(), service = new Service();
+    const file = path.join(folder, 'ownstudio/setup.yaml');
+    // Before any write of its own, the file on disk is read (the canvas compares it with what it shows).
+    assert.deepEqual(await service.canvasWrittenElsewhere(folder), { nodes: [], wires: [] });
+    const canvas = { nodes: [{ id: 'resistor', part: 'resistor', values: { ohm: 10 } }], wires: [] };
+    await service.writeCanvas(folder, canvas);
+    assert.equal(await service.canvasWrittenElsewhere(folder), undefined);
+    // An agent, an editor or git puts 33 Ω there.
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('ohm: 10', 'ohm: 33'));
+    assert.deepEqual(await service.canvasWrittenElsewhere(folder), { ...canvas, nodes: [{ ...canvas.nodes[0], values: { ohm: 33 } }] });
+});
