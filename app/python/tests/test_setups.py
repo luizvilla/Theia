@@ -265,6 +265,38 @@ class Strip(unittest.TestCase):
         su.commit_event(self.setup, "build", "Build c")
         self.assertEqual(su.strip(self.setup)["forks"], {first.commit: [left]})
 
+    def test_a_lane_for_each_branch_that_leaves_and_rename_and_hide_keep_every_commit(self):
+        # V13 (Q276, Q281): the branch left behind is a lane from the dot it leaves at, with its own dots.
+        first = su.commit_event(self.setup, "build", "Build a")
+        su.commit_event(self.setup, "build", "Build b")
+        su.commit_event(self.setup, "flash", "Flash b")
+        left = su.current_branch(self.setup)
+        self.assertEqual(su.strip(self.setup)["lanes"], [], "no fork, no lane")
+        su.restore(self.setup, first.commit)
+        with open(os.path.join(self.setup, "src", "main.cpp"), "a", encoding="utf-8") as f:
+            f.write("// edited\n")
+        su.commit_event(self.setup, "build", "Build c")
+        every = su.all_commits(self.setup)
+        lanes = su.strip(self.setup)["lanes"]
+        self.assertEqual([(l["name"], l["from"], l["hidden"], [d["summary"] for d in l["dots"]]) for l in lanes],
+                         [(left, first.commit, False, ["Build b", "Flash b"])])
+        # Renamed: the lane follows, and so does what a restore left.
+        renamed = su.rename_branch(self.setup, left, "Smaller L")
+        self.assertEqual(renamed, "smaller-l")
+        self.assertEqual([l["name"] for l in su.strip(self.setup)["lanes"]], ["smaller-l"])
+        with self.assertRaises(su.SetupError):
+            su.rename_branch(self.setup, "smaller-l", su.current_branch(self.setup))
+        # Hidden, then shown: the lane says so; the branch stays.
+        self.assertEqual(su.hide_lane(self.setup, "smaller-l"), ["smaller-l"])
+        self.assertEqual([l["hidden"] for l in su.strip(self.setup)["lanes"]], [True])
+        self.assertEqual(su.hide_lane(self.setup, "smaller-l", False), [])
+        # Switching to the lane: it becomes the line, and the branch just left is its lane; no commit is lost.
+        here = su.current_branch(self.setup)
+        su.switch(self.setup, "smaller-l")
+        lanes = su.strip(self.setup)["lanes"]
+        self.assertEqual([(l["name"], [d["summary"] for d in l["dots"]]) for l in lanes], [(here, ["Build c"])])
+        self.assertEqual(su.all_commits(self.setup), every)
+
     def test_a_preview_compares_the_dot_with_now(self):
         self.edit_canvas(33)
         first = su.commit_event(self.setup, "canvas", "33 ohm")

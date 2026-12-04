@@ -176,6 +176,8 @@ def stages(run, trial):
                                                 folder, folder, run.shots, env={"OWNSTUDIO_DRAWIO": str(drawio_stand_in())}))(today_plant("v12"))),
         ("v12-none", lambda: (lambda folder: run.app("v12-none", "V12 wiring diagram with no draw.io installed", "v12-test.mjs",
                                                      folder, folder, run.out / "shots-v12-none", env={"OWNSTUDIO_DRAWIO": ""}))(today_plant("v12-none"))),
+        # V13: lanes on the trial's own history (one fork); S7's 200 restores are the timeline stage's.
+        ("v13", slice2("v13", "V13 branch lanes: preview, restore, rename, hide, switch", "v13-test.mjs")),
     ]
     return out
 

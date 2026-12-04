@@ -90,6 +90,10 @@ export interface SetupService {
     backToLatest(folder: string, previewOf?: string): Promise<MoveResult & { branch: string | null }>;
     milestone(folder: string, name: string): Promise<void>;
     newBranch(folder: string, name: string): Promise<string>;
+    /** V13: a lane's branch renamed (slugged); its new name. */
+    renameBranch(folder: string, branch: string, name: string): Promise<string>;
+    /** V13: a lane hidden from the strip, or shown again; nothing is deleted. The hidden lanes. */
+    hideLane(folder: string, branch: string, hidden: boolean): Promise<string[]>;
     /** #59: back to a branch just left (Undo after loading an example). */
     switchBranch(folder: string, branch: string): Promise<void>;
     /** The setup's design sheets; a setup made before them gets its board's, committed (plan U16). */
@@ -102,6 +106,9 @@ export interface SetupService {
 export type WiringShown = { ok: true; template: string; title: string; from: string; labels: Record<string, string>; svg: string; drawio: boolean }
     | { ok: false; reason: string; drawio: boolean };
 
+/** V13 (Q276, Q281): a branch that leaves the line being worked on, at the line's dot `from`. */
+export interface TimelineLane { name: string; from: string; hidden: boolean; dots: TimelineDot[] }
+
 export interface TimelineDot { commit: string; event: string; summary: string; date: string }
 export interface SetupHead { head: string; branch: string | null }
 export interface TimelineStrip extends SetupHead {
@@ -111,6 +118,8 @@ export interface TimelineStrip extends SetupHead {
     dots: TimelineDot[];
     /** #67: commits of the line where other branches leave, and which. */
     forks?: Record<string, string[]>;
+    /** V13: a lane for each branch that leaves the line, the most recent first: its own dots, after `from`. */
+    lanes?: TimelineLane[];
 }
 export interface DotPreview {
     commit: string; short: string; summary: string; event: string; date: string;

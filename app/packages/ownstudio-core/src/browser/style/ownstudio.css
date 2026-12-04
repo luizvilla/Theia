@@ -483,8 +483,9 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-inside-view marker path { stroke: none; }
 .ownstudio-inside-view #ownstudio-signal-arrow path { fill: #6bb3e3; }
 .ownstudio-inside-view #ownstudio-energy-arrow path { fill: #f08a4b; }
-/* #67: notifications stand above the timeline strip (44 px) and the status bar: they covered Back to latest. */
-.theia-notifications-container { bottom: 76px; }
+/* #67: notifications stand above the timeline strip (44 px; V13: up to 100 px with lanes) and the status bar: they
+   covered Back to latest. */
+.theia-notifications-container { bottom: calc(var(--ownstudio-strip-height, 44px) + 32px); }
 
 /* V2 (plan, 2026-11-19): an empty editor area shows OwnTech's logomark faintly in its centre, as VS Code shows its own.
    A mask, so it takes the theme's foreground colour in light and dark; drawn only while the main area has no tab. */
@@ -556,3 +557,27 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-wiring-actions { display: grid; gap: 6px; margin: 10px 0; }
 .ownstudio-wiring-actions .theia-button { margin: 0; }
 .ownstudio-lab-wiring { margin-top: 6px; margin-left: 0; }
+
+/* V13 (Q276, Q281): lanes where the history forks; the strip grows 28 px a lane (44, 72, 100). */
+.ownstudio-timeline-body[data-lanes]:not([data-lanes="1"]) { align-items: flex-start; box-sizing: border-box; }
+/* The rows keep clear of the scroll bar under them. */
+.ownstudio-timeline-body[data-lanes]:not([data-lanes="1"]) .ownstudio-timeline-dots { align-items: flex-start; padding-top: 3px; box-sizing: border-box; }
+.ownstudio-timeline-rows { display: flex; flex-direction: column; }
+.ownstudio-timeline-row { display: flex; align-items: center; flex: none; }
+.ownstudio-timeline-line-row { height: 30px; }
+.ownstudio-timeline-lane { height: 28px; }
+.ownstudio-timeline-lane .ownstudio-timeline-dot { height: 28px; }
+.ownstudio-timeline-indent { flex: none; }
+.ownstudio-timeline-elbow { flex: none; overflow: visible; }
+.ownstudio-timeline-elbow path { fill: none; stroke: #5d716b; stroke-width: 2; }
+.ownstudio-timeline-lane-name { opacity: 0.6; }
+.ownstudio-timeline-lane:hover .ownstudio-timeline-lane-name { opacity: 1; }
+.ownstudio-timeline-more { flex: none; min-width: 0; padding: 0 8px; height: 20px; font-size: 11px; }
+.ownstudio-lane-menu { position: fixed; z-index: 10000; display: flex; flex-direction: column; min-width: 180px; padding: 4px 0;
+    background: var(--theia-menu-background, var(--theia-editorWidget-background)); color: var(--theia-menu-foreground, var(--theia-foreground));
+    border: 1px solid var(--theia-menu-border, rgba(128,128,128,0.35)); border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,0.35); font-size: 12px; }
+
+.ownstudio-lane-menu button { background: none; border: 0; color: inherit; text-align: left; padding: 5px 12px; cursor: pointer; font: inherit; }
+.ownstudio-lane-menu button:hover { background: var(--theia-menu-selectionBackground, rgba(128,128,128,0.25)); }
+.ownstudio-lane-menu small { opacity: 0.6; padding: 4px 12px 2px; }
+.ownstudio-lane-menu-title { opacity: 0.7; padding: 2px 12px 4px; font: 10px var(--theia-code-font-family, monospace); }

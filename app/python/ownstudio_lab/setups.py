@@ -380,6 +380,69 @@ def forks(repo, tip, commits):
     return out
 
 
+HIDDEN_LANES = "ownstudio-hidden-lanes"      # in .git: the lanes hidden from the strip (V13); nothing is deleted
+
+
+def _hidden(repo):
+    try:
+        with open(os.path.join(_git_dir(repo), HIDDEN_LANES), encoding="utf-8") as f:
+            return [line.strip() for line in f if line.strip()]
+    except FileNotFoundError:
+        return []
+
+
+def _write_hidden(repo, names):
+    path = os.path.join(_git_dir(repo), HIDDEN_LANES)
+    if names:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("".join(f"{n}\n" for n in names))
+    else:
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+
+
+def lanes(repo, tip, line):
+    """V13 (Q276, Q281): a lane for each branch that leaves the line, the most recent first.
+
+    Its dots are the branch's own, after the dot of the line it leaves from (``from``). A lane is only where the
+    history forks: a branch whose tip is on the line has none (forks())."""
+    hidden = set(_hidden(repo))
+    out = []
+    for base, names in forks(repo, tip, line).items():
+        for name in names:
+            dots = [d for d in timeline(repo, f"refs/heads/{name}") if d.commit not in line]
+            if dots:
+                out.append({"name": name, "from": base, "hidden": name in hidden, "dots": [asdict(d) for d in dots]})
+    out.sort(key=lambda lane: lane["dots"][-1]["date"], reverse=True)
+    return out
+
+
+def rename_branch(repo, old, new):
+    """V13: a lane's new name (a branch's). The restore mark and the hidden list follow it."""
+    name = slug(new)
+    if not git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{old}", check=False).strip():
+        raise SetupError(f"there is no branch {old}")
+    if name != old and git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{name}", check=False).strip():
+        raise SetupError(f"a branch named {name} exists already")
+    if name == old:
+        return name
+    git(repo, "branch", "-m", old, name)
+    if _restored_from(repo) == old:
+        with open(os.path.join(_git_dir(repo), RESTORED_FROM), "w", encoding="utf-8") as f:
+            f.write(name)
+    _write_hidden(repo, [name if n == old else n for n in _hidden(repo)])
+    return name
+
+
+def hide_lane(repo, name, hidden=True):
+    """V13: a lane hidden from the strip, or shown again; the branch and its commits stay."""
+    names = [n for n in _hidden(repo) if n != name]
+    _write_hidden(repo, names + [name] if hidden else names)
+    return _hidden(repo)
+
+
 def strip(repo):
     """What the timeline strip draws: the dots of the line being worked on, and where HEAD is.
 
@@ -395,6 +458,7 @@ def strip(repo):
         dots = timeline(repo, "HEAD")      # a hand-made branch point: show HEAD's own line
     return {"head": head, "branch": branch, "restored_from": restored_from, "detached": branch is None,
             "forks": forks(repo, tip, {d.commit for d in dots}),
+            "lanes": lanes(repo, tip, {d.commit for d in dots}),
             "dirty": is_dirty(repo), "dots": [asdict(d) for d in dots]}
 
 
@@ -543,6 +607,8 @@ def main(argv):
     milestone <setup> <name>
     branch <setup> <name>
     switch <setup> <branch>
+    rename <setup> <branch> <new name>
+    hide <setup> <branch> [hide|show]
     """
     import json
     from dataclasses import asdict
@@ -579,6 +645,10 @@ def main(argv):
             out = {"branch": new_branch(args[0], args[1])}
         elif cmd == "switch":
             out = {"branch": switch(args[0], args[1])}
+        elif cmd == "rename":
+            out = {"branch": rename_branch(args[0], args[1], args[2])}
+        elif cmd == "hide":
+            out = {"hidden": hide_lane(args[0], args[1], args[2] != "show" if len(args) > 2 else True)}
         elif cmd == "design":
             out = design_sheets(args[0], args[1] if len(args) > 1 else None)
         elif cmd == "back":

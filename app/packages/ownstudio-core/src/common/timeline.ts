@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 // Plan U18: how the timeline strip draws a dot.
-import { TimelineDot } from './setup-protocol.js';
+import { TimelineDot, TimelineLane } from './setup-protocol.js';
 
 /** The colour, label and icon of each event (branch lanes storyboard, A2: Q283). Icons are drawn around (0, 0). */
 export const EVENT_STYLE: Record<string, { colour: string; label: string; icon: string }> = {
@@ -86,4 +86,30 @@ export function shownTitle(shown: ShownDot, line: TimelineDot[]): string {
         shown.forks.length ? `a branch leaves here: ${shown.forks.join(', ')}` : '',
         `${when} · ${shown.last.commit.slice(0, 7)} · click to preview`,
     ].filter(Boolean).join('\n');
+}
+
+// --- V13 (Q276, Q281): lanes where the history forks ---------------------------------------------------------
+
+/** The line being worked on and two lanes are drawn; the others wait behind "n more lanes". */
+export const VISIBLE_LANES = 3;
+/** The strip's height with 1, 2, 3 lanes (branch lanes storyboard, A2). */
+export const STRIP_HEIGHTS = [44, 72, 100];
+
+/** A lane as the strip draws it: under the line, starting after the event it leaves from (`column`). */
+export interface LaneRow { name: string; from: string; column: number; shown: ShownDot[] }
+
+/**
+ * Which lanes are drawn, and in what order: the lanes the user brought forward (`promoted`, the last first), then
+ * the most recent; hidden ones only when brought forward. The rest go behind "n more lanes", hidden or not.
+ */
+export function laneRows(line: ShownDot[], lanes: TimelineLane[], promoted: string[] = [], head?: string): { rows: LaneRow[]; more: TimelineLane[] } {
+    const forward = (name: string) => promoted.lastIndexOf(name);
+    const candidates = lanes.filter(l => !l.hidden || forward(l.name) >= 0)
+        .map((lane, order) => ({ lane, order }))
+        .sort((a, b) => forward(b.lane.name) - forward(a.lane.name) || a.order - b.order)
+        .map(x => x.lane)
+        .slice(0, VISIBLE_LANES - 1);
+    const rows = candidates.map(lane => ({ name: lane.name, from: lane.from, shown: shownDots(lane.dots, {}, head),
+        column: line.findIndex(s => s.dots.some(d => d.commit === lane.from)) }));
+    return { rows, more: lanes.filter(l => !candidates.includes(l)) };
 }

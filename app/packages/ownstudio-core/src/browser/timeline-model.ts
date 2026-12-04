@@ -96,7 +96,46 @@ export class TimelineModel {
     }
 
     dot(commit: string | undefined): TimelineDot | undefined {
-        return this.strip?.dots.find(d => d.commit === commit);
+        return this.strip?.dots.find(d => d.commit === commit)
+            ?? this.strip?.lanes?.flatMap(lane => lane.dots).find(d => d.commit === commit);
+    }
+
+    /** V13: the lanes the user brought forward from "more lanes", the last first (kept while the window is open). */
+    promoted: string[] = [];
+
+    /** V13: the lane's branch becomes the line; the branch left becomes a lane. Unsaved work is kept as a dot first. */
+    switchLane(branch: string): Promise<boolean> {
+        return this.move('Switching branch', folder => this.setups.switchBranch(folder, branch));
+    }
+
+    async renameLane(branch: string, name: string): Promise<string | undefined> {
+        if (!this.folder) {
+            return undefined;
+        }
+        try {
+            const renamed = await this.setups.renameBranch(this.folder, branch, name);
+            this.promoted = this.promoted.map(n => n === branch ? renamed : n);
+            await this.refresh();
+            return renamed;
+        } catch (error) {
+            this.messages.error(`The branch could not be renamed: ${error instanceof Error ? error.message : error}`);
+            return undefined;
+        }
+    }
+
+    /** Hidden: the lane leaves the strip, its branch and commits stay. Shown again: it comes forward. */
+    async hideLane(branch: string, hidden: boolean): Promise<void> {
+        if (!this.folder) {
+            return;
+        }
+        try {
+            await this.setups.hideLane(this.folder, branch, hidden);
+        } catch (error) {
+            this.messages.error(`The lane could not be ${hidden ? 'hidden' : 'shown'}: ${error instanceof Error ? error.message : error}`);
+            return;
+        }
+        this.promoted = hidden ? this.promoted.filter(n => n !== branch) : [...this.promoted.filter(n => n !== branch), branch];
+        await this.refresh();
     }
 
     async select(commit: string, fire = true): Promise<void> {

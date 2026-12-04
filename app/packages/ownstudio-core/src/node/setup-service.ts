@@ -321,6 +321,14 @@ export class SetupServiceImpl implements SetupService {
         return (await this.run('ownstudio_lab.setups', ['branch', folder, name]) as { branch: string }).branch;
     }
 
+    async renameBranch(folder: string, branch: string, name: string): Promise<string> {
+        return (await this.run('ownstudio_lab.setups', ['rename', folder, branch, name]) as { branch: string }).branch;
+    }
+
+    async hideLane(folder: string, branch: string, hidden: boolean): Promise<string[]> {
+        return (await this.run('ownstudio_lab.setups', ['hide', folder, branch, hidden ? 'hide' : 'show']) as { hidden: string[] }).hidden;
+    }
+
     async switchBranch(folder: string, branch: string): Promise<void> {
         await this.run('ownstudio_lab.setups', ['switch', folder, branch]);
     }
