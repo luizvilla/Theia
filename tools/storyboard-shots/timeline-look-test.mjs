@@ -16,11 +16,12 @@ const check = (ok, line) => { if (!ok) { failures++; } console.log(`${ok ? 'ok  
 const until = async (read, ok, ms = 10000) => { let v; for (const end = Date.now() + ms; Date.now() < end; await sleep(250)) { v = await read(); if (ok(v)) { break; } } return v; };
 const strip = () => app.evaluate(`(() => { const b = document.querySelector('.ownstudio-timeline-body'); const d = document.querySelector('.ownstudio-timeline-dots'); return { dots: +b.dataset.dots, shown: +b.dataset.shown, height: b.getBoundingClientRect().height,
     width: d.clientWidth, content: d.scrollWidth, branch: document.querySelector('.ownstudio-timeline-branch')?.textContent,
-    buttons: [...d.querySelectorAll('button')].map(e => ({ w: e.getBoundingClientRect().width, event: e.dataset.event, count: +e.dataset.count, forks: e.dataset.forks, head: e.classList.contains('ownstudio-timeline-head'), title: e.title })) }; })()`);
+    buttons: [...(d.querySelector('[data-current]') ?? d).querySelectorAll('button')].map(e => ({ w: e.getBoundingClientRect().width, event: e.dataset.event, count: +e.dataset.count, forks: e.dataset.forks, head: e.classList.contains('ownstudio-timeline-head'), title: e.title })) }; })()`);
 const git = (...args) => execFileSync('git', ['-C', setup, ...args], { encoding: 'utf8' }).trim();
 // The branch made from an old dot: its parent shows.
 let s = await strip();
-check(s.height === 44, `the strip is 44 px high (${s.height})`);
+// V13: the branch left at the fork is a lane under the line, so the strip is 72 px (44 with no lane).
+check(s.height === 72, `the strip is 72 px high, the line and one lane (${s.height})`);
 check(s.buttons.every(b => b.w === 30), '30 px per event');
 check(s.buttons.filter(b => b.head).length === 1 && s.buttons.at(-1).head, 'one current event, the last');
 const fork = s.buttons.filter(b => b.forks);
@@ -56,7 +57,7 @@ check(after.shown === before + 1 && after.buttons.at(-1).count === 9, `nine move
 // A restore's notification leaves the strip free: Back to latest is the thing under the pointer.
 await app.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
 await sleep(1000);
-await app.evaluate(`[...document.querySelectorAll('.ownstudio-timeline-dot')].at(-4).click()`);
+await app.evaluate(`[...document.querySelectorAll('[data-current] .ownstudio-timeline-dot')].at(-4).click()`);
 await until(() => app.evaluate(`!!document.querySelector('[data-preview] [data-action="restore"]')`), v => v);
 await app.clickOn('[data-preview] [data-action="restore"]');
 await until(() => app.evaluate(`!!document.querySelector('.ownstudio-timeline-back')`), v => v);
