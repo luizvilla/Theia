@@ -13,6 +13,7 @@ wrong curve): boost, current mode, a value the code calculates, no control task,
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import pathlib
@@ -55,11 +56,41 @@ def read_reading(mission: pathlib.Path) -> dict:
     if not cli.is_file():
         raise SetupCodeError(f"the simulator's reader of setup_routine() is missing: {cli}")
     main = pathlib.Path(mission) / "src" / "main.cpp"
+    # Node and tree-sitter take about 0.7 s to start: a Design sheet runs at each slider move, so the reading is kept
+    # beside the build (.pio, ignored by git) for the main.cpp it was read from, the reader and its version.
+    key = hashlib.sha256(main.read_bytes() if main.is_file() else b"").hexdigest() + ":" + _reader_stamp(cli)
+    cache = pathlib.Path(mission) / ".pio" / "ownstudio" / "setup-reading.json"
+    try:
+        kept = json.loads(cache.read_text())
+        if kept.get("key") == key:
+            return kept["reading"]
+    except (OSError, ValueError, KeyError):
+        pass
     out = subprocess.run([node, str(cli), str(main)], capture_output=True, text=True,
                          env={**os.environ, "ELECTRON_RUN_AS_NODE": "1"}, timeout=60)
     if out.returncode != 0:
         raise SetupCodeError(f"setup_routine() could not be read: {out.stderr.strip().splitlines()[-1:] or out.returncode}")
-    return json.loads(out.stdout)
+    reading = json.loads(out.stdout)
+    try:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        tmp = cache.with_suffix(f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps({"key": key, "reading": reading}))
+        tmp.replace(cache)
+    except OSError:
+        pass
+    return reading
+
+
+def _reader_stamp(cli: pathlib.Path) -> str:
+    """The reader's own file and the setup reader beside it, as they are now: a new reader reads again."""
+    stamps = []
+    for path in (cli, cli.parent / "setup-reader.js"):
+        try:
+            stat = path.stat()
+            stamps.append(f"{stat.st_size}-{stat.st_mtime_ns}")
+        except OSError:
+            stamps.append("-")
+    return ",".join(stamps)
 
 
 def _line(origin: dict) -> str:
