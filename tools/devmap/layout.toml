@@ -132,6 +132,8 @@ nodes = [
     { id = "N81", tickets = [81], label = "V13 Branch lanes" },
     { id = "N82", tickets = [82], label = "V14 Slice 2 acceptance" },
     { id = "N48", tickets = [48], label = "Extensions view<br/>on Open VSX" },
+    { id = "N83", tickets = [83], label = "Plot keeps its width<br/>beside the table" },
+    { id = "N84", tickets = [84], label = "Settling inside<br/>the noise" },
 ]
 
 [[group]]

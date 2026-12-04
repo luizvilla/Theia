@@ -90,8 +90,10 @@ flowchart LR
     N79["✓ #79 V11 Three curves,<br/>one table"]:::done
     N80["✓ #80 V12 Wiring diagrams"]:::done
     N81["✓ #81 V13 Branch lanes"]:::done
-    N82["🔨👤 #82 V14 Slice 2 acceptance"]:::wip
+    N82["✓ #82 V14 Slice 2 acceptance"]:::done
     N48["🔨 #48 Extensions view<br/>on Open VSX"]:::open
+    N83["🔨 #83 Plot keeps its width<br/>beside the table"]:::open
+    N84["🔨 #84 Settling inside<br/>the noise"]:::open
   end
 
   subgraph S5["Slice 5 · timing on the Spin"]
