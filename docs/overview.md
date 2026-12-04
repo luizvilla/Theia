@@ -90,7 +90,7 @@ flowchart LR
     N79["✓ #79 V11 Three curves,<br/>one table"]:::done
     N80["✓ #80 V12 Wiring diagrams"]:::done
     N81["✓ #81 V13 Branch lanes"]:::done
-    N82["🔨👤 #82 V14 Slice 2 acceptance"]:::blocked
+    N82["🔨👤 #82 V14 Slice 2 acceptance"]:::wip
     N48["🔨 #48 Extensions view<br/>on Open VSX"]:::open
   end
 
