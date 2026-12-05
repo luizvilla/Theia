@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Q289: block colours, four versions of one sequence</title>
+<style>
+:root{--bg:#1a2321;--ink:#e2ebe8;--muted:#8ea29c}
+body{margin:0;background:#e9eeec;color:#16211f;font:14px/1.5 Inter,system-ui,sans-serif;padding:28px}
+h1{font:700 1.7rem "Space Grotesk",system-ui,sans-serif;margin:0 0 4px}p{margin:0 0 18px;max-width:80ch;color:#5a6a64}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.col{background:var(--bg);border-radius:10px;padding:14px;color:var(--ink);display:flex;flex-direction:column;gap:10px}
+.col h2{font:700 15px "Space Grotesk",system-ui,sans-serif;margin:0}.col .why{font-size:12px;color:var(--muted);min-height:54px}
+.col.rec{outline:3px solid #f0dc55}
+.seq{display:grid;gap:3px}
+.b{display:flex;align-items:center;gap:7px;padding:5px 10px;font-size:12px;width:max-content;max-width:100%;border-radius:4px;box-sizing:border-box}
+.b i{font-style:normal;width:16px;text-align:center;opacity:.95}
+.s{background:#ffffffe6;color:#16211f;border-radius:9px;padding:0 6px;font:10.5px "JetBrains Mono",monospace}
+.v{background:#e0a526;color:#16211f;border-radius:9px;padding:0 6px;font:10.5px "JetBrains Mono",monospace}
+.hat{border-radius:14px 14px 4px 4px}.end{border-radius:4px 4px 12px 12px}
+.cwrap{display:grid;gap:3px}.cbody{display:grid;gap:3px;padding-left:16px;border-left-style:solid;margin-left:0}
+.note{font-size:11.5px;color:var(--muted);border-top:1px solid #33433f;padding-top:8px;margin-top:auto}
+.key{display:flex;gap:6px;flex-wrap:wrap;font-size:11px}.key span{padding:1px 7px;border-radius:8px}
+</style></head><body>
+<h1>Q289: the same sequence, four ways</h1>
+<p>"Load steps 2 → 4 A" from frame 27. The first column is today's draft. The other three are the research's proposals (<a href="blockly-colours-research.md">blockly-colours-research.md</a>). OwnStudio's three colours keep their meaning everywhere: orange = power, amber = Capture, blue = Monitor. The yellow outline marks the research's recommendation.</p>
+<div class="grid" id="g"></div>
+<script>
+const S=t=>`<span class="s">${t}</span>`,V=t=>`<span class="v">${t}</span>`;
+const steps=[
+ ['setup','☑','Setup check (checklist)'],
+ ['power','⚡','Power on'],
+ ['set','⎯◉','Set '+S('reference')+' to '+S('12 V')],
+ ['wait','◷','Wait '+S('200 ms')],
+ ['loop','↻','For each '+V('I_load')+' in '+S('2 A, 4 A')],
+ ['instr','⏚','Load on LOW1: set current to '+V('I_load')],
+ ['cap','⌁','Capture '+S('V_LOW1')+' '+S('I_LOW1')],
+ ['mon','◔','Monitor '+S('V_HIGH')+' while it runs'],
+ ['ask','☺','Ask: '+S('"Load back to 2 A?"')],
+ ['poweroff','⚡','Power off'],
+ ['report','▤','Report: three curves per step']];
+const depth={set:1,wait:1,loop:1,instr:2,cap:2,mon:1,ask:1};
+function block(st,k,ic,txt,o={}){const cls=(k==='setup'&&o.shapes?'hat':'')+(k==='report'&&o.shapes?' end':'');
+ return `<div class="b ${cls}" style="background:${st.f};color:${st.t||'#fff'};border:${st.w||'0'} ${st.ds||'solid'} ${st.e||'transparent'};${st.x||''}">${o.icons?`<i>${ic}</i>`:''}${txt}</div>`}
+function render(P){
+ if(!P.cblock){return steps.map(([k,ic,t])=>`<div style="margin-left:${(depth[k]||0)*18}px">${block(P.st(k),k,ic,t,P)}</div>`).join('')}
+ // power as a C-block wrapping everything between on and off
+ const inner=steps.filter(s=>depth[s[0]]).map(([k,ic,t])=>`<div style="margin-left:${((depth[k]||1)-1)*18}px">${block(P.st(k),k,ic,t,P)}</div>`).join('');
+ const p=P.st('power');
+ return block(P.st('setup'),'setup','☑','Setup check (checklist)',P)+
+  `<div class="cwrap"><div class="b" style="background:${p.f};color:#fff;border:${p.w} solid ${p.e};border-bottom:0;border-radius:4px 4px 0 0"><i>⚡</i>With the power on</div>
+   <div class="cbody" style="border-left:14px solid ${p.f};padding-left:8px">${inner}</div>
+   <div class="b" style="background:${p.f};color:#fff;border:${p.w} solid ${p.e};border-top:0;border-radius:0 0 4px 4px;font-size:11px;opacity:.95">power off at the end, always</div></div>`+
+  block(P.st('report'),'report','▤','Report: three curves per step',P);
+}
+const today={setup:'#3d6d5a',power:'#a5532c',poweroff:'#a5532c',set:'#2c6f9e',wait:'#5a6a64',loop:'#7a5a1e',instr:'#2c6f9e',cap:'#b8860b',mon:'#2c6f9e',ask:'#4b3d78',report:'#3d6d5a'};
+const slate={f:'#3a4744',e:'#8fa39c',w:'1.5px'};
+const P=[
+ {name:'Today\'s draft',why:'One colour per kind of block. Seven colours to learn; blue means both "set a value" and Monitor, and orange and amber look alike to many colour-blind people.',st:k=>({f:today[k]}),
+  note:'Seven colours, no icons. The problem you named.'},
+ {name:'1 · Three colours, icons for the rest',rec:1,icons:1,shapes:1,cblock:1,why:'Only power, Capture and Monitor are coloured, as everywhere in OwnStudio. The rest is one calm grey with an icon. Power wraps the steps that run with the converter on.',
+  st:k=>k==='power'||k==='poweroff'?{f:'#b84a12',e:'#ff8a3d',w:'3px'}:k==='cap'?{f:'#f2b600',t:'#111918',e:'#b98a00',w:'1.5px'}:k==='mon'?{f:'#2f73b8',e:'#5aa7ff',w:'1.5px'}:k==='ask'?{...slate,ds:'dashed'}:slate,
+  note:'You see at a glance which steps run with power on (the orange arm). Power off cannot be forgotten: it is the end of the block. Colour-blind safe.'},
+ {name:'2 · Dark blocks, coloured edges',icons:1,shapes:1,why:'Every block is dark like the app; its family shows in its edge. Power gets a thick double edge, the person\'s question a dashed one.',
+  st:k=>k==='power'||k==='poweroff'?{f:'#3a1f12',e:'#ff8a3d',w:'4px',ds:'double'}:k==='cap'?{f:'#33280a',e:'#f2b600',w:'2px'}:k==='mon'?{f:'#0f2033',e:'#5aa7ff',w:'2px'}:k==='ask'?{f:'#202b29',e:'#8fa39c',w:'1.5px',ds:'dashed'}:{f:'#202b29',e:'#8fa39c',w:'1.5px'},
+  note:'Calm and matches the window, but the blocks read less at a glance: a thin edge weighs less than a filled block.'},
+ {name:'3 · One colour per kind, re-chosen, with icons',icons:1,shapes:1,why:'The smallest change: still a colour per kind, from a colour-blind-friendly set; blue is kept for Monitor only, and each block gets an icon.',
+  st:k=>({setup:{f:'#2e7d5b'},power:{f:'#b84a12'},poweroff:{f:'#b84a12'},set:{f:'#5b4fa8'},wait:{f:'#4a5754'},loop:{f:'#4a5754'},instr:{f:'#00796b'},cap:{f:'#f2b600',t:'#111918'},mon:{f:'#2f73b8'},ask:{f:'#a8457f'},report:{f:'#2e7d5b'}})[k],
+  note:'Still eight colours to learn; several pairs stay too close for colour-blind users, who fall back on the icons.'}];
+document.getElementById('g').innerHTML=P.map(p=>`<div class="col ${p.rec?'rec':''}"><h2>${p.name}</h2><div class="why">${p.why}</div><div class="seq">${render(p)}</div><div class="note">${p.note}</div></div>`).join('');
+</script></body></html>
