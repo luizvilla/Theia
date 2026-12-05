@@ -16,7 +16,8 @@ const stream = sandboxed(query)({
     options: {
         cwd: setup,
         permissionMode: 'default',
-        settingSources: [],
+        // #52: OWNSTUDIO_SETTING_SOURCES=user,project,local reads the settings files as the app does (Theia's service).
+        settingSources: process.env.OWNSTUDIO_SETTING_SOURCES ? process.env.OWNSTUDIO_SETTING_SOURCES.split(',') : [],
         // The request asks for no sandbox: OwnStudio's sandbox must win.
         sandbox: { enabled: false },
         canUseTool: async (_tool, input) => ({ behavior: 'allow', updatedInput: input }),

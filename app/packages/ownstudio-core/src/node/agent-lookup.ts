@@ -14,7 +14,7 @@ import { CodexServiceImpl } from '@theia/ai-codex/lib/node/codex-service-impl.js
 import type { CodexBackendRequest, CodexClient } from '@theia/ai-codex/lib/common/codex-service.js';
 import type { CodexOptions, Thread } from '@openai/codex-sdk';
 import { AGENT_PINS, AgentId } from '../common/agent-pins.js';
-import { CLAUDE_SANDBOX } from '../common/agent-policy.js';
+import { CLAUDE_SANDBOX, CLAUDE_SANDBOX_NOTE } from '../common/agent-policy.js';
 import { findAgent } from './agent-installer.js';
 
 export type FindAgent = (id: AgentId) => string | undefined;
@@ -45,12 +45,27 @@ interface CodexInternals {
 type ImportClaudeSdk = (custom?: string) => Promise<{ query: unknown; SDKUserMessage: unknown; Options: unknown }>;
 const theiaImportClaudeSdk = (ClaudeCodeServiceImpl.prototype as unknown as { importClaudeCodeSDK: ImportClaudeSdk }).importClaudeCodeSDK;
 
-/** The SDK's query, with OwnStudio's sandbox over whatever the request set. */
+/**
+ * #52: the system prompt the request set, with OwnStudio's sandbox sentences after it. Theia sends the claude_code
+ * preset with its own appendix; that text is kept.
+ */
+export function withSandboxNote(systemPrompt: unknown): unknown {
+    const join = (text: unknown) => [typeof text === 'string' ? text.trim() : '', CLAUDE_SANDBOX_NOTE].filter(Boolean).join('\n\n');
+    if (typeof systemPrompt === 'string') {
+        return join(systemPrompt);
+    }
+    const preset: Record<string, unknown> = systemPrompt && typeof systemPrompt === 'object' ? systemPrompt as Record<string, unknown> : { type: 'preset', preset: 'claude_code' };
+    return { ...preset, append: join(preset.append) };
+}
+
+/** The SDK's query, with OwnStudio's sandbox over whatever the request set, and Claude told so (#52). */
 export function sandboxed(query: unknown): unknown {
     if (typeof query !== 'function') {
         return query;
     }
-    return (args: { prompt: unknown; options?: Record<string, unknown> }) => query({ ...args, options: { ...args.options, sandbox: { ...CLAUDE_SANDBOX } } });
+    return (args: { prompt: unknown; options?: Record<string, unknown> }) => query({
+        ...args, options: { ...args.options, sandbox: { ...CLAUDE_SANDBOX }, systemPrompt: withSandboxNote(args.options?.systemPrompt) },
+    });
 }
 
 /** Once, at backend start (tests call it again with their own finder). */

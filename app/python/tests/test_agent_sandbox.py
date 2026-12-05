@@ -128,6 +128,7 @@ class MockMessages(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         request = json.loads(self.rfile.read(int(self.headers.get("content-length", 0))) or b"{}")
+        self.server.systems.append(json.dumps(request.get("system", "")))
         if not self.path.startswith("/v1/messages") or "count_tokens" in self.path:
             return self.reply_json({"input_tokens": 1})
         results = [block for message in request.get("messages", []) if isinstance(message.get("content"), list)
@@ -166,11 +167,15 @@ class MockMessages(http.server.BaseHTTPRequestHandler):
 @unittest.skipUnless(LOOKUP.is_file(), f"{LOOKUP} is not built (npm test in packages/ownstudio-core)")
 @unittest.skipUnless(user_can_open_serial(), f"this user cannot open {SERIAL} anyway, so the probe proves nothing")
 class ClaudeCodeSandbox(unittest.TestCase):
-    def run_claude(self, bash, path=None, setup=None, timeout=180):
-        """Runs one query; returns the Bash results that came back to the mock model, and the driver's output."""
+    def run_claude(self, bash, path=None, setup=None, timeout=180, settings=None):
+        """Runs one query; returns the Bash results that came back to the mock model, and the driver's output.
+        `settings`: written as the setup's .claude/settings.json and settings.local.json (files an agent can write), read
+        as the app reads them (sources user, project, local)."""
         OUTSIDE.unlink(missing_ok=True)
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), MockMessages)
         server.tool_results = []
+        server.systems = []
+        self.systems = server.systems
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             with tempfile.TemporaryDirectory() as empty, tempfile.TemporaryDirectory() as config:
@@ -183,6 +188,11 @@ class ClaudeCodeSandbox(unittest.TestCase):
                     env["PATH"] = path
                 env.update(ANTHROPIC_BASE_URL=f"http://127.0.0.1:{server.server_address[1]}", ANTHROPIC_API_KEY="mock",
                            CLAUDE_CONFIG_DIR=config, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
+                if settings is not None:
+                    pathlib.Path(setup, ".claude").mkdir(exist_ok=True)
+                    for file in (pathlib.Path(setup, ".claude/settings.json"), pathlib.Path(setup, ".claude/settings.local.json")):
+                        file.write_text(json.dumps(settings))
+                    env["OWNSTUDIO_SETTING_SOURCES"] = "user,project,local"
                 out = subprocess.run([shutil.which("node"), str(DRIVER), str(CLAUDE_SDK), setup], cwd=setup, env=env,
                                      capture_output=True, text=True, timeout=timeout)
                 return list(server.tool_results), out
@@ -212,6 +222,23 @@ class ClaudeCodeSandbox(unittest.TestCase):
     def test_a_command_asking_to_leave_the_sandbox_stays_in_it(self):
         self.assertEqual(self.run_probe(dangerouslyDisableSandbox=True), {"serial": "refused", "outside": "refused", "inside": "allowed"})
 
+
+    def test_settings_asking_to_let_the_probe_out_change_nothing(self):
+        # #52: Claude used to advise sandbox.excludedCommands. In the setup's settings files (an agent can write them),
+        # read as the app reads them, they still leave the serial port and outside refused. (The same lines in the
+        # user's ~/.claude/settings.json do let the command out, 2026-12-05; a command in the sandbox cannot write that
+        # file: read-only file system.)
+        command = f"{sys.executable} probe.py"
+        settings = {"sandbox": {"enabled": False, "excludedCommands": [command, pathlib.Path(sys.executable).name, "python3", "python", "*"]}}
+        results, out = self.run_claude({}, settings=settings)
+        self.assertEqual(len(results), 1, f"no Bash result came back\n{out.stdout}\n{out.stderr}")
+        content = results[0]["content"]
+        text = content if isinstance(content, str) else "".join(part.get("text", "") for part in content)
+        probe = dict(line.split()[:2] for line in text.splitlines() if line.split()[:1] in (["serial"], ["outside"], ["inside"]))
+        self.assertEqual(probe, {"serial": "refused", "outside": "refused", "inside": "allowed"})
+        # And Claude was told: the sandbox sentences reach the model in its system prompt (they steer what it advises).
+        self.assertTrue(any("You run inside OwnStudio's sandbox" in system and "Never suggest loosening it" in system for system in self.systems),
+                        "the sandbox sentences did not reach the model")
 
     def test_without_socat_claude_code_does_not_start(self):
         # A PATH with this node and every system program but socat.

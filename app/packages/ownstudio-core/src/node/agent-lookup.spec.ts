@@ -7,7 +7,8 @@ import * as path from 'path';
 import { ClaudeCodeServiceImpl } from '@theia/ai-claude-code/lib/node/claude-code-service-impl.js';
 import { CodexServiceImpl } from '@theia/ai-codex/lib/node/codex-service-impl.js';
 import { AgentId } from '../common/agent-pins.js';
-import { codexOptions, useInstalledAgents } from './agent-lookup.js';
+import { codexOptions, sandboxed, useInstalledAgents } from './agent-lookup.js';
+import { CLAUDE_SANDBOX_NOTE } from '../common/agent-policy.js';
 
 type ClaudeInternals = { importClaudeCodeSDK(custom?: string): Promise<{ query: unknown }> };
 
@@ -80,4 +81,42 @@ test('#47: without an install, a Codex request ends in that error, not in Theia\
     await new Promise(r => setTimeout(r, 50));
     assert.equal(errors.length, 1);
     assert.match(errors[0], /Install Codex/);
+});
+
+// #52: Claude is told it runs in OwnStudio's sandbox and that nothing loosens it, so it stops suggesting
+// sandbox.excludedCommands; Theia's own appendix is kept.
+const recordQuery = () => {
+    let seen: { options: Record<string, unknown> } | undefined;
+    const query = sandboxed((args: { options: Record<string, unknown> }) => { seen = args; return 'stream'; }) as (a: unknown) => unknown;
+    return { query, seen: () => seen!.options };
+};
+
+test('#52: the sandbox sentences follow Theia\'s appendix, which is kept', () => {
+    const { query, seen } = recordQuery();
+    query({ prompt: 'read /dev/ttyACM0', options: { systemPrompt: { type: 'preset', preset: 'claude_code', append: 'THEIA APPENDIX' } } });
+    const prompt = seen().systemPrompt as { type: string; preset: string; append: string };
+    assert.equal(prompt.type, 'preset');
+    assert.equal(prompt.preset, 'claude_code');
+    assert.ok(prompt.append.startsWith('THEIA APPENDIX\n\n'), prompt.append);
+    assert.ok(prompt.append.endsWith(CLAUDE_SANDBOX_NOTE), prompt.append);
+});
+
+test('#52: with no appendix in the request, the sentences are the appendix', () => {
+    const { query, seen } = recordQuery();
+    query({ prompt: 'hi', options: {} });
+    assert.deepEqual(seen().systemPrompt, { type: 'preset', preset: 'claude_code', append: CLAUDE_SANDBOX_NOTE });
+    query({ prompt: 'hi', options: { systemPrompt: { type: 'preset', preset: 'claude_code' } } });
+    assert.deepEqual(seen().systemPrompt, { type: 'preset', preset: 'claude_code', append: CLAUDE_SANDBOX_NOTE });
+});
+
+test('#52: a custom system prompt keeps its text, the sentences after it', () => {
+    const { query, seen } = recordQuery();
+    query({ prompt: 'hi', options: { systemPrompt: 'You are a lab assistant.' } });
+    assert.equal(seen().systemPrompt, `You are a lab assistant.\n\n${CLAUDE_SANDBOX_NOTE}`);
+});
+
+test('#52: the sentences name what has no effect, the serial port, and where to look instead', () => {
+    for (const words of ['excludedCommands', 'enabled: false', 'dangerouslyDisableSandbox', 'Never suggest', 'serial port', 'board panels']) {
+        assert.ok(CLAUDE_SANDBOX_NOTE.includes(words), `missing "${words}": ${CLAUDE_SANDBOX_NOTE}`);
+    }
 });
