@@ -45,14 +45,14 @@ flowchart LR
     N21["✓ #21 Agent SDK<br/>licence"]:::done
     N23["✓ #23 Power and<br/>agent shells"]:::done
     N51["✓ #51 Claude Code sandboxed<br/>in the AI tab"]:::done
-    N52["🔨 #52 No sandbox-escape<br/>advice"]:::open
+    N52["✓ #52 No sandbox-escape<br/>advice"]:::done
     N24["✓ #24 Pulsim<br/>exact-edges fix"]:::done
     N46["✓ #46 Agent extensions<br/>installed by users"]:::done
     N25["✓ #25 Slice 1 rulings"]:::done
     N47["✓ #47 Agents installed<br/>on first use"]:::done
     N49["👤 #49 Signing in<br/>without a terminal"]:::open
     N55["✓ #55 Bench checklist<br/>for the retest"]:::done
-    N56["🔨 #56 Says when it cannot<br/>watch files"]:::open
+    N56["✓ #56 Says when it cannot<br/>watch files"]:::done
     N26["✓ #26 Slice 1 retest:<br/>nine steps"]:::done
     N57["✓ #57 Canvas edits<br/>and undo"]:::done
     N58["✓ #58 Incremental builds"]:::done
@@ -77,23 +77,7 @@ flowchart LR
   end
 
   subgraph S2["Slice 2 · canvas and code, three curves"]
-    N69["✓ #69 V1 Predicted response"]:::done
-    N70["✓ #70 V2 Small things, supported<br/>examples only"]:::done
-    N71["✓ #71 V3 Board's L and C,<br/>what-if"]:::done
-    N72["✓ #72 V4 Editing values"]:::done
-    N73["✓ #73 V5 Read setup_routine()"]:::done
-    N74["✓ #74 V6 Write back<br/>to the code"]:::done
-    N75["✓ #75 V7 Two-duty<br/>control_step"]:::done
-    N76["✓ #76 V8 Two-leg plant"]:::done
-    N77["✓ #77 V9 Simulator obeys<br/>the code"]:::done
-    N78["✓ #78 V10 Two checklists,<br/>chips"]:::done
-    N79["✓ #79 V11 Three curves,<br/>one table"]:::done
-    N80["✓ #80 V12 Wiring diagrams"]:::done
-    N81["✓ #81 V13 Branch lanes"]:::done
-    N82["✓ #82 V14 Slice 2 acceptance"]:::done
-    N48["🔨 #48 Extensions view<br/>on Open VSX"]:::open
-    N83["✓ #83 Plot keeps its width<br/>beside the table"]:::done
-    N84["✓ #84 Settling inside<br/>the noise"]:::done
+    S2_done["✓ Slice 2 · canvas and code, three curves<br/>17 tickets done"]:::done
   end
 
   subgraph S5["Slice 5 · timing on the Spin"]
@@ -139,36 +123,12 @@ flowchart LR
   N65 --> N68
   N66 --> N67
   N67 --> N68
-  N68 --> N69
-  N68 --> N70
-  N68 --> N71
-  N68 --> N73
-  N68 --> N75
-  N68 --> N81
-  N68 --> N48
+  N68 --> S2_done
   N28 --> N29
-  N28 --> N48
+  N28 --> S2_done
   N29 --> N30
   N30 --> N31
   N30 --> N39
-  N69 --> N79
-  N70 --> N82
-  N71 --> N72
-  N71 --> N79
-  N72 --> N74
-  N72 --> N80
-  N73 --> N74
-  N73 --> N77
-  N74 --> N82
-  N75 --> N76
-  N76 --> N77
-  N76 --> N80
-  N77 --> N78
-  N78 --> N79
-  N79 --> N82
-  N80 --> N82
-  N81 --> N82
-  N48 --> N82
   N31 --> N32
   N32 --> N33_38
   N33_38 --> N40
@@ -183,9 +143,8 @@ flowchart LR
   N27 -.-> FS
   N46 -.-> N23
   N46 -.-> N28
-  N28 -.-> N69
-  N28 -.-> N75
-  N82 -.-> F3
+  N28 -.-> S2_done
+  S2_done -.-> F3
   N29 -.-> F3
   N30 -.-> F4
   F3 -.-> N31
