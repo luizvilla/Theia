@@ -89,7 +89,14 @@ export function stepMetrics(curve: StepCurve, to: number): Record<Exclude<Metric
     const peak = up ? Math.max(...sv.slice(after)) - final : final - Math.min(...sv.slice(after));
     const overshootNoise = level / Math.abs(moved) * 100;
     out.overshoot = { value: peak > level ? Math.max(0, peak / Math.abs(moved) * 100) : 0, noise: overshootNoise };
-    const band = Math.max(0.02 * Math.abs(moved), level);
+    // #84: the 2 % band is read on the smoothed curve; where that curve's own noise is as wide as the band, the time it
+    // enters the band is set by the noise and the smoothing, not by the converter, so there is no settling time to show.
+    const band = 0.02 * Math.abs(moved);
+    const smoothedPre = sv.filter((_, k) => t[k] < 0);
+    if (SIGMAS * (smoothedPre.length > 3 ? std(smoothedPre) : 0) >= band) {
+        out.settling = { text: 'not resolved' };
+        return out;
+    }
     let last = -1;
     for (let k = after; k < sv.length; k++) {
         if (Math.abs(sv[k] - final) > band) {

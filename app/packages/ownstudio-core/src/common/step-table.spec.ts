@@ -3,7 +3,11 @@
 // only where a difference is larger than the noise of both curves.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { StepCurve, cellText, stepMetrics, stepTable } from './step-table.js';
+import { parseWaveform } from './waveform.js';
 
 const DT = 1e-4;                     // the scope's 100 µs
 /** A 10 → 12 V first-order step with time constant tau, from -20 ms to 80 ms, with gaussian noise of sigma (seeded). */
@@ -72,4 +76,37 @@ test('a cell a target cannot give says so; the predicted column carries the unit
     assert.deepEqual(table.columns.map((c, k) => cellText(ripple, c, k === 0)), ['–', '41', 'not resolved']);
     const before = table.rows.find(r => r.id === 'before')!;
     assert.deepEqual(table.columns.map((c, k) => cellText(before, c, k === 0)), ['10.00 V', '10.00', '10.00']);
+});
+
+// #84: a settling time is only read where the noise is narrower than the 2 % band; else it is "not resolved".
+const testdata = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'testdata');
+const record = (name: string): StepCurve => {
+    const w = parseWaveform(fs.readFileSync(path.join(testdata, name), 'utf8'));
+    return { t: w.t, v: w.v, i: w.series?.find(s => /^I_/.test(s.name))?.values };
+};
+
+test('#84 settling inside the measured noise is "not resolved", and no sentence compares it', () => {
+    // Noise of 0.1 V on a 2 V step: even smoothed, it is wider than the 2 % band (40 mV).
+    const simulated = firstOrder(4e-3), noisy = firstOrder(4e-3, 0.1, 3);
+    const m = stepMetrics(noisy, 12);
+    assert.equal(m.settling.value, undefined, `settling read inside the noise: ${m.settling.value} ms`);
+    assert.equal(m.settling.text, 'not resolved');
+    const table = stepTable({ to: 12, simulated, measured: noisy });
+    assert.equal(table.sentences.filter(x => /settles/.test(x)).length, 0, table.sentences.join(' | '));
+    assert.equal(cellText(table.rows.find(r => r.id === 'settling')!, 'measured', false), 'not resolved');
+});
+
+test('#84 a quiet step that settles later still gets its settling time and its sentence', () => {
+    const simulated = firstOrder(4e-3), slower = firstOrder(6e-3, 0.002, 5);
+    close(stepMetrics(slower, 12).settling.value, Math.log(50) * 6, 0.6, 'settling 2 %, ms');
+    const table = stepTable({ to: 12, simulated, measured: slower });
+    assert.ok(table.sentences.some(x => /^Measured settles .* later than simulated/.test(x)), table.sentences.join(' | '));
+});
+
+test('#84 the V14 powered capture (Twist …0046, 15 V, 33 Ω): no settling sentence, Measured settling not resolved', () => {
+    const table = stepTable({ to: 12, simulated: record('v14-capture-simulator.csv'), measured: record('v14-capture-board.csv') });
+    const row = table.rows.find(r => r.id === 'settling')!;
+    assert.equal(cellText(row, 'measured', false), 'not resolved');
+    close(row.cells.simulated?.value, 22.6, 0.2, 'simulated settling, ms');
+    assert.equal(table.sentences.filter(x => /settles/.test(x)).length, 0, table.sentences.join(' | '));
 });
