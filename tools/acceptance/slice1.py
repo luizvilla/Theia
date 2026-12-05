@@ -43,8 +43,11 @@ class Run:
         self.stages = []      # (id, title, seconds, status, lines)
 
     def env(self, extra=None):
+        # The storyboard's fake Twist for every stage: the app never links a real board on this PC (one Twist and two
+        # Spins may be plugged in); the stages that capture say so again.
         env = {**os.environ, **TOOLS, "OWNSTUDIO_HOME": str(self.home), "OWNSTUDIO_SCRATCH": str(self.out / "scratch"),
-               "F14_SHOTS": str(self.shots), "SHOTS": str(self.shots), "SHOT_DIR": str(self.shots), **(extra or {})}
+               "F14_SHOTS": str(self.shots), "SHOTS": str(self.shots), "SHOT_DIR": str(self.shots),
+               "OWNSTUDIO_STORYBOARD_BOARD": "1", **(extra or {})}
         env["PYTHONPATH"] = str(ROOT / "app/python")
         return env
 

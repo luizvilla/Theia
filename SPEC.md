@@ -115,7 +115,7 @@ The converter exchanges energy with the **environment** through **power ports**,
 | Board | Select board…, Boards manager…, Build, Flash, Build and flash, Board info |
 | Lab | Run procedure, Stop, Run on the simulator, New procedure, AI takeover (only when enabled), Reports |
 | History | Milestone…, Restore…, New branch…, Pull, Push, Remotes…, Propose upstream… |
-| View | Design, Code, Lab, Parts, Inspector, AI, Canvas, Timeline, Terminal, Zoom ▸ |
+| View | Design, Code, Lab, Parts, Inspector, AI, Extensions, Canvas, Timeline, Terminal, Zoom ▸ |
 | Help | Tutorials, Documentation, Board datasheet, Report a problem, About |
 
 **Undo** (Q241). Ctrl+Z and Ctrl+Y act on the focused surface (canvas, editor, Design sheet). Bigger steps (loading an example, Apply, a restore) offer Undo in their notification and go through the timeline. Deleting asks no confirmation, because it can be undone. Uploads and power runs can't be undone, and their dialogs say so.

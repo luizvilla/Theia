@@ -38,6 +38,7 @@ import { MissionService } from './mission-service.js';
 import { BoardClientImpl, BoardModel } from './board-model.js';
 import { BoardContribution, BoardPreferenceContribution } from './board-contribution.js';
 import { SAFETY_WIDGET_ID, SafetyWidget } from './safety-widget.js';
+import { EXTENSIONS_LIMITS_ID, ExtensionsContribution, ExtensionsLimitsWidget } from './extensions-contribution.js';
 import { SafetyContribution } from './safety-contribution.js';
 import { LiveValues } from './live-values.js';
 import { PANEL_WIDGET_FACTORY, PanelWidget, PanelWidgetOptions } from './panel-widget.js';
@@ -137,6 +138,16 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     })).inSingletonScope();
     bind(SafetyContribution).toSelf().inSingletonScope();
     bind(CommandContribution).toService(SafetyContribution);
+
+    // #48: the Extensions view on Open VSX, and what it says first.
+    bind(ExtensionsLimitsWidget).toSelf();
+    bind(WidgetFactory).toDynamicValue(ctx => ({
+        id: EXTENSIONS_LIMITS_ID,
+        createWidget: () => ctx.container.get(ExtensionsLimitsWidget),
+    })).inSingletonScope();
+    bind(ExtensionsContribution).toSelf().inSingletonScope();
+    bind(CommandContribution).toService(ExtensionsContribution);
+    bind(FrontendApplicationContribution).toService(ExtensionsContribution);
 
     bind(LiveValues).toSelf().inSingletonScope();
     bind(PanelWidget).toSelf();

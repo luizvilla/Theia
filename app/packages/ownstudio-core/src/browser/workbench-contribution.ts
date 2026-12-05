@@ -19,6 +19,8 @@ import { OwnStudioWindowTitleUpdater } from './window-title.js';
 
 const THEIA_NEW_TERMINAL = 'terminal:new';
 type Side = 'left' | 'right';
+/** Theia's id of a view container an extension contributes (plugin-view-registry: `plugin-view-container:<id>`). */
+const EXTENSION_PANEL_PREFIX = 'plugin-view-container:';
 export const NEW_TERMINAL = { id: 'ownstudio.terminal.new', category: 'OwnStudio', label: 'New Terminal', iconClass: codicon('terminal') };
 
 /**
@@ -192,7 +194,7 @@ export class WorkbenchContribution implements CommandContribution, KeybindingCon
     /**
      * The bars show what frame 0 shows, in its order. Theia's other views (Search,
      * Source Control, Debug, Testing, Outline, Problems) leave the bars; the View
-     * menu still opens them.
+     * menu still opens them. An installed extension's own panel stays, below OwnStudio's icons (#48).
      */
     protected tidy(): void {
         const order: Array<[Side, string[]]> = [
@@ -202,7 +204,8 @@ export class WorkbenchContribution implements CommandContribution, KeybindingCon
         for (const [side, ids] of order) {
             const handler = side === 'left' ? this.shell.leftPanelHandler : this.shell.rightPanelHandler;
             for (const widget of this.shell.getWidgets(side)) {
-                if (!ids.includes(widget.id)) {
+                // #48: an installed extension's panel (an agent such as Cline or Claude Code) stays, after OwnStudio's icons.
+                if (!ids.includes(widget.id) && !widget.id.startsWith(EXTENSION_PANEL_PREFIX)) {
                     widget.close();
                 }
             }

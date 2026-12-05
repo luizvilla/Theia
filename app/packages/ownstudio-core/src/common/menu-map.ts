@@ -118,6 +118,7 @@ export const MENU_MAP: Menu[] = [
             { label: 'Parts', command: 'ownstudio.view.parts' },
             { label: 'Inspector', command: 'ownstudio.view.inspector' },
             { label: 'AI', command: 'ownstudio.view.ai' },
+            { label: 'Extensions', command: 'ownstudio.view.extensions' },
             '-',
             { label: 'Canvas', command: 'ownstudio.view.canvas' },
             { label: 'Timeline', command: 'ownstudio.view.timeline' },

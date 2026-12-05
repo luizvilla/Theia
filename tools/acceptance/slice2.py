@@ -42,7 +42,8 @@ def slice2_stages(run, trial):
         return folder
     for stage, title, script, timeout in (
             ("thread2", "slice 2's thread: canvas to code, code to canvas, predict, simulate, every refusal, lanes", "thread2-test.mjs", 1800),
-            ("offpath2", "slice 2 off the happy path: wrong values, runs cancelled, files gone, wiring, lanes", "offpath2-test.mjs", 2400)):
+            ("offpath2", "slice 2 off the happy path: wrong values, runs cancelled, files gone, wiring, lanes", "offpath2-test.mjs", 2400),
+            ("extensions", "#48 Extensions view on Open VSX: the limits, an install that runs, a plugin host crash", "extensions-test.mjs", 900)):
         out.append((stage, (lambda stage, title, script, timeout: lambda: (lambda folder: run.app(
             stage, title, script, folder, folder, run.shots, timeout=timeout))(today(stage)))(stage, title, script, timeout)))
     return out
