@@ -63,6 +63,10 @@ check(s?.rows.ripple?.measured === 'not resolved', `Measured's ripple: "${s?.row
 check(s?.rows.ripple?.predicted === '–', 'Predicted has no ripple: the averaged model');
 const boardDir = path.join(latest(), 'capture-board');
 await shot('v11-measured.png');
+// #83: the plot as drawn: its width on screen and the curves its legend names.
+const plotNow = () => app.evaluate(`(() => { const r = document.querySelector('.ownstudio-step-result'); const p = r?.querySelector('.ownstudio-uplot canvas, svg.ownstudio-bode');
+    return JSON.stringify({ width: Math.round(p?.getBoundingClientRect().width ?? 0), legend: [...(r?.querySelectorAll('.u-legend .u-series .u-label') ?? [])].map(e => e.textContent.trim()).filter(x => x !== 'Time') }); })()`).then(JSON.parse);
+const plotBefore = await plotNow();
 
 // --- 2. simulated at the same conditions ---------------------------------------------------------------------------------
 await press('[data-simulate-record]');
@@ -70,6 +74,12 @@ s = await until(shown, v => v && v.columns.includes('simulated') && v.rows.rippl
 // The prediction at the board record's conditions is drawn again once the twin is there.
 s = await until(shown, v => v && v.columns.length === 3, 60000);
 check(!!s && JSON.stringify(s.columns) === '["predicted","simulated","measured"]', `three columns: ${JSON.stringify(s?.columns)}`);
+await sleep(1000);
+const plotAfter = await plotNow();
+check(plotAfter.width >= plotBefore.width && plotBefore.width >= 500, `#83 the plot keeps its width once Simulated is there: ${plotBefore.width} px, then ${plotAfter.width} px`);
+await app.evaluate(`document.querySelector('.ownstudio-step-curves')?.scrollIntoView({ block: 'start' }); true`);
+await shot('v11-curves.png');
+check(['V_LOW1_V', 'Simulated V_LOW1_V', 'Predicted V_LOW1_V'].every(x => plotAfter.legend.includes(x)), `#83 measured, simulated and predicted are each a curve of the plot: ${JSON.stringify(plotAfter.legend)}`);
 const simDir = path.join(latest(), 'capture-simulator');
 const simRipple = rippleCase(simDir);
 check(typeof simRipple?.measured === 'number' && s.rows.ripple.simulated.replace(/ mV$/, '') === simRipple.measured.toFixed(0),

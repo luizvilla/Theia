@@ -24,32 +24,56 @@ export const PROCEDURE_WIDGET_ID = 'ownstudio.procedure';
 // TypeScript output, so the constructor is its default export at runtime.
 const UPlot = ((uPlot as unknown as { default?: typeof uPlot }).default ?? uPlot) as typeof uPlot;
 
-interface PlotProps { waveform: Waveform; predicted?: PredictedStep; }
+interface PlotProps { waveform: Waveform; predicted?: PredictedStep; simulated?: Waveform; }
 
 const PREDICTED = { name: 'Predicted V_LOW1_V', stroke: '#b49cf0' };
+const PLOT_COLOURS = ['#d99128', '#2c8dbf', '#2f9e60', '#9b6dcc'];
 
 /** uPlot owns its canvas: React only gives it a mount and the accessible controls around it. */
 class InteractiveCapturePlot extends React.Component<PlotProps> {
     protected readonly mount = React.createRef<HTMLDivElement>();
     protected plot: uPlot | undefined;
     protected visible: boolean[] = [];
+    protected resize: ResizeObserver | undefined;
 
-    componentDidMount(): void { this.build(); }
+    componentDidMount(): void {
+        this.build();
+        // #83: the plot follows its column's width (the table wraps below it when the view is narrow).
+        if (this.mount.current && typeof ResizeObserver !== 'undefined') {
+            this.resize = new ResizeObserver(() => {
+                const width = this.width();
+                if (this.plot && Math.abs(this.plot.width - width) > 2) {
+                    this.plot.setSize({ width, height: 300 });
+                }
+            });
+            this.resize.observe(this.mount.current);
+        }
+    }
     componentDidUpdate(previous: PlotProps): void {
-        if (previous.waveform !== this.props.waveform || previous.predicted !== this.props.predicted) {
+        if (previous.waveform !== this.props.waveform || previous.predicted !== this.props.predicted || previous.simulated !== this.props.simulated) {
             this.plot?.destroy();
             this.build();
         }
     }
-    componentWillUnmount(): void { this.plot?.destroy(); }
+    componentWillUnmount(): void { this.resize?.disconnect(); this.plot?.destroy(); }
 
-    /** The filed channels, then (V1) the predicted step read at the same times, dashed. */
+    protected width(): number { return Math.max(520, Math.min(920, this.mount.current?.clientWidth || 760)); }
+
+    /**
+     * The filed channels; (#83) the simulation at the same conditions, each of its channels read at the same times and
+     * dashed in its measured channel's colour; then (V1) the predicted step, dashed violet.
+     */
     protected channels(): { name: string; values: (number | null)[]; stroke?: string; dash?: number[] }[] {
         const t = this.props.waveform.t;
         const filed = this.props.waveform.series?.filter(channel => channel.values.length === t.length) ?? [];
-        const predicted = this.props.predicted;
         // uPlot's gaps are null: a NaN would spoil the whole voltage scale, and every voltage curve with it.
-        return predicted ? [...filed, { ...PREDICTED, values: predictedAt(predicted, t).map(v => Number.isFinite(v) ? v : null), dash: [6, 3] }] : filed;
+        const gaps = (values: number[]) => values.map(v => Number.isFinite(v) ? v : null);
+        const sim = this.props.simulated;
+        const simulated = sim ? (sim.series ?? []).filter(c => c.values.length === sim.t.length && filed.some(f => f.name === c.name)).map(c => ({
+            name: `Simulated ${c.name}`, values: gaps(predictedAt({ t_s: sim.t, v_out_V: c.values }, t)),
+            stroke: PLOT_COLOURS[filed.findIndex(f => f.name === c.name) % PLOT_COLOURS.length], dash: [4, 4] })) : [];
+        const predicted = this.props.predicted;
+        return [...filed, ...simulated, ...(predicted ? [{ ...PREDICTED, values: gaps(predictedAt(predicted, t)), dash: [6, 3] }] : [])];
     }
 
     protected build(): void {
@@ -60,10 +84,10 @@ class InteractiveCapturePlot extends React.Component<PlotProps> {
         }
         this.visible = series.map(() => true);
         const initial = eventWindow(this.props.waveform.t);
-        const colours = ['#d99128', '#2c8dbf', '#2f9e60', '#9b6dcc'];
+        const colours = PLOT_COLOURS;
         const scaleOf = (name: string) => name.endsWith('_A') ? 'current' : 'voltage';
         const options: uPlot.Options = {
-            width: Math.max(520, Math.min(920, mount.clientWidth || 760)), height: 300,
+            width: this.width(), height: 300,
             scales: { x: { time: false }, voltage: { auto: true }, current: { auto: true } },
             axes: [
                 { values: (_u, ticks) => ticks.map(value => `${(value * 1e3).toFixed(1)} ms`) },
@@ -398,8 +422,11 @@ export class ProcedureWidget extends ReactWidget {
         });
         const NAMES: Record<Column, string> = { predicted: 'Predicted', simulated: 'Simulated', measured: 'Measured' };
         return <div className='ownstudio-step-result'>
-            <div>
-                {this.renderPlot(wave, simWave, rec.cases, predicted)}
+            <div className='ownstudio-step-curves'>
+                {/* #83: the interactive plot stays, the simulation drawn into it, once "Simulate at these conditions" has run. */}
+                {wave && wave.t.length > 1 && wave.series?.length
+                    ? <InteractiveCapturePlot waveform={wave} simulated={simWave ?? undefined} predicted={predicted} />
+                    : this.renderPlot(wave, simWave, rec.cases, predicted)}
                 {table.sentences.map(s => <p key={s} className='ownstudio-muted ownstudio-step-sentence' data-step-sentence>{s}</p>)}
             </div>
             <table className='ownstudio-table ownstudio-step-table' data-step-table>

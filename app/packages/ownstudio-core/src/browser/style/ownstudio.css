@@ -543,7 +543,10 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-inside-block[data-fidelity='not'] > rect:first-child { stroke-dasharray: 6 4; fill: url(#ownstudio-hatch); }
 
 /* V11 (frame 23): the curves, and one table beside them. */
-.ownstudio-step-result { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; }
+/* #83: the plot keeps its width; the table sits beside it when there is room, else below it. */
+.ownstudio-step-result { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.ownstudio-step-curves { flex: 1 1 560px; min-width: 0; }
+.ownstudio-step-table { flex: 0 0 320px; }
 .ownstudio-step-table td:not(:first-child), .ownstudio-step-table th { text-align: right; font-variant-numeric: tabular-nums; }
 .ownstudio-step-sentence { margin: 4px 0 0; }
 
