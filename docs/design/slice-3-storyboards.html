@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Slice 3 storyboards (draft)</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a storyboard. One frame per screen of Luiz's nine-step objective, each a medium-fidelity OwnStudio window with a caption beside it. */
+:root{
+  --page:#e9eeec; --paper:#ffffff; --ink:#16211f; --muted:#5a6a64; --line:#cad5d0;
+  --accent:#b89a00; --accent-soft:#f6eeb8;
+  --win-bg:#1a2321; --win-panel:#202b29; --win-panel2:#25312e; --win-line:#33433f; --win-ink:#e2ebe8; --win-muted:#8ea29c;
+  --title:#1f5a46; --status:#1f5a46; --yellow:#f0dc55;
+  --t-design:#1d2540; --t-code:#1f2427; --t-lab:#2d2915; --t-sim:#16301f;
+  --power:#f08a4b; --signal:#6bb3e3; --ok:#5cc489; --bad:#ef6b5b; --capture:#e0a526; --monitor:#4aa3e0; --off:#5d6e69;
+  --f-display:"Space Grotesk",system-ui,sans-serif; --f-body:Inter,system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--page:#0e1413;--paper:#151d1c;--ink:#e4edea;--muted:#91a39d;--line:#2c3a37;--accent:#f0dc55;--accent-soft:#3a3615;color-scheme:dark}}
+:root[data-theme="dark"]{--page:#0e1413;--paper:#151d1c;--ink:#e4edea;--muted:#91a39d;--line:#2c3a37;--accent:#f0dc55;--accent-soft:#3a3615;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 var(--f-body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 64px}
+.wrap{max-width:1500px;margin:0 auto;display:grid;gap:44px}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance}
+h1{font-size:2rem} h2{font-size:1.25rem}
+p{margin:0;max-width:70ch}
+.eyebrow{font:600 .72rem/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lede{color:var(--muted);margin-top:8px}
+.toc{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.88rem}
+.toc a{color:var(--ink)}
+.frame{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start}
+@media (max-width:1100px){.frame{grid-template-columns:1fr}}
+.cap{display:grid;gap:10px;position:sticky;top:16px}
+.cap .num{font:700 2.2rem/1 var(--f-display);color:var(--accent)}
+.cap ul{margin:0;padding-left:18px;display:grid;gap:4px;font-size:.92rem}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:600 .7rem var(--f-mono);padding:3px 8px;border-radius:5px;background:var(--accent-soft);color:var(--ink)}
+.chip.s2{background:#d9e8f7;color:#16211f}.chip.s3{background:#e6dcf5;color:#16211f}.chip.s4{background:#f6dcd3;color:#16211f}
+.scroll{overflow-x:auto;border-radius:10px}
+/* the window */
+.win{min-width:1060px;height:640px;background:var(--win-bg);color:var(--win-ink);border-radius:10px;overflow:hidden;
+  display:grid;grid-template-rows:30px 24px minmax(0,1fr) 22px;font:12px/1.4 var(--f-body);position:relative;box-shadow:0 8px 30px #0003}
+.tb{background:var(--title);display:flex;align-items:center;padding:0 12px;gap:10px;font-weight:600;font-size:12px;color:#e9f6f0}
+.tb .dots{display:flex;gap:6px;margin-left:auto}.tb .dots i{width:10px;height:10px;border-radius:50%;background:#ffffff40;display:block}
+.mb{background:#18201f;display:flex;align-items:center;gap:16px;padding:0 12px;color:var(--win-muted);border-bottom:1px solid var(--win-line)}
+.mb b{font-weight:500;color:var(--win-ink)}
+.mb .board{margin-left:auto;font:600 11px var(--f-mono);color:var(--ok)}
+.body{display:grid;grid-template-columns:40px 210px minmax(0,1fr) 250px 40px;min-height:0}
+.body.noleft{grid-template-columns:40px minmax(0,1fr) 250px 40px}
+.body.noright{grid-template-columns:40px 210px minmax(0,1fr) 40px}
+.body.bare{grid-template-columns:minmax(0,1fr)}
+.ib{background:#151c1b;display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:8px;border-right:1px solid var(--win-line)}
+.ib.r{border-right:0;border-left:1px solid var(--win-line)}
+.ic{width:30px;height:30px;border-radius:6px;display:grid;place-items:center;font:700 10px var(--f-mono);color:var(--win-muted)}
+.ic svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ic.on{background:var(--win-panel2);color:var(--yellow);box-shadow:inset 2px 0 0 var(--yellow)}
+.ib.r .ic.on{box-shadow:inset -2px 0 0 var(--yellow)}
+.ic.gear{margin-top:auto;margin-bottom:8px}
+.lp,.rp{background:var(--win-panel);padding:10px;overflow:hidden;display:flex;flex-direction:column;gap:8px;min-width:0}
+.rp{border-left:1px solid var(--win-line)}
+.lp{border-right:1px solid var(--win-line)}
+.ph{font:600 10px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--win-muted)}
+.mid{display:grid;grid-template-rows:minmax(0,1fr) 210px 26px;grid-template-columns:minmax(0,1fr);min-width:0;min-height:0;overflow:hidden}
+.mid>*{min-width:0}
+.bottom>*{min-width:0}
+.centre{padding:14px 16px;overflow:hidden;min-width:0;position:relative}
+.bottom{border-top:1px solid var(--win-line);display:grid;grid-template-rows:22px minmax(0,1fr);min-height:0}
+.btabs{display:flex;align-items:center;gap:2px;padding-left:8px;background:#18201f;font-size:11px}
+.btab{padding:3px 10px;border-radius:4px 4px 0 0;color:var(--win-muted)}
+.btab.on{background:var(--cv,#1f2427);color:var(--win-ink)}
+.btabs .tbtn{margin-left:auto;margin-right:8px;font:600 10px var(--f-mono);color:var(--win-muted);border:1px solid var(--win-line);border-radius:4px;padding:1px 6px}
+.cv{background:var(--cv,#1f2427);position:relative;overflow:hidden}
+.cv svg{display:block;width:100%;height:100%}
+.cvlabel{position:absolute;right:10px;top:6px;font:600 10px var(--f-mono);color:#ffffff99;letter-spacing:.06em;text-transform:uppercase}
+.tl{background:#141b1a;border-top:1px solid var(--win-line);display:flex;align-items:center;gap:0;padding:0 12px;font:10px var(--f-mono);color:var(--win-muted)}
+.tl svg{height:26px;flex:1}
+.sb{background:var(--status);display:flex;align-items:center;gap:16px;padding:0 10px;font:11px var(--f-mono);color:#e9f6f0}
+.sb .r{margin-left:auto}
+/* widgets in panels */
+.item{padding:5px 8px;border-radius:5px;background:var(--win-panel2);display:flex;gap:8px;align-items:center;min-width:0}
+.item.sel{outline:1.5px solid var(--yellow)}
+.item small{color:var(--win-muted);margin-left:auto;font-family:var(--f-mono);font-size:10px}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:5px 12px;border-radius:5px;font-weight:600;font-size:11.5px;background:var(--win-panel2);border:1px solid var(--win-line);color:var(--win-ink)}
+.btn.go{background:#2f8a55;border-color:#2f8a55;color:#fff}
+.btn.no{background:#7a2e27;border-color:#7a2e27;color:#ffd9d4}
+.btn.ai{background:#4b3d78;border-color:#4b3d78;color:#ece6ff}
+.btn.dis{opacity:.45}
+.field{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--win-line);font-size:11.5px}
+.field span:last-child{font-family:var(--f-mono)}
+.h{font:700 15px var(--f-display);margin-bottom:6px}
+.sub{color:var(--win-muted);font-size:11.5px}
+.code{font:11.5px/1.6 var(--f-mono);white-space:pre;color:#d7e3df}
+.code .k{color:#c792ea}.code .t{color:#82aaff}.code .n{color:#f78c6c}.code .c{color:#6a7f78}.code .s{color:#c3e88d}.code .f{color:#ffcb6b}
+.ln{color:#4f625c;display:inline-block;width:22px;text-align:right;margin-right:12px}
+.menu{position:absolute;background:#232e2c;border:1px solid var(--win-line);border-radius:6px;box-shadow:0 8px 24px #0008;padding:4px;min-width:200px;z-index:5;font-size:11.5px}
+.menu div{padding:4px 10px;border-radius:4px;display:flex;gap:12px}
+.menu div.on{background:#2f5f4d}
+.menu div small{margin-left:auto;color:var(--win-muted);font-family:var(--f-mono);font-size:10px}
+.menu hr{border:0;border-top:1px solid var(--win-line);margin:4px 0}
+.dlg{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:400px;background:#232e2c;border:1px solid var(--win-line);border-radius:8px;box-shadow:0 10px 40px #000a;padding:16px;display:grid;gap:10px;z-index:6}
+.toast{position:absolute;right:300px;bottom:270px;background:#232e2c;border:1px solid var(--win-line);border-radius:6px;padding:8px 12px;width:290px;z-index:4;display:grid;gap:6px}
+.bar{height:6px;border-radius:3px;background:#33433f;overflow:hidden}.bar i{display:block;height:100%;background:var(--yellow)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:var(--win-panel);border:1px solid var(--win-line);border-radius:8px;padding:10px;display:grid;gap:6px}
+.card.hot{outline:2px solid var(--yellow)}
+.chk{display:grid;grid-template-columns:14px 1fr;gap:6px;font-size:11.5px;align-items:start}
+.chk b{font-weight:600}
+.legend-annot{position:absolute;font:600 11px var(--f-mono);color:#16211f;background:var(--yellow);padding:2px 7px;border-radius:4px;z-index:7}
+.pill{font:600 10px var(--f-mono);padding:1px 6px;border-radius:8px;background:#ffffff1a}
+@media print{.frame{break-inside:avoid;page-break-inside:avoid}.cap{position:static}.wrap{gap:24px}}
+</style>
+<style>.in{background:#141b1a;border:1.5px solid var(--yellow);border-radius:4px;padding:1px 8px;font-family:var(--f-mono)}
+.add{background:#2f8a5544;display:inline-block;width:100%}.lst{border:1px solid var(--win-line);border-radius:7px;padding:8px;display:grid;gap:5px;background:#1b2422}
+.lst.sel{outline:1.5px solid var(--yellow)}.run{display:flex;justify-content:center;padding:7px 8px;border-radius:5px;font-weight:700;color:#fff}
+table.m{border-collapse:collapse;width:100%;font-size:11px}table.m td,table.m th{border-bottom:1px solid var(--win-line);padding:3px 8px;text-align:right;font-family:var(--f-mono);font-weight:400}table.m td:first-child,table.m th:first-child{text-align:left;font-family:var(--f-body)}table.m th{color:var(--win-muted)}
+.warn{background:#4a3c12;border:1px solid #8a7020;border-radius:5px;padding:5px 9px;font-size:11.5px}.lk{color:#6bb3e3;text-decoration:underline}</style></head>
+<body>
+<div class="wrap"><header><div class="eyebrow">OwnStudio · slice 3 · draft storyboards · for a spec session, nothing decided</div><h1>Slice 3, a first look</h1><p class="lede">Frames 26–31, continuing slice 2's, one per part of slice 3 as the plan lists it (#29). Each frame carries the question it is drawn for. Values are the buck example's and illustrative. Draft notes: <a href="slice-3-draft.md">slice-3-draft.md</a>.</p></header><div id="frames" style="display:grid;gap:40px"></div></div><script>
+(function(){
+const T={design:'var(--t-design)',code:'var(--t-code)',lab:'var(--t-lab)',sim:'var(--t-sim)'};
+const I={
+ design:'<svg viewBox="0 0 24 24"><path d="M3 20h18M3 20V4"/><path d="M5 8c3 0 4 1 6 4s4 4 8 4"/><path d="M5 15c4 0 5-6 8-6 2 0 3 1 6 1" opacity=".55"/></svg>',
+ code:'<svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>',
+ lab:'<svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7 15h10"/></svg>',
+ parts:'<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg>',
+ inspector:'<svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>',
+ ai:'<svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>',
+ gear:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>',
+ build:'<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>',
+ upload:'<svg viewBox="0 0 24 24"><path d="M4 12h14M13 6l6 6-6 6"/></svg>',
+ clean:'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+ serial:'<svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M7 8h10v4a5 5 0 0 1-10 0zM12 17v4"/></svg>',
+ term:'<svg viewBox="0 0 24 24"><path d="M4 7l5 5-5 5M12 18h8"/></svg>'
+};
+
+/* ---------- canvas drawings ---------- */
+function node(x,y,w,h,head,headColor,rows,opt={}){
+  let s=`<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#202b29" stroke="${opt.sel?'#f0dc55':'#3c4d49'}" stroke-width="${opt.sel?2.2:1.2}" ${opt.ghost?'stroke-dasharray="5 4" opacity=".75"':''}/>`;
+  s+=`<path d="M${x} ${y+8} a8 8 0 0 1 8 -8 h${w-16} a8 8 0 0 1 8 8 v12 h-${w}z" fill="${headColor}"/>`;
+  s+=`<text x="${x+10}" y="${y+14}" fill="#fff" font-family="Space Grotesk,sans-serif" font-weight="700" font-size="11">${head}</text>`;
+  rows.forEach((r,i)=>{s+=`<text x="${x+10}" y="${y+38+i*16}" fill="#8ea29c" font-size="10" font-family="Inter,sans-serif">${r[0]}</text><text x="${x+w-10}" y="${y+38+i*16}" text-anchor="end" fill="${r[2]||'#e2ebe8'}" font-size="10" font-family="JetBrains Mono,monospace">${r[1]}</text>`});
+  return s+'</g>';
+}
+function port(x,y,filled=true){return `<circle cx="${x}" cy="${y}" r="5" fill="${filled?'#f08a4b':'none'}" stroke="#f08a4b" stroke-width="1.6"/>`}
+function wire(x1,y1,x2,y2,c='#f08a4b',dash=''){const m=(x1+x2)/2;return `<path d="M${x1} ${y1} C${m} ${y1} ${m} ${y2} ${x2} ${y2}" stroke="${c}" stroke-width="2.6" fill="none" ${dash?`stroke-dasharray="${dash}"`:''}/>`}
+function probe(x,y,label,mode,tx,ty){const c=mode==='monitor'?'#4aa3e0':'#e0a526';return `<path d="M${x} ${y} L${tx+10} ${ty}" stroke="${c}" stroke-width="1.8"/><rect x="${tx}" y="${ty-9}" width="${label.length*6.4+14}" height="18" rx="9" fill="${c}"/><text x="${tx+7}" y="${ty+4}" font-size="9.5" font-weight="600" font-family="JetBrains Mono,monospace" fill="#16211f">${label}</text>`}
+function outer(o={}){
+  const W=760,H=180; let s=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
+  const srcRows=o.empty?[]:[['Voltage','30 V'],['Limit','1 A'],o.live?['Measured',o.live,o.liveColor]:['','']];
+  const tw=o.twistRows||[['Leg 1','buck'],['PWM','200 kHz'],['Firmware',o.fw||'—',o.fwColor]];
+  if(!o.noSource) s+=node(40,40,150,96,'DC source','#b2532a',srcRows,{ghost:o.dragSource,sel:o.selSource});
+  s+=node(300,24,170,130,'Twist 1.4.2','#1f5a46',tw,{sel:o.selTwist});
+  s+=`<text x="458" y="38" text-anchor="end" fill="#cfe9dd" font-size="9" font-family="JetBrains Mono,monospace">⤢ open</text>`;
+  s+=`<text x="310" y="146" fill="#8ea29c" font-size="9" font-family="Inter">HIGH</text><text x="460" y="146" text-anchor="end" fill="#8ea29c" font-size="9" font-family="Inter">LOW1 · LOW2</text>`;
+  s+=port(300,88)+port(470,80)+port(470,118,false);
+  if(!o.noLoad) s+=node(580,46,140,84,'Resistor','#2c6f9e',[['Value',o.ohm||'33 Ω'],['Power','4.4 W']],{ghost:o.dragLoad,sel:o.selLoad});
+  if(!o.noSource) s+=port(190,88);
+  if(!o.noLoad) s+=port(580,88);
+  if(o.wired){s+=wire(195,88,295,88)+wire(475,80,575,88)}
+  if(o.refused){s+=wire(585,88,305,92,'#ef6b5b','6 4');s+=`<rect x="330" y="160" width="300" height="18" rx="4" fill="#7a2e27"/><text x="340" y="173" fill="#ffd9d4" font-size="10" font-family="Inter">A load can only connect to LOW1 or LOW2. HIGH takes the source.</text>`}
+  if(o.probes){s+=probe(470,80,'CH1 V_LOW1','capture',500,26)+probe(470,84,'CH2 I_LOW1','capture',500,150)+probe(190,88,'V_HIGH','monitor',196,26)}
+  if(o.mapping){s+=`<text x="300" y="172" fill="#cfe9dd" font-size="10" font-family="JetBrains Mono,monospace">src/main.cpp · setup()   src/control.cpp · control_step()</text>`}
+  if(o.dragHint){s+=`<path d="M720 20 C690 18 660 30 650 40" stroke="#f0dc55" stroke-width="1.6" stroke-dasharray="4 3" fill="none" marker-end="url(#ar)"/><text x="600" y="16" fill="#f0dc55" font-size="10" font-family="Inter">dragged from Parts</text>`}
+  s+=`<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8z" fill="#f0dc55"/></marker></defs>`;
+  return s+'</svg>';
+}
+function inner(o={}){
+  /* Luiz's reference (docs/images/five-blocks-reference.png), kept light: blocks carry their name only,
+     the inspector shows the details. Labels stay: the two sides, the signals, the isolation barrier, the ports. */
+  const W=760,H=186; let s=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
+  s+=`<defs><marker id="sa" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9z" fill="#6bb3e3"/></marker><marker id="ea" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9z" fill="#f08a4b"/></marker></defs>`;
+  s+=`<rect x="60" y="8" width="300" height="172" rx="8" fill="#f08a4b0a" stroke="#f08a4b55" stroke-dasharray="5 4"/><text x="70" y="21" fill="#f08a4b" font-size="9" font-family="JetBrains Mono" letter-spacing=".06em">POWER SIDE · power ground</text>`;
+  s+=`<rect x="400" y="8" width="300" height="172" rx="8" fill="#6bb3e30a" stroke="#6bb3e355" stroke-dasharray="5 4"/><text x="690" y="21" text-anchor="end" fill="#6bb3e3" font-size="9" font-family="JetBrains Mono" letter-spacing=".06em">CONTROL SIDE · digital ground</text>`;
+  s+=`<line x1="250" y1="182" x2="510" y2="6" stroke="#8ea29c" stroke-width="1" stroke-dasharray="2 4"/><text x="516" y="11" fill="#8ea29c" font-size="8" font-family="Inter">isolation barrier (if any)</text>`;
+  const b=(x,y,t,key,dash)=>{const sel=o.sel===key;let r=`<rect x="${x}" y="${y}" width="170" height="36" rx="8" fill="#202b29" stroke="${sel?'#f0dc55':'#4a5e59'}" stroke-width="${sel?2.4:1.3}" ${dash?'stroke-dasharray="5 4"':''}/><text x="${x+12}" y="${y+23}" fill="#e2ebe8" font-family="Space Grotesk" font-weight="700" font-size="12.5">${t}</text>`;
+    if(o.chips&&o.chips[key]){const [txt,c]=o.chips[key];const w=txt.length*5.6+12;r+=`<rect x="${x+164-w}" y="${y+11}" width="${w}" height="14" rx="7" fill="${c}"/><text x="${x+164-w/2}" y="${y+21}" text-anchor="middle" fill="#16211f" font-size="8" font-weight="600" font-family="JetBrains Mono">${txt}</text>`}
+    return r};
+  s+=b(90,36,'Power','power');
+  s+=b(500,36,'Measurement','meas');
+  s+=b(295,80,'Feeder','aps',true);
+  s+=b(90,128,'Driver','driver');
+  s+=b(500,128,'Controller','ctrl');
+  // signal loop, clockwise
+  s+=`<path d="M262 54 H496" stroke="#6bb3e3" stroke-width="1.8" marker-end="url(#sa)"/><text x="330" y="48" fill="#6bb3e3" font-size="9" font-family="Inter">sensor signals</text>`;
+  s+=`<path d="M585 74 V124" stroke="#6bb3e3" stroke-width="1.8" marker-end="url(#sa)"/><text x="591" y="103" fill="#6bb3e3" font-size="9" font-family="Inter">measurements</text>`;
+  s+=`<path d="M498 146 H264" stroke="#6bb3e3" stroke-width="1.8" marker-end="url(#sa)"/><text x="440" y="162" fill="#6bb3e3" font-size="9" font-family="Inter">PWM</text>`;
+  s+=`<path d="M140 126 V76" stroke="#6bb3e3" stroke-width="1.8" marker-end="url(#sa)"/><text x="146" y="104" fill="#6bb3e3" font-size="9" font-family="Inter">gates</text>`;
+  // energy from the feeder
+  s+=`<path d="M236 72 L292 88" stroke="#f08a4b" stroke-width="1.4" marker-end="url(#ea)"/><path d="M466 88 L518 74" stroke="#f08a4b" stroke-width="1.4" marker-end="url(#ea)"/><path d="M330 116 L254 128" stroke="#f08a4b" stroke-width="1.4" stroke-dasharray="3 2" marker-end="url(#ea)"/><path d="M430 116 L508 128" stroke="#f08a4b" stroke-width="1.4" stroke-dasharray="3 2" marker-end="url(#ea)"/>`;
+  // power ports
+  s+=`<circle cx="72" cy="46" r="5" fill="#f08a4b"/><text x="64" y="49" text-anchor="end" fill="#8ea29c" font-size="9" font-family="Inter">HIGH</text><circle cx="72" cy="62" r="5" fill="#f08a4b"/><text x="64" y="65" text-anchor="end" fill="#8ea29c" font-size="9" font-family="Inter">LOW1</text><circle cx="72" cy="80" r="5" fill="none" stroke="#f08a4b" stroke-width="1.6"/><text x="64" y="83" text-anchor="end" fill="#8ea29c" font-size="9" font-family="Inter">LOW2</text>`;
+  s+=`<path d="M77 46 H90 M77 62 H90" stroke="#f08a4b" stroke-width="2"/>`;
+  s+=`<text x="12" y="184" fill="#8ea29c" font-size="9" font-family="Inter">Setup › Twist 1.4.2 › inside · click a block for its details</text>`;
+  if(o.summary){s+=`<rect x="706" y="40" width="50" height="110" rx="6" fill="#16211f" stroke="#3c4d49"/><text x="731" y="56" text-anchor="middle" fill="#e2ebe8" font-size="8" font-family="Inter" font-weight="600">control</text><text x="731" y="66" text-anchor="middle" fill="#e2ebe8" font-size="8" font-family="Inter" font-weight="600">gets</text><text x="731" y="84" text-anchor="middle" fill="#8ea29c" font-size="7.5" font-family="JetBrains Mono">V_LOW1</text><text x="731" y="96" text-anchor="middle" fill="#8ea29c" font-size="7.5" font-family="JetBrains Mono">I_LOW1</text><text x="731" y="108" text-anchor="middle" fill="#8ea29c" font-size="7.5" font-family="JetBrains Mono">V_HIGH</text><text x="731" y="126" text-anchor="middle" fill="#8ea29c" font-size="7.5" font-family="Inter">100 µs</text><text x="731" y="138" text-anchor="middle" fill="#8ea29c" font-size="7.5" font-family="Inter">ideal</text>`}
+  return s+'</svg>';
+}
+function timeline(o={}){
+  const ev=o.ev||[['ex','example'],['set','canvas'],['b','build'],['f','flash'],['r','run ✓']];
+  let s=`<svg viewBox="0 0 900 26" preserveAspectRatio="xMinYMid meet"><line x1="10" y1="13" x2="${20+ev.length*70}" y2="13" stroke="#3c4d49" stroke-width="2"/>`;
+  const col={ex:'#f0dc55',set:'#8ea29c',b:'#6bb3e3',f:'#6bb3e3',r:'#5cc489',rx:'#ef6b5b',sim:'#5cc489',ms:'#f0dc55',d:'#b49cf0'};
+  ev.forEach((e,i)=>{const x=20+i*70;const c=col[e[0]]||'#8ea29c';
+    s+= e[0]==='ms'?`<rect x="${x-6}" y="7" width="12" height="12" transform="rotate(45 ${x} 13)" fill="${c}"/>`:`<circle cx="${x}" cy="13" r="${i===ev.length-1?6:4.5}" fill="${c}" ${i===ev.length-1?'stroke="#fff" stroke-width="1.5"':''}/>`;
+    s+=`<text x="${x+9}" y="10" fill="#8ea29c" font-size="9" font-family="JetBrains Mono">${e[1]}</text>`});
+  if(o.branch){const x0=20+o.branch.from*70;s+=`<path d="M${x0} 13 C${x0+20} 13 ${x0+20} 22 ${x0+40} 22 H${x0+40+o.branch.n*70}" stroke="#b49cf0" stroke-width="2" fill="none"/>`;
+    for(let i=1;i<=o.branch.n;i++){s+=`<circle cx="${x0+40+i*70-30}" cy="22" r="4" fill="#b49cf0"/>`}}
+  return s+'</svg>';
+}
+
+/* ---------- the window ---------- */
+function win(o){
+  const bench=o.bench;
+  const menus=['File','Edit','Setup','Board','Lab','History','View','Help'].map(m=>m===o.menuOpen?`<b style="background:#2f5f4d;padding:1px 6px;border-radius:3px">${m}</b>`:`<b>${m}</b>`).join('');
+  const left=o.left===false?'':`<div class="lp">${o.left||''}</div>`;
+  const right=o.right===false?'':`<div class="rp">${o.right||''}</div>`;
+  const ibl=['design','code','lab'].map(k=>`<div class="ic ${k===bench?'on':''}" title="${k}">${I[k]}</div>`).join('')+`<div class="ic gear">${I.gear}</div>`;
+  const ibr=[['Pa','parts'],['In','inspector'],['AI','ai']].map(k=>`<div class="ic ${k[0]===o.rtab?'on':''}" title="${k[1]}">${I[k[1]]}</div>`).join('');
+  const cls=o.left===false&&o.right===false?'body noleft noright':o.left===false?'body noleft':o.right===false?'body noright':'body';
+  const bodyCls=o.left===false&&o.right===false?'body':cls;
+  const gridCols=o.left===false&&o.right===false?'style="grid-template-columns:40px minmax(0,1fr) 40px"':'';
+  return `<div class="win">
+   <div class="tb">${o.title||'twist-buck — OwnStudio'}<span class="dots"><i></i><i></i><i></i></span></div>
+   <div class="mb">${menus}<span class="board">${o.board||'● Twist 1.4.2 · 58435001004B001E'}</span></div>
+   <div class="${bodyCls}" ${gridCols}>
+     <div class="ib">${ibl}</div>${left}
+     <div class="mid" ${o.noBottom?'style="grid-template-rows:minmax(0,1fr)"':''}>
+       <div class="centre">${o.centre||''}</div>
+       ${o.noBottom?'':`<div class="bottom" style="--cv:${T[o.tint||bench]||T.code}"><div class="btabs"><span class="btab ${o.term||o.buildlog?'':'on'}">Canvas</span><span class="btab ${o.term?'on':''}">Terminal</span><span class="btab ${o.buildlog?'on':''}">Build output</span><span class="tbtn" style="display:flex;gap:4px;align-items:center"><span class="ic" style="width:16px;height:16px">${I.term}</span>terminal</span></div>
+       <div class="cv">${o.term?`<div class="code" style="padding:8px 12px">${o.term}</div>`:o.buildlog?`<div class="code" style="padding:8px 12px;font-size:10.5px;line-height:1.5">${o.buildlog}</div>`:(o.canvas||'')}<span class="cvlabel">${o.cvlabel||({design:'Design',code:'Code',lab:'Lab',sim:'Simulate'}[o.tint||bench]||'')}</span></div></div>
+       <div class="tl">${timeline(o.tl||{})}</div>`}
+     </div>${right}
+     <div class="ib r">${ibr}</div>
+   </div>
+   <div class="sb"><span style="display:flex;gap:2px"><span class="ic" style="width:18px;height:18px;color:#e9f6f0" title="Build">${I.build}</span><span class="ic" style="width:18px;height:18px;color:#e9f6f0" title="Upload">${I.upload}</span><span class="ic" style="width:18px;height:18px;color:#e9f6f0" title="Serial monitor">${I.serial}</span></span><span>${o.s1??'Twist 1.4.2 ✓'}</span><span>${o.s2??'firmware 584efeb ✓'}</span><span>${o.s3||''}</span><span class="r">${o.s4??'main'}</span></div>
+   ${o.overlay||''}
+  </div>`;
+}
+
+/* ---------- reusable panels ---------- */
+const parts=`<div class="ph">Parts</div>
+ <div class="item"><span class="dot" style="background:#b2532a"></span>DC source<small>drag</small></div>
+ <div class="item"><span class="dot" style="background:#1f5a46"></span>Twist 1.4.2<small>drag</small></div>
+ <div class="item sel"><span class="dot" style="background:#2c6f9e"></span>Resistor<small>drag</small></div>
+ <div class="item" style="opacity:.55"><span class="dot" style="background:#8ea29c"></span>Oscilloscope<small>later</small></div>
+ <div class="sub" style="margin-top:6px">First version: one source on HIGH, one Twist, one load on LOW1. Wires that break the rule don't snap.</div>`;
+const files=`<div class="ph">My files</div>
+ <div class="item">main.cpp<small>setup()</small></div><div class="item sel">control.cpp<small>law</small></div><div class="item">data_objects.yaml</div><div class="item">app.ini</div>
+ <div class="sub">Show all files</div>
+ <div class="ph" style="margin-top:8px">Libraries · read-only</div>
+ <div class="item">Core (owntech)<small>4b1e2c0</small></div><div class="item">control_library<small>v1.2</small></div><div class="item">scopemimicry<small>main</small></div>`;
+function checklist(bad){
+  const L=[['Board','Twist 1.4.2, as on the canvas'],['Firmware','runs this setup (584efeb)'],['HIGH',bad?'0.2 V measured, canvas says 30 V. Switch the supply on.':'29.9 V, canvas 30 V (within 10 %)'],['Outputs','LOW1 0.0 V, inside 20 V / 8 A'],['Load','33 Ω on LOW1'],['Procedure','Capture · ready']];
+  return `<div class="ph">Lab checklist</div>`+L.map((l,i)=>{const b=bad&&i===2;return `<div class="chk"><span class="dot" style="margin-top:4px;background:${b?'var(--bad)':'var(--ok)'}"></span><span><b>${l[0]}</b> · ${l[1]}</span></div>`}).join('');
+}
+const procList=`<div class="ph">Procedures</div><div class="item sel"><span class="dot" style="background:var(--capture)"></span>Capture: reference step<small>board</small></div><div class="item"><span class="dot" style="background:var(--capture)"></span>BUCK-REF-01<small>example</small></div><div class="item"><span class="dot" style="background:var(--monitor)"></span>Monitor HIGH<small>slice 3</small></div><div class="sub">New procedure</div>`;
+function inspector(title,rows,note){return `<div class="ph">Inspector · ${title}</div>`+rows.map(r=>`<div class="field"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('')+`<div style="display:flex;gap:6px;margin-top:6px"><span class="btn">Design</span><span class="btn">Code</span><span class="btn">Tests</span></div>`+(note?`<div class="sub">${note}</div>`:'')}
+function plot(o={}){
+  const W=640,H=230; let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="background:#16211f;border-radius:6px">`;
+  for(let i=0;i<6;i++){const y=20+i*36;s+=`<line x1="44" y1="${y}" x2="${W-10}" y2="${y}" stroke="#2a3734"/><text x="38" y="${y+3}" text-anchor="end" fill="#8ea29c" font-size="9" font-family="JetBrains Mono">${(12.6-i*0.6).toFixed(1)}</text>`}
+  const xs=[0,5,10,15,20,25];xs.forEach((v,i)=>{const x=44+i*((W-54)/5);s+=`<text x="${x}" y="${H-4}" text-anchor="middle" fill="#8ea29c" font-size="9" font-family="JetBrains Mono">${v} ms</text>`});
+  const curve=(tau,ov,col,w,dash,noise)=>{let d='';for(let i=0;i<=200;i++){const t=i/200*25;let v= t<2?10:10+2*(1-Math.exp(-(t-2)/tau)*(1+ov*Math.sin((t-2)*1.2)));if(noise)v+=Math.sin(i*1.7)*0.05+Math.sin(i*5.3)*0.04;const x=44+t/25*(W-54);const y=20+(12.6-v)/0.6*36;d+=(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}return `<path d="${d}" stroke="${col}" stroke-width="${w}" fill="none" ${dash?`stroke-dasharray="${dash}"`:''}/>`};
+  // band
+  const yb1=20+(12.6-12.24)/0.6*36,yb2=20+(12.6-11.76)/0.6*36;s+=`<rect x="44" y="${yb1}" width="${W-54}" height="${yb2-yb1}" fill="#5cc48922"/><text x="${W-14}" y="${yb1-3}" text-anchor="end" fill="#5cc489" font-size="9" font-family="Inter">±2 % of 12 V</text>`;
+  s+=curve(o.tau||5.2,0.0,'#e0a526',1.6,'',true);
+  if(o.sim) s+=curve((o.tau||5.2)*0.93,0,'#ffffff',1.4,'5 3',false);
+  if(o.cursor){const x=44+o.cursor/25*(W-54);s+=`<line x1="${x}" y1="14" x2="${x}" y2="${H-18}" stroke="#f0dc55" stroke-dasharray="3 3"/><rect x="${x+6}" y="26" width="138" height="34" rx="4" fill="#232e2c" stroke="#3c4d49"/><text x="${x+12}" y="40" fill="#e2ebe8" font-size="9.5" font-family="JetBrains Mono">t = ${o.cursor} ms</text><text x="${x+12}" y="53" fill="#e0a526" font-size="9.5" font-family="JetBrains Mono">V_LOW1 = 11.78 V</text>`}
+  return s+'</svg>';
+}
+
+
+const G=[];const add=(num,unit,title,html,notes)=>G.push({num,unit,title,html,notes});
+const chk=L=>L.map(l=>`<div class="chk"><span class="dot" style="margin-top:4px;background:${l[2]?'var(--bad)':'var(--ok)'}"></span><span><b>${l[0]}</b> · ${l[1]}</span></div>`).join('');
+const exp=(sel,ok=true)=>`<div class="lst ${sel?'sel':''}"><div class="ph">Experiment checklist</div>`+chk([['Board','Twist 1.4.2, as on the canvas'],['Firmware','runs this setup (584efeb)'],['HIGH','29.9 V, canvas 30 V'],['Outputs','LOW1 0.0 V, inside limits'],['Load','10 Ω on LOW1'],['Procedure','Capture · ready']])+`<span class="run" style="background:#2f8a55">Run on the board</span></div>`;
+const sim=(sel,bad)=>`<div class="lst ${sel?'sel':''}"><div class="ph">Simulation checklist</div>`+chk([['Circuit',bad?'30 V on HIGH, 10 Ω on LOW1 and LOW2':'30 V on HIGH, 10 Ω on LOW1'],['Control code','control.cpp compiles'],['Settings','200 kHz, 100 ns, 100 µs'],bad?['Coverage',bad,1]:['Coverage','all the code uses is simulated'],['Procedure','Capture · ready']])+`<span class="run" style="background:${bad?'#7a2e27':'#2d6a43'}">Run on the simulator</span></div>`;
+const procs=`<div class="ph">Procedures</div><div class="item sel"><span class="dot" style="background:var(--capture)"></span>Capture: reference step</div>`;
+const ed=(lines)=>`<div class="code" style="line-height:1.55">`+lines.map(l=>`<span class="${l[2]?'add':''}"><span class="ln">${l[0]}</span>${l[1]}</span>`).join('\n')+`</div>`;
+const setup=(dt,extra)=>[[112,'<span class="t">void</span> <span class="f">setup_routine</span>()'],[113,'{'],[114,'    shield.power.<span class="f">initBuck</span>(ALL);'],...(dt?[[115,'    shield.power.<span class="f">setDeadTime</span>(ALL, <span class="n">200</span>, <span class="n">200</span>);',1]]:[]),[dt?116:115,'    shield.power.<span class="f">connectCapacitor</span>(ALL);'],[dt?117:116,'    shield.sensors.<span class="f">enableDefaultTwistSensors</span>();'],[dt?118:117,'    <span class="f">control_init</span>(Ts);'],[dt?119:118,extra||'    task.<span class="f">createCritical</span>(loop_critical_task, control_task_period);'],[dt?120:119,'    task.<span class="f">startCritical</span>();'],[dt?121:120,'}']];
+const files2=files.replace('item sel','item').replace('<div class="item">main.cpp','<div class="item sel">main.cpp');
+const base={wired:true,live:'29.9 V',liveColor:'#5cc489',fw:'584efeb ✓',fwColor:'#5cc489',ohm:'10 Ω'};
+const step=(o={})=>{const W=640,H=o.h||210;let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="background:#16211f;border-radius:6px">`;const Y=v=>H-26-(v-9.7)/2.6*(H-44),X=t=>44+t/25*(W-54);
+ for(const v of [10,10.5,11,11.5,12])s+=`<line x1="44" x2="${W-10}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2a3734"/><text x="38" y="${Y(v)+3}" text-anchor="end" fill="#8ea29c" font-size="9" font-family="JetBrains Mono">${v}</text>`;
+ const c=(tau,ov,col,w,dash,n)=>{let d='';for(let i=0;i<=240;i++){const t=i/240*25;let v=t<2?10:10+2*(1-Math.exp(-(t-2)/tau)*(1-ov*Math.sin((t-2)*.9)));if(n)v+=Math.sin(i*1.7)*.035+Math.sin(i*5.3)*.03;d+=(i?'L':'M')+X(t).toFixed(1)+' '+Y(v).toFixed(1)}return `<path d="${d}" stroke="${col}" stroke-width="${w}" fill="none" ${dash?`stroke-dasharray="${dash}"`:''}/>`};
+ if(o.meas!==false)s+=c(4.6,0.0,'#e0a526',1.6,'',1);if(o.sim!==false)s+=c(4.0,0.05,'#ffffff',1.4,'');s+=c(o.ptau||3.9,0.06,'#b49cf0',1.8,'6 4');
+ const L=[['Predicted','#b49cf0'],...(o.sim!==false?[['Simulated','#ffffff']]:[]),...(o.meas!==false?[['Measured','#e0a526']]:[])];L.forEach((l,i)=>{s+=`<rect x="${W-110}" y="${H-84+i*16}" width="14" height="3" fill="${l[1]}"/><text x="${W-90}" y="${H-79+i*16}" fill="#e2ebe8" font-size="10" font-family="Inter">${l[0]}</text>`});return s+'</svg>'};
+
+
+/* ---------- slice 3 draft frames (26–31). Drafts for a spec round: nothing here is decided. ---------- */
+const roll=(o={})=>{const W=o.w||300,H=o.h||110;let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="background:#16211f;border-radius:6px;border:1.5px solid var(--monitor)">`;
+ for(let i=0;i<4;i++){const y=12+i*((H-28)/3);s+=`<line x1="30" x2="${W-6}" y1="${y}" y2="${y}" stroke="#2a3734"/>`}
+ s+=`<text x="6" y="16" fill="#8ea29c" font-size="8" font-family="JetBrains Mono">${o.top||'13'}</text><text x="6" y="${H-14}" fill="#8ea29c" font-size="8" font-family="JetBrains Mono">${o.bot||'11'}</text>`;
+ let d='';for(let i=0;i<=120;i++){const x=30+i/120*(W-36);const v=o.f?o.f(i):Math.sin(i/9)*.3+Math.sin(i*1.9)*.08;d+=(i?'L':'M')+x.toFixed(1)+' '+(H/2-6-v*(H-30)/2).toFixed(1)}
+ s+=`<path d="${d}" stroke="${o.c||'#4aa3e0'}" stroke-width="1.5" fill="none"/><text x="${W-8}" y="${H-3}" text-anchor="end" fill="#8ea29c" font-size="8" font-family="JetBrains Mono">last 10 s · 10 Hz</text><text x="34" y="${H-3}" fill="#e2ebe8" font-size="9" font-family="Inter">${o.label||''}</text>`;
+ return s+'</svg>'};
+const gauge=(label,val,unit,frac,c='#4aa3e0')=>{const a=Math.PI*(1-frac),x=50+38*Math.cos(a),y=52-38*Math.sin(a);return `<div class="card" style="border-color:var(--monitor);padding:6px;justify-items:center"><svg viewBox="0 0 100 62" width="120"><path d="M12 52 A38 38 0 0 1 88 52" stroke="#33433f" stroke-width="7" fill="none"/><path d="M12 52 A38 38 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}" stroke="${c}" stroke-width="7" fill="none"/><text x="50" y="50" text-anchor="middle" fill="#e2ebe8" font-size="13" font-family="JetBrains Mono" font-weight="600">${val}</text></svg><div class="sub">${label} · ${unit}</div></div>`};
+const monProbes={...base,probes:true};
+const blk=(t,c,indent=0,o={})=>`<div style="margin-left:${indent*22}px;background:${c};color:#fff;border-radius:6px ${o.c?'6px 6px 6px':'6px'};padding:5px 10px;font-size:11.5px;display:flex;gap:6px;align-items:center;width:max-content;box-shadow:inset 0 -2px 0 #0003">${t}</div>`;
+const slot=t=>`<span style="background:#ffffffe6;color:#16211f;border-radius:10px;padding:0 7px;font-family:var(--f-mono);font-size:10.5px">${t}</span>`;
+const varb=t=>`<span style="background:#e0a526;color:#16211f;border-radius:10px;padding:0 7px;font-family:var(--f-mono);font-size:10.5px">${t}</span>`;
+const seqList=`<div class="ph">Procedures</div><div class="item"><span class="dot" style="background:var(--capture)"></span>Capture: reference step<small>board</small></div><div class="item sel"><span class="dot" style="background:var(--capture)"></span>Load steps 2 → 4 A<small>mine</small></div><div class="item"><span class="dot" style="background:var(--monitor)"></span>Watch the state machine<small>mine</small></div><div class="item"><span class="dot" style="background:#b49cf0"></span>Calibrate sensors<small>board</small></div><div class="sub">New procedure</div>`;
+
+add('26','Monitor','Monitor: watch slow values while the board runs',win({bench:'lab',rtab:'In',left:seqList.replace('item sel','item').replace('<div class="item"><span class="dot" style="background:var(--monitor)"></span>Watch','<div class="item sel"><span class="dot" style="background:var(--monitor)"></span>Watch'),
+ right:`<div class="ph">Inspector · Monitor probe</div><div class="field"><span>Data object</span><span>V_HIGH</span></div><div class="field"><span>Read every</span><span class="in">100 ms</span></div><div class="field"><span>Shown as</span><span>gauge + plot</span></div><div class="field"><span>Link</span><span>ThingSet</span></div><div class="sub" style="margin-top:6px">Blue means Monitor: read over ThingSet while the board runs, never triggered. Amber means Capture: the firmware scope.</div>`,
+ centre:`<div class="h">Watch the state machine <span class="pill" style="background:#4aa3e033;color:#9fd0f2">Monitor · live</span></div>
+ <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:8px 0">${gauge('V_HIGH','29.9','V',.5)}${gauge('V_LOW1','12.0','V',.4)}${gauge('I_LOW1','0.36','A',.08)}<div class="card" style="border-color:var(--monitor);padding:8px;align-content:center;justify-items:center"><div class="sub">state</div><div style="font:700 18px var(--f-mono);color:#9fd0f2">POWER_ON</div><div class="sub">since 4.2 s</div></div></div>
+ <div class="grid2">${roll({label:'V_LOW1 (V)'})}${roll({label:'state',top:'ON',bot:'IDLE',f:i=>i<40?-.8:i<44?0:.8,c:'#b49cf0'})}</div>
+ <div style="display:flex;gap:8px;margin-top:10px"><span class="btn">Add widget ▾</span><span class="btn">Record to a file</span><span class="btn dis">Capture</span></div>`,
+ canvas:outer(monProbes),tl:{ev:[['ex','example'],['b','build'],['f','flash'],['r','run ✓']]}}),
+ ['Widgets read data objects over ThingSet: gauges, numbers, a state, rolling plots (modular\'s panel format, ADR 0024).','The blue probe on the canvas is the same object; drag one to the centre to add its widget.','Monitor and Capture never share a plot. Recording writes a CSV into the setup\'s records.','Open: are widgets a procedure of their own (here), or a panel that stays open over every procedure?']);
+
+add('27','Sequences','A test sequence in blocks',win({bench:'lab',rtab:'In',left:seqList,
+ right:`<div class="ph">Generated Python</div><div class="code" style="font-size:10.5px;line-height:1.5;white-space:pre-wrap"><span class="k">with</span> board.<span class="f">power</span>():\n  board.<span class="f">set</span>(<span class="s">"reference"</span>, <span class="n">12</span>)\n  wait(<span class="n">0.2</span>)\n  <span class="k">for</span> i <span class="k">in</span> [<span class="n">2</span>, <span class="n">4</span>]:\n    load.<span class="f">set_current</span>(i)\n    capture(<span class="s">"V_LOW1"</span>, <span class="s">"I_LOW1"</span>)\n  ask(<span class="s">"Load back to 2 A?"</span>)</div><div class="sub" style="margin-top:6px">Read-only here. "Edit as Python" makes the sequence a custom step (ADR 0029).</div>`,
+ centre:`<div class="h">Load steps 2 → 4 A</div><div style="display:grid;gap:3px;margin-top:6px">
+ ${blk('▸ Setup check (checklist)','#3d6d5a')}
+ ${blk('Power on — the dialog asks once','#a5532c')}
+ ${blk('Set '+slot('reference')+' to '+slot('12 V'),'#2c6f9e',1)}
+ ${blk('Wait '+slot('200 ms'),'#5a6a64',1)}
+ ${blk('For each '+varb('I_load')+' in '+slot('2 A, 4 A'),'#7a5a1e',1)}
+ ${blk('Load on LOW1: set current to '+varb('I_load')+' <small style="opacity:.75">· driver: none, so the person is asked</small>','#2c6f9e',2)}
+ ${blk('Capture '+slot('V_LOW1')+' '+slot('I_LOW1')+' around the step','#b8860b',2)}
+ ${blk('Ask the person: '+slot('"Load back to 2 A?"'),'#4b3d78',1)}
+ ${blk('Power off','#a5532c')}
+ ${blk('▸ Report: three curves per step <small style="opacity:.75">(collapsed)</small>','#3d6d5a')}</div>
+ <div style="position:absolute;right:16px;top:14px;display:flex;gap:6px"><span class="btn">Blocks ▾</span><span class="btn go">Run on the board</span><span class="btn">Run on the simulator</span></div>`,
+ canvas:outer(base)}),
+ ['Blockly, as in the mock-up (test-sequence-blockly.html): power, setpoints, waits, loops, captures, questions.','Each block knows its target: on the simulator "Load: set current" changes the plant; on the board it calls the load\'s driver, or asks the person.','The board\'s capture procedure becomes the first sequence, so nobody starts from a blank page.','Open: which blocks are in the first set, and is "Edit as Python" one way only?']);
+
+add('28','Serial link','A classic example over the serial data link',win({bench:'lab',rtab:'In',left:`<div class="ph">Procedures</div><div class="item sel"><span class="dot" style="background:var(--monitor)"></span>Serial: buck voltage mode<small>example</small></div><div class="ph" style="margin-top:8px">Commands from the example</div><div class="item"><b style="font-family:var(--f-mono)">p</b>&nbsp;power on<small style="color:var(--power)">⚡ power</small></div><div class="item"><b style="font-family:var(--f-mono)">i</b>&nbsp;idle<small>safe</small></div><div class="item"><b style="font-family:var(--f-mono)">u</b>&nbsp;reference +0.5 V<small>value</small></div><div class="item"><b style="font-family:var(--f-mono)">d</b>&nbsp;reference −0.5 V<small>value</small></div><div class="sub">Read from the example\'s README and code; mark or correct each one.</div>`,
+ right:checklist(false).replace('33 Ω','10 Ω'),
+ centre:`<div class="h">Serial: buck voltage mode <span class="pill" style="background:#4aa3e033;color:#9fd0f2">serial · 115200</span></div>
+ <div class="grid2" style="margin-top:8px"><div>${roll({label:'V_LOW1 parsed from the text (V)',w:300})}<div class="sub" style="margin-top:4px">Columns found in the example\'s lines: I1 · V1 · I2 · V2 · IH · VH</div></div>
+ <div class="code" style="background:#141b1a;border-radius:6px;padding:8px;font-size:10.5px;height:120px;overflow:hidden">I1: 0.36 V1: 12.01 I2: 0.00 V2: 0.02 IH: 0.15 VH: 29.9\nI1: 0.36 V1: 12.00 I2: 0.00 V2: 0.02 IH: 0.15 VH: 29.9\nI1: 0.37 V1: 12.02 I2: 0.00 V2: 0.01 IH: 0.15 VH: 29.9\n<span class="c">&gt; p   (sent after confirmation)</span></div></div>
+ <div style="display:flex;gap:8px;margin-top:12px"><span class="btn go">p · power on</span><span class="btn">i · idle</span><span class="btn">u · +0.5 V</span><span class="btn">d · −0.5 V</span><span class="btn">Capture from the example\'s scope</span></div>`,
+ overlay:`<div class="dlg" style="top:52%"><b>Send "p"? It switches the converter on.</b><div class="sub">The checklist holds. 30 V on HIGH, 10 Ω on LOW1. Agents of the AI tab never send characters.</div><div style="display:flex;gap:8px;justify-content:flex-end"><span class="btn">Cancel</span><span class="btn go">Send p</span></div></div>`,
+ canvas:outer(base)}),
+ ['Classic examples talk plain text over serial (Q267): two data links, ThingSet and serial (Q273).','A character marked as power goes through the checklist and this dialog, like Run; unmarked examples treat every character as possible power until confirmed once per session.','Their own scope is read as it is, never edited (Q280).','Open: who marks the commands: OwnStudio\'s list for the 24 examples, the example\'s author upstream, or the user?']);
+
+add('29','Calibration','Calibrate sensors: the board\'s accuracy, stored on the board',win({bench:'lab',rtab:'In',left:seqList.replace('item sel','item').replace('<div class="item"><span class="dot" style="background:#b49cf0"></span>Calibrate','<div class="item sel"><span class="dot" style="background:#b49cf0"></span>Calibrate'),
+ right:`<div class="ph">Inspector · Measurement</div><div class="field"><span>V_LOW1 gain</span><span>0.0302 → <b>0.0293</b></span></div><div class="field"><span>V_LOW1 offset</span><span>−0.41 → <b>−0.02</b> V</span></div><div class="field"><span>Origin</span><span>calibrated 05 Dec</span></div><div class="sub" style="margin-top:6px">Stored on the board (Core\'s storeParametersInMemory). It follows the board, not the setup.</div>`,
+ centre:`<div class="h">Calibrate sensors · V_LOW1 <span class="pill">step 2 of 3</span></div>
+ <div class="sub" style="margin:4px 0 10px">Set the output to each point, read your meter, type what it shows. A meter with a driver is read for you.</div>
+ <table class="m" style="max-width:560px"><tr><th>Point</th><th>Board reads</th><th>Your meter</th><th>Error</th></tr><tr><td>1 · 4 V</td><td>3.71 V</td><td>4.00 V</td><td>−0.29 V</td></tr><tr><td>2 · 8 V</td><td>7.83 V</td><td><span class="in">8.04</span></td><td>−0.21 V</td></tr><tr><td>3 · 12 V</td><td>—</td><td>—</td><td></td></tr></table>
+ <svg viewBox="0 0 560 120" width="560" style="margin-top:12px;background:#16211f;border-radius:6px"><line x1="40" y1="100" x2="540" y2="100" stroke="#33433f"/><line x1="40" y1="10" x2="40" y2="100" stroke="#33433f"/><path d="M40 100 L540 14" stroke="#5cc489" stroke-dasharray="5 4"/><path d="M40 106 L540 26" stroke="#ef6b5b"/><circle cx="207" cy="80" r="4" fill="#ef6b5b"/><circle cx="373" cy="54" r="4" fill="#ef6b5b"/><text x="420" y="22" fill="#5cc489" font-size="9" font-family="Inter">meter</text><text x="440" y="56" fill="#ef6b5b" font-size="9" font-family="Inter">board, before</text></svg>
+ <div style="display:flex;gap:8px;margin-top:10px"><span class="btn">Back</span><span class="btn go">Next point</span><span class="btn dis">Store on the board</span></div>`,
+ canvas:outer(base)}),
+ ['Q266: calibration belongs to the board. The step-4 finding (#14: V1 +3 % gain, −0.4 V offset) is what it fixes.','A sequence like any other, offered by the board; the points and the meter entry are its blocks.','Gains already show in slice 2 (V3) with their origin; here they change, with the date.','Open: points per sensor, and does a stored calibration need a witness check (one point re-read after storing)?']);
+
+add('30','Badges','Requirement badges on the inside view',win({bench:'design',rtab:'In',left:`<div class="ph">Requirements</div><div class="item sel"><span class="dot" style="background:var(--ok)"></span>Ripple &lt; 1 %<small>met</small></div><div class="item"><span class="dot" style="background:var(--bad)"></span>Settling &lt; 5 ms<small>8.9 ms</small></div><div class="item"><span class="dot" style="background:var(--off)"></span>Efficiency &gt; 90 %<small>not measured</small></div><div class="sub">From the setup\'s requirements.yaml (Core2 vocabulary, ADR 0020).</div>`,
+ right:`<div class="ph">Inspector · Controller</div><div class="field"><span>Settling &lt; 5 ms</span><span style="color:var(--bad)">8.9 ms ✗</span></div><div class="sub">Last record: run 05 Dec 03:12, measured. Simulated 4.8 ms.</div><div class="field" style="margin-top:6px"><span>Ripple &lt; 1 %</span><span style="color:var(--ok)">0.4 % ✓</span></div>`,
+ centre:`<div class="h">Inside the Twist</div><div class="sub">A badge sits on the block a requirement belongs to; its colour is the last record\'s verdict. Without requirements there is no badge and no pass or fail (SPEC §9).</div>`,
+ canvas:inner({sel:'ctrl',chips:{ctrl:['1 ✗','#ef6b5b'],power:['1 ✓','#5cc489'],meas:['1 –','#8ea29c']}}),cvlabel:'Design · inside'}),
+ ['Q144, moved here (Q282): badges on the inside view, a list in the inspector.','Each verdict names its record and target; a stale one (setup changed since) is grey.','Open: where requirements are written: a file, a Design sheet, or both.']);
+
+add('31','Libraries','Libraries and remotes',win({bench:'code',rtab:'In',left:files,right:false,
+ centre:`<div class="h">Setup → Libraries…</div><table class="m" style="max-width:640px;margin-top:6px"><tr><th>Library</th><th>Pinned</th><th>Remotes</th><th></th></tr>
+ <tr><td>☑ Core</td><td>4b1e2c0</td><td>owntech · luizvilla</td><td><span class="lk">2 new upstream</span></td></tr>
+ <tr><td>☑ control_library</td><td>v1.2</td><td>owntech</td><td></td></tr>
+ <tr><td>☑ scopemimicry</td><td>main · 91ac3d</td><td>owntech · jean</td><td><span class="lk">jean: 3 ahead</span></td></tr>
+ <tr><td>☐ thingset-zephyr</td><td>—</td><td>owntech</td><td><span class="sub">recommended</span></td></tr></table>
+ <div style="display:flex;gap:8px;margin-top:12px"><span class="btn">Add a remote…</span><span class="btn">Import a clone on disk…</span><span class="btn">New local library</span><span class="btn ai">Propose upstream…</span></div>
+ <div class="warn" style="margin-top:12px;max-width:640px">Push: scopemimicry 91ac3d is on no remote. <span class="lk">Push it to your fork (luizvilla)</span></div>`,
+ canvas:outer(base)}),
+ ['Libraries become submodules in libs/, lib_deps kept in step (SPEC §12); each timeline dot pins them.','Remotes per library: fetch, see branches, cherry-pick, propose upstream as a fork and pull request.','The heaviest part of the slice, and the one students touch least. Open: split it into its own slice?']);
+
+document.getElementById('frames').innerHTML=G.map(f=>`<section class="frame"><div class="scroll">${f.html}</div><aside class="cap"><div class="num">${f.num}</div><h2>${f.title}</h2><div class="chips"><span class="chip s3">${f.unit}</span></div><ul>${f.notes.map(n=>`<li>${n}</li>`).join('')}</ul></aside></section>`).join('');
+})();
+</script>
+</body>
+</html>
