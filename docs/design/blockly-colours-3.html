@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Q289, iteration 3: levels joined through the background</title>
+<style>
+body{margin:0;background:#e9eeec;color:#16211f;font:14px/1.5 Inter,system-ui,sans-serif;padding:28px}
+h1{font:700 1.7rem "Space Grotesk",system-ui,sans-serif;margin:0 0 4px}
+h2{font:700 1.2rem "Space Grotesk",system-ui,sans-serif;margin:34px 0 4px}
+p{margin:0 0 14px;max-width:92ch;color:#5a6a64}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(390px,1fr));gap:16px}
+.col{background:#1a2321;border-radius:10px;padding:14px 14px 14px 14px;color:#e2ebe8;display:flex;flex-direction:column;gap:10px}
+.col h3{font:700 14px "Space Grotesk",system-ui,sans-serif;margin:0}.col .why{font-size:12px;color:#8ea29c}
+.note{font-size:11.5px;color:#8ea29c;border-top:1px solid #33433f;padding-top:8px;margin-top:auto}
+.seq{display:flex;flex-direction:column;align-items:flex-start}
+.b{display:flex;align-items:center;gap:7px;padding:5px 10px 5px 8px;font-size:12px;box-sizing:border-box;position:relative;white-space:nowrap;margin:2px 0}
+.b svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.s{background:#ffffffe6;color:#16211f;border-radius:9px;padding:0 6px;font:10.5px "JetBrains Mono",monospace}
+.v{background:#e0a526;color:#16211f;border-radius:9px;padding:0 6px;font:10.5px "JetBrains Mono",monospace}
+/* a level: header, a band behind its steps, footer — one shape */
+.lvl{display:flex;flex-direction:column;align-items:flex-start;position:relative}
+.lvl>.head,.lvl>.foot{display:flex;align-items:center;gap:7px;font-size:12px;padding:5px 10px 5px 8px;white-space:nowrap;position:relative;z-index:1}
+.lvl>.foot{font-size:11px}
+.lvl>.head svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.lvl>.body{display:flex;flex-direction:column;align-items:flex-start;position:relative;padding:3px 10px 3px 14px}
+.lvl>.body>.band{position:absolute;left:0;top:0;bottom:0;z-index:0}
+.lvl>.body>*:not(.band){position:relative;z-index:1}
+/* notches: a tab below each block, a dent on top */
+.n .b::after,.n .lvl>.head::after{content:"";position:absolute;left:12px;bottom:-4px;width:16px;height:4px;background:inherit;clip-path:polygon(0 0,100% 0,80% 100%,20% 100%);z-index:2}
+.n .b::before,.n .lvl>.foot::before{content:"";position:absolute;left:12px;top:0;width:16px;height:4px;background:var(--under,#1a2321);clip-path:polygon(0 0,100% 0,80% 100%,20% 100%)}
+.big{zoom:1.5}
+</style></head><body>
+<h1>Q289, iteration 3: levels joined through the background</h1>
+<p>Kept from iteration 2: B1's icons (objects) and C2's shapes (a cap for the check, a pill for wait, a dashed bubble for the person, a rounded foot for the report). New: a level (power, a loop) is <b>one long shape</b>: its header and its footer joined by a background under the whole width of its steps, with no frame: the steps lie on it. Row D tries the band, row E the edges, row F the notches.</p>
+
+<h2>D · Header and footer joined by the background</h2>
+<div class="grid" id="D"></div>
+<h2>E · Coloured edges for the grey blocks</h2>
+<p>On D2's levels. The fill stays grey; a coloured edge sorts the grey blocks into families: <b>board</b> (set, instrument), <b>time and flow</b> (wait, loop), <b>person</b> (ask), <b>check and report</b>. The edge colours are muted so they never compete with orange, amber and blue.</p>
+<div class="grid" id="E"></div>
+<h2>F · Notches</h2>
+<p>Scratch's notches (a tab under each block, a dent on top) say "these two snap together". Blockly draws them too; its modern renderer makes them small. The bands show <i>what is inside what</i>; notches show <i>what is attached to what</i>, mostly while dragging. Zoomed in below.</p>
+<div class="grid" id="F"></div>
+
+<script>
+const IC={setup:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4M8.5 13l2.5 2.5 4.5-5"/>',
+ power:'<path d="M13 2L5 13h6l-1 9 8-11h-6z"/>',set:'<path d="M3 12h18"/><circle cx="14" cy="12" r="3"/>',
+ wait:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',loop:'<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',
+ instr:'<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>',cap:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M5 15h3l2-7 3 9 2-5h4"/>',
+ mon:'<path d="M3 17a9 9 0 0 1 18 0"/><path d="M12 17l4-5"/><circle cx="12" cy="17" r="1.2"/>',
+ ask:'<circle cx="9" cy="7" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17.5 7.5a2.5 2.5 0 1 1 3 2.4c-.6.2-1 .7-1 1.3v.6M19.5 15v.2"/>',
+ report:'<path d="M6 2h9l4 4v16H6z"/><path d="M15 2v4h4M9 12h7M9 16h7M9 8h3"/>'};
+const svg=k=>`<svg viewBox="0 0 24 24">${IC[k]}</svg>`;
+const S=t=>`<span class="s">${t}</span>`,V=t=>`<span class="v">${t}</span>`;
+const SEQ=[['setup','Setup check'],['power','With the power on',[['set','Set '+S('reference')+' to '+S('12 V')],['wait','Wait '+S('200 ms')],['loop','For each '+V('I_load')+' in '+S('2 A, 4 A'),[['instr','Load on LOW1: set current to '+V('I_load')],['cap','Capture '+S('V_LOW1')+' '+S('I_LOW1')]]],['mon','Monitor '+S('V_HIGH')+' while it runs'],['ask','Ask: '+S('"Load back to 2 A?"')]]],['report','Report: three curves per step']];
+const SL='#3a4744',SLE='#8fa39c';
+const FAM={set:'board',instr:'board',wait:'flow',ask:'person',setup:'check',report:'check'};
+const FAMC={board:'#e2ebe8',flow:'#7d8f89',person:'#b49cf0',check:'#5cc489'};
+const SHAPE={setup:'14px 14px 4px 4px',report:'4px 4px 14px 14px',set:'2px',instr:'2px',wait:'999px',ask:'12px 12px 12px 2px'};
+// level colours: header/footer fill, band fill
+const LV={
+ power:{solid:{h:'#b84a12',band:'#b84a12'},soft:{h:'#b84a12',band:'#5a2a12'},faint:{h:'#b84a12',band:'#3a1f12'}},
+ loop:{solid:{h:'#6b7a74',band:'#56655f'},soft:{h:'#6b7a74',band:'#46544f'},faint:{h:'#6b7a74',band:'#2c3836'}}};
+
+function block(k,txt,cfg,under){
+ let bg=SL,c='#fff',border=`1.5px solid ${SLE}`,extra='';
+ if(k==='cap'){bg='#f2b600';c='#111918';border='1.5px solid #b98a00'}
+ else if(k==='mon'){bg='#2f73b8';border='1.5px solid #5aa7ff'}
+ else{ if(k==='ask'){bg=under;border=`1.5px dashed ${SLE}`}
+   const f=FAMC[FAM[k]];
+   if(cfg.edge==='left')extra=`border-left:5px solid ${f};`;
+   if(cfg.edge==='right')extra=`border-right:5px solid ${f};`;
+   if(cfg.edge==='both')extra=`border-left:5px solid ${f};border-right:5px solid ${f};`;}
+ const r=cfg.shapes===false?'4px':(SHAPE[k]||'4px');
+ return `<div class="b" style="--under:${under};background:${bg};color:${c};border:${border};${extra}border-radius:${r}">${svg(k)}${txt}</div>`;
+}
+function level(kind,head,kids,cfg,under){
+ const L=LV[kind][cfg.band||'soft'];
+ const myUnder=L.band;
+ const hr=cfg.bandW?'4px 4px 4px 0':'4px 4px 0 0', fr=cfg.bandW?'0 4px 4px 4px':'0 0 4px 4px';
+ const foot=kind==='power'?'Power off':'End of the loop';
+ return `<div class="lvl"><div class="head" style="--under:${under};background:${L.h};color:#fff;border-radius:${hr}">${svg(kind)}<b>${head}</b></div>
+  <div class="body"><div class="band" style="background:${L.band};${cfg.bandW?`width:${cfg.bandW}`:'right:0'};border-radius:0 ${cfg.bandW?'0 0':'6px 6px'} 0"></div>${render(kids,cfg,myUnder)}</div>
+  <div class="foot" style="--under:${myUnder};background:${L.h};color:#fff;border-radius:${fr}">${kind==='power'?svg('power'):''}${foot}</div></div>`;
+}
+function render(seq,cfg,under='#1a2321'){return seq.map(n=>n.length===3?level(n[0],n[1],n[2],cfg,under):block(n[0],n[1],cfg,under)).join('')}
+const col=(id,title,why,cfg,note,big)=>document.getElementById(id).insertAdjacentHTML('beforeend',`<div class="col"><h3>${title}</h3><div class="why">${why}</div><div class="seq ${cfg.notch?'n':''} ${big?'big':''}">${render(SEQ,cfg)}</div><div class="note">${note}</div></div>`);
+
+/* band width: the body is as wide as its widest step, so the band would reach the far right of every step.
+   Here it stops at a fixed width, about the header's, so it reads as a column joining head and foot, not a frame. */
+col('D','D1 · Solid','Header, background and footer in one colour: one long shape; the steps lie on it, the loop is a second shape on top.',{band:'solid'},'Strongest: the powered part cannot be missed. Amber Capture competes with the bright background.');
+col('D','D2 · Darker background','Header and footer bright; the background between them a darker shade of the same colour, under the whole width of the steps.',{band:'soft'},'One joined shape from "power on" to "power off", and amber and blue still stand out on it.');
+col('D','D3 · Faint background','The same, with a faint tint.',{band:'faint'},'Calmest; the loop\'s shape is still visible but weak.');
+
+col('E','E1 · Left edge','A 5 px coloured left edge: white for the board, grey for time, violet for the person, green for check and report.',{band:'soft',edge:'left'},'Read first, as the eye scans down the left. It lines up with the bands, which also live on the left.');
+col('E','E2 · Right edge','The same colours on the right edge.',{band:'soft',edge:'right'},'Keeps the left side for the levels only; the family is read at the end of each line, which is a ragged edge.');
+col('E','E3 · No colour, shapes only','C2\'s shapes alone, for comparison.',{band:'soft'},'The baseline: is the colour on the edge needed at all?');
+
+col('F','F1 · Without notches','Zoomed in.',{band:'soft',edge:'left'},'The bands already show the structure.',true);
+col('F','F2 · With small notches','Zoomed in: a tab under each block fits a dent in the next.',{band:'soft',edge:'left',notch:1},'They help while dragging: you see where a block will snap. At rest they add little.',true);
+</script></body></html>
