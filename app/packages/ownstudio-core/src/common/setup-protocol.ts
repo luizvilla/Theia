@@ -51,6 +51,11 @@ export interface SetupService {
     /** V14: setup.yaml's canvas when the file is not the one OwnStudio last wrote (git, an agent, an editor); else undefined. */
     canvasWrittenElsewhere(folder: string): Promise<unknown | undefined>;
     /**
+     * #56: whether this computer has room to watch the setup's files (inotify instances and watches, which other
+     * programs may hold). A folder to try on; none means OwnStudio's home.
+     */
+    fileWatching(folder?: string): Promise<FileWatching>;
+    /**
      * F8 (Q179): the serial number of the Spin this setup works with, when several are plugged in.
      * Kept in the setup's .git folder: it belongs to the bench, not to the design, so it is not a
      * timeline dot and going back to an old dot keeps it.
@@ -132,6 +137,8 @@ export interface DotPreview {
     truncated: boolean;
 }
 
+/** #56: `ownstudio_lab.file_watching`'s answer: the warning to show when something is short. */
+export interface FileWatching { ok: boolean; missing?: 'instances' | 'watches' | null; message?: string }
 export interface SetupSummary { name: string; board: string; branch: string | null }
 export interface ExampleLoaded { branch: string; previous_branch: string; commit: string; files: string[]; extras: boolean }
 

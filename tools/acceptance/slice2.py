@@ -46,6 +46,11 @@ def slice2_stages(run, trial):
             ("extensions", "#48 Extensions view on Open VSX: the limits, an install that runs, a plugin host crash", "extensions-test.mjs", 900)):
         out.append((stage, (lambda stage, title, script, timeout: lambda: (lambda folder: run.app(
             stage, title, script, folder, folder, run.shots, timeout=timeout))(today(stage)))(stage, title, script, timeout)))
+    # #56: the start-up warning with no room to watch files, and none with room (each in a user namespace of its own:
+    # the user's other programs lose no inotify instance).
+    out.append(("file-watching", lambda: run.command(
+        "file-watching", "#56 a warning at start when there is no room to watch files, none with room",
+        [str(ROOT / "tools/storyboard-shots/file-watching-test.sh"), str(run.port + 50), str(today("file-watching")), str(run.shots)], None, 900)))
     return out
 
 

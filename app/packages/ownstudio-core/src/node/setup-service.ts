@@ -12,6 +12,7 @@ import { dump, load } from 'js-yaml';
 import {
     BoardDefinition, DotPreview, ExampleLoaded, MoveResult, PlantSync, SetupHead, SetupService, SetupSummary, StartInfo, TimelineStrip, setupSlug,
     ControlCheck, WiringShown,
+    FileWatching,
 } from '../common/setup-protocol.js';
 import { DesignSheets } from '../common/design-sheet.js';
 import { fileURLToPath } from 'node:url';
@@ -117,6 +118,16 @@ export class SetupServiceImpl implements SetupService {
 
     /** V14: the setup.yaml OwnStudio last wrote, by folder: a file event for it is OwnStudio's own. */
     protected readonly ownSetupWrite = new Map<string, string>();
+
+    async fileWatching(folder?: string): Promise<FileWatching> {
+        try {
+            return await this.run('ownstudio_lab.file_watching', [folder || this.home]) as FileWatching;
+        } catch (error) {
+            // The check could not run: that says nothing about the limits, so no warning (the log keeps why).
+            console.warn(`OwnStudio: the file-watching check did not run: ${error}`);
+            return { ok: true };
+        }
+    }
 
     async canvasWrittenElsewhere(folder: string): Promise<unknown | undefined> {
         const own = this.ownSetupWrite.get(folder);

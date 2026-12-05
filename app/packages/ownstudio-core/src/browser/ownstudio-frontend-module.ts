@@ -38,7 +38,9 @@ import { MissionService } from './mission-service.js';
 import { BoardClientImpl, BoardModel } from './board-model.js';
 import { BoardContribution, BoardPreferenceContribution } from './board-contribution.js';
 import { SAFETY_WIDGET_ID, SafetyWidget } from './safety-widget.js';
-import { EXTENSIONS_LIMITS_ID, ExtensionsContribution, ExtensionsLimitsWidget } from './extensions-contribution.js';
+import { FileWatchingContribution } from './file-watching-contribution.js';
+import { EXTENSIONS_LIMITS_ID, ExtensionsContribution, ExtensionsLimitsWidget, OwnStudioVSXExtensionsModel } from './extensions-contribution.js';
+import { VSXExtensionsModel } from '@theia/vsx-registry/lib/browser/vsx-extensions-model.js';
 import { SafetyContribution } from './safety-contribution.js';
 import { LiveValues } from './live-values.js';
 import { PANEL_WIDGET_FACTORY, PanelWidget, PanelWidgetOptions } from './panel-widget.js';
@@ -139,7 +141,13 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     bind(SafetyContribution).toSelf().inSingletonScope();
     bind(CommandContribution).toService(SafetyContribution);
 
+    // #56: a warning at start when the computer has no room to watch files.
+    bind(FileWatchingContribution).toSelf().inSingletonScope();
+    bind(FrontendApplicationContribution).toService(FileWatchingContribution);
+
     // #48: the Extensions view on Open VSX, and what it says first.
+    bind(OwnStudioVSXExtensionsModel).toSelf().inSingletonScope();
+    rebind(VSXExtensionsModel).toService(OwnStudioVSXExtensionsModel);
     bind(ExtensionsLimitsWidget).toSelf();
     bind(WidgetFactory).toDynamicValue(ctx => ({
         id: EXTENSIONS_LIMITS_ID,
