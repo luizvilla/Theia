@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Q289, iteration 2: rectangles, icons, edges</title>
+<style>
+body{margin:0;background:#e9eeec;color:#16211f;font:14px/1.5 Inter,system-ui,sans-serif;padding:28px}
+h1{font:700 1.7rem "Space Grotesk",system-ui,sans-serif;margin:0 0 4px}
+h2{font:700 1.2rem "Space Grotesk",system-ui,sans-serif;margin:34px 0 4px}
+p{margin:0 0 14px;max-width:90ch;color:#5a6a64}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px}
+.col{background:#1a2321;border-radius:10px;padding:14px;color:#e2ebe8;display:flex;flex-direction:column;gap:10px}
+.col h3{font:700 14px "Space Grotesk",system-ui,sans-serif;margin:0}.col .why{font-size:12px;color:#8ea29c}
+.seq{display:grid;gap:4px;justify-items:start}
+.b{display:flex;align-items:center;gap:7px;padding:5px 10px 5px 8px;font-size:12px;max-width:100%;box-sizing:border-box;position:relative}
+.b svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tag{font:700 9px "JetBrains Mono",monospace;letter-spacing:.06em;padding:1px 5px;border-radius:3px;background:#ffffff22}
+.s{background:#ffffffe6;color:#16211f;border-radius:9px;padding:0 6px;font:10.5px "JetBrains Mono",monospace}
+.v{background:#e0a526;color:#16211f;border-radius:9px;padding:0 6px;font:10.5px "JetBrains Mono",monospace}
+.box{display:grid;gap:4px;justify-items:start;box-sizing:border-box;width:100%}
+.boxhead,.boxfoot{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600}
+.boxfoot{font-weight:400;font-size:11px;opacity:.85}
+.boxhead svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.legend{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;font-size:11px;color:#8ea29c;border-top:1px solid #33433f;padding-top:8px}
+.legend div{display:flex;gap:6px;align-items:center}.legend svg{width:18px;height:18px;stroke:#e2ebe8;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.note{font-size:11.5px;color:#8ea29c;border-top:1px solid #33433f;padding-top:8px;margin-top:auto}
+</style></head><body>
+<h1>Q289, iteration 2: rectangles, icons, edges</h1>
+<p>Starting from proposal 1 (only power, Capture and Monitor are coloured). Three questions are tried one at a time, so each row changes one thing: <b>A</b> power and loops as rectangles, <b>B</b> four icon sets, <b>C</b> how the grey blocks can be told apart without new colours. The same sequence everywhere: "Load steps 2 → 4 A".</p>
+
+<h2>A · Power and loops as rectangles</h2>
+<p>Power is a rectangle that holds every step run with the converter on; a loop is a rectangle inside it. Three ways to draw the rectangles.</p>
+<div class="grid" id="A"></div>
+
+<h2>B · Icons</h2>
+<p>Four sets on the same blocks. Each set is drawn here as simple line icons; the final set would be drawn once, carefully, in the app's icon style. The legend under each set shows its ten icons large.</p>
+<div class="grid" id="B"></div>
+
+<h2>C · Telling the grey blocks apart</h2>
+<p>With three colours only, seven kinds of block share the grey. Four ways to separate them by edge and shape, without adding a colour.</p>
+<div class="grid" id="C"></div>
+
+<script>
+/* ---------- icons: 24×24 line drawings ---------- */
+const IC={
+ // set A: the obvious objects
+ A:{setup:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4M8.5 13l2.5 2.5 4.5-5"/>',
+    power:'<path d="M13 2L5 13h6l-1 9 8-11h-6z"/>',
+    set:'<path d="M3 12h18"/><circle cx="14" cy="12" r="3"/>',
+    wait:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    loop:'<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',
+    instr:'<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>',
+    cap:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M5 15h3l2-7 3 9 2-5h4"/>',
+    mon:'<path d="M3 17a9 9 0 0 1 18 0"/><path d="M12 17l4-5"/><circle cx="12" cy="17" r="1.2"/>',
+    ask:'<circle cx="9" cy="7" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17.5 7.5a2.5 2.5 0 1 1 3 2.4c-.6.2-1 .7-1 1.3v.6M19.5 15v.2"/>',
+    report:'<path d="M6 2h9l4 4v16H6z"/><path d="M15 2v4h4M9 12h7M9 16h7M9 8h3"/>'},
+ // set B: other metaphors (what the step does to the bench)
+ B:{setup:'<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+    power:'<path d="M12 2v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/>',
+    set:'<circle cx="12" cy="13" r="7"/><path d="M12 13l3-4M12 2v2M3.5 7l1.6 1M20.5 7l-1.6 1"/>',
+    wait:'<path d="M6 2h12M6 22h12M7 2c0 6 10 6 10 10S7 16 7 22M17 2c0 6-10 6-10 10s10 4 10 10"/>',
+    loop:'<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 3v4h-4"/><text x="12" y="15.5" font-size="8" text-anchor="middle" stroke="none" fill="currentColor" font-family="JetBrains Mono" font-weight="700">2</text>',
+    instr:'<rect x="5" y="2" width="14" height="20" rx="2"/><rect x="8" y="5" width="8" height="5" rx="1"/><circle cx="12" cy="16" r="3"/>',
+    cap:'<path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M6 14h3l2-5 2 7 2-3h3"/>',
+    mon:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    ask:'<path d="M4 4h16v12H9l-5 4z"/><path d="M10 8.5a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6 1v.3M12 13.6v.1"/>',
+    report:'<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>'}
+};
+IC.C=IC.A; IC.D=IC.B;
+const TAG={setup:'CHECK',power:'POWER',set:'SET',wait:'WAIT',loop:'LOOP',instr:'INSTR',cap:'CAPTURE',mon:'MONITOR',ask:'ASK',report:'REPORT'};
+const NAME={setup:'setup check',power:'power',set:'set a value',wait:'wait',loop:'loop',instr:'instrument',cap:'capture',mon:'monitor',ask:'ask the person',report:'report'};
+const svg=(set,k)=>`<svg viewBox="0 0 24 24">${IC[set][k]}</svg>`;
+
+/* ---------- the sequence ---------- */
+const S=t=>`<span class="s">${t}</span>`,V=t=>`<span class="v">${t}</span>`;
+const SEQ=[['setup','Setup check'],['power',[['set','Set '+S('reference')+' to '+S('12 V')],['wait','Wait '+S('200 ms')],['loop','For each '+V('I_load')+' in '+S('2 A, 4 A'),[['instr','Load on LOW1: set current to '+V('I_load')],['cap','Capture '+S('V_LOW1')+' '+S('I_LOW1')]]],['mon','Monitor '+S('V_HIGH')+' while it runs'],['ask','Ask: '+S('"Load back to 2 A?"')]]],['report','Report: three curves per step']];
+
+/* ---------- colours ---------- */
+const POW={f:'#b84a12',e:'#ff8a3d',tint:'#3a1f12'},CAP={f:'#f2b600',t:'#111918',e:'#b98a00'},MON={f:'#2f73b8',e:'#5aa7ff'};
+const SL='#3a4744',SLE='#8fa39c';
+
+/* edge styles for the grey blocks (row C); E2 is the default for rows A and B */
+const EDGES={
+ E1:k=>({bg:SL,b:`1.5px solid ${SLE}`,r:'4px'}),
+ E2:k=>({setup:{bg:SL,b:`1.5px solid ${SLE}`,r:'14px 14px 4px 4px'},report:{bg:SL,b:`1.5px solid ${SLE}`,r:'4px 4px 14px 14px'},
+         set:{bg:SL,b:`1.5px solid ${SLE}`,r:'2px'},instr:{bg:SL,b:`1.5px solid ${SLE}`,r:'2px'},
+         wait:{bg:SL,b:`1.5px solid ${SLE}`,r:'999px'},ask:{bg:'transparent',b:`1.5px dashed ${SLE}`,r:'12px 12px 12px 2px'}})[k]||{bg:SL,b:`1.5px solid ${SLE}`,r:'4px'},
+ E3:k=>({set:{bg:'#4f5e5a',b:`1.5px solid #b9c7c2`,r:'3px'},instr:{bg:'#4f5e5a',b:`1.5px solid #b9c7c2`,r:'3px'},
+         wait:{bg:'#2a3533',b:`1.5px solid ${SLE}`,r:'3px'},setup:{bg:'#2a3533',b:`1.5px solid ${SLE}`,r:'3px'},report:{bg:'#2a3533',b:`1.5px solid ${SLE}`,r:'3px'},
+         ask:{bg:'transparent',b:`1.5px dashed #b9c7c2`,r:'3px'}})[k]||{bg:SL,b:`1.5px solid ${SLE}`,r:'3px'},
+ E4:k=>({set:{bg:SL,b:`1.5px solid ${SLE}`,r:'3px',bl:`5px solid #e2ebe8`},instr:{bg:SL,b:`1.5px solid ${SLE}`,r:'3px',bl:`5px double #e2ebe8`},
+         wait:{bg:SL,b:`1.5px solid ${SLE}`,r:'3px',bl:`5px dotted #e2ebe8`},ask:{bg:SL,b:`1.5px solid ${SLE}`,r:'3px',bl:`5px dashed #e2ebe8`},
+         setup:{bg:SL,b:`1.5px solid ${SLE}`,r:'3px',bl:`5px solid #5cc489`},report:{bg:SL,b:`1.5px solid ${SLE}`,r:'3px',bl:`5px solid #8fa39c`}})[k]||{bg:SL,b:`1.5px solid ${SLE}`,r:'3px'}
+};
+
+function block(k,txt,cfg){
+ let st;
+ if(k==='cap')st={bg:CAP.f,c:CAP.t,b:`1.5px solid ${CAP.e}`,r:'4px'};
+ else if(k==='mon')st={bg:MON.f,b:`1.5px solid ${MON.e}`,r:'4px'};
+ else st=EDGES[cfg.edges||'E2'](k);
+ const ic=cfg.icons==='C'||cfg.icons==='D'?(cfg.icons==='D'?svg('D',k):'')+`<span class="tag">${TAG[k]}</span>`:svg(cfg.icons||'A',k);
+ return `<div class="b" style="background:${st.bg};color:${st.c||'#fff'};border:${st.b};${st.bl?`border-left:${st.bl};`:''}border-radius:${st.r}">${ic}${txt}</div>`;
+}
+function box(kind,head,children,cfg){
+ const st=cfg.box(kind);
+ return `<div class="box" style="${st.css};padding:${st.pad||'6px 8px 6px 10px'}"><div class="boxhead" style="color:${st.hc||'#fff'}">${kind==='power'?svg(cfg.icons==='C'?'A':cfg.icons==='D'?'B':cfg.icons||'A','power'):svg(cfg.icons==='C'?'A':cfg.icons==='D'?'B':cfg.icons||'A','loop')}${head}</div>${children}${kind==='power'?`<div class="boxfoot" style="color:${st.hc||'#fff'}">power off here, always</div>`:''}</div>`;
+}
+function render(seq,cfg){return seq.map(n=>{
+ if(n[0]==='power')return box('power','With the power on',render(n[1],cfg),cfg);
+ if(n[0]==='loop')return box('loop',n[1],render(n[2],cfg),cfg);
+ return block(n[0],n[1],cfg)}).join('')}
+function legend(set){return `<div class="legend">${Object.keys(NAME).map(k=>`<div>${set==='C'?`<span class="tag" style="color:#e2ebe8">${TAG[k]}</span>`:`<svg viewBox="0 0 24 24">${IC[set==='D'?'B':set][k]}</svg>${NAME[k]}`}</div>`).join('')}</div>`}
+
+/* ---------- row A: rectangle styles ---------- */
+const BOXES={
+ outlined:k=>k==='power'?{css:`border:3px solid ${POW.e};border-radius:6px`,hc:'#ffb07a'}:{css:`border:1.5px solid ${SLE};border-radius:6px`,hc:'#cfdcd7'},
+ tinted:k=>k==='power'?{css:`background:${POW.tint};border:3px solid ${POW.e};border-radius:6px`,hc:'#ffb07a'}:{css:`background:#ffffff0d;border:1.5px solid #ffffff22;border-radius:6px`,hc:'#cfdcd7'},
+ headed:k=>k==='power'?{css:`border:3px solid ${POW.f};border-radius:6px;background:linear-gradient(${POW.f} 0 30px,${POW.tint} 30px)`,hc:'#fff',pad:'5px 8px 6px 10px'}:{css:`border:1.5px solid ${SLE};border-radius:6px;background:linear-gradient(#4a5754 0 28px,transparent 28px)`,hc:'#fff',pad:'5px 8px 6px 10px'}
+};
+const col=(id,title,why,cfg,note,extra='')=>document.getElementById(id).insertAdjacentHTML('beforeend',`<div class="col"><h3>${title}</h3><div class="why">${why}</div><div class="seq">${render(SEQ,cfg)}</div>${extra}<div class="note">${note}</div></div>`);
+
+col('A','A1 · Outlined rectangles','Power: a thick orange frame. Loop: a thin grey frame inside it.',{box:BOXES.outlined},'Lightest. Nesting is clear; the power frame is easy to see but carries no mass.');
+col('A','A2 · Tinted rectangles','Power: dark orange background and frame. Loop: a faint lighter background.',{box:BOXES.tinted},'The whole powered area glows orange: "inside here the converter is on" is hard to miss.');
+col('A','A3 · Rectangles with a header bar','The rectangle\'s title is a solid bar, like a window\'s title; the body is tinted.',{box:BOXES.headed},'Reads like the Lab\'s panels. The heaviest of the three; very clear at a glance.');
+
+/* ---------- row B: icon sets (A2 rectangles) ---------- */
+col('B','B1 · Objects','What you would see on the bench: a clipboard, a bolt, a slider, a clock, a plug, a scope screen, a gauge, a person, a page.',{box:BOXES.tinted,icons:'A'},'Familiar, but slider and plug are small and close in shape.',legend('A'));
+col('B','B2 · Actions','What the step does: a shield (checks), the power symbol, a knob, an hourglass, a repeat with its count, a meter, a scope frame, an eye, a speech bubble, a chart.',{box:BOXES.tinted,icons:'B'},'The power symbol and the eye are understood everywhere. The loop shows how many times.',legend('B'));
+col('B','B3 · Words only','A short tag in capitals, no picture.',{box:BOXES.tinted,icons:'C'},'Nothing to learn, nothing to misread; but longer blocks, and English only.',legend('C'));
+col('B','B4 · Icon and word','B2\'s icons with B3\'s tag.',{box:BOXES.tinted,icons:'D'},'The word teaches the icon; later, a setting could hide the words.');
+
+/* ---------- row C: edges for the grey blocks (A2 rectangles, B2 icons) ---------- */
+col('C','C1 · One grey, one edge','Every grey block the same; only the icon differs.',{box:BOXES.tinted,icons:'B',edges:'E1'},'The risk you named: a wall of identical grey.');
+col('C','C2 · A shape per family','Actions on the bench (set, instrument): square corners. Time (wait): a pill. The person (ask): a dashed speech bubble with no fill. Start and end: a cap and a rounded foot.',{box:BOXES.tinted,icons:'B',edges:'E2'},'Shape carries meaning without colour; the person\'s step stands out as "someone must act".');
+col('C','C3 · Light and dark grey','Actions on the bench are a lighter grey; time, checks and report a darker one; the person\'s step is an outline.',{box:BOXES.tinted,icons:'B',edges:'E3'},'Two weights of grey: "this touches the board" is the lighter one.');
+col('C','C4 · A left edge per family','Each grey block gets a mark on its left edge: solid (set), double (instrument), dotted (wait), dashed (ask); the checks keep a green mark.',{box:BOXES.tinted,icons:'B',edges:'E4'},'Subtle; good for a dense sequence, but the marks are small to learn.');
+</script></body></html>
