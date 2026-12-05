@@ -92,8 +92,8 @@ flowchart LR
     N81["✓ #81 V13 Branch lanes"]:::done
     N82["✓ #82 V14 Slice 2 acceptance"]:::done
     N48["🔨 #48 Extensions view<br/>on Open VSX"]:::open
-    N83["🔨 #83 Plot keeps its width<br/>beside the table"]:::open
-    N84["🔨 #84 Settling inside<br/>the noise"]:::open
+    N83["✓ #83 Plot keeps its width<br/>beside the table"]:::done
+    N84["✓ #84 Settling inside<br/>the noise"]:::done
   end
 
   subgraph S5["Slice 5 · timing on the Spin"]
