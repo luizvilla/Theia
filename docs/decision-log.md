@@ -583,3 +583,18 @@ Q231 reopened. OwnStudio has no Python of its own: it uses `OWNSTUDIO_PYTHON`, e
 | Q284 | Frames 17–25 right as drawn (measured ripple "not resolved", odd values accepted with a remark, the supply's photo unchanged)? | Yes | Yes. | [storyboards](design/slice-2-storyboards.html) |
 | Q285 | The "done when" table V1–V14 goes into the build tickets? | Yes | Yes. | plan, build tickets |
 | Q286 | Shared understanding of slice 2 confirmed? | Yes | Yes, with one addition: only supported examples are listed, so nobody loads one that doesn't work yet. This replaces Q265's "still loads, edits, builds and uploads" and Q280's hollow probes in slice 2. | SPEC §12, V2 |
+
+## Round 37 (2026-12-05): specifying slice 3, first round
+
+Drawn in [frames 26–31](design/slice-3-storyboards.html), drafted in [slice-3-draft.md](design/slice-3-draft.md).
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q287 | Split slice 3 into 3a, the Lab (frames 26–30), and 3b, libraries and remotes (frame 31), 3a first? | Yes | Yes. | plan, [#29](https://github.com/luizvilla/Theia/issues/29) |
+| Q288 | Monitor widgets: a procedure of their own, or a panel that stays open over every procedure? | A procedure | Open: the question was not clear; asked again in plainer words. | frame 26 |
+| Q289 | The capture procedure redrawn as the first Blockly sequence; "Edit as Python" one-way? | Yes, yes | Yes and yes. The block colours are too confusing: propose more intuitive colours, or play with the blocks' edges; research them first. | ADR 0029, frame 27, [research](design/blockly-colours-research.md) |
+| Q290 | Serial power characters marked by OwnStudio's list now, then a pull request upstream through Luiz's fork? | Yes | Yes and yes. | ADR 0019, frame 28 |
+| Q291 | Calibration: three points per sensor, a witness check after storing? | Yes | Not answered yet. | frame 29 |
+| Q292 | (#52) The user's own `~/.claude/settings.json` can still exclude commands from OwnStudio's sandbox: accept it and document it, rather than dropping the user's settings? | Accept | Yes. Asked whether this is how the AI takeover will work: no, see the note below. | ADR 0031, [#52](https://github.com/luizvilla/Theia/issues/52) |
+
+Note on Q292: the AI takeover (ADR 0031, slice 4) never takes the agent out of the sandbox. OwnStudio runs the sequence; the agent receives a token for that one sequence, for 30 minutes, revoked by any red checklist line, a setup change or Stop. The escape accepted here is the person's own choice in their own settings file, which no agent can write.
