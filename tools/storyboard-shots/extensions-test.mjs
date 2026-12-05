@@ -108,7 +108,7 @@ if (host) { process.kill(Number(host), 'SIGKILL'); }
 await sleep(4000);
 const stillThere = !!host && (() => { try { process.kill(Number(host), 0); return true; } catch { return false; } })();
 check(!stillThere, 'the plugin host is gone');
-const notes = await app.evaluate(`[...document.querySelectorAll('.theia-notification-list-item')].map(e => e.textContent.trim()).join(' | ')`);
+const notes = await app.evaluate(`[...document.querySelectorAll('.theia-notification-toasts .theia-notification-list-item')].map(e => e.textContent.trim()).join(' | ')`);
 console.log(`     notifications: ${notes || 'none'}`);
 for (const id of ['design', 'lab']) {
     await app.clickOn(`[id="shell-tab-ownstudio.left.${id}"]`);
