@@ -591,10 +591,10 @@ Drawn in [frames 26–31](design/slice-3-storyboards.html), drafted in [slice-3-
 | # | Question | Recommended | Answer | Where |
 |---|---|---|---|---|
 | Q287 | Split slice 3 into 3a, the Lab (frames 26–30), and 3b, libraries and remotes (frame 31), 3a first? | Yes | Yes. | plan, [#29](https://github.com/luizvilla/Theia/issues/29) |
-| Q288 | Monitor widgets: a procedure of their own, or a panel that stays open over every procedure? | A procedure | Open: the question was not clear; asked again in plainer words. | frame 26 |
+| Q288 | Monitor widgets: a procedure of their own, or a panel that stays open over every procedure? | A procedure, then B when asked again | B (2026-12-08): a strip of live values that stays in view over every procedure; Monitor is no longer a procedure. Luiz asked for a storyboard to check it: [frames 32–34](design/slice-3-storyboards.html). | frames 26, 32–34 |
 | Q289 | The capture procedure redrawn as the first Blockly sequence; "Edit as Python" one-way? | Yes, yes | Yes and yes. The block colours were too confusing: researched, then iterated (2026-12-08) to the look in the note below. | ADR 0029, frame 27, [research](design/blockly-colours-research.md), [prototype](design/prototype-blockly-levels.html) |
 | Q290 | Serial power characters marked by OwnStudio's list now, then a pull request upstream through Luiz's fork? | Yes | Yes and yes. | ADR 0019, frame 28 |
-| Q291 | Calibration: three points per sensor, a witness check after storing? | Yes | Not answered yet. | frame 29 |
+| Q291 | Calibration: three points per sensor, a witness check after storing? | Yes | Yes and yes (2026-12-08). Luiz did not see how calibration would work and asked for a storyboard: [frames 35–39](design/slice-3-storyboards.html). | frames 29, 35–39 |
 | Q292 | (#52) The user's own `~/.claude/settings.json` can still exclude commands from OwnStudio's sandbox: accept it and document it, rather than dropping the user's settings? | Accept | Yes. Asked whether this is how the AI takeover will work: no, see the note below. | ADR 0031, [#52](https://github.com/luizvilla/Theia/issues/52) |
 
 Note on Q289, the block look, chosen by Luiz on 2026-12-08 in the [prototype](design/prototype-blockly-levels.html) after four iterations ([1](design/blockly-colours.html), [2](design/blockly-colours-2.html), [3](design/blockly-colours-3.html)):
