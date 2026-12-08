@@ -21,7 +21,7 @@ Draft of 2026-12-05, updated 2026-12-08 with round 37's answers. Specified on [#
 | Unit | What | Done when (proposal) | Frames | After |
 |---|---|---|---|---|
 | W0 | **Blockly spike.** Blockly inside the Lab with a renderer of our own that draws the Q289 look: levels as columns with a shadow, the sequence as the outer level, 5 px family edges, signals as probe chips, indent 20 px, right edge by level with loops, no notches; a power block refused inside another. | The prototype's sequence, drawn by Blockly in OwnStudio, matches the prototype side by side. The same drags as the prototype's automated test give the same tree. It survives a reload. | prototype | |
-| W1 | **Reading loop**: data objects read periodically over ThingSet, and lines of text parsed over serial, into one stream of values | The rate measured on Twist …0046 is written here first. On the fake board: the measured rate on four objects for 10 min, no gap longer than 2 periods. Fake and real boards give the same names. | 32 | |
+| W1 | **Reading loop**: data objects read periodically over ThingSet, and lines of text parsed over serial, into one stream of values | The live bar reads a whole group in one request, 10 times a second. On the fake board: 10 min with no gap longer than 2 periods; a failed read is skipped and counted, never shown as a value. Fake and real boards give the same names. | 32 | |
 | W2 | **The live bar**: values from the blue Monitor probes, six before it scrolls; a number with its last 10 s, or a gauge, a state, a larger plot; fold to one line; record to a CSV in the setup's records | A probe dropped on the bar adds its value, and removing either removes both. The bar stays while every procedure opens and closes. A value the firmware does not publish shows why. Monitor and Capture never share a plot. The bar survives a reload. | 32, 33 | W1 |
 | W3 | **The serial data link**: text parsed into columns, the example's commands as buttons, power characters through the checklist and the dialog | The 24 examples that use `p` refuse it until confirmed; an unlisted example treats every character as possible power until confirmed once per session. No agent sends a character. The columns of every example's lines are recognised. | 28 | W1 |
 | W4 | **Blockly sequences**: the editor (on W0), the first block set, generated Python, run on board and simulator; "Edit as Python" one-way | The capture procedure, redrawn in blocks, gives the same record as today on both targets. Each block refuses a bad value with its sentence. A sequence's Monitor block outlines its value in the live bar. | 27, 34 | W0, W2 |
@@ -59,7 +59,15 @@ Checked on 2026-12-08: [benchmark.md](../benchmark.md), section "Slice 3a". In s
 ## Risks
 
 - **Blockly inside Theia:** a renderer of our own is the largest unknown: W0 comes first.
-- **ThingSet reading rate over USB:** not measured yet; measured on Twist …0046 before W1's "done when" is fixed.
+- **ThingSet reading rate over USB:** measured on 2026-12-08 on Twist …0046 (converter idle, supply off, reading only), with OwnStudio's own client (`ownstudio_lab.thingset`), 60 s each:
+
+  | Read | Rate | Per read (median / p95 / max) | Errors |
+  |---|---|---|---|
+  | the whole Measurements group (9 values) in one request | 70 per s | 14 / 16 / 20 ms | 19 of 4195; 0 of 4147 when run again |
+  | four values, one request each | 27 sets per s | 37 / 39 / 53 ms | 7 of 1617 |
+  | one value | 106 per s | 9.4 / 9.9 / 17 ms | 0 |
+
+  So 10 Hz on six values is easy if the bar reads a group in one request (7 times the margin), and tight if it reads value by value. The cause of the first run's errors is not known (they did not come back); W1 must survive a failed read. Not measured: with the converter switching, the firmware is busier. Measure again during the 3a bench session, with power.
 - **Free-text parsing:** the examples print in formats that differ; W3 needs a table of all 24 examples.
 - **Flash writes:** `storeParametersInMemory` must not run while the converter switches, and a power cut during the write must not leave the board unusable. Check both in Core before W6.
 - **Slice 2 leftovers that land here:** the LOW2 load missing from a record's conditions; 1e99 Ω accepted as a load value; the status-bar branch name lagging behind. Each becomes a ticket if Luiz agrees.
