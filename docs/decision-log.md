@@ -591,7 +591,7 @@ Drawn in [frames 26–31](design/slice-3-storyboards.html), drafted in [slice-3-
 | # | Question | Recommended | Answer | Where |
 |---|---|---|---|---|
 | Q287 | Split slice 3 into 3a, the Lab (frames 26–30), and 3b, libraries and remotes (frame 31), 3a first? | Yes | Yes. | plan, [#29](https://github.com/luizvilla/Theia/issues/29) |
-| Q288 | Monitor widgets: a procedure of their own, or a panel that stays open over every procedure? | A procedure, then B when asked again | B (2026-12-08): a strip of live values that stays in view over every procedure; Monitor is no longer a procedure. Luiz asked for a storyboard to check it: [frames 32–34](design/slice-3-storyboards.html). | frames 26, 32–34 |
+| Q288 | Monitor widgets: a procedure of their own, or a panel that stays open over every procedure? | A procedure, then B when asked again | B (2026-12-08): a strip of live values that stays in view over every procedure, named **the live bar**; Monitor is no longer a procedure. Luiz asked for a storyboard to check it: [frames 32–34](design/slice-3-storyboards.html). | frames 26, 32–34 |
 | Q289 | The capture procedure redrawn as the first Blockly sequence; "Edit as Python" one-way? | Yes, yes | Yes and yes. The block colours were too confusing: researched, then iterated (2026-12-08) to the look in the note below. | ADR 0029, frame 27, [research](design/blockly-colours-research.md), [prototype](design/prototype-blockly-levels.html) |
 | Q290 | Serial power characters marked by OwnStudio's list now, then a pull request upstream through Luiz's fork? | Yes | Yes and yes. | ADR 0019, frame 28 |
 | Q291 | Calibration: three points per sensor, a witness check after storing? | Yes | Yes and yes (2026-12-08). Luiz did not see how calibration would work and asked for a storyboard: [frames 35–39](design/slice-3-storyboards.html). | frames 29, 35–39 |
@@ -610,6 +610,6 @@ Note on Q289, the block look, chosen by Luiz on 2026-12-08 in the [prototype](de
 
 Drawing this in Blockly needs a renderer of our own: that is the spike before W4.
 
-Note on Q288 and Q291, settled with the storyboards (2026-12-08): Luiz accepted the three points the frames proposed. The witness check must agree with the meter within 0.05 V. Switching the power back on for the witness check asks the power dialog again. The strip holds six values before it scrolls.
+Note on Q288 and Q291, settled with the storyboards (2026-12-08): Luiz accepted the three points the frames proposed. The witness check must agree with the meter within 0.05 V. Switching the power back on for the witness check asks the power dialog again. The live bar holds six values before it scrolls.
 
 Note on Q292: the AI takeover (ADR 0031, slice 4) never takes the agent out of the sandbox. OwnStudio runs the sequence; the agent receives a token for that one sequence, for 30 minutes, revoked by any red checklist line, a setup change or Stop. The escape accepted here is the person's own choice in their own settings file, which no agent can write.
