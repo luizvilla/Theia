@@ -1,0 +1,184 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Question: does "a level is a column that the inner steps lie on" read as structure,
+     and does it still read while blocks are dragged around? Not Blockly: plain HTML so the look can change fast.
+     The Blockly renderer is the W4 spike. Open by double-click; ?variant= picks the look. -->
+<html lang="en"><head><meta charset="utf-8"><title>PROTOTYPE · sequence blocks as stacked layers</title>
+<style>
+:root{--bg:#1a2321;--ink:#e2ebe8;--muted:#8ea29c;--line:#33433f;
+ --power:#f08a4b;--power-d:#b84a12;--capture:#e0a526;--monitor:#4aa3e0;--slate:#3a4744;--slate-e:#8fa39c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 Inter,system-ui,sans-serif;display:grid;grid-template-columns:230px 1fr 300px;height:100vh;overflow:hidden}
+aside,main,#state{padding:14px;overflow:auto}
+aside{border-right:1px solid var(--line)}#state{border-left:1px solid var(--line);font:11px/1.5 "JetBrains Mono",monospace;color:var(--muted);white-space:pre}
+h2{font:700 13px "Space Grotesk",system-ui,sans-serif;margin:0 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+main{padding:22px 22px 90px}
+.hint{font-size:11.5px;color:var(--muted);margin:0 0 14px;max-width:70ch}
+#palette{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+#bin{margin-top:18px;border:1.5px dashed #5d6e69;border-radius:8px;padding:14px;text-align:center;color:var(--muted);font-size:12px}
+#bin.over{border-color:#ef6b5b;color:#ef6b5b}
+
+/* blocks */
+.b,.head,.foot{display:flex;align-items:center;gap:7px;padding:5px 10px 5px 8px;font-size:12px;white-space:nowrap;position:relative;cursor:grab;user-select:none}
+.b{margin:2px 0;background:var(--slate);border:1.5px solid var(--slate-e);color:#fff;border-radius:4px}
+svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.chip{border-radius:9px;padding:0 6px;font:10.5px "JetBrains Mono",monospace}
+.val{background:#ffffffe6;color:#16211f}
+.var{background:transparent;color:#e2ebe8;border:1.3px solid #e2ebe8;border-radius:4px;font-style:italic}
+.sig{color:#16211f;font-weight:600}
+.sig.cap{background:var(--capture)}.sig.mon{background:var(--monitor)}
+.dragging{opacity:.35}
+.drop-line{height:0;outline:2px solid #f0dc55;outline-offset:1px;margin:1px 0;border-radius:2px;pointer-events:none}
+
+/* shapes (C2 from iteration 2) */
+.k-setup{border-radius:14px 14px 4px 4px}.k-report{border-radius:4px 4px 14px 14px}
+.k-wait{border-radius:999px}.k-ask{border-radius:12px 12px 12px 2px;border-style:dashed;background:transparent}
+
+/* measurement blocks: two treatments */
+.meas-probe .k-cap{border-left:5px solid var(--capture)}.meas-probe .k-cap svg.i{color:var(--capture)}
+.meas-probe .k-mon{border-left:5px solid var(--monitor)}.meas-probe .k-mon svg.i{color:var(--monitor)}
+.meas-fill .k-cap{background:#f2b600;color:#111918;border-color:#b98a00}
+.meas-fill .k-mon{background:#2f73b8;border-color:#5aa7ff}
+
+/* family edges (E1) */
+.edges .k-set,.edges .k-instr{border-left:5px solid #e2ebe8}.edges .k-wait{border-left:5px solid #7d8f89}
+.edges .k-ask{border-left:5px solid #b49cf0}.edges .k-setup,.edges .k-report{border-left:5px solid #5cc489}
+
+/* a level: head, body (band + steps), foot */
+.lvl{display:flex;flex-direction:column;align-items:flex-start;position:relative;margin:2px 0}
+.head,.foot{color:#fff;z-index:1}
+.foot{font-size:11px}
+.body{position:relative;display:flex;flex-direction:column;align-items:flex-start;padding:3px 10px 3px 14px;min-height:22px}
+.band{position:absolute;left:0;top:0;bottom:0;z-index:0;pointer-events:none}
+.body>:not(.band){position:relative;z-index:1}
+.empty{font-size:11px;color:#ffffff99;font-style:italic;padding:2px 4px}
+
+/* level colours */
+.L-power>.head,.L-power>.foot{background:var(--power-d)}
+.L-loop>.head,.L-loop>.foot{background:#6b7a74}
+.L-seq>.head,.L-seq>.foot{background:#2c3a37;border:1.5px solid #4a5a56}
+/* variant: column (header, band and footer one width, solid) */
+.v-column .lvl>.head{border-radius:4px 4px 0 0}.v-column .lvl>.foot{border-radius:0 0 4px 4px}
+.v-column .L-power>.body>.band{background:var(--power-d)}
+.v-column .L-loop>.body>.band{background:#6b7a74}
+.v-column .L-seq>.body>.band{background:#2c3a37;border-left:1.5px solid #4a5a56;border-right:1.5px solid #4a5a56}
+/* variant: column + lift (each layer casts a shadow on the one below) */
+.v-lift .lvl>.head{border-radius:4px 4px 0 0}.v-lift .lvl>.foot{border-radius:0 0 4px 4px}
+.v-lift .L-power>.body>.band{background:var(--power-d)}
+.v-lift .L-loop>.body>.band{background:#6b7a74}
+.v-lift .L-seq>.body>.band{background:#2c3a37;border-left:1.5px solid #4a5a56;border-right:1.5px solid #4a5a56}
+.v-lift .body>.lvl,.v-lift .body>.b{filter:drop-shadow(-3px 3px 0 #00000066)}
+/* variant: full width (iteration 3, D2) for comparison */
+.v-full .lvl>.head{border-radius:4px 4px 0 0}.v-full .lvl>.foot{border-radius:0 0 4px 4px}
+.v-full .body>.band{right:0;border-radius:0 6px 6px 0}
+.v-full .L-power>.body>.band{background:#5a2a12}.v-full .L-loop>.body>.band{background:#46544f}.v-full .L-seq>.body>.band{background:#222d2b}
+
+/* notches */
+.notch .b::after,.notch .head::after{content:"";position:absolute;left:12px;bottom:-4px;width:16px;height:4px;background:inherit;clip-path:polygon(0 0,100% 0,80% 100%,20% 100%);z-index:3}
+.notch .k-ask::after{background:#8fa39c}
+
+/* bottom bar */
+#bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;background:#0f1514ee;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:12px;z-index:9;flex-wrap:wrap;max-width:96vw}
+#bar button{background:#26322f;color:var(--ink);border:1px solid #3c4d49;border-radius:6px;padding:4px 9px;font:inherit;cursor:pointer}
+#bar button.on{background:#f0dc55;color:#16211f;border-color:#f0dc55}
+#bar .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+</style></head><body>
+<aside><h2>Blocks</h2><div id="palette"></div><div id="bin">Drop here to delete</div>
+<p class="hint" style="margin-top:14px">Drag a block from here into the sequence. Drag a level by its header: its steps come with it. A yellow line shows where it lands.</p></aside>
+<main><h2>Sequence: load steps 2 → 4 A</h2><p class="hint" id="vdesc"></p><div id="seq"></div></main>
+<div id="state"></div>
+<div id="bar"></div>
+<script>
+const IC={setup:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4M8.5 13l2.5 2.5 4.5-5"/>',
+ power:'<path d="M13 2L5 13h6l-1 9 8-11h-6z"/>',set:'<path d="M3 12h18"/><circle cx="14" cy="12" r="3"/>',
+ wait:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',loop:'<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',
+ instr:'<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>',cap:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M5 15h3l2-7 3 9 2-5h4"/>',
+ mon:'<path d="M3 17a9 9 0 0 1 18 0"/><path d="M12 17l4-5"/><circle cx="12" cy="17" r="1.2"/>',
+ ask:'<circle cx="9" cy="7" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17.5 7.5a2.5 2.5 0 1 1 3 2.4c-.6.2-1 .7-1 1.3v.6M19.5 15v.2"/>',
+ report:'<path d="M6 2h9l4 4v16H6z"/><path d="M15 2v4h4M9 12h7M9 16h7M9 8h3"/>',
+ seq:'<path d="M4 6h16M4 12h10M4 18h13"/>'};
+const svg=k=>`<svg class="i" viewBox="0 0 24 24">${IC[k]}</svg>`;
+// text tokens: {v:..} value, {x:..} variable, {c:..} captured signal, {m:..} monitored signal
+const fmt=t=>t.replace(/\{([vxcm]):([^}]*)\}/g,(_,k,s)=>`<span class="chip ${({v:'val',x:'var',c:'sig cap',m:'sig mon'})[k]}">${s}</span>`);
+let n=0;const id=()=>'n'+(++n);
+const B=(k,t)=>({id:id(),k,t});
+const LV=(k,t,kids)=>({id:id(),k,t,kids});
+const FOOT={power:'Power off',loop:'End of the loop',seq:'Report: three curves per step'};
+let tree=LV('seq','Setup check',[
+ LV('power','With the power on',[
+  B('set','Set {v:reference} to {v:12 V}'),B('wait','Wait {v:200 ms}'),
+  LV('loop','For each {x:I_load} in {v:2 A, 4 A}',[B('instr','Load on LOW1: set current to {x:I_load}'),B('cap','Capture {c:V_LOW1} {c:I_LOW1}')]),
+  B('mon','Monitor {m:V_HIGH} while it runs'),B('ask','Ask: {v:"Load back to 2 A?"}')])]);
+const PAL=[()=>B('set','Set {v:duty} to {v:0.5}'),()=>B('wait','Wait {v:100 ms}'),()=>B('instr','Source: set voltage to {v:24 V}'),
+ ()=>B('cap','Capture {c:V_LOW1}'),()=>B('mon','Monitor {m:I_HIGH}'),()=>B('ask','Ask: {v:"Probe on?"}'),
+ ()=>LV('loop','Repeat {v:3} times',[]),()=>LV('power','With the power on',[])];
+
+const VARIANTS={column:'Column, solid. The header, the band and the footer of a level have the same width and the same colour: one column. The steps lie on top of it and stick out to the right. Inner levels are columns laid on outer ones.',
+ lift:'Column, lifted. The same, and each layer casts a small shadow on the one below, so what is on top reads first.',
+ full:'Iteration 3, D2, for comparison: a darker band under the whole width of the steps.'};
+const opt=new URLSearchParams(location.search);
+const S={variant:opt.get('variant')||'column',meas:opt.get('meas')||'probe',edges:opt.get('edges')!=='0',notch:opt.get('notch')==='1',outer:opt.get('outer')!=='0'};
+
+function render(node,top){
+ if(!node.kids)return `<div class="b k-${node.k}" draggable="true" data-id="${node.id}">${svg(node.k)}<span>${fmt(node.t)}</span></div>`;
+ const inner=node.kids.length?node.kids.map(c=>render(c)).join(''):'<div class="empty">drop steps here</div>';
+ const hk=node.k==='seq'?'setup':node.k, fk=node.k==='seq'?'report':node.k==='power'?'power':'';
+ return `<div class="lvl L-${node.k}" data-id="${node.id}"><div class="head k-${hk}" draggable="${!top}" data-id="${node.id}" data-part="head">${svg(hk)}<b>${fmt(node.t)}</b></div>
+  <div class="body" data-id="${node.id}" data-part="body"><div class="band"></div>${inner}</div>
+  <div class="foot k-${fk}" data-id="${node.id}" data-part="foot">${fk?svg(fk):''}${FOOT[node.k]}</div></div>`;
+}
+function draw(){
+ document.body.className=`v-${S.variant} meas-${S.meas} ${S.edges?'edges':''} ${S.notch?'notch':''}`;
+ const seq=document.getElementById('seq');
+ seq.innerHTML=S.outer?render(tree,true):tree.kids.map(c=>render(c)).join('')+`<div class="empty" style="color:#8ea29c">(outer level hidden)</div>`;
+ document.getElementById('palette').innerHTML=PAL.map((f,i)=>{const x=f();return render(x).replace(/data-id="[^"]*"/g,'').replace('class="','data-pal="'+i+'" draggable="true" class="')}).join('');
+ // align: head, band and foot of each level share one width (the widest of head and foot)
+ document.querySelectorAll('.lvl').forEach(l=>{const h=l.querySelector(':scope>.head'),f=l.querySelector(':scope>.foot');h.style.width=f.style.width='';
+  const w=Math.max(h.offsetWidth,f.offsetWidth);h.style.width=f.style.width=w+'px';
+  if(S.variant!=='full')l.querySelector(':scope>.body>.band').style.width=w+'px';});
+ document.getElementById('vdesc').textContent=VARIANTS[S.variant];
+ document.getElementById('state').textContent='STATE\n'+JSON.stringify(S,null,1)+'\n\nTREE\n'+dump(tree,0);
+ bar();history.replaceState(null,'','?'+new URLSearchParams({variant:S.variant,meas:S.meas,edges:S.edges?1:0,notch:S.notch?1:0,outer:S.outer?1:0}));
+}
+const plain=t=>t.replace(/\{[vxcm]:([^}]*)\}/g,'$1');
+function dump(x,d){return '  '.repeat(d)+(x.kids?'▼ ':'· ')+plain(x.t)+'\n'+(x.kids?x.kids.map(c=>dump(c,d+1)).join('')+'  '.repeat(d)+'▲ '+FOOT[x.k]+'\n':'')}
+function bar(){
+ const btn=(on,label,fn)=>`<button class="${on?'on':''}" onclick="${fn}">${label}</button>`;
+ document.getElementById('bar').innerHTML=
+  Object.keys(VARIANTS).map(v=>btn(S.variant===v,{column:'Column',lift:'Column + lift',full:'Full band (it. 3)'}[v],`S.variant='${v}';draw()`)).join('')+'<span class="sep"></span>'+
+  btn(S.meas==='probe','Measure: like the probes',"S.meas='probe';draw()")+btn(S.meas==='fill','Measure: filled block',"S.meas='fill';draw()")+'<span class="sep"></span>'+
+  btn(S.edges,'Edges','S.edges=!S.edges;draw()')+btn(S.notch,'Notches','S.notch=!S.notch;draw()')+btn(S.outer,'Outer level','S.outer=!S.outer;draw()');
+}
+// tree helpers
+function find(x,id,parent=null){if(x.id===id)return{node:x,parent};for(const c of x.kids||[]){const r=find(c,id,x);if(r)return r}return null}
+function contains(x,id){return x.id===id||(x.kids||[]).some(c=>contains(c,id))}
+function remove(id){const r=find(tree,id);if(r&&r.parent)r.parent.kids.splice(r.parent.kids.indexOf(r.node),1);return r&&r.node}
+
+// drag and drop
+let drag=null,target=null;const line=document.createElement('div');line.className='drop-line';
+document.addEventListener('dragstart',e=>{const el=e.target.closest('[draggable="true"]');if(!el)return;
+ drag=el.dataset.pal!==undefined?{pal:+el.dataset.pal}:{id:el.dataset.id};e.dataTransfer.setData('text/plain','x');e.dataTransfer.effectAllowed='move';
+ const shown=el.dataset.part==='head'?el.parentElement:el;setTimeout(()=>shown.classList.add('dragging'))});
+document.addEventListener('dragend',()=>{drag=null;line.remove();draw()});
+document.addEventListener('dragover',e=>{if(!drag)return;
+ const bin=e.target.closest('#bin');document.getElementById('bin').classList.toggle('over',!!bin);if(bin){e.preventDefault();target={bin:1};line.remove();return}
+ const el=e.target.closest('#seq [data-id]');if(!el)return;e.preventDefault();
+ const r=el.getBoundingClientRect(),below=e.clientY>r.top+r.height/2,id=el.dataset.id,part=el.dataset.part;
+ let parent,index,anchor,where;
+ if(part==='head'){if(!find(tree,id).parent&&!below)return;
+   if(below){parent=find(tree,id).node;index=0;anchor=el.nextElementSibling.querySelector('.band');where='after'}
+   else{const f=find(tree,id);parent=f.parent;index=parent.kids.indexOf(f.node);anchor=el.parentElement;where='before'}}
+ else if(part==='foot'){const f=find(tree,id);if(!f.parent||!below){parent=f.node;index=f.node.kids.length;anchor=el.previousElementSibling;where='end'}
+   else{parent=f.parent;index=parent.kids.indexOf(f.node)+1;anchor=el.parentElement;where='after'}}
+ else if(part==='body'){parent=find(tree,id).node;index=parent.kids.length;anchor=el;where='end'}
+ else{const f=find(tree,id);parent=f.parent;index=parent.kids.indexOf(f.node)+(below?1:0);anchor=el;where=below?'after':'before'}
+ if(drag.id&&contains(find(tree,drag.id).node,parent.id))return;
+ target={parent:parent.id,index};
+ if(where==='end')anchor.appendChild(line);else anchor.insertAdjacentElement(where==='after'?'afterend':'beforebegin',line);
+ line.style.width='120px';});
+document.addEventListener('drop',e=>{e.preventDefault();if(!drag||!target)return;
+ if(target.bin){if(drag.id)remove(drag.id);target=null;document.getElementById('bin').classList.remove('over');return}
+ const p=find(tree,target.parent).node;let idx=target.index;
+ let node;if(drag.pal!==undefined)node=PAL[drag.pal]();else{const f=find(tree,drag.id);if(f.parent===p&&f.parent.kids.indexOf(f.node)<idx)idx--;node=remove(drag.id)}
+ p.kids.splice(idx,0,node);target=null;});
+draw();
+</script></body></html>
