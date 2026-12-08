@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
 import {
-    addMonitor, csvHeader, csvRow, hasMonitor, liveBarProbes, liveLabel, liveUnit, missingReason, removeMonitor, setShow, sparkline
+    PORT_OBJECTS, addMonitor, csvHeader, portTags, csvRow, hasMonitor, liveBarProbes, liveLabel, liveUnit, missingReason, removeMonitor, setShow, sparkline
 } from './live-bar.js';
 import { Canvas } from './canvas-model.js';
 
@@ -56,4 +56,12 @@ test('the CSV: time, then each value in the bar\'s order, empty where none was r
     const probes = liveBarProbes(addMonitor(addMonitor({ nodes: [], wires: [] }, 'Measurements/rVHigh_V'), 'Measurements/rTemp1_degC'));
     assert.equal(csvHeader(probes), 'time_s,V_HIGH_V,TEMP1_degC');
     assert.equal(csvRow(1.5, probes, new Map([['Measurements/rVHigh_V', 29.9]])), '1.500,29.9,');
+});
+
+test('the tags beside the ports: hollow until the value is on the bar, the names the fake and the real Twist publish', () => {
+    const tags = portTags(addMonitor({ nodes: [], wires: [] }, 'Measurements/rVHigh_V'));
+    assert.deepEqual(tags.HIGH, [{ path: 'Measurements/rVHigh_V', label: 'V_HIGH', filled: true }, { path: 'Measurements/rIHigh_A', label: 'I_HIGH', filled: false }]);
+    assert.deepEqual(tags.LOW2.map(t => t.label), ['V_LOW2', 'I_LOW2']);
+    const published = new Set(RECORDED.map(n => `Measurements/${n}`));
+    assert.ok(Object.values(PORT_OBJECTS).flat().every(p => published.has(p)));
 });

@@ -96,14 +96,52 @@ check(nope?.missing && /rNope_V is not published by this firmware/.test(nope.tex
 check(!/\d/.test((nope?.text ?? '').replace('NOPE', '').replace(/rNope_V/, '')), 'the unpublished value shows no number');
 await shoot('w2-01-lab-seeded');
 
+// 1b. Frame 33 and the note on Q288 during W2: hollow tags beside the board's ports; one dragged to the bar fills.
+const tags = () => page.$$eval('[data-probe-tag]', es => es.map(e => ({ path: e.dataset.probeTag, filled: e.dataset.filled === 'true', text: e.textContent })));
+await waitFor('the port tags on the canvas', async () => (await tags()).length === 6);
+check(JSON.stringify((await tags()).map(t => t.text)) === JSON.stringify(['V_HIGH', 'I_HIGH', 'V_LOW1', 'I_LOW1', 'V_LOW2', 'I_LOW2']), `the tags: ${JSON.stringify(await tags())}`);
+check((await tags()).every(t => !t.filled), 'a tag filled before anything is on the bar');
+{
+    const from = await page.$eval('[data-probe-tag="Measurements/rIHigh_A"]', e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    const to = await page.$eval('.ownstudio-live-cells', e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width * 0.6, y: r.y + r.height / 2 }; });
+    // As real-drag-test.mjs: Chromium's own drag pipeline, the drag intercepted over CDP (on a virtual display the
+    // native drag never drops for synthetic mouse events), then dragenter, dragover and drop delivered at the bar.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.setInterceptDrags', { enabled: true });
+    const intercepted = new Promise(r => cdp.once('Input.dragIntercepted', p => r(p.data)));
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: from.x, y: from.y, button: 'left', clickCount: 1 });
+    for (let i = 1; i <= 10; i++) {
+        await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', button: 'left', buttons: 1,
+            x: from.x + (to.x - from.x) * i / 10, y: from.y + (to.y - from.y) * i / 10 });
+    }
+    const data = await Promise.race([intercepted, sleep(3000).then(() => null)]);
+    check(!!data, 'dragging a hollow tag starts a drag');
+    if (data) {
+        for (const type of ['dragEnter', 'dragOver']) {
+            await cdp.send('Input.dispatchDragEvent', { type, x: to.x, y: to.y, data });
+        }
+        await sleep(300);
+        check(!!(await page.$('[data-live-drop]')), 'while a tag is dragged the bar shows where it goes');
+        await shoot('w2-08-tag-held-over-bar');
+        await cdp.send('Input.dispatchDragEvent', { type: 'drop', x: to.x, y: to.y, data });
+    }
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: to.x, y: to.y, button: 'left' });
+    await cdp.send('Input.setInterceptDrags', { enabled: false });
+    await cdp.detach();
+}
+await waitFor('I_HIGH on the bar after the drop', async () => (await bar()).cells.some(c => c.path === 'Measurements/rIHigh_A'));
+await waitFor('I_HIGH in the setup file', async () => probesOnDisk().includes('Measurements/rIHigh_A'));
+await waitFor('the I_HIGH tag filled', async () => (await tags()).find(t => t.path === 'Measurements/rIHigh_A')?.filled);
+check(!(await page.$('[data-live-drop]')), 'the drop place stays after the drop');
+
 // 2. "+" three times; each value is a probe in the setup file.
 for (const label of ['V_HIGH', 'V_LOW1', 'I_LOW1']) {
     const offered = await add(label);
     check(offered.length >= 11, `"+" offers what the firmware publishes (${offered.length} values)`);
     await waitFor(`${label} on the bar`, async () => (await bar()).cells.some(c => c.text.startsWith(label)));
 }
-await waitFor('the probes in the setup file', async () => probesOnDisk().length === 4);
-check(JSON.stringify(probesOnDisk()) === JSON.stringify(['Measurements/rNope_V', 'Measurements/rVHigh_V', 'Measurements/rV1Low_V', 'Measurements/rI1Low_A']),
+await waitFor('the probes in the setup file', async () => probesOnDisk().length === 5);
+check(JSON.stringify(probesOnDisk()) === JSON.stringify(['Measurements/rNope_V', 'Measurements/rIHigh_A', 'Measurements/rVHigh_V', 'Measurements/rV1Low_V', 'Measurements/rI1Low_A']),
     `probes on disk: ${probesOnDisk()}`);
 await sleep(3000);     // 3 s of values: the sparklines fill
 b = await bar();
@@ -118,13 +156,24 @@ const offered = await add('V_HIGH');
 check(offered.some(o => /V_HIGH.*Already on the live bar/.test(o)), `V_HIGH marked as already there: ${offered.filter(o => o.includes('V_HIGH'))}`);
 await sleep(800);
 check((await bar()).cells.filter(c => c.path === 'Measurements/rVHigh_V').length === 1, 'V_HIGH twice on the bar');
-check(probesOnDisk().length === 4, `a second V_HIGH probe on disk: ${probesOnDisk()}`);
+check(probesOnDisk().length === 5, `a second V_HIGH probe on disk: ${probesOnDisk()}`);
 
 // 3. Removing a value removes its probe.
 await page.hover('[data-live-path="Measurements/rV1Low_V"]');
 await page.click('[data-live-remove="Measurements/rV1Low_V"]');
 await waitFor('V_LOW1 gone from the bar', async () => !(await bar()).cells.some(c => c.path === 'Measurements/rV1Low_V'));
 await waitFor('V_LOW1 gone from the setup file', async () => !probesOnDisk().includes('Measurements/rV1Low_V'));
+
+// 3b. A filled tag selected on the canvas, then Delete: gone from the canvas, the bar and the file; its tag hollow again.
+const partsBefore = await page.evaluate(() => document.querySelectorAll('.react-flow__node').length);
+await page.click('[data-probe-tag="Measurements/rIHigh_A"]');
+await waitFor('the I_HIGH tag selected', async () => !!(await page.$('.ownstudio-probe-selected[data-probe-tag="Measurements/rIHigh_A"]')));
+await shoot('w2-09-tag-selected');
+await page.keyboard.press('Delete');
+await waitFor('I_HIGH gone from the bar', async () => !(await bar()).cells.some(c => c.path === 'Measurements/rIHigh_A'));
+await waitFor('I_HIGH gone from the setup file', async () => !probesOnDisk().includes('Measurements/rIHigh_A'));
+check((await tags()).find(t => t.path === 'Measurements/rIHigh_A')?.filled === false, 'the I_HIGH tag hollow again');
+check(await page.evaluate(() => document.querySelectorAll('.react-flow__node').length) === partsBefore, 'Delete took a part with the tag');
 
 // 4. Fold: one line, the values still read; unfold.
 await page.click('[data-live-fold]');
@@ -141,6 +190,7 @@ for (const name of ['Design', 'Code']) {
     await sleep(500);
     b = await bar();
     check(!b.visible && b.mode === 'hidden', `the bar in ${name} with no run on: ${JSON.stringify(b)}`);
+    check(!(await page.$('[data-probe-tag]')), `port tags on the canvas in ${name}`);
 }
 await workbench('Lab');
 await waitFor('the bar back in the Lab', async () => (await bar()).visible);

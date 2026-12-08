@@ -39,6 +39,7 @@ import {
 } from '../common/setup-reading.js';
 import { WORKBENCHES, commandId, iconClass } from './workbenches.js';
 import { InspectorAction, InspectorEditor, InspectorRow, InspectorWidget } from './window-widgets.js';
+import { PROBE_MIME, PortTag, liveLabel, portTags, removeMonitor } from '../common/live-bar.js';
 import { LOAD_VOLTAGE, ValueCheck, checkValue, loadPower, valueSummary } from '../common/value-edit.js';
 import { BuildService } from '../common/build-protocol.js';
 import { eng } from '../common/units.js';
@@ -55,7 +56,23 @@ type PartData = {
     editing?: { key: string; refused: boolean };
     startEdit?: (key: string) => void;
     finishEdit?: (key: string, text: string | undefined) => void;
+    /** W2, in the Lab: the board's port tags, hollow or on the live bar, and the one selected. */
+    tags?: Record<string, PortTag[]>;
+    selectedTag?: string;
+    selectTag?: (path: string) => void;
 };
+
+/** W2: a port's tags. A hollow one drags to the live bar; a filled one is selected, and Delete removes it from both. */
+function PortTags({ port, tags, top, data }: { port: string; tags: PortTag[]; top: string; data: PartData }): React.ReactElement {
+    return <div className={`ownstudio-probe-tags ownstudio-probe-tags-${port}`} style={{ top }} data-port-tags={port}>
+        {tags.map(t => <span key={t.path} className={'nodrag nopan ownstudio-probe-tag' + (t.filled ? ' ownstudio-probe-filled' : '')
+            + (data.selectedTag === t.path ? ' ownstudio-probe-selected' : '')}
+            data-probe-tag={t.path} data-filled={t.filled} draggable={!t.filled}
+            title={t.filled ? `${t.label} is on the live bar (${t.path}). Delete removes it from both.` : `Drag ${t.label} to the live bar to watch it (${t.path})`}
+            onDragStart={e => { e.dataTransfer.setData(PROBE_MIME, t.path); e.dataTransfer.effectAllowed = 'copy'; }}
+            onClick={e => { e.stopPropagation(); if (t.filled) { data.selectTag?.(t.path); } }}>{t.label}</span>)}
+    </div>;
+}
 
 /** V4 (frame 17): a value typed on the node; Enter accepts, Esc cancels, leaving it accepts what was typed. */
 function NodeValueInput({ initial, refused, onDone }: { initial: string; refused: boolean; onDone: (text: string | undefined) => void }): React.ReactElement {
@@ -112,6 +129,8 @@ function PartNode({ data, selected }: NodeProps<Node<PartData>>): React.ReactEle
             {def.kind === 'board' && <div className='ownstudio-node-ports'><span>HIGH</span><span>LOW1 · LOW2</span></div>}
             {def.kind === 'board' && data.firmware && <div className='ownstudio-node-firmware'>{data.firmware}</div>}
         </div>
+        {data.tags && [...left.map((p, i) => [p.id, at(i, left.length)]), ...right.map((p, i) => [p.id, at(i, right.length)])]
+            .filter(([id]) => data.tags![id]).map(([id, top]) => <PortTags key={id} port={id} tags={data.tags![id]} top={top} data={data} />)}
         {left.map((p, i) => <Handle key={p.id} id={p.id} type='source' position={Position.Left} style={{ top: at(i, left.length) }}
             className='ownstudio-port' title={p.label} />)}
         {right.map((p, i) => <Handle key={p.id} id={p.id} type='source' position={Position.Right} style={{ top: at(i, right.length) }}
@@ -153,6 +172,8 @@ export class CanvasWidget extends ReactWidget {
     protected rfNodes: Node<PartData>[] = [];
     protected selected: string | undefined;
     protected selectedWire: CanvasWire | undefined;
+    /** W2: the filled port tag selected (a probe on the live bar), if any. */
+    protected selectedTag: string | undefined;
     /** #57: the wire whose end is being dragged, while it is. */
     protected movingWire: CanvasWire | undefined;
     protected menu: { x: number; y: number; part?: string; wire?: CanvasWire } | undefined;
@@ -406,6 +427,8 @@ export class CanvasWidget extends ReactWidget {
             this.commitNow();
         }
         this.workbench = workbench;
+        this.selectedTag = undefined;
+        this.syncNodes();      // W2: the port tags show in the Lab only
         this.tint();
     }
 
@@ -557,6 +580,8 @@ export class CanvasWidget extends ReactWidget {
                 data: { def, values: n.values ?? {}, firmware: this.firmware, whatIf: def.kind === 'board' ? this.whatIfs(n.values) : undefined,
                     wired: this.canvas.wires.flatMap(w => [w.from, w.to]).filter(end => end.node === n.id).map(end => end.port),
                     editing: this.editing?.node === n.id ? { key: this.editing.key, refused: this.editing.refused } : undefined,
+                    ...(def.kind === 'board' && this.workbench === 'lab'
+                        ? { tags: portTags(this.canvas), selectedTag: this.selectedTag, selectTag: (path: string) => this.selectTag(path) } : {}),
                     startEdit: (key: string) => this.startEdit(n.id, key),
                     finishEdit: (key: string, text: string | undefined) => this.finishEdit(n.id, key, text) },
             }] : [];
@@ -615,7 +640,12 @@ export class CanvasWidget extends ReactWidget {
 
     /** Deletes the selected wire or part (the Delete key). No confirmation: Ctrl+Z brings it back. */
     deleteSelection(): void {
-        if (this.selectedWire) {
+        if (this.selectedTag) {
+            const path = this.selectedTag;
+            this.selectedTag = undefined;
+            this.inspector.select(undefined);
+            this.changed(removeMonitor(this.canvas, path), `${liveLabel(path)} removed from the live bar`);
+        } else if (this.selectedWire) {
             this.deleteWire(this.selectedWire);
         } else if (this.selected) {
             this.deletePart(this.selected);
@@ -867,7 +897,19 @@ export class CanvasWidget extends ReactWidget {
         this.changed(next, `${node.data.def.label} moved`);
     };
 
+    /** W2: a probe on the live bar, selected on the canvas; the Inspector names it. */
+    protected selectTag(path: string): void {
+        this.selectedTag = path;
+        this.selected = this.selectedWire = undefined;
+        this.rfNodes = this.rfNodes.map(n => n.selected ? { ...n, selected: false } : n);
+        this.syncNodes();
+        this.inspector.select(`Live bar value · ${liveLabel(path)}`, [['Data object', path], ['Read every', '100 ms']], [], [], `probe:${path}`);
+        this.update();
+        this.node.focus();
+    }
+
     protected select(id: string): void {
+        this.selectedTag = undefined;
         this.selected = id;
         const node = this.canvas.nodes.find(n => n.id === id);
         const def = node && partDef(node.part);

@@ -36,6 +36,27 @@ export function liveUnit(path: string): string | undefined {
     return suffix ? UNITS[suffix[1]] : undefined;
 }
 
+/** The drag of a hollow tag from the canvas to the live bar: its data is the object's path. */
+export const PROBE_MIME = 'application/x-ownstudio-probe';
+
+/**
+ * What each Twist port can measure, as ThingSet names it (Core's convention: rVHigh_V, rI1Low_A).
+ * board.yaml names the same sensors in devicetree terms (V_HIGH, V1_LOW), not their data objects.
+ */
+export const PORT_OBJECTS: Record<string, string[]> = {
+    HIGH: ['Measurements/rVHigh_V', 'Measurements/rIHigh_A'],
+    LOW1: ['Measurements/rV1Low_V', 'Measurements/rI1Low_A'],
+    LOW2: ['Measurements/rV2Low_V', 'Measurements/rI2Low_A'],
+};
+
+/** A tag beside a port (decision log, note on Q288 during W2): filled when on the live bar, hollow when it can be dragged there. */
+export interface PortTag { path: string; label: string; filled: boolean }
+
+export function portTags(canvas: Canvas): Record<string, PortTag[]> {
+    return Object.fromEntries(Object.entries(PORT_OBJECTS).map(([port, paths]) =>
+        [port, paths.map(path => ({ path, label: liveLabel(path), filled: hasMonitor(canvas, path) }))]));
+}
+
 export function monitorProbe(path: string): CanvasProbe {
     const unit = liveUnit(path);
     return { kind: 'monitor', label: liveLabel(path), object: path, ...(unit ? { unit } : {}) };

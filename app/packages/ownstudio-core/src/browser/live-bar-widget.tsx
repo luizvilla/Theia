@@ -18,7 +18,7 @@ import { ProcedureModel } from './procedure-model.js';
 import { CanvasProbe } from '../common/canvas-model.js';
 import { WorkbenchId } from '../common/window-layout.js';
 import {
-    LIVE_BAR_VISIBLE, addMonitor, liveBarProbes, liveLabel, liveUnit, missingReason, removeMonitor, sparkline
+    LIVE_BAR_VISIBLE, PROBE_MIME, addMonitor, liveBarProbes, liveLabel, liveUnit, missingReason, removeMonitor, sparkline
 } from '../common/live-bar.js';
 
 export const LIVE_BAR_WIDGET_ID = 'ownstudio.liveBar';
@@ -42,6 +42,8 @@ export class LiveBarWidget extends ReactWidget {
     protected workbench: WorkbenchId | undefined;
     protected folded = localStorage.getItem(FOLDED_KEY) === '1';
     protected watched = '';
+    /** A hollow tag is being dragged from the canvas: the bar shows where it goes (frame 33). */
+    protected probeDrag = false;
     protected subscription: Disposable | undefined;
 
     @postConstruct()
@@ -53,6 +55,34 @@ export class LiveBarWidget extends ReactWidget {
         this.board.onDidChange(() => this.update());
         this.procedures.onDidChange(() => this.layoutBar());
         this.toDispose.push(Disposable.create(() => this.subscription?.dispose()));
+        const dragging = (on: boolean) => (event: DragEvent) => {
+            if (!on || event.dataTransfer?.types.includes(PROBE_MIME)) {
+                this.probeDrag = on;
+                this.update();
+            }
+        };
+        document.addEventListener('dragstart', dragging(true));
+        document.addEventListener('dragend', dragging(false));
+        // As the canvas: accepted on dragenter and dragover, and kept from the window's own handlers, which refuse
+        // a drag that carries no files (without stopPropagation, Chromium never fires the drop).
+        const accept = (event: DragEvent) => {
+            if (event.dataTransfer?.types.includes(PROBE_MIME)) {
+                event.preventDefault();
+                event.stopPropagation();
+                event.dataTransfer.dropEffect = 'copy';
+            }
+        };
+        this.node.addEventListener('dragenter', accept);
+        this.node.addEventListener('dragover', accept);
+        this.node.addEventListener('drop', event => {
+            const path = event.dataTransfer?.getData(PROBE_MIME);
+            if (path) {
+                event.preventDefault();
+                event.stopPropagation();
+                this.probeDrag = false;
+                this.add(path);
+            }
+        });
         this.follow();
         this.layoutBar();
     }
@@ -140,9 +170,15 @@ export class LiveBarWidget extends ReactWidget {
         }
         const chosen = await this.quickInput.showQuickPick(items.filter(i => !i.detail).concat(items.filter(i => i.detail)),
             { title: 'Add a value to the live bar', placeholder: 'A data object the firmware publishes' });
-        if (chosen && !this.probes.some(p => p.object === chosen.path)) {
-            const next = addMonitor(this.canvas.model, chosen.path);
-            this.canvas.setProbes(next.probes ?? [], `${liveLabel(chosen.path)} added to the live bar`);
+        if (chosen) {
+            this.add(chosen.path);
+        }
+    }
+
+    /** From "+" or a tag dropped from the canvas: a probe on the canvas and a value on the bar at once. */
+    protected add(path: string): void {
+        if (!this.probes.some(p => p.object === path)) {
+            this.canvas.setProbes(addMonitor(this.canvas.model, path).probes ?? [], `${liveLabel(path)} added to the live bar`);
         }
     }
 
@@ -184,8 +220,9 @@ export class LiveBarWidget extends ReactWidget {
             {head}
             <div className={`ownstudio-live-cells${probes.length ? '' : ' ownstudio-live-none'}`} style={{ ['--ownstudio-live-visible' as string]: LIVE_BAR_VISIBLE }}>
                 {probes.map(p => this.cell(p))}
-                {!probes.length && <div className='ownstudio-live-empty' data-live-empty>
-                    No live values yet: "+" adds any value the firmware publishes.</div>}
+                {this.probeDrag && <div className='ownstudio-live-drop' data-live-drop>drop a blue probe here</div>}
+                {!probes.length && !this.probeDrag && <div className='ownstudio-live-empty' data-live-empty>
+                    No live values yet: drag a blue tag from the canvas here, or "+" for any value the firmware publishes.</div>}
             </div>
             {stop}
             <button className='ownstudio-live-button' title='Add a value to the live bar' data-live-add onClick={() => this.pick()}>
