@@ -610,4 +610,6 @@ Note on Q289, the block look, chosen by Luiz on 2026-12-08 in the [prototype](de
 
 Drawing this in Blockly needs a renderer of our own: that is the spike before W4.
 
+Note on Q288 and Q291, settled with the storyboards (2026-12-08): Luiz accepted the three points the frames proposed. The witness check must agree with the meter within 0.05 V. Switching the power back on for the witness check asks the power dialog again. The strip holds six values before it scrolls.
+
 Note on Q292: the AI takeover (ADR 0031, slice 4) never takes the agent out of the sandbox. OwnStudio runs the sequence; the agent receives a token for that one sequence, for 30 minutes, revoked by any red checklist line, a setup change or Stop. The escape accepted here is the person's own choice in their own settings file, which no agent can write.
