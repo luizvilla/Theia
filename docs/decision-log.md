@@ -592,9 +592,22 @@ Drawn in [frames 26–31](design/slice-3-storyboards.html), drafted in [slice-3-
 |---|---|---|---|---|
 | Q287 | Split slice 3 into 3a, the Lab (frames 26–30), and 3b, libraries and remotes (frame 31), 3a first? | Yes | Yes. | plan, [#29](https://github.com/luizvilla/Theia/issues/29) |
 | Q288 | Monitor widgets: a procedure of their own, or a panel that stays open over every procedure? | A procedure | Open: the question was not clear; asked again in plainer words. | frame 26 |
-| Q289 | The capture procedure redrawn as the first Blockly sequence; "Edit as Python" one-way? | Yes, yes | Yes and yes. The block colours are too confusing: propose more intuitive colours, or play with the blocks' edges; research them first. | ADR 0029, frame 27, [research](design/blockly-colours-research.md) |
+| Q289 | The capture procedure redrawn as the first Blockly sequence; "Edit as Python" one-way? | Yes, yes | Yes and yes. The block colours were too confusing: researched, then iterated (2026-12-08) to the look in the note below. | ADR 0029, frame 27, [research](design/blockly-colours-research.md), [prototype](design/prototype-blockly-levels.html) |
 | Q290 | Serial power characters marked by OwnStudio's list now, then a pull request upstream through Luiz's fork? | Yes | Yes and yes. | ADR 0019, frame 28 |
 | Q291 | Calibration: three points per sensor, a witness check after storing? | Yes | Not answered yet. | frame 29 |
 | Q292 | (#52) The user's own `~/.claude/settings.json` can still exclude commands from OwnStudio's sandbox: accept it and document it, rather than dropping the user's settings? | Accept | Yes. Asked whether this is how the AI takeover will work: no, see the note below. | ADR 0031, [#52](https://github.com/luizvilla/Theia/issues/52) |
+
+Note on Q289, the block look, chosen by Luiz on 2026-12-08 in the [prototype](design/prototype-blockly-levels.html) after four iterations ([1](design/blockly-colours.html), [2](design/blockly-colours-2.html), [3](design/blockly-colours-3.html)):
+
+1. **A level is a column.** Power and loops (and the whole sequence) draw their header, background and footer at one width and in one colour: power orange, loops grey. The steps lie on top of the column and stick out to the right; an inner level is a column laid on the outer one. Each layer casts a small shadow on the one below. No frame surrounds the steps.
+2. **The sequence is a level too:** Setup check is its header, Report its footer.
+3. **Measurements look like the canvas probes.** Capture and Monitor blocks are grey with an amber or blue left edge and icon. Signals are amber or blue chips with dark text, as the probe labels; variables are outlined chips in italics; values are white chips. No filled amber block.
+4. **A 5 px coloured left edge** sorts the grey steps: white for the board (set, instrument), grey for wait, violet for asking the person, green for the setup check and the report.
+5. **Shapes:** a rounded top for the setup check, a rounded bottom for the report, a pill for wait, a dashed bubble for asking. **Icons:** objects (set B1). **No notches.**
+6. **Indent 20 px** per level.
+7. **Right edge by level:** the steps of one level, and the loops among them, end on one line; each level has its own line, so an inner loop can end further right than the loop that holds it. Not one global line: Luiz does not want it.
+8. **A power block never goes inside another power block;** two in a row are allowed.
+
+Drawing this in Blockly needs a renderer of our own: that is the spike before W4.
 
 Note on Q292: the AI takeover (ADR 0031, slice 4) never takes the agent out of the sandbox. OwnStudio runs the sequence; the agent receives a token for that one sequence, for 30 minutes, revoked by any red checklist line, a setup change or Stop. The escape accepted here is the person's own choice in their own settings file, which no agent can write.
