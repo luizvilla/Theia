@@ -116,7 +116,7 @@ const VARIANTS={column:'Column, solid. The header, the band and the footer of a 
  lift:'Column, lifted. The same, and each layer casts a small shadow on the one below, so what is on top reads first.',
  full:'Iteration 3, D2, for comparison: a darker band under the whole width of the steps.'};
 const opt=new URLSearchParams(location.search);
-const S={variant:opt.get('variant')||'column',meas:opt.get('meas')||'probe',edges:opt.get('edges')!=='0',notch:opt.get('notch')==='1',outer:opt.get('outer')!=='0'};
+const S={justify:opt.get('justify')||'global',variant:opt.get('variant')||'lift',meas:opt.get('meas')||'probe',edges:opt.get('edges')!=='0',notch:opt.get('notch')==='1',outer:opt.get('outer')!=='0'};
 
 function render(node,top){
  if(!node.kids)return `<div class="b k-${node.k}" draggable="true" data-id="${node.id}">${svg(node.k)}<span>${fmt(node.t)}</span></div>`;
@@ -137,7 +137,8 @@ function draw(){
   if(S.variant!=='full')l.querySelector(':scope>.body>.band').style.width=w+'px';});
  document.getElementById('vdesc').textContent=VARIANTS[S.variant];
  document.getElementById('state').textContent='STATE\n'+JSON.stringify(S,null,1)+'\n\nTREE\n'+dump(tree,0);
- bar();history.replaceState(null,'','?'+new URLSearchParams({variant:S.variant,meas:S.meas,edges:S.edges?1:0,notch:S.notch?1:0,outer:S.outer?1:0}));
+ justify();
+ bar();history.replaceState(null,'','?'+new URLSearchParams({justify:S.justify,variant:S.variant,meas:S.meas,edges:S.edges?1:0,notch:S.notch?1:0,outer:S.outer?1:0}));
 }
 const plain=t=>t.replace(/\{[vxcm]:([^}]*)\}/g,'$1');
 function dump(x,d){return '  '.repeat(d)+(x.kids?'▼ ':'· ')+plain(x.t)+'\n'+(x.kids?x.kids.map(c=>dump(c,d+1)).join('')+'  '.repeat(d)+'▲ '+FOOT[x.k]+'\n':'')}
@@ -146,7 +147,24 @@ function bar(){
  document.getElementById('bar').innerHTML=
   Object.keys(VARIANTS).map(v=>btn(S.variant===v,{column:'Column',lift:'Column + lift',full:'Full band (it. 3)'}[v],`S.variant='${v}';draw()`)).join('')+'<span class="sep"></span>'+
   btn(S.meas==='probe','Measure: like the probes',"S.meas='probe';draw()")+btn(S.meas==='fill','Measure: filled block',"S.meas='fill';draw()")+'<span class="sep"></span>'+
-  btn(S.edges,'Edges','S.edges=!S.edges;draw()')+btn(S.notch,'Notches','S.notch=!S.notch;draw()')+btn(S.outer,'Outer level','S.outer=!S.outer;draw()');
+  btn(S.edges,'Edges','S.edges=!S.edges;draw()')+btn(S.notch,'Notches','S.notch=!S.notch;draw()')+btn(S.outer,'Outer level','S.outer=!S.outer;draw()')+'<span class="sep"></span>Right edge:'+
+  Object.entries(JUST).map(([k,v])=>btn(S.justify===k,v[0],`S.justify='${k}';draw()`)).join('');
+ document.getElementById('vdesc').textContent=VARIANTS[S.variant]+' Right edge: '+JUST[S.justify][1];
+}
+// right edge of the plain steps (not the levels)
+const JUST={none:['ragged','each step as wide as its text.'],
+ run:['by run','steps that follow each other with no level between them end on one line.'],
+ level:['by level','all the steps of one level end on one line.'],
+ global:['global','every step of the sequence ends on one line, whatever its depth.']};
+function justify(){
+ document.querySelectorAll('.b').forEach(b=>b.style.width='');
+ if(S.justify==='none')return;
+ const even=bs=>{if(!bs.length)return;const L=bs.map(b=>b.getBoundingClientRect());const right=Math.max(...L.map(r=>r.right));bs.forEach((b,i)=>b.style.width=(right-L[i].left)+'px')};
+ const boxes=[document.getElementById('palette'),...document.querySelectorAll('#seq .body'),document.getElementById('seq')];
+ if(S.justify==='global'){even([...document.querySelectorAll('#seq .b')]);even([...document.querySelectorAll('#palette>.b')]);return}
+ boxes.forEach(box=>{const kids=[...box.children];
+  if(S.justify==='level')even(kids.filter(k=>k.classList.contains('b')));
+  else{let run=[];kids.forEach(k=>{if(k.classList.contains('b'))run.push(k);else if(k.classList.contains('lvl')){even(run);run=[]}});even(run)}});
 }
 // tree helpers
 function find(x,id,parent=null){if(x.id===id)return{node:x,parent};for(const c of x.kids||[]){const r=find(c,id,x);if(r)return r}return null}
