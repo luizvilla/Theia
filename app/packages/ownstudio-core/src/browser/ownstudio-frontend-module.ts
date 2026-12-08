@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 // OwnStudio frontend module: branding, the window of 2.0 and the workbench views.
 import '../../src/browser/style/ownstudio.css';
+import '../../src/browser/style/sequence.css';
 import { ContainerModule } from '@theia/core/shared/inversify';
 import { CommandContribution, MenuModelRegistry } from '@theia/core/lib/common';
 import {
@@ -26,6 +27,9 @@ import { LanguageGrammarDefinitionContribution } from '@theia/monaco/lib/browser
 import { CodeToolsContribution, OwnStudioStatusBar } from './code-tools-contribution.js';
 import { SetupGrammars } from './grammars-contribution.js';
 import { REPORT_WIDGET_ID, ReportOpenHandler, ReportOptions, ReportWidget } from './report-widget.js';
+import {
+    SequenceContribution, SequenceOpenHandler, sequenceWidgetFactory
+} from './sequence/sequence-open.js';
 import { WIRING_WIDGET_ID, WiringContribution, WiringWidget } from './wiring-widget.js';
 import { SetupUndoHandler } from './undo-surfaces.js';
 import { CanvasWidget } from './canvas-widget.js';
@@ -202,6 +206,13 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     })).inSingletonScope();
     bind(ReportOpenHandler).toSelf().inSingletonScope();
     bind(OpenHandler).toService(ReportOpenHandler);
+
+    // Slice 3a, W0: a sequence of blocks (ownstudio/procedures/*.blockly) in the centre.
+    bind(WidgetFactory).toDynamicValue(ctx => sequenceWidgetFactory(ctx.container)).inSingletonScope();
+    bind(SequenceOpenHandler).toSelf().inSingletonScope();
+    bind(OpenHandler).toService(SequenceOpenHandler);
+    bind(SequenceContribution).toSelf().inSingletonScope();
+    bind(CommandContribution).toService(SequenceContribution);
 
     // V12: the wiring diagram, one in the centre.
     bind(WiringWidget).toSelf().inSingletonScope();

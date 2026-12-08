@@ -1,0 +1,37 @@
+/* SPDX-License-Identifier: LGPL-2.1-only */
+/* Slice 3a, W0 (#86): the block look chosen in Q289, as docs/design/prototype-blockly-levels.html draws it. */
+.ownstudio-sequence { display: flex; flex-direction: column; background: #1a2321; }
+.ownstudio-sequence-host { flex: 1; min-height: 0; position: relative; background: #1a2321; }
+.ownstudio-sequence-problem { margin: 12px; }
+.ownstudio-sequence .blocklyMainBackground { stroke: none; }
+.ownstudio-sequence .blocklyFlyoutBackground { stroke: #33433f; stroke-width: 1px; }
+
+/* words: 12 px on the blocks, bold on a level's header, 11 px on its footer */
+.ownstudio-sequence .blocklyText.ownstudio-seq-words,
+.ownstudio-sequence .ownstudio-seq-words .blocklyText,
+.ownstudio-sequence text.ownstudio-seq-words { fill: #fff !important; font: 12px Inter, system-ui, sans-serif !important; }
+.ownstudio-sequence text.ownstudio-seq-head, .ownstudio-sequence .ownstudio-seq-head text { fill: #fff !important; font: 700 12px Inter, system-ui, sans-serif !important; }
+.ownstudio-sequence text.ownstudio-seq-foot, .ownstudio-sequence .ownstudio-seq-foot text { fill: #fff !important; font: 11px Inter, system-ui, sans-serif !important; }
+.ownstudio-sequence .ownstudio-seq-hint { fill: #ffffff99 !important; font: italic 11px Inter, system-ui, sans-serif !important; pointer-events: none; }
+
+/* chips: values white, variables outlined in italics, signals in the probes' colours */
+.ownstudio-sequence .ownstudio-chip text { font: 10.5px "JetBrains Mono", monospace !important; }
+.ownstudio-sequence .ownstudio-chip-v > rect { fill: #ffffffe6 !important; stroke: none; }
+.ownstudio-sequence .ownstudio-chip-v text { fill: #16211f !important; }
+.ownstudio-sequence .ownstudio-chip-x > rect { fill: none !important; stroke: #e2ebe8; stroke-width: 1.3px; }
+.ownstudio-sequence .ownstudio-chip-x text { fill: #e2ebe8 !important; font-style: italic !important; }
+.ownstudio-sequence .ownstudio-chip-c > rect { fill: #e0a526 !important; stroke: none; }
+.ownstudio-sequence .ownstudio-chip-m > rect { fill: #4aa3e0 !important; stroke: none; }
+.ownstudio-sequence .ownstudio-chip-c text, .ownstudio-sequence .ownstudio-chip-m text { fill: #16211f !important; font-weight: 600 !important; }
+
+/* each layer casts a small shadow on the one below it (not the sequence itself, not the palette) */
+.ownstudio-sequence .ownstudio-seq-block .ownstudio-seq-block > .blocklyPath { filter: url(#ownstudio-seq-shadow); }
+.ownstudio-sequence .ownstudio-seq-lines { fill: none !important; stroke-width: 1.5px; }
+/* selected: a light outline, not the yellow of the drop line; a held block lets the line show through it */
+.ownstudio-sequence .blocklyDragging { opacity: 0.75; }
+.ownstudio-sequence .ownstudio-drop-backing { fill: #1a2321; opacity: 0.9; }
+
+/* where a dragged block would land: yellow; refused (power inside power): red, with the reason */
+.ownstudio-sequence .ownstudio-drop-bar { fill: #f0dc55 !important; }
+.ownstudio-sequence .ownstudio-drop-refused .ownstudio-drop-bar { fill: #ef6b5b !important; }
+.ownstudio-sequence .ownstudio-drop-words { fill: #ef6b5b !important; font: 11px Inter, system-ui, sans-serif !important; }
