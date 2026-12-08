@@ -82,10 +82,10 @@ flowchart LR
   end
 
   subgraph S3A["Slice 3a · the Lab"]
-    N86["🔨 #86 W0 Blockly spike:<br/>the block look"]:::wip
-    N87["🔨 #87 W1 Reading loop"]:::wip
-    N88["🔨 #88 W2 The live bar"]:::blocked
-    N89["🔨 #89 W3 Serial link,<br/>classic examples"]:::blocked
+    N86["✓ #86 W0 Blockly spike:<br/>the block look"]:::done
+    N87["✓ #87 W1 Reading loop"]:::done
+    N88["🔨 #88 W2 The live bar"]:::open
+    N89["🔨 #89 W3 Serial link,<br/>classic examples"]:::open
     N90["🔨 #90 W4 Blockly sequences"]:::blocked
     N91["🔨 #91 W5 Instrument drivers"]:::blocked
     N95["🔨👤 #95 W9 Calibration metadata<br/>in Core (PR)"]:::open
