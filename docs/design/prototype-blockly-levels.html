@@ -120,7 +120,7 @@ const VARIANTS={column:'Column, solid. The header, the band and the footer of a 
  lift:'Column, lifted. The same, and each layer casts a small shadow on the one below, so what is on top reads first.',
  full:'Iteration 3, D2, for comparison: a darker band under the whole width of the steps.'};
 const opt=new URLSearchParams(location.search);
-const S={indent:opt.get('indent')||'14',lvlR:opt.get('lvlR')==='1',justify:opt.get('justify')||'level',variant:opt.get('variant')||'lift',meas:opt.get('meas')||'probe',edges:opt.get('edges')!=='0',notch:opt.get('notch')==='1',outer:opt.get('outer')!=='0'};
+const S={indent:opt.get('indent')||'20',lvlR:opt.get('lvlR')!=='0',justify:opt.get('justify')||'level',variant:opt.get('variant')||'lift',meas:opt.get('meas')||'probe',edges:opt.get('edges')!=='0',notch:opt.get('notch')==='1',outer:opt.get('outer')!=='0'};
 
 function render(node,top){
  if(!node.kids)return `<div class="b k-${node.k}" draggable="true" data-id="${node.id}">${svg(node.k)}<span>${fmt(node.t)}</span></div>`;
