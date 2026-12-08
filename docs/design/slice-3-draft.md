@@ -1,70 +1,65 @@
-# Slice 3: draft for the spec session
+# Slice 3a, the Lab: draft for the spec session
 
-Draft of 2026-12-05, prepared overnight for Luiz's spec session on [#29](https://github.com/luizvilla/Theia/issues/29). **Nothing here is decided.** The units, the "done when" lines and the recommendations are proposals to argue with. Pictures: [slice-3-storyboards.html](slice-3-storyboards.html), frames 26–31.
+Draft of 2026-12-05, updated 2026-12-08 with round 37's answers. Specified on [#29](https://github.com/luizvilla/Theia/issues/29). Pictures: [slice-3-storyboards.html](slice-3-storyboards.html), frames 26–39. Block look: [prototype-blockly-levels.html](prototype-blockly-levels.html).
 
-## What the plan puts in slice 3
+**Decided** (decision log, round 37): the split (Q287), the live bar (Q288), the capture as the first sequence and "Edit as Python" one-way (Q289, with the block look), the serial power characters (Q290), calibration with three points and a witness check (Q291). **Still a proposal:** the units, their order and their "done when" lines, until round 38.
 
-From the plan's slice table, SPEC §9, §12 and §13, and #29's comments:
+## What slice 3 became
 
-| Part | Source | Frame |
+| Part | Where now | Frames |
 |---|---|---|
-| Monitor mode and its widgets, which bring back the gauges hidden in slice 1 | Q90, Q99, Q242, ADR 0024; slice 5 T1 depends on it | 26 |
-| Blockly test sequences | ADR 0029, [mock-up](test-sequence-blockly.html) | 27 |
-| Instrument-driver hook: the sequence calls a driver, or asks the person | Q98 | 27 |
-| A serial data link for the classic examples, with power characters | Q267, Q273, Q280 | 28 |
-| A Calibrate sensors procedure that stores the result on the board | Q266, #14 | 29 |
-| Requirement badges | Q144, Q282 | 30 |
-| A libraries dialog and submodules; remotes and forks; the GitHub pull-request extension | SPEC §12–13, S8, U1 | 31 |
+| Live values while the board runs (Monitor), as a **live bar** over every procedure | 3a | 32–34 (26 is replaced) |
+| Blockly test sequences, in the look chosen for Q289 | 3a | 27, 34, prototype |
+| Instrument-driver hook: a block calls a driver, or asks the person | 3a | 27 |
+| Serial data link for the classic examples, with power characters | 3a | 28 |
+| Calibrate sensors, stored on the board, with a witness check | 3a | 35–39 (29 is replaced) |
+| Requirement badges | 3a | 30 |
+| Libraries, submodules, remotes, forks, pull requests | **3b, [#85](https://github.com/luizvilla/Theia/issues/85)** | 31 |
 
-## My view before the session
+## Units (3a, proposal)
 
-1. **The slice is too big.** It holds two subjects: the Lab (Monitor, sequences, the serial link, calibration, badges) and git (libraries, remotes, forks, pull requests). They share no code and no tests. I propose **3a, the Lab** and **3b, libraries and remotes**. 3a goes first: slice 5 T1 needs Monitor, and students will use the Lab every week. Most of them will never touch 3b.
-2. **Monitor is the foundation.** The serial link, the calibration procedure and slice 5's load gauge all read values while the board runs. Build Monitor's reading loop once, for two links (ThingSet and serial text), and put the widgets on it.
-3. **The capture becomes the first sequence.** Today the capture procedure is hand-written. If it becomes a Blockly sequence, sequences get tested on day one by the path every acceptance run already takes. Nobody starts from a blank page.
-4. **Calibration needs a witness check.** After the board stores new values, the board should read one point again and compare it with the meter. Without that check, nothing shows that the flash write worked. V14's current sensor read about 0.07 A high, a second case for this procedure.
-
-## Draft units (3a)
-
-| Unit | What | Done when (draft) | Frame | After |
+| Unit | What | Done when (proposal) | Frames | After |
 |---|---|---|---|---|
-| W1 | Monitor's reading loop over ThingSet: data objects read periodically, recorded to CSV | 10 Hz on four objects for 10 min on the fake board, no gap over 2 periods. The fake board and the real board give the same names. | 26 | |
-| W2 | Widgets: gauge, number, state, rolling plot. Drag a blue probe to add one | Each widget follows the fake board's values. Monitor and Capture never share a plot. Widgets survive a reload. | 26 | W1 |
-| W3 | The serial data link: the text is parsed into columns, commands become buttons, and power characters go through the checklist | The 24 examples that use `p` refuse it until it is confirmed. No agent sends a character. The columns of the examples' lines are recognised. | 28 | W1 |
-| W4 | Blockly sequences: the editor, the first blocks, generated Python, run on board and simulator | The capture procedure, redrawn in blocks, gives the same record as today on both targets. Each block refuses a bad value with its sentence. | 27 | |
-| W5 | The instrument-driver hook: a source or load node carries a Python driver. Without one, the person is asked | A fake SCPI load is driven by a sequence. Without a driver, the same sequence asks the person and waits. | 27 | W4 |
-| W6 | The Calibrate sensors procedure, stored on the board | On the fake board, the gains are stored, read back and shown with the date. On the bench, one sensor is calibrated and passes the witness check. | 29 | W4, W2 |
-| W7 | Requirement badges | A setup with requirements shows its badges and its list. A setup without requirements shows no badges. A badge whose record is older than the last setup change turns grey. | 30 | |
-| W8 | Slice 3a acceptance | The automated run, then a bench session with Luiz | all | all |
+| W0 | **Blockly spike.** Blockly inside the Lab with a renderer of our own that draws the Q289 look: levels as columns with a shadow, the sequence as the outer level, 5 px family edges, signals as probe chips, indent 20 px, right edge by level with loops, no notches; a power block refused inside another. | The prototype's sequence, drawn by Blockly in OwnStudio, matches the prototype side by side. The same drags as the prototype's automated test give the same tree. It survives a reload. | prototype | |
+| W1 | **Reading loop**: data objects read periodically over ThingSet, and lines of text parsed over serial, into one stream of values | The rate measured on Twist …0046 is written here first. On the fake board: the measured rate on four objects for 10 min, no gap longer than 2 periods. Fake and real boards give the same names. | 32 | |
+| W2 | **The live bar**: values from the blue Monitor probes, six before it scrolls; a number with its last 10 s, or a gauge, a state, a larger plot; fold to one line; record to a CSV in the setup's records | A probe dropped on the bar adds its value, and removing either removes both. The bar stays while every procedure opens and closes. A value the firmware does not publish shows why. Monitor and Capture never share a plot. The bar survives a reload. | 32, 33 | W1 |
+| W3 | **The serial data link**: text parsed into columns, the example's commands as buttons, power characters through the checklist and the dialog | The 24 examples that use `p` refuse it until confirmed; an unlisted example treats every character as possible power until confirmed once per session. No agent sends a character. The columns of every example's lines are recognised. | 28 | W1 |
+| W4 | **Blockly sequences**: the editor (on W0), the first block set, generated Python, run on board and simulator; "Edit as Python" one-way | The capture procedure, redrawn in blocks, gives the same record as today on both targets. Each block refuses a bad value with its sentence. A sequence's Monitor block outlines its value in the live bar. | 27, 34 | W0, W2 |
+| W5 | **Instrument-driver hook**: a source, load or meter node carries a Python driver; without one, the person is asked | A fake SCPI load is driven by a sequence. Without a driver, the same sequence asks the person and waits. | 27 | W4 |
+| W6 | **Calibrate sensors**, a sequence the board offers, in five steps: choose, wire the meter, three points, store, witness check | See "Calibration in detail" below. On the fake board the whole procedure runs, including a failed witness check that puts the old values back. On the bench, V_LOW1 is calibrated on Twist …0046 and passes its witness check. | 35–39 | W4, W2, W5 |
+| W7 | **Requirement badges** | A setup with requirements shows its badges and its list; one without shows none. A badge whose record is older than the last setup change turns grey. | 30 | |
+| W8 | **Slice 3a acceptance** | The automated run (fake board, never power), then one bench session with Luiz | all | all |
 
-3b (libraries, remotes, forks, the pull-request extension) gets its own table once the split is decided.
+### Calibration in detail (Q291, frames 35–39)
 
-## Round 37 (draft, five questions)
+1. **Choose.** One meter: one sensor at a time; two meters: a voltage and a current at the same points. The points come from the canvas: with 33 Ω on LOW1 rated 4.4 W, LOW1 goes to 3, 6 and 9 V (2.5 W at most). V_HIGH is calibrated with the converter off: the person sets the source to three values, or its driver does.
+2. **Wire the meter.** The meter is drawn on the canvas (violet: a reading the person makes). The checklist gets a line the person confirms. The usual power dialog.
+3. **Three points.** The control loop is off: the duty is set directly, so the board cannot regulate to its own wrong reading. At each point the board waits until the live bar shows the value steady (2 s within 0.01 V), then reads itself and asks for the meter's value. A meter value more than 20 % from the board's is questioned.
+4. **Store.** The power goes off after the third point. Gain and offset come from the three points; if one point falls more than 0.05 V off the line, nothing is stored. Storing (Core's `storeParametersInMemory`) is refused while the converter is on. The old values stay in the record.
+5. **Witness check.** Three checks: the stored values read back; they survive a restart of the board; a new point (7.5 V) agrees with the meter within 0.05 V. The power dialog asks again for that point. A failed check puts the old values back. A timeline dot "calibration: V_LOW1" records it.
+
+## Order
+
+W0 and W1 first, in parallel: they hold the two unknowns (Blockly can draw the look; the reading rate). W2 and W7 next. W4 after W0. W3 after W1. W5 after W4. W6 last, as it uses everything. W8 at the end.
+
+## Round 38 (proposal, five questions)
 
 | # | Question | Recommended |
 |---|---|---|
-| Q287 | Split slice 3 into 3a, the Lab (frames 26–30), and 3b, libraries and remotes (frame 31), with 3a first? | Yes |
-| Q288 | Monitor widgets: a procedure of their own (frame 26), or a panel that stays open over every procedure? | A procedure of its own: one place per task, and a sequence can open it |
-| Q289 | Is the capture procedure redrawn as the first Blockly sequence, and is "Edit as Python" one-way? | Yes, and yes, one-way, as ADR 0029 says |
-| Q290 | Who marks the serial power characters: OwnStudio's list for the 24 examples, a field upstream in the examples, or the user? | OwnStudio's list now, then a pull request upstream through Luiz's fork, as with the `board` field |
-| Q291 | Calibration: how many points per sensor, and is there a witness check after storing? | Three points, and yes |
+| Q293 | The first block set: setup check, power, set a value, wait, loop, instrument, capture, monitor, ask, report. Anything to add or drop? | These ten |
+| Q294 | Where requirements are written: a file (`requirements.yaml`), a Design sheet, or both? | A file the Design sheet edits |
+| Q295 | Does the live bar also show in Design and Code while the board runs? | Folded to one line, yes |
+| Q296 | When is a calibration too old? | Never by date; after a firmware with other sensor code, the badge turns grey |
+| Q297 | What the bench session for 3a covers | Calibrate V_LOW1, run the capture sequence, the live bar during both |
 
-## Benchmark to check before the session
+## Benchmark
 
-From memory. Each product needs to be checked against its current documentation before it goes into docs/benchmark.md.
+To be checked against each product's current documentation before it goes into docs/benchmark.md (see below once done).
 
-| | Monitor | Test sequences | Calibration |
-|---|---|---|---|
-| Typhoon HIL | SCADA panels with widgets | TyphoonTest: Python and pytest | |
-| imperix | Cockpit: widgets, a scope, a logger | Scripts | |
-| PLECS RT Box | Web interface, External Mode | Scripts | |
-| MATLAB | Dashboard blocks, External Mode | **Simulink Test's Test Sequence block**: the closest to drawn sequences | |
-| TI | GUI Composer | | |
-| **OwnStudio (proposed)** | Widgets on ThingSet or serial, blue | Drawn blocks that generate Python, on board and simulator | A procedure that stores the result on the board |
+## Risks
 
-## Risks found while drafting
-
-- **Blockly inside Theia:** Blockly is large. It must be themed dark like the rest of the app and survive a reload. The mock-up is plain HTML, so this needs a spike before W4.
-- **ThingSet polling rate over USB:** 10 Hz on four objects has not been measured. Slice 5's load gauge reads through the same channel, so it should be measured before W1 is accepted.
-- **Free-text parsing:** the examples print in formats that differ from one example to the next. W3 needs a table of all 24 examples, as V5 had for `setup_routine()`.
-- **Flash writes:** `storeParametersInMemory` must not run while the converter is switched on. A power cut during the write must not leave the board unusable. Check both in Core before W6.
-- **Slice 2 leftovers that land here:** the LOW2 load is missing from a record's conditions. 1e99 Ω is accepted as a load value. The status-bar branch name lags behind. Each becomes a ticket if Luiz agrees.
+- **Blockly inside Theia:** a renderer of our own is the largest unknown: W0 comes first.
+- **ThingSet reading rate over USB:** not measured yet; measured on Twist …0046 before W1's "done when" is fixed.
+- **Free-text parsing:** the examples print in formats that differ; W3 needs a table of all 24 examples.
+- **Flash writes:** `storeParametersInMemory` must not run while the converter switches, and a power cut during the write must not leave the board unusable. Check both in Core before W6.
+- **Slice 2 leftovers that land here:** the LOW2 load missing from a record's conditions; 1e99 Ω accepted as a load value; the status-bar branch name lagging behind. Each becomes a ticket if Luiz agrees.

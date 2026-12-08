@@ -70,9 +70,11 @@ flowchart LR
 
   subgraph Spec["Specifications"]
     N28["✓ #28 Specify slice 2"]:::done
-    N29["👤 #29 Specify slice 3"]:::open
+    N29["👤 #29 Specify slice 3a<br/>the Lab"]:::wip
+    N85["👤 #85 Specify slice 3b<br/>libraries, remotes"]:::open
     N30["👤 #30 Specify slice 4"]:::blocked
-    F3["slice 3 build units"]:::fog
+    F3["slice 3a build units"]:::fog
+    F3B["slice 3b build units"]:::fog
     F4["slice 4 build units"]:::fog
   end
 
@@ -146,6 +148,7 @@ flowchart LR
   N28 -.-> S2_done
   S2_done -.-> F3
   N29 -.-> F3
+  N85 -.-> F3B
   N30 -.-> F4
   F3 -.-> N31
   N41 -.-> FT

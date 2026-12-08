@@ -25,6 +25,7 @@ edges = [
     "N28 -.-> N75",
     "N82 -.-> F3",
     "N29 -.-> F3",
+    "N85 -.-> F3B",
     "N30 -.-> F4",
     "F3 -.-> N31",
     "N41 -.-> FT",
@@ -105,9 +106,11 @@ title = "Specifications"
 slice = "Slices 2–4 spec"
 nodes = [
     { id = "N28", tickets = [28], label = "Specify slice 2" },
-    { id = "N29", tickets = [29], label = "Specify slice 3" },
+    { id = "N29", tickets = [29], label = "Specify slice 3a<br/>the Lab" },
+    { id = "N85", tickets = [85], label = "Specify slice 3b<br/>libraries, remotes" },
     { id = "N30", tickets = [30], label = "Specify slice 4" },
-    { id = "F3", fog = "slice 3 build units" },
+    { id = "F3", fog = "slice 3a build units" },
+    { id = "F3B", fog = "slice 3b build units" },
     { id = "F4", fog = "slice 4 build units" },
 ]
 
