@@ -68,7 +68,7 @@ test('one board; adding a part gives it an id, a place and its default values', 
 });
 
 test('capture and monitor probes survive canvas normalisation', () => {
-    const probes = [{ kind: 'capture' as const, label: 'V_LOW1', object: 'rV1Low_V', unit: 'V' }];
+    const probes = [{ kind: 'capture' as const, label: 'V_LOW1', object: 'Measurements/rV1Low_V', unit: 'V' }];
     assert.deepEqual(normaliseCanvas({ nodes: [], wires: [], probes }).probes, probes);
 });
 

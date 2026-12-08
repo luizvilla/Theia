@@ -53,7 +53,11 @@ export const PARTS: PartDef[] = [
 export interface CanvasNode { id: string; part: string; x?: number; y?: number; values?: Record<string, number> }
 export interface WireEnd { node: string; port: string }
 export interface CanvasWire { from: WireEnd; to: WireEnd }
-export interface CanvasProbe { kind: 'monitor' | 'capture'; label: string; object: string; unit?: string; }
+/**
+ * A probe on the canvas (ADR 0026). object: the data object's ThingSet path (`Measurements/rVHigh_V`).
+ * show: how the live bar draws a Monitor probe (W2), a number with its last 10 s when absent.
+ */
+export interface CanvasProbe { kind: 'monitor' | 'capture'; label: string; object: string; unit?: string; show?: 'number' | 'gauge' | 'state' | 'plot' }
 export interface Canvas { nodes: CanvasNode[]; wires: CanvasWire[]; probes?: CanvasProbe[] }
 
 export type Verdict = { ok: true } | { ok: false; reason: string };

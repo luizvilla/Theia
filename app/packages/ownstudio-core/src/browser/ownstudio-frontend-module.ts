@@ -2,6 +2,7 @@
 // OwnStudio frontend module: branding, the window of 2.0 and the workbench views.
 import '../../src/browser/style/ownstudio.css';
 import '../../src/browser/style/sequence.css';
+import '../../src/browser/style/live-bar.css';
 import { ContainerModule } from '@theia/core/shared/inversify';
 import { CommandContribution, MenuModelRegistry } from '@theia/core/lib/common';
 import {
@@ -60,6 +61,7 @@ import { OwnStudioWindowTitleUpdater } from './window-title.js';
 import { AgentInstallClientImpl, AgentInstallOffer, OwnStudioClaudeCodeChatAgent, OwnStudioCodexChatAgent } from './ai/agents.js';
 import { AGENT_INSTALL_SERVICE_PATH, AgentInstallService } from '../common/agent-install-protocol.js';
 import { TimelineWidget } from './timeline-widget.js';
+import { LiveBarContribution, LiveBarWidget } from './live-bar-widget.js';
 import { TimelineModel } from './timeline-model.js';
 import { TimelineContribution } from './timeline-contribution.js';
 import { TIMELINE_PREVIEW_ID, TimelinePreviewWidget } from './timeline-preview-widget.js';
@@ -226,6 +228,8 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
 
     // The window of 2.0 (plan U2): the timeline strip under the centre, the panels of frame 0.
     bind(TimelineWidget).toSelf().inSingletonScope();
+    bind(LiveBarWidget).toSelf().inSingletonScope();     // W2: the live bar, above the centre
+    bind(FrontendApplicationContribution).to(LiveBarContribution).inSingletonScope();
     // The timeline (plan U18): model, preview in the centre, History menu.
     bind(TimelineModel).toSelf().inSingletonScope();
     bind(EditorsFollowSetup).toSelf().inSingletonScope();

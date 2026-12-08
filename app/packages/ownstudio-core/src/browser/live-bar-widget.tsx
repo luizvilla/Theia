@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: LGPL-2.1-only
+// Slice 3a, W2 (#88), frames 32-34: the live bar, a strip of live values above the centre.
+// It stays while procedures open and close; in the Lab it is open, in Design and Code it shows
+// only while a run is on, folded to one line with Stop. Its values are the canvas's Monitor
+// probes, so they are saved with the setup and come back after a reload.
+import * as React from '@theia/core/shared/react';
+import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
+import { MessageLoop } from '@theia/core/shared/@lumino/messaging';
+import { Widget } from '@theia/core/shared/@lumino/widgets';
+import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
+import { ApplicationShell, FrontendApplicationContribution, QuickInputService, QuickPickItem, codicon } from '@theia/core/lib/browser';
+import type { OwnStudioApplicationShell } from './ownstudio-shell.js';
+import { Disposable } from '@theia/core/lib/common';
+import { CanvasState } from './canvas-state.js';
+import { LIVE_PERIOD_MS, LiveValues, formatValue } from './live-values.js';
+import { BoardModel } from './board-model.js';
+import { ProcedureModel } from './procedure-model.js';
+import { CanvasProbe } from '../common/canvas-model.js';
+import { WorkbenchId } from '../common/window-layout.js';
+import {
+    LIVE_BAR_VISIBLE, addMonitor, liveBarProbes, liveLabel, liveUnit, missingReason, removeMonitor, sparkline
+} from '../common/live-bar.js';
+
+export const LIVE_BAR_WIDGET_ID = 'ownstudio.liveBar';
+/** The groups "+" offers values from: what the reading loop reads (W1). */
+export const LIVE_GROUPS = ['Measurements', 'Converter'];
+const OPEN_HEIGHT = 74;
+const FOLDED_HEIGHT = 30;
+const FOLDED_KEY = 'ownstudio.liveBar.folded';
+const SPARK_W = 76;
+const SPARK_H = 18;
+
+@injectable()
+export class LiveBarWidget extends ReactWidget {
+
+    @inject(CanvasState) protected readonly canvas: CanvasState;
+    @inject(LiveValues) protected readonly live: LiveValues;
+    @inject(BoardModel) protected readonly board: BoardModel;
+    @inject(ProcedureModel) protected readonly procedures: ProcedureModel;
+    @inject(QuickInputService) protected readonly quickInput: QuickInputService;
+
+    protected workbench: WorkbenchId | undefined;
+    protected folded = localStorage.getItem(FOLDED_KEY) === '1';
+    protected watched = '';
+    protected subscription: Disposable | undefined;
+
+    @postConstruct()
+    protected init(): void {
+        this.id = LIVE_BAR_WIDGET_ID;
+        this.addClass('ownstudio-live-bar');
+        this.canvas.onDidChange(() => this.follow());
+        this.live.onDidChange(() => this.update());
+        this.board.onDidChange(() => this.update());
+        this.procedures.onDidChange(() => this.layoutBar());
+        this.toDispose.push(Disposable.create(() => this.subscription?.dispose()));
+        this.follow();
+        this.layoutBar();
+    }
+
+    /** Called by the workbench switch, as the canvas's tint is. */
+    setWorkbench(workbench: WorkbenchId): void {
+        if (workbench !== this.workbench) {
+            this.workbench = workbench;
+            this.layoutBar();
+        }
+    }
+
+    protected get probes(): CanvasProbe[] {
+        return liveBarProbes(this.canvas.model);
+    }
+
+    /** In the Lab, open (or folded by the person); elsewhere only during a run, folded, with Stop. */
+    protected get mode(): 'hidden' | 'open' | 'folded' {
+        if (this.workbench === 'lab') {
+            return this.folded ? 'folded' : 'open';
+        }
+        return this.workbench && this.procedures.running ? 'folded' : 'hidden';
+    }
+
+    relayout(): void {
+        this.layoutBar();
+    }
+
+    protected layoutBar(): void {
+        const mode = this.mode;
+        const height = mode === 'hidden' ? 0 : mode === 'folded' ? FOLDED_HEIGHT : OPEN_HEIGHT;
+        this.node.dataset.mode = mode;
+        this.setHidden(mode === 'hidden');
+        this.node.style.minHeight = this.node.style.maxHeight = `${height}px`;
+        if (this.parent) {
+            this.parent.setHidden(mode === 'hidden');      // the slot above the centre takes no room either
+            MessageLoop.sendMessage(this.parent, Widget.Msg.FitRequest);
+        }
+        this.update();
+    }
+
+    /** The values read are the probes': a probe added or removed changes the reading loop's list. */
+    protected follow(): void {
+        const paths = this.probes.map(p => p.object);
+        const key = paths.join('\n');
+        if (key !== this.watched) {
+            this.watched = key;
+            const previous = this.subscription;
+            this.subscription = paths.length ? this.live.subscribe(paths) : undefined;
+            previous?.dispose();
+        }
+        this.update();
+    }
+
+    protected fold(folded: boolean): void {
+        this.folded = folded;
+        localStorage.setItem(FOLDED_KEY, folded ? '1' : '0');
+        this.layoutBar();
+    }
+
+    protected remove(probe: CanvasProbe): void {
+        this.canvas.setProbes(removeMonitor(this.canvas.model, probe.object).probes ?? [], `${probe.label} removed from the live bar`);
+    }
+
+    /** "+": any value the firmware publishes in the groups the reading loop reads (frame 33). */
+    async pick(): Promise<void> {
+        if (!this.board.link) {
+            await this.quickInput.showQuickPick([{ label: 'Link a board first: the list is what its firmware publishes.' }],
+                { title: 'Add a value to the live bar' });
+            return;
+        }
+        const items: (QuickPickItem & { path: string })[] = [];
+        for (const group of LIVE_GROUPS) {
+            try {
+                const values = await this.board.read(group) as Record<string, unknown>;
+                for (const name of Object.keys(values ?? {})) {
+                    const path = `${group}/${name}`;
+                    const shown = this.probes.some(p => p.object === path);
+                    items.push({ path, label: liveLabel(path), description: `${path}${liveUnit(path) ? ` · ${liveUnit(path)}` : ''}`,
+                        detail: shown ? 'Already on the live bar' : undefined });
+                }
+            } catch {
+                // a group this firmware does not have: nothing to offer from it
+            }
+        }
+        const chosen = await this.quickInput.showQuickPick(items.filter(i => !i.detail).concat(items.filter(i => i.detail)),
+            { title: 'Add a value to the live bar', placeholder: 'A data object the firmware publishes' });
+        if (chosen && !this.probes.some(p => p.object === chosen.path)) {
+            const next = addMonitor(this.canvas.model, chosen.path);
+            this.canvas.setProbes(next.probes ?? [], `${liveLabel(chosen.path)} added to the live bar`);
+        }
+    }
+
+    protected status(): { live: boolean; text: string; title: string } {
+        if (!this.board.link) {
+            return { live: false, text: 'no board', title: 'No board is linked: the live bar reads it once one is.' };
+        }
+        if (this.board.busy) {
+            return { live: false, text: 'paused', title: 'A run or an upload holds the board link: the values come back when it ends.' };
+        }
+        if (this.live.problem) {
+            return { live: false, text: 'stopped', title: this.live.problem };
+        }
+        return { live: true, text: `${1000 / LIVE_PERIOD_MS} Hz`, title: `Read every ${LIVE_PERIOD_MS} ms over ThingSet; ${this.live.failed} failed reads skipped` };
+    }
+
+    protected render(): React.ReactNode {
+        const mode = this.mode;
+        if (mode === 'hidden') {
+            return undefined;
+        }
+        const status = this.status();
+        const probes = this.probes;
+        const head = <div className='ownstudio-live-status' title={status.title} data-live={status.live}>
+            <span><span className='ownstudio-live-dot' /> <b>live</b></span> <span className='ownstudio-live-rate'>{status.text}</span></div>;
+        const stop = this.procedures.running && <button className='theia-button ownstudio-live-stop' data-live-stop
+            onClick={() => this.procedures.stop()}><span className={codicon('debug-stop')} /> Stop</button>;
+        if (mode === 'folded') {
+            return <div className='ownstudio-live-row ownstudio-live-folded'>
+                {head}
+                <div className='ownstudio-live-inline'>{probes.map(p => <span key={p.object} className='ownstudio-live-pair' data-live-path={p.object}>
+                    <span className='ownstudio-live-label'>{p.label}</span> {this.valueText(p)}</span>)}</div>
+                {stop}
+                {this.workbench === 'lab' && <button className='ownstudio-live-button' title='Open the live bar' data-live-unfold onClick={() => this.fold(false)}>
+                    <span className={codicon('chevron-down')} /></button>}
+            </div>;
+        }
+        return <div className='ownstudio-live-row'>
+            {head}
+            <div className={`ownstudio-live-cells${probes.length ? '' : ' ownstudio-live-none'}`} style={{ ['--ownstudio-live-visible' as string]: LIVE_BAR_VISIBLE }}>
+                {probes.map(p => this.cell(p))}
+                {!probes.length && <div className='ownstudio-live-empty' data-live-empty>
+                    No live values yet: "+" adds any value the firmware publishes.</div>}
+            </div>
+            {stop}
+            <button className='ownstudio-live-button' title='Add a value to the live bar' data-live-add onClick={() => this.pick()}>
+                <span className={codicon('add')} /></button>
+            <button className='ownstudio-live-button' title='Fold the live bar to one line' data-live-fold onClick={() => this.fold(true)}>
+                <span className={codicon('chevron-up')} /></button>
+        </div>;
+    }
+
+    protected valueText(p: CanvasProbe): React.ReactNode {
+        if (this.live.missing.has(p.object)) {
+            return <span className='ownstudio-live-missing'>not published</span>;
+        }
+        const value = this.live.values.get(p.object);
+        return <><span className='ownstudio-live-number'>{formatValue(value)}</span>{value !== undefined && p.unit && <span className='ownstudio-live-unit'> {p.unit}</span>}</>;
+    }
+
+    protected cell(p: CanvasProbe): React.ReactNode {
+        const missing = this.live.missing.has(p.object);
+        const points = sparkline(this.live.history.get(p.object) ?? [], SPARK_W, SPARK_H);
+        return <div key={p.object} className='ownstudio-live-cell' data-live-path={p.object} data-live-missing={missing}
+            title={missing ? missingReason(p.object) : p.object}>
+            <div className='ownstudio-live-label'>{p.label}
+                <button className='ownstudio-live-remove' title={`Remove ${p.label} from the live bar and its probe from the canvas`}
+                    data-live-remove={p.object} onClick={() => this.remove(p)}><span className={codicon('close')} /></button></div>
+            {missing
+                ? <div className='ownstudio-live-reason'>{missingReason(p.object)}</div>
+                : <>
+                    <div className='ownstudio-live-value'>{this.valueText(p)}</div>
+                    <svg className='ownstudio-live-spark' width={SPARK_W} height={SPARK_H} aria-hidden='true'>
+                        {points && <polyline points={points} />}</svg>
+                </>}
+        </div>;
+    }
+}
+
+/** Puts the live bar in its place above the centre, once the shell and the canvas exist. */
+@injectable()
+export class LiveBarContribution implements FrontendApplicationContribution {
+    @inject(ApplicationShell) protected readonly shell: ApplicationShell;
+    @inject(LiveBarWidget) protected readonly bar: LiveBarWidget;
+
+    onStart(): void {
+        (this.shell as OwnStudioApplicationShell).liveBarSlot?.addWidget(this.bar);
+        this.bar.relayout();
+    }
+}

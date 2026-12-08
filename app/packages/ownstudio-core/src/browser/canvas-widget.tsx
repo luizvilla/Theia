@@ -29,7 +29,7 @@ import { BOTTOM_SLOTS, CANVAS_TINT, SIMULATION_TINT, WORKBENCH_SLOTS, WorkbenchI
 import { LabListModel } from './lab-list-model.js';
 import { FIDELITY_COLOUR, FidelityChip, fidelityChips } from '../common/simulation-checklist.js';
 import {
-    Canvas, CanvasHistory, CanvasNode, CanvasWire, PartDef, addPart, connect, normaliseCanvas, partDef, removePart, removeWire, sameWire, withBenchSourceAndLoad,
+    Canvas, CanvasHistory, CanvasNode, CanvasProbe, CanvasWire, PartDef, addPart, connect, normaliseCanvas, partDef, removePart, removeWire, sameWire, withBenchSourceAndLoad,
     legRows,
 } from '../common/canvas-model.js';
 import { INSIDE_VIEW, InsideBlockId, InsideModel, insideLayout, insideModel } from '../common/inside-model.js';
@@ -493,6 +493,10 @@ export class CanvasWidget extends ReactWidget {
 
     /** For tests and the inspector: the canvas as it is now. */
     get model(): Canvas { return this.canvas; }
+
+    setProbes(probes: CanvasProbe[], summary: string): void {
+        this.changed({ ...this.canvas, probes }, summary);
+    }
     get boardDefinition(): BoardDefinition | undefined { return this.definition; }
 
     /** U14: reflect a plant save without treating the external edit as another canvas edit. */

@@ -14,6 +14,7 @@ import { WorkspaceService } from '@theia/workspace/lib/browser';
 import { SetupService } from '../common/setup-protocol.js';
 import { START_WIDGET_ID } from './start-widget.js';
 import { SetupFilesContribution } from './setup-files-widget.js';
+import { LiveBarWidget } from './live-bar-widget.js';
 import { TimelineWidget } from './timeline-widget.js';
 import { OwnStudioWindowTitleUpdater } from './window-title.js';
 
@@ -46,6 +47,7 @@ export class WorkbenchContribution implements CommandContribution, KeybindingCon
     @inject(WorkspaceService) protected readonly workspace: WorkspaceService;
     @inject(SetupService) protected readonly setups: SetupService;
     @inject(TimelineWidget) protected readonly timeline: TimelineWidget;
+    @inject(LiveBarWidget) protected readonly liveBar: LiveBarWidget;
     @inject(SetupFilesContribution) protected readonly setupFiles: SetupFilesContribution;
     @inject(OwnStudioWindowTitleUpdater) protected readonly titles: OwnStudioWindowTitleUpdater;
 
@@ -288,6 +290,7 @@ export class WorkbenchContribution implements CommandContribution, KeybindingCon
             this.shell.mainPanel.activateWidget(widget);
         }
         this.widgets.tryGetWidget<CanvasWidget>(BOTTOM_SLOTS[0].widgetId)?.setWorkbench(target.id);
+        this.liveBar.setWorkbench(target.id);
         document.body.dataset.ownstudioWorkbench = target.id;
         // #20: the title follows the centre, also when the switch only detached the old view.
         this.titles.showWorkbench(target.label, this.shell.getCurrentWidget('main'));

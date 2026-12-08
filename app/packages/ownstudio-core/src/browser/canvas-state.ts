@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 import { Event } from '@theia/core/lib/common';
-import { Canvas } from '../common/canvas-model.js';
+import { Canvas, CanvasProbe } from '../common/canvas-model.js';
 import { BoardDefinition } from '../common/setup-protocol.js';
 import type { SetupReading } from '../common/setup-reading.js';
 
@@ -12,4 +12,6 @@ export interface CanvasState {
     /** V5: setup_routine() of main.cpp, as the canvas shows it (V9: the Lab's simulator button reads it too). */
     readonly setupReading: SetupReading | undefined;
     readonly onDidChange: Event<void>;
+    /** W2: the live bar adds, removes and restyles probes as canvas edits (undo, file, timeline). */
+    setProbes(probes: CanvasProbe[], summary: string): void;
 }

@@ -28,6 +28,7 @@ watching                      the loop's counts (reads, failed, late, max_gap_s.
 """
 import hashlib
 import json
+import math
 import os
 import pathlib
 import re
@@ -314,8 +315,20 @@ class _StoryboardLink:
         if self.fail_every and self.reads % self.fail_every == 0:
             raise ThingSetError(None, f"no prompt after '?{path}' (storyboard read {self.reads} fails on purpose)")
         group, _, name = path.partition("/")
-        values = self.groups[group]
-        return values[name] if name else dict(values)
+        values = self.rippled(group)
+        return values[name] if name else values
+
+    def rippled(self, group):
+        """W2: measurements carry a small ripple, as a real sensor's, so the live bar's last 10 s are not a flat line
+        (V_HIGH ±0.07 %, ±0.02 V at 29.9 V, and the temperatures ±0.05 °C: too small to change any value the checklist
+        or a frame prints)."""
+        values = dict(self.groups[group])
+        if group == "Measurements":
+            phase = time.monotonic()
+            values["rVHigh_V"] = round(values["rVHigh_V"] * (1 + 0.0007 * math.sin(phase * 1.7)), 4)
+            for i, name in enumerate(("rTemp1_degC", "rTemp2_degC")):
+                values[name] = round(values[name] + 0.05 * math.sin(phase * 0.5 + i), 3)
+        return values
 
     def update(self, group, values):
         self.groups.setdefault(group, {}).update(values)
