@@ -613,3 +613,19 @@ Drawing this in Blockly needs a renderer of our own: that is the spike before W4
 Note on Q288 and Q291, settled with the storyboards (2026-12-08): Luiz accepted the three points the frames proposed. The witness check must agree with the meter within 0.05 V. Switching the power back on for the witness check asks the power dialog again. The live bar holds six values before it scrolls.
 
 Note on Q292: the AI takeover (ADR 0031, slice 4) never takes the agent out of the sandbox. OwnStudio runs the sequence; the agent receives a token for that one sequence, for 30 minutes, revoked by any red checklist line, a setup change or Stop. The escape accepted here is the person's own choice in their own settings file, which no agent can write.
+
+## Round 38 (2026-12-08): specifying slice 3a, second round
+
+Proposed in [slice-3-draft.md](design/slice-3-draft.md); the benchmark behind Q293 is in [benchmark.md](benchmark.md), "Slice 3a".
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q293 | The first block set: setup check, power, set a value, wait, loop, instrument, capture, monitor, ask, report, and a check (a value within a tolerance, as Simulink's `verify`)? | These eleven | Yes. | W4, frame 27 |
+| Q294 | Requirements written in a file, a Design sheet, or both? | A file the Design sheet edits | A file. | W7, frame 30 |
+| Q295 | Does the live bar also show in Design and Code while the board runs? | Folded to one line | Probably yes. Luiz's real question: a run can be long (an emulation, not only a step response) and the person leaves the Lab; what happens if they upload, or do something else that disturbs the running board? Answered with a proposal below, open. | W2 |
+| Q296 | When is a calibration too old? | Never by date; when the firmware's sensor code changes | It does not grow old; it changes only when the sensor API changes. How would the user know: does OwnStudio follow Core's main? Answered below, open. | W6 |
+| Q297 | The 3a bench session: calibrate V_LOW1, run the capture sequence, the live bar during both, with power | Yes | Yes; the multimeter is in place. | W8 |
+
+Note on Q295: today, Upload during a powered run restarts the board into its bootloader without asking (flash.py checks no Mode): the run stops abruptly and its record is not closed. Found while answering; proposal in the next round.
+
+Note on Q296: OwnStudio does not follow Core's main: a setup pins one Core commit, and slice 3b's libraries dialog will only say "new upstream" (frame 31). The board itself can tell: Core's `retrieveParametersFromMemory` returns −2 when the stored calibration was written in another format version, −1 when none is stored. The firmware does not publish this over ThingSet yet.
