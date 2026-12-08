@@ -1,5 +1,7 @@
 # Slice 3a, the Lab: draft for the spec session
 
+> **Specified on 2026-12-08** (rounds 37–38). The units as decided are in [plan.md, "Slice 3a: the Lab"](../plan.md) and on the map as #86–#96. This draft keeps the notes, the measurements and the calibration detail.
+
 Draft of 2026-12-05, updated 2026-12-08 with round 37's answers. Specified on [#29](https://github.com/luizvilla/Theia/issues/29). Pictures: [slice-3-storyboards.html](slice-3-storyboards.html), frames 26–39. Block look: [prototype-blockly-levels.html](prototype-blockly-levels.html).
 
 **Decided** (decision log, round 37): the split (Q287), the live bar (Q288), the capture as the first sequence and "Edit as Python" one-way (Q289, with the block look), the serial power characters (Q290), calibration with three points and a witness check (Q291). **Still a proposal:** the units, their order and their "done when" lines, until round 38.

@@ -417,6 +417,26 @@ Specified in rounds 32–36 ([decision log](decision-log.md)), drawn in [frames 
 
 [Extensions view on Open VSX](https://github.com/luizvilla/Theia/issues/48) is part of the slice. V12 and V13 slip first. Moved out: several boards (slice 8), custom boards (slice 7), a lab's own AI endpoint (slice 4), calibration, the classic examples' serial link and requirement badges (slice 3), a Design sheet per block (later).
 
+## Slice 3a: the Lab
+
+Specified in rounds 37–38 ([decision log](decision-log.md)), drawn in [frames 27–39](design/slice-3-storyboards.html) and the [block prototype](design/prototype-blockly-levels.html); notes and measurements in [slice-3-draft.md](design/slice-3-draft.md). Slice 1's rules hold for every unit: frames, navigation test, never power on in an automated test. Slice 3b (libraries, remotes, forks, pull requests) is specified on [#85](https://github.com/luizvilla/Theia/issues/85). Status is on the [dev map](https://github.com/luizvilla/Theia/issues/17).
+
+| Unit | What | Done when | Frames | After |
+|---|---|---|---|---|
+| W0 | Blockly spike: a renderer of our own for the Q289 look (columns with a shadow, the sequence as outer level, 5 px family edges, probe-coloured signals, indent 20 px, right edge by level with loops, no notches, never power inside power) | The prototype's sequence drawn by Blockly in OwnStudio matches the prototype side by side; the prototype's drags give the same tree; it survives a reload. | prototype | |
+| W1 | Reading loop: a ThingSet group per request, lines of serial text parsed, into one stream of values | On the fake board, 10 Hz for 10 min with no gap over 2 periods; a failed read is skipped and counted, never shown; fake and real boards give the same names. (Measured on Twist …0046: 70 group reads per second.) | 32 | |
+| W2 | The live bar: six values from the blue probes, a number with its last 10 s (or gauge, state, larger plot), fold, record to CSV; folded to one line with Stop in Design and Code while a run is on | A dropped probe adds its value and removing either removes both; the bar stays over every procedure and in every workbench; a value the firmware does not publish says why; it survives a reload. | 32–34 | W1 |
+| W3 | Serial data link for the classic examples, power characters from OwnStudio's list | The 24 examples that use `p` refuse it until confirmed; an unlisted example treats every character as possible power until confirmed once per session; no agent sends a character; every example's columns are recognised. | 28 | W1 |
+| W4 | Blockly sequences: eleven blocks (setup check, power, set, wait, loop, instrument, capture, monitor, ask, check, report), generated Python, board and simulator, "Edit as Python" one-way | The capture procedure redrawn in blocks gives today's record on both targets; each block refuses a bad value with its sentence; a check block passes and fails with its tolerance; a Monitor block outlines its value in the live bar. | 27, 34 | W0, W2 |
+| W5 | Instrument drivers: a source, load or meter node carries a Python driver; without one the person is asked | A fake SCPI load is driven by a sequence; without a driver the same sequence asks and waits. | 27 | W4 |
+| W6 | Calibrate sensors in five steps: choose, wire the meter, three points with the control loop off, store with the power off, witness check (read back, restart, a new point within 0.05 V, the power dialog asked again) | On the fake board the whole procedure runs, including a refused correction (more than 25 % from the devicetree, Core2 #44) and a failed witness check that puts the old values back; on the bench, V_LOW1 calibrated on Twist …0046 passes its witness check. | 35–39 | W2, W4, W5, W9 |
+| W7 | Requirement badges, requirements in a file | A setup with a requirements file shows badges and a list; without one, none; a badge whose record is older than the last setup change turns grey. | 30 | |
+| W8 | The run guard (Q295): Upload refused during a run, one run at a time, edits noted in the record, closing asks | Each guarded action, tried during a fake-board run, gives its dialog or its note; Build and Simulate still work. | – | W2 |
+| W9 | Calibration metadata in Core, as a pull request: date, origin and sensor name in new NVS entries; a mismatched sensor not applied at boot; status over ThingSet; OwnStudio reads it after every upload | Unit tests in Core; on the bench, a factory calibration stays valid after flashing the new Core, a moved sensor is reported, and OwnStudio shows each status. Built on a Core copy (or Core-staging) until the PR is accepted. | 35, 39 | |
+| W10 | Slice 3a acceptance: the automated run, then the bench session (calibrate V_LOW1, run the capture sequence, the live bar during both, with power) | Three clean automated runs in a row, the report committed, and the bench session done with Luiz. | all | all |
+
+W0 and W1 first: they hold the two unknowns. Deferred: a host-link safeguard (the board switches power off when OwnStudio goes silent), after Core2's Safety API lands; the reading rate with the converter switching, measured in the W10 bench session.
+
 ## Commit plan for slice 1
 
 ### Rules

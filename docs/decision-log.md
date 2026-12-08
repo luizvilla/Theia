@@ -626,6 +626,11 @@ Proposed in [slice-3-draft.md](design/slice-3-draft.md); the benchmark behind Q2
 | Q296 | When is a calibration too old? | Never by date; when the firmware's sensor code changes | It does not grow old; it changes only when the sensor API changes. How would the user know: does OwnStudio follow Core's main? Answered below, open. | W6 |
 | Q297 | The 3a bench session: calibrate V_LOW1, run the capture sequence, the live bar during both, with power | Yes | Yes; the multimeter is in place. | W8 |
 
+Answers to the follow-up (2026-12-08):
+
+- **Q295, agreed:** while a run is on, Upload is refused with "Keep running" or "Stop the run, then upload"; one run at a time on the board; canvas, code and timeline edits allowed and noted in the run's record; Build and Simulate allowed; agents refused the same way; closing OwnStudio asks, "Stop the run" by default; the live bar follows into Design and Code folded to one line, with Stop. The host-link safeguard (USB unplugged, PC asleep) waits for Core2's Safety API, as its own ticket.
+- **Q296, agreed as a Core pull request:** the date, the origin (factory or user) and the sensor name in new NVS entries beside today's, so the storage version does not change and factory calibrations stay valid; at boot a calibration whose sensor name no longer matches its channel is not applied; each sensor's status published over ThingSet; OwnStudio reads it after every upload and shows it in the inspector. Luiz will test it and discuss it with the team. OwnStudio is developed as if the PR were accepted, on a Core copy that carries the change (or Core-staging) in the meantime.
+
 Note on Q295: today, Upload during a powered run restarts the board into its bootloader without asking (flash.py checks no Mode): the run stops abruptly and its record is not closed. Found while answering; proposal in the next round.
 
 Follow-up on Q295 and Q296 (2026-12-08). Luiz: the safeguard for a lost USB link waits for the Safety API now being built in Core2; and how does the firmware publish the calibration today? Read in Core2 (`f3a51f1c`) and powerTestBench (`2426b61`):

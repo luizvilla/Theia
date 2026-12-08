@@ -23,11 +23,12 @@ edges = [
     "N46 -.-> N28",
     "N28 -.-> N69",
     "N28 -.-> N75",
-    "N82 -.-> F3",
-    "N29 -.-> F3",
+    "N82 -.-> N86",
+    "N29 -.-> N86",
+    "N29 -.-> N87",
     "N85 -.-> F3B",
     "N30 -.-> F4",
-    "F3 -.-> N31",
+    "N88 -.-> N31",
     "N41 -.-> FT",
     "N42 -.-> FT",
     "N43 -.-> FT",
@@ -109,7 +110,6 @@ nodes = [
     { id = "N29", tickets = [29], label = "Specify slice 3a<br/>the Lab" },
     { id = "N85", tickets = [85], label = "Specify slice 3b<br/>libraries, remotes" },
     { id = "N30", tickets = [30], label = "Specify slice 4" },
-    { id = "F3", fog = "slice 3a build units" },
     { id = "F3B", fog = "slice 3b build units" },
     { id = "F4", fog = "slice 4 build units" },
 ]
@@ -137,6 +137,25 @@ nodes = [
     { id = "N48", tickets = [48], label = "Extensions view<br/>on Open VSX" },
     { id = "N83", tickets = [83], label = "Plot keeps its width<br/>beside the table" },
     { id = "N84", tickets = [84], label = "Settling inside<br/>the noise" },
+]
+
+[[group]]
+id = "S3A"
+title = "Slice 3a · the Lab"
+slice = "Slice 3a"
+collapse_when_done = true
+nodes = [
+    { id = "N86", tickets = [86], label = "W0 Blockly spike:<br/>the block look" },
+    { id = "N87", tickets = [87], label = "W1 Reading loop" },
+    { id = "N88", tickets = [88], label = "W2 The live bar" },
+    { id = "N89", tickets = [89], label = "W3 Serial link,<br/>classic examples" },
+    { id = "N90", tickets = [90], label = "W4 Blockly sequences" },
+    { id = "N91", tickets = [91], label = "W5 Instrument drivers" },
+    { id = "N95", tickets = [95], label = "W9 Calibration metadata<br/>in Core (PR)" },
+    { id = "N92", tickets = [92], label = "W6 Calibrate sensors" },
+    { id = "N93", tickets = [93], label = "W7 Requirement badges" },
+    { id = "N94", tickets = [94], label = "W8 The run guard" },
+    { id = "N96", tickets = [96], label = "W10 Slice 3a acceptance" },
 ]
 
 [[group]]

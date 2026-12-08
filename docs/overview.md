@@ -70,16 +70,29 @@ flowchart LR
 
   subgraph Spec["Specifications"]
     N28["✓ #28 Specify slice 2"]:::done
-    N29["👤 #29 Specify slice 3a<br/>the Lab"]:::wip
+    N29["✓ #29 Specify slice 3a<br/>the Lab"]:::done
     N85["👤 #85 Specify slice 3b<br/>libraries, remotes"]:::open
-    N30["👤 #30 Specify slice 4"]:::blocked
-    F3["slice 3a build units"]:::fog
+    N30["👤 #30 Specify slice 4"]:::open
     F3B["slice 3b build units"]:::fog
     F4["slice 4 build units"]:::fog
   end
 
   subgraph S2["Slice 2 · canvas and code, three curves"]
     S2_done["✓ Slice 2 · canvas and code, three curves<br/>17 tickets done"]:::done
+  end
+
+  subgraph S3A["Slice 3a · the Lab"]
+    N86["🔨 #86 W0 Blockly spike:<br/>the block look"]:::open
+    N87["🔨 #87 W1 Reading loop"]:::open
+    N88["🔨 #88 W2 The live bar"]:::blocked
+    N89["🔨 #89 W3 Serial link,<br/>classic examples"]:::blocked
+    N90["🔨 #90 W4 Blockly sequences"]:::blocked
+    N91["🔨 #91 W5 Instrument drivers"]:::blocked
+    N95["🔨👤 #95 W9 Calibration metadata<br/>in Core (PR)"]:::open
+    N92["🔨 #92 W6 Calibrate sensors"]:::blocked
+    N93["🔨 #93 W7 Requirement badges"]:::open
+    N94["🔨 #94 W8 The run guard"]:::blocked
+    N96["🔨👤 #96 W10 Slice 3a acceptance"]:::blocked
   end
 
   subgraph S5["Slice 5 · timing on the Spin"]
@@ -131,6 +144,18 @@ flowchart LR
   N29 --> N30
   N30 --> N31
   N30 --> N39
+  N86 --> N90
+  N87 --> N88
+  N87 --> N89
+  N88 --> N90
+  N88 --> N94
+  N89 --> N96
+  N90 --> N91
+  N91 --> N92
+  N95 --> N92
+  N92 --> N96
+  N93 --> N96
+  N94 --> N96
   N31 --> N32
   N32 --> N33_38
   N33_38 --> N40
@@ -146,11 +171,12 @@ flowchart LR
   N46 -.-> N23
   N46 -.-> N28
   N28 -.-> S2_done
-  S2_done -.-> F3
-  N29 -.-> F3
+  S2_done -.-> N86
+  N29 -.-> N86
+  N29 -.-> N87
   N85 -.-> F3B
   N30 -.-> F4
-  F3 -.-> N31
+  N88 -.-> N31
   N41 -.-> FT
   N42 -.-> FT
   N43 -.-> FT
