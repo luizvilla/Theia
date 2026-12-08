@@ -28,19 +28,8 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .sig.cap{background:var(--capture)}.sig.mon{background:var(--monitor)}
 .dragging{opacity:.35}
 body{--tab:5px}
-/* tabs: part of the block's own outline, sticking out on its left; --fam is the family colour */
-.k-set,.k-instr{--fam:#e2ebe8}.k-wait{--fam:#7d8f89}.k-ask{--fam:#b49cf0}.k-setup,.k-report{--fam:#5cc489}
-.k-cap{--fam:var(--capture)}.k-mon{--fam:var(--monitor)}.k-loop{--fam:#b9c6c1}.k-power{--fam:#ff9a55}
-body{--tw:8px}
-.tabs.edges .b::before,.tabs.edges .head::before,.tabs.edges .foot::before,.tabs.meas-probe .k-cap::before,.tabs.meas-probe .k-mon::before{
- content:"";position:absolute;left:calc(-1*var(--tw) - 1.5px);width:calc(var(--tw) + 1.5px);background:var(--fam);
- border:1.5px solid #8fa39c;border-right:0;border-radius:4px 0 0 4px;box-sizing:border-box;z-index:2}
-.tabcentre .b::before,.tabcentre .head::before,.tabcentre .foot::before{top:22%;bottom:22%}
-.tabtop .b::before,.tabtop .head::before,.tabtop .foot::before{top:-1.5px;height:62%}
-.tabtall .b::before,.tabtall .head::before,.tabtall .foot::before{top:-1.5px;bottom:-1.5px;border-radius:6px 0 0 6px}
-.tabfill .b::before,.tabfill .head::before,.tabfill .foot::before{top:18%;bottom:18%;background:inherit;border:2.5px solid var(--fam);border-right:0}
-.tabs .lvl>.head::before,.tabs .lvl>.foot::before{border-color:#0000002e}
-.tabs .k-ask::before{background:var(--fam)}
+/* indent: how far a level's steps sit from its left edge */
+body{--indent:14px}
 .drop-line.no{outline-color:#ef6b5b}.drop-line.no::after{content:'Power is already on here';position:absolute;left:0;top:4px;font-size:11px;color:#ef6b5b;white-space:nowrap}
 .drop-line{position:relative;height:0;outline:2px solid #f0dc55;outline-offset:1px;margin:1px 0;border-radius:2px;pointer-events:none}
 
@@ -49,20 +38,20 @@ body{--tw:8px}
 .k-wait{border-radius:999px}.k-ask{border-radius:12px 12px 12px 2px;border-style:dashed;background:transparent}
 
 /* measurement blocks: two treatments */
-.tabedge.meas-probe .k-cap{border-left:var(--tab) solid var(--capture)}.meas-probe .k-cap svg.i{color:var(--capture)}
-.tabedge.meas-probe .k-mon{border-left:var(--tab) solid var(--monitor)}.meas-probe .k-mon svg.i{color:var(--monitor)}
+.meas-probe .k-cap{border-left:var(--tab) solid var(--capture)}.meas-probe .k-cap svg.i{color:var(--capture)}
+.meas-probe .k-mon{border-left:var(--tab) solid var(--monitor)}.meas-probe .k-mon svg.i{color:var(--monitor)}
 .meas-fill .k-cap{background:#f2b600;color:#111918;border-color:#b98a00}
 .meas-fill .k-mon{background:#2f73b8;border-color:#5aa7ff}
 
 /* family edges (E1) */
-.tabedge.edges .k-set,.tabedge.edges .k-instr{border-left:var(--tab) solid #e2ebe8}.tabedge.edges .k-wait{border-left:var(--tab) solid #7d8f89}
-.tabedge.edges .k-ask{border-left:var(--tab) solid #b49cf0}.tabedge.edges .k-setup,.tabedge.edges .k-report{border-left:var(--tab) solid #5cc489}
+.edges .k-set,.edges .k-instr{border-left:var(--tab) solid #e2ebe8}.edges .k-wait{border-left:var(--tab) solid #7d8f89}
+.edges .k-ask{border-left:var(--tab) solid #b49cf0}.edges .k-setup,.edges .k-report{border-left:var(--tab) solid #5cc489}
 
 /* a level: head, body (band + steps), foot */
 .lvl{display:flex;flex-direction:column;align-items:flex-start;position:relative;margin:2px 0}
 .head,.foot{color:#fff;z-index:1}
 .foot{font-size:11px}
-.body{position:relative;display:flex;flex-direction:column;align-items:flex-start;padding:3px 10px 3px 14px;min-height:22px}
+.body{position:relative;display:flex;flex-direction:column;align-items:flex-start;padding:3px 10px 3px var(--indent);min-height:22px}
 .band{position:absolute;left:0;top:0;bottom:0;z-index:0;pointer-events:none}
 .body>:not(.band){position:relative;z-index:1}
 .empty{font-size:11px;color:#ffffff99;font-style:italic;padding:2px 4px}
@@ -131,7 +120,7 @@ const VARIANTS={column:'Column, solid. The header, the band and the footer of a 
  lift:'Column, lifted. The same, and each layer casts a small shadow on the one below, so what is on top reads first.',
  full:'Iteration 3, D2, for comparison: a darker band under the whole width of the steps.'};
 const opt=new URLSearchParams(location.search);
-const S={tab:opt.get('tab')||'centre',lvlR:opt.get('lvlR')==='1',justify:opt.get('justify')||'level',variant:opt.get('variant')||'lift',meas:opt.get('meas')||'probe',edges:opt.get('edges')!=='0',notch:opt.get('notch')==='1',outer:opt.get('outer')!=='0'};
+const S={indent:opt.get('indent')||'14',lvlR:opt.get('lvlR')==='1',justify:opt.get('justify')||'level',variant:opt.get('variant')||'lift',meas:opt.get('meas')||'probe',edges:opt.get('edges')!=='0',notch:opt.get('notch')==='1',outer:opt.get('outer')!=='0'};
 
 function render(node,top){
  if(!node.kids)return `<div class="b k-${node.k}" draggable="true" data-id="${node.id}">${svg(node.k)}<span>${fmt(node.t)}</span></div>`;
@@ -142,7 +131,8 @@ function render(node,top){
   <div class="foot k-${fk||node.k}" data-id="${node.id}" data-part="foot">${fk?svg(fk):''}${FOOT[node.k]}</div></div>`;
 }
 function draw(){
- document.body.className=`tab${S.tab} ${S.tab==='edge'?'':'tabs'} v-${S.variant} meas-${S.meas} ${S.edges?'edges':''} ${S.notch?'notch':''}`;
+ document.body.style.setProperty('--indent',S.indent+'px');
+ document.body.className=`v-${S.variant} meas-${S.meas} ${S.edges?'edges':''} ${S.notch?'notch':''}`;
  const seq=document.getElementById('seq');
  seq.innerHTML=S.outer?render(tree,true):tree.kids.map(c=>render(c)).join('')+`<div class="empty" style="color:#8ea29c">(outer level hidden)</div>`;
  document.getElementById('palette').innerHTML=PAL.map((f,i)=>{const x=f();return render(x).replace(/data-id="[^"]*"/g,'').replace('class="','data-pal="'+i+'" draggable="true" class="')}).join('');
@@ -153,7 +143,7 @@ function draw(){
  document.getElementById('vdesc').textContent=VARIANTS[S.variant];
  document.getElementById('state').textContent='STATE\n'+JSON.stringify(S,null,1)+'\n\nTREE\n'+dump(tree,0);
  justify();
- bar();history.replaceState(null,'','?'+new URLSearchParams({tab:S.tab,lvlR:S.lvlR?1:0,justify:S.justify,variant:S.variant,meas:S.meas,edges:S.edges?1:0,notch:S.notch?1:0,outer:S.outer?1:0}));
+ bar();history.replaceState(null,'','?'+new URLSearchParams({indent:S.indent,lvlR:S.lvlR?1:0,justify:S.justify,variant:S.variant,meas:S.meas,edges:S.edges?1:0,notch:S.notch?1:0,outer:S.outer?1:0}));
 }
 const plain=t=>t.replace(/\{[vxcm]:([^}]*)\}/g,'$1');
 function dump(x,d){return '  '.repeat(d)+(x.kids?'▼ ':'· ')+plain(x.t)+'\n'+(x.kids?x.kids.map(c=>dump(c,d+1)).join('')+'  '.repeat(d)+'▲ '+FOOT[x.k]+'\n':'')}
@@ -162,7 +152,7 @@ function bar(){
  document.getElementById('bar').innerHTML=
   Object.keys(VARIANTS).map(v=>btn(S.variant===v,{column:'Column',lift:'Column + lift',full:'Full band (it. 3)'}[v],`S.variant='${v}';draw()`)).join('')+'<span class="sep"></span>'+
   btn(S.meas==='probe','Measure: like the probes',"S.meas='probe';draw()")+btn(S.meas==='fill','Measure: filled block',"S.meas='fill';draw()")+'<span class="sep"></span>'+
-  btn(S.edges,'Edges','S.edges=!S.edges;draw()')+btn(S.notch,'Notches','S.notch=!S.notch;draw()')+btn(S.outer,'Outer level','S.outer=!S.outer;draw()')+'<span class="sep"></span>Tab:'+[['edge','edge strip (before)'],['centre','tab'],['top','top tab'],['tall','tall tab'],['fill','grey tab, coloured outline']].map(([k,v])=>btn(S.tab===k,v,`S.tab='${k}';draw()`)).join('')+'<span class="sep"></span>Right edge:'+
+  btn(S.edges,'Edges','S.edges=!S.edges;draw()')+btn(S.notch,'Notches','S.notch=!S.notch;draw()')+btn(S.outer,'Outer level','S.outer=!S.outer;draw()')+'<span class="sep"></span>Indent:'+['6','10','14','20','28'].map(k=>btn(S.indent===k,k+' px',`S.indent='${k}';draw()`)).join('')+'<span class="sep"></span>Right edge:'+
   Object.entries(JUST).map(([k,v])=>btn(S.justify===k,v[0],`S.justify='${k}';draw()`)).join('')+btn(S.lvlR,'Loops on the edge too (not with ragged)','S.lvlR=!S.lvlR;draw()');
  document.getElementById('vdesc').textContent=VARIANTS[S.variant]+' Right edge: '+JUST[S.justify][1];
 }
