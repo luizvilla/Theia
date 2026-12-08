@@ -40,8 +40,31 @@ export interface MissionIdentity {
     prebuilt: Manifest | null;
 }
 
+/**
+ * One tick of the reading loop (W1): every watched value that came back. A failed read is
+ * left out, never repeated: `failed` counts them since the watch began. `missing` names the
+ * watched values the firmware does not publish.
+ */
+export interface LiveSample {
+    t: number;                          // seconds since 1970, on the computer's clock
+    values: Record<string, unknown>;
+    failed: number;
+    missing?: string[];
+}
+
+export interface WatchCounts {
+    running: boolean;
+    paths: string[];
+    reads?: number;
+    failed?: number;
+    late?: number;
+    samples?: number;
+    max_gap_s?: number;
+}
+
 export interface BoardClient {
     onFlashLog(text: string): void;
+    onValues(sample: LiveSample): void;
 }
 
 export interface BoardService {
@@ -53,6 +76,12 @@ export interface BoardService {
     disconnect(): Promise<void>;
     get(path: string): Promise<unknown>;
     update(group: string, values: Record<string, unknown>): Promise<void>;
+    /**
+     * Read the groups holding `paths` every `periodS` seconds, one request per group, as
+     * onValues samples. Kept while the link drops, the board is flashed or the bridge restarts;
+     * an empty list stops it.
+     */
+    watch(paths: string[], periodS: number): Promise<WatchCounts>;
     /** missionPath and manifestPath are file-system paths. */
     identity(missionPath: string): Promise<MissionIdentity>;
     flash(manifestPath: string, serialNumber?: string): Promise<BoardInfo>;

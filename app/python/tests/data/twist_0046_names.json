@@ -1,0 +1,39 @@
+{
+  "_recorded": "2026-12-08, Twist 5843500300320046, buck voltage-mode firmware, converter idle, read with ownstudio_lab.thingset names()",
+  "Measurements": [
+    "rV1Low_V",
+    "rV2Low_V",
+    "rVHigh_V",
+    "rI1Low_A",
+    "rI2Low_A",
+    "rIHigh_A",
+    "rTemp1_degC",
+    "rTemp2_degC",
+    "rDuty"
+  ],
+  "Converter": [
+    "Mode",
+    "wVoltageRef_V"
+  ],
+  "Build": [
+    "rCommit",
+    "rDirty",
+    "rSourceHash"
+  ],
+  "Scope": [
+    "wArm",
+    "rState",
+    "rLength",
+    "rPretrigger",
+    "rPeriod_s",
+    "rChannels",
+    "wChunk",
+    "rData"
+  ],
+  "Device": [
+    "cManufacturer",
+    "cType",
+    "cHardwareVersion",
+    "cFirmwareVersion"
+  ]
+}

@@ -437,6 +437,15 @@ Specified in rounds 37–38 ([decision log](decision-log.md)), drawn in [frames 
 
 W0 and W1 first: they hold the two unknowns. Deferred: a host-link safeguard (the board switches power off when OwnStudio goes silent), after Core2's Safety API lands; the reading rate with the converter switching, measured in the W10 bench session.
 
+### Work log (slice 3a)
+
+**W1, the reading loop** ([#87](https://github.com/luizvilla/Theia/issues/87)). `ownstudio_lab/reading.py`: every 100 ms the bridge reads each group that holds a watched value once, in one request, and sends one sample `{t, values, failed, missing}`; lines of serial text (`2:1.250:12.001:`, or `V1=12.0`) give the same samples under `Serial/<column>`, the columns named by W3. Ticks stay on a fixed grid: a slow read delays one tick, the ticks it overran are dropped and counted, never caught up in a burst. A failed read is skipped and counted; the value is not repeated in its place. A read gives up after 250 ms (not the 2 s of other requests), and after an unanswered request the link drops what arrives until the line is quiet, so a late answer is never taken for the next one. The bridge keeps the watch across a dropped link, an upload and its own restart. LiveValues (panels, checklist) now listens to this stream instead of polling 4 times a second; it tells the views only when a value changed, and the checklist follows at most 4 times a second.
+- Names: the real Twist publishes 9 values in Measurements (`tests/data/twist_0046_names.json`, read from …0046); both fakes published 5, and put `rDuty` under Converter. They now publish the real names, and a test compares them (with `OWNSTUDIO_TEST_TWIST=<serial>`, also against the board itself).
+- On the fake Twist (reads slowed to 14 ms, every 37th failing on purpose), through the bridge process, 600 s: 5 840 samples (9.73 per s), 164 failed reads of 6 004 skipped and counted, 0 late ticks. The first run stamped samples when the board answered and found a gap of 214 ms after a failed read; samples are now stamped when their reads are asked for. Rerun, 600 s: 5 842 samples (9.74 per s), 161 failed reads of 6 003, largest gap 204 ms (one failed read, plus 4 ms of the computer's timer; the test allows 5 ms). Made to fail on purpose: a loop that sleeps one period after each tick gives 4.8 samples per s and gaps of 423 ms.
+- On Twist …0046 (converter idle, reading only), 30 s through the real bridge: 10 samples per s, largest gap 105 ms, 0 failed reads of 305, the same names.
+- The navigation test with the fake Twist streaming (14 ms reads, every 7th failing): 0 wrong states, p95 225 ms against 223 ms for the code before W1 in the same conditions. Both miss "none above 300 ms" by 7–8 switches: this PC was loaded (load 6–12, swap full) for both.
+- Not here: no view shows the stream's rate or its failures yet (the live bar, W2); `tools/storyboard-shots/checklist-test.mjs` still expects 6 checks, as before slice 2 (the Lab has 11).
+
 ## Commit plan for slice 1
 
 ### Rules

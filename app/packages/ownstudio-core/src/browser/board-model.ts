@@ -3,7 +3,7 @@ import { inject, injectable, postConstruct } from '@theia/core/shared/inversify'
 import { Emitter } from '@theia/core/lib/common';
 import { PreferenceService } from '@theia/core/lib/common/preferences';
 import {
-    BoardClient, BoardInfo, BoardService, FirmwareState, LinkInfo, MissionIdentity, firmwareState
+    BoardClient, BoardInfo, BoardService, FirmwareState, LinkInfo, LiveSample, MissionIdentity, WatchCounts, firmwareState
 } from '../common/board-protocol.js';
 import { MissionService } from './mission-service.js';
 import { SetupService } from '../common/setup-protocol.js';
@@ -17,6 +17,11 @@ const RETRY_MS = 10000;
 export class BoardClientImpl implements BoardClient {
     protected readonly onFlashLogEmitter = new Emitter<string>();
     readonly onFlashLogEvent = this.onFlashLogEmitter.event;
+    protected readonly onValuesEmitter = new Emitter<LiveSample>();
+    readonly onValuesEvent = this.onValuesEmitter.event;
+    onValues(sample: LiveSample): void {
+        this.onValuesEmitter.fire(sample);
+    }
     onFlashLog(text: string): void {
         this.onFlashLogEmitter.fire(text);
     }
@@ -195,6 +200,10 @@ export class BoardModel {
 
     async read(path: string): Promise<unknown> {
         return this.service.get(path);
+    }
+
+    watch(paths: string[], periodS: number): Promise<WatchCounts> {
+        return this.service.watch(paths, periodS);
     }
 
     async write(group: string, values: Record<string, unknown>): Promise<void> {

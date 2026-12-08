@@ -6,7 +6,7 @@ import * as path from 'path';
 import * as readline from 'readline';
 import { BackendApplicationPath } from '@theia/core/lib/node/backend-application';
 import {
-    BoardClient, BoardInfo, BoardService, BoardStatus, LinkInfo, MissionIdentity
+    BoardClient, BoardInfo, BoardService, BoardStatus, LinkInfo, LiveSample, MissionIdentity, WatchCounts
 } from '../common/board-protocol.js';
 import { TestStates } from '../common/test-states.js';
 import { ProcedureInfo } from '../common/procedure-protocol.js';
@@ -32,6 +32,7 @@ export class BoardServiceImpl implements BoardService {
     protected pending = new Map<number, Pending>();
     protected nextId = 1;
     protected stderr = '';
+    protected watched: { paths: string[]; period_s: number } | undefined;
 
     setClient(client: BoardClient | undefined): void {
         this.client = client;
@@ -52,6 +53,10 @@ export class BoardServiceImpl implements BoardService {
     async disconnect(): Promise<void> { await this.call('disconnect'); }
     get(path: string): Promise<unknown> { return this.call('get', { path }); }
     async update(group: string, values: Record<string, unknown>): Promise<void> { await this.call('update', { group, values }); }
+    watch(paths: string[], periodS: number): Promise<WatchCounts> {
+        this.watched = paths.length ? { paths, period_s: periodS } : undefined;
+        return this.call(paths.length ? 'watch' : 'unwatch', this.watched ?? {}) as Promise<WatchCounts>;
+    }
     identity(missionPath: string): Promise<MissionIdentity> { return this.call('identity', { mission: missionPath }) as Promise<MissionIdentity>; }
     design(missionPath: string, script: string, args: (string | number)[]): Promise<unknown> {
         return this.call('design', { mission: missionPath, script, args });
@@ -126,11 +131,15 @@ export class BoardServiceImpl implements BoardService {
         };
         bridge.on('error', err => fail(`cannot start ${this.python} (${err.message})`));
         bridge.on('exit', code => fail(`the board bridge stopped (exit ${code})`));
+        if (this.watched) {
+            // a new bridge reads what the old one read (its answer, id 0, is not waited for)
+            bridge.stdin.write(JSON.stringify({ id: 0, method: 'watch', params: this.watched }) + '\n');
+        }
         return bridge;
     }
 
     protected receive(line: string): void {
-        let message: { id?: number; result?: unknown; error?: string; event?: string; text?: string };
+        let message: { id?: number; result?: unknown; error?: string; event?: string; text?: string } & Partial<LiveSample>;
         try {
             message = JSON.parse(line);
         } catch {
@@ -138,6 +147,11 @@ export class BoardServiceImpl implements BoardService {
         }
         if (message.event === 'log') {
             this.client?.onFlashLog(message.text ?? '');
+            return;
+        }
+        if (message.event === 'values') {
+            const { t, values, failed, missing } = message;
+            this.client?.onValues({ t: t ?? 0, values: values ?? {}, failed: failed ?? 0, ...(missing ? { missing } : {}) });
             return;
         }
         const pending = message.id !== undefined ? this.pending.get(message.id) : undefined;

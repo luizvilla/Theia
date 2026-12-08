@@ -14,6 +14,15 @@ from __future__ import annotations
 from .target import BoardTarget
 
 SCOPE_CHANNELS = ("rV1Low_V", "rI1Low_A", "rVHigh_V", "rDuty", "wVoltageRef_V")
+# The names a Twist's mission firmware publishes, in its order (read from Twist ...0046 on 2026-12-08,
+# tests/data/twist_0046_names.json). Every fake answers with these, so fake and real boards give the same names (W1).
+TWIST_GROUPS = {
+    "Measurements": ("rV1Low_V", "rV2Low_V", "rVHigh_V", "rI1Low_A", "rI2Low_A", "rIHigh_A",
+                     "rTemp1_degC", "rTemp2_degC", "rDuty"),
+    "Converter": ("Mode", "wVoltageRef_V"),
+    "Build": ("rCommit", "rDirty", "rSourceHash"),
+    "Device": ("cManufacturer", "cType", "cHardwareVersion", "cFirmwareVersion"),
+}
 IDLE, ARMED, RECORDING, READY = 0, 1, 2, 3
 
 
@@ -31,10 +40,11 @@ class StoryboardHarness:
 
     def get(self, group):
         if group == "Converter":
-            return {"Mode": self.mode, "wVoltageRef_V": self.ref, "rDuty": self.v / self.high if self.high else 0.0}
+            return {"Mode": self.mode, "wVoltageRef_V": self.ref}
         if group == "Measurements":
-            return {"rVHigh_V": self.high, "rV1Low_V": self.v, "rV2Low_V": 0.0,
-                    "rI1Low_A": self.i, "rI2Low_A": 0.0}
+            duty = self.v / self.high if self.high else 0.0
+            return {"rV1Low_V": self.v, "rV2Low_V": 0.0, "rVHigh_V": self.high, "rI1Low_A": self.i, "rI2Low_A": 0.0,
+                    "rIHigh_A": self.i * duty, "rTemp1_degC": 25.0, "rTemp2_degC": 25.0, "rDuty": duty}
         raise KeyError(group)
 
     def update(self, group, values):
@@ -82,7 +92,7 @@ class SimulatedBoardLink:
 
     # ThingSet link surface ------------------------------------------------------
 
-    def get(self, path=""):
+    def get(self, path="", timeout=None):
         group, _, name = path.partition("/")
         if group == "Scope":
             node = self.scope

@@ -59,6 +59,7 @@ class ThingSet:
     def __init__(self, port, timeout=2.0):
         self.port = port
         self.timeout = timeout
+        self.late = False       # a request went unanswered: its answer may still arrive
 
     @classmethod
     def open(cls, device, timeout=2.0):
@@ -83,8 +84,9 @@ class ThingSet:
 
     # Requests -----------------------------------------------------------
 
-    def get(self, path=""):
-        return _to_value(self._request(f"?{path}"))
+    def get(self, path="", timeout=None):
+        """timeout: seconds for this request only (the reading loop's reads give up sooner)."""
+        return _to_value(self._request(f"?{path}", timeout))
 
     def names(self, path=""):
         """Names of a group's children, in firmware order (duplicates kept)."""
@@ -104,8 +106,8 @@ class ThingSet:
 
     # Transport ----------------------------------------------------------
 
-    def _request(self, text):
-        lines = self._exchange(text)
+    def _request(self, text, timeout=None):
+        lines = self._exchange(text, timeout)
         for line in lines:
             match = _RESPONSE.match(line)
             if match:
@@ -117,8 +119,20 @@ class ThingSet:
                 return value
         raise ThingSetError(None, f"unexpected answer to {text!r}: {lines!r}")
 
-    def _exchange(self, text):
+    def _drain(self, quiet=0.03, limit=0.5):
+        """After an unanswered request: drop what arrives until the line is quiet, so a late
+        answer is never taken for the next request's."""
+        deadline, last = time.monotonic() + limit, time.monotonic()
+        while time.monotonic() < deadline and time.monotonic() - last < quiet:
+            if self.port.read(max(1, self.port.in_waiting)):
+                last = time.monotonic()
+        self.port.reset_input_buffer()
+        self.late = False
+
+    def _exchange(self, text, timeout=None):
         """Send one shell line and return the lines before the next prompt."""
+        if self.late:
+            self._drain()
         wire = (text.replace('"', '\\"') + "\r\n").encode()
         for start in range(0, len(wire), CHUNK):
             self.port.write(wire[start:start + CHUNK])
@@ -126,7 +140,8 @@ class ThingSet:
                 self.port.flush()
                 time.sleep(0.005)
         received = b""
-        deadline = time.monotonic() + self.timeout
+        wait = self.timeout if timeout is None else timeout
+        deadline = time.monotonic() + wait
         while time.monotonic() < deadline:
             chunk = self.port.read(max(1, self.port.in_waiting))
             if chunk:
@@ -137,7 +152,8 @@ class ThingSet:
                     lines = [l.strip() for l in body.replace("\r", "").split("\n")]
                     echo = text.replace('"', '\\"')
                     return [l for l in lines if l and l not in (text, echo)]
-        raise ThingSetError(None, f"no prompt after {text!r} within {self.timeout:.1f} s")
+        self.late = True
+        raise ThingSetError(None, f"no prompt after {text!r} within {wait:.2f} s")
 
 
 def find_thingset_port(board, open_link=ThingSet.open):

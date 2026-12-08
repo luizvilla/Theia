@@ -14,6 +14,8 @@ const PATHS = [
     'Measurements/rI1Low_A', 'Measurements/rI2Low_A',
 ];
 
+const LIVE_FOLLOW_MS = 250;
+
 const liveNumber = (values: Map<string, unknown>, path: string): number | undefined => {
     const value = values.get(path);
     return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
@@ -31,7 +33,9 @@ export class LabChecklistModel {
     @postConstruct()
     protected init(): void {
         this.live.subscribe(PATHS);
-        this.live.onDidChange(() => this.onDidChangeEmitter.fire());
+        // Live values change ten times a second; the checklist and the views that show it follow four times a second.
+        let queued: ReturnType<typeof setTimeout> | undefined;
+        this.live.onDidChange(() => queued ??= setTimeout(() => { queued = undefined; this.onDidChangeEmitter.fire(); }, LIVE_FOLLOW_MS));
         this.board.onDidChange(() => this.onDidChangeEmitter.fire());
         this.canvas.onDidChange(() => this.onDidChangeEmitter.fire());
     }

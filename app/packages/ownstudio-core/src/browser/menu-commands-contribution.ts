@@ -192,7 +192,7 @@ export class MenuCommandsContribution implements CommandContribution {
             `${boardName(link.product)}, serial number ${link.serial_number}, on ${link.port}.`,
             build ? `Firmware build ${build.rSourceHash} (commit ${build.rCommit.slice(0, 7)}${build.rDirty ? ', with uncommitted changes' : ''}).`
                 : 'The firmware reports no build identity.',
-            ...Object.entries(link.device ?? {}).map(([key, value]) => `${key.replace(/^r/, '')}: ${value}`),
+            ...Object.entries(link.device ?? {}).map(([key, value]) => `${key.replace(/^[rc]/, '')}: ${value}`),
         ];
         await new ConfirmDialog({ title: 'Board info', msg: lines.join('\n'), ok: 'Close', cancel: '' }).open();
     }

@@ -20,6 +20,11 @@ procedures {mission}           the procedures in tests/procedures/, read from th
 flash {manifest, serial_number?, mcumgr?}
                               close the link, flash, then link again once the new
                               firmware answers ThingSet (it takes a few seconds to boot)
+watch {paths, period_s?}      read the groups holding these paths every period (0.1 s), one
+                              request per group, as events {"event": "values", "t", "values",
+                              "failed", "missing"?}; kept across disconnect and flash (W1)
+unwatch                       stop reading; returns the loop's counts
+watching                      the loop's counts (reads, failed, late, max_gap_s...)
 """
 import hashlib
 import json
@@ -28,12 +33,14 @@ import pathlib
 import re
 import subprocess
 import sys
+import threading
 import time
 
 from . import flash as flashing
 from . import testing
 from . import capture
 from .boards import Board, find_boards
+from .reading import DEFAULT_PERIOD_S, ReadingLoop
 from .thingset import ThingSetError, find_thingset_port
 
 
@@ -51,6 +58,9 @@ class Bridge:
         self.sleep = sleep
         self.link = None
         self.linked = None
+        self.lock = threading.RLock()     # one exchange on the link at a time: requests and the reading loop
+        self.watched = None               # (paths, period_s) asked for by watch
+        self.loop = None
 
     # Methods ------------------------------------------------------------
 
@@ -74,28 +84,55 @@ class Bridge:
         device, link = self.open_link(board)
         if link is None:
             raise BridgeError("no port of this board answers ThingSet: it is not running a mission firmware")
-        self.link = link
-        build = self._try(lambda: link.get("Build"))
-        self.linked = {"serial_number": serial_number, "product": board.product, "port": device,
-                       "build": build, "device": self._try(lambda: link.get("Device"))}
+        with self.lock:
+            self.link = link
+            build = self._try(lambda: link.get("Build"))
+            self.linked = {"serial_number": serial_number, "product": board.product, "port": device,
+                           "build": build, "device": self._try(lambda: link.get("Device"))}
+        self._start_loop()
         return self.linked
 
     def disconnect(self):
-        if self.link is not None:
-            try:
-                self.link.close()
-            except OSError:
-                pass
-        self.link = None
-        self.linked = None
+        self._stop_loop()
+        with self.lock:
+            if self.link is not None:
+                try:
+                    self.link.close()
+                except OSError:
+                    pass
+            self.link = None
+            self.linked = None
         return None
 
     def get(self, path):
-        return self._linked().get(path)
+        with self.lock:
+            return self._linked().get(path)
 
     def update(self, group, values):
-        self._linked().update(group, values)
+        with self.lock:
+            self._linked().update(group, values)
         return None
+
+    def watch(self, paths, period_s=DEFAULT_PERIOD_S):
+        paths = [str(p) for p in paths]
+        if not paths:
+            return self.unwatch()
+        if not period_s or float(period_s) < 0.01:
+            raise BridgeError("the reading period must be at least 0.01 s")
+        self.watched = (paths, float(period_s))
+        self._start_loop()
+        return self.watching()
+
+    def unwatch(self):
+        counts = self.watching()
+        self.watched = None
+        self._stop_loop()
+        return counts
+
+    def watching(self):
+        if self.loop is None:
+            return {"running": False, "paths": self.watched[0] if self.watched else []}
+        return {"running": self.loop.running, **self.loop.stats()}
 
     def identity(self, mission):
         mission = pathlib.Path(mission)
@@ -180,6 +217,28 @@ class Bridge:
 
     # Plumbing -----------------------------------------------------------
 
+    def _read_group(self, group):
+        with self.lock:
+            if self.link is None:
+                raise BridgeError("not connected to a board")
+            # a real group read takes 14 ms: give up well before the 2 s a request may take
+            return self.link.get(group, timeout=self.read_timeout)
+
+    def _start_loop(self):
+        self._stop_loop()
+        if self.watched is None or self.link is None:
+            return
+        paths, period = self.watched
+        self.read_timeout = max(0.25, 2.5 * period)
+        self.loop = ReadingLoop(self._read_group, paths, lambda sample: self.emit({"event": "values", **sample}),
+                                period_s=period, errors=(ThingSetError, BridgeError, OSError, KeyError, ValueError))
+        self.loop.start()
+
+    def _stop_loop(self):
+        if self.loop is not None:
+            self.loop.stop()
+            self.loop = None
+
     def _linked(self):
         if self.link is None:
             raise BridgeError("not connected to a board")
@@ -195,7 +254,8 @@ class Bridge:
     def handle(self, request):
         method = request.get("method")
         params = request.get("params") or {}
-        if method not in ("status", "connect", "disconnect", "get", "update", "identity", "tests", "design", "procedures", "flash"):
+        if method not in ("status", "connect", "disconnect", "get", "update", "identity", "tests", "design", "procedures",
+                          "flash", "watch", "unwatch", "watching"):
             return {"id": request.get("id"), "error": f"unknown method {method!r}"}
         try:
             result = getattr(self, method)(**params)
@@ -207,9 +267,13 @@ class Bridge:
 
 
 def main():
+    out = threading.Lock()       # the reading loop's events and the answers share stdout
+
     def emit(message):
-        sys.stdout.write(json.dumps(message) + "\n")
-        sys.stdout.flush()
+        line = json.dumps(message) + "\n"
+        with out:
+            sys.stdout.write(line)
+            sys.stdout.flush()
 
     bridge = _storyboard_bridge(emit) if os.environ.get("OWNSTUDIO_STORYBOARD_BOARD") else Bridge(emit=emit)
     for line in sys.stdin:
@@ -226,16 +290,29 @@ def main():
 
 
 class _StoryboardLink:
-    """Deterministic ThingSet values for UI captures; enabled only by the shot harness."""
-    def __init__(self, source_hash, high, serial="STORYBOARD"):
+    """Deterministic ThingSet values for UI captures; enabled only by the shot harness.
+
+    The groups carry the names a Twist's firmware publishes (fakes.TWIST_GROUPS). For the reading
+    loop's off-path runs: OWNSTUDIO_STORYBOARD_READ_MS delays every read (a real group read takes
+    14 ms), OWNSTUDIO_STORYBOARD_READ_FAIL_EVERY=n makes every n-th read fail with no answer."""
+    def __init__(self, source_hash, high, serial="STORYBOARD", read_ms=0.0, fail_every=0, sleep=time.sleep):
         self.groups = {
             "Build": {"rCommit": "storyboard", "rDirty": False, "rSourceHash": source_hash},
-            "Device": {"rName": "Storyboard Twist", "rSerial": serial},
-            "Measurements": {"rVHigh_V": high, "rV1Low_V": 0.0, "rV2Low_V": 0.0,
-                             "rI1Low_A": 0.0, "rI2Low_A": 0.0},
+            "Device": {"cManufacturer": "OwnTech Technologies", "cType": "TWIST", "cHardwareVersion": "v1.4.2",
+                       "cFirmwareVersion": f"storyboard {serial}"},
+            "Measurements": {"rV1Low_V": 0.0, "rV2Low_V": 0.0, "rVHigh_V": high, "rI1Low_A": 0.0, "rI2Low_A": 0.0,
+                             "rIHigh_A": 0.0, "rTemp1_degC": 25.0, "rTemp2_degC": 25.0, "rDuty": 0.0},
+            "Converter": {"Mode": 0, "wVoltageRef_V": 12.0},
         }
+        self.read_s, self.fail_every, self.sleep = read_ms / 1000.0, int(fail_every), sleep
+        self.reads = 0
 
-    def get(self, path):
+    def get(self, path, timeout=None):
+        self.reads += 1
+        if self.read_s:
+            self.sleep(self.read_s)
+        if self.fail_every and self.reads % self.fail_every == 0:
+            raise ThingSetError(None, f"no prompt after '?{path}' (storyboard read {self.reads} fails on purpose)")
         group, _, name = path.partition("/")
         values = self.groups[group]
         return values[name] if name else dict(values)
@@ -296,7 +373,10 @@ def _storyboard_bridge(emit):
     serials = [s for s in os.environ.get("OWNSTUDIO_STORYBOARD_BOARDS", "STORYBOARD").split(",") if s]
     boards = [Board(serial, product, {"1.2": f"storyboard-{serial}"}) for serial in serials]
     return Bridge(find=lambda: list(boards),
-                  open_link=lambda board: (f"storyboard-{board.serial_number}", _StoryboardLink(source_hash, high, board.serial_number)),
+                  open_link=lambda board: (f"storyboard-{board.serial_number}", _StoryboardLink(
+                      source_hash, high, board.serial_number,
+                      read_ms=float(os.environ.get("OWNSTUDIO_STORYBOARD_READ_MS", "0")),
+                      fail_every=int(os.environ.get("OWNSTUDIO_STORYBOARD_READ_FAIL_EVERY", "0")))),
                   emit=emit)
 
 
