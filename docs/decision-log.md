@@ -643,3 +643,5 @@ Follow-up on Q295 and Q296 (2026-12-08). Luiz: the safeguard for a lost USB link
 - **The case Luiz asks about.** Records are keyed by ADC and channel. If a new Core maps a sensor to another channel, the old calibration is applied to whichever sensor now sits on that channel, silently: the version number only changes when the storage format does.
 
 Note on Q296: OwnStudio does not follow Core's main: a setup pins one Core commit, and slice 3b's libraries dialog will only say "new upstream" (frame 31). The board itself can tell: Core's `retrieveParametersFromMemory` returns −2 when the stored calibration was written in another format version, −1 when none is stored. The firmware does not publish this over ThingSet yet.
+
+Note on Q289's point 4, after W0 (2026-12-08): the prototype Luiz chose from draws no edge on the setup check and the report, where point 4 says green. Asked with W0's result; Luiz: keep the prototype's look. The setup check and the report have no coloured edge; the other edges stand.
