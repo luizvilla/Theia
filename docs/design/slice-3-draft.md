@@ -46,7 +46,7 @@ W0 and W1 first, in parallel: they hold the two unknowns (Blockly can draw the l
 
 | # | Question | Recommended |
 |---|---|---|
-| Q293 | The first block set: setup check, power, set a value, wait, loop, instrument, capture, monitor, ask, report. Anything to add or drop? | These ten |
+| Q293 | The first block set: setup check, power, set a value, wait, loop, instrument, capture, monitor, ask, report, and a **check** (a value within a tolerance, as Simulink's `verify`)? | These eleven |
 | Q294 | Where requirements are written: a file (`requirements.yaml`), a Design sheet, or both? | A file the Design sheet edits |
 | Q295 | Does the live bar also show in Design and Code while the board runs? | Folded to one line, yes |
 | Q296 | When is a calibration too old? | Never by date; after a firmware with other sensor code, the badge turns grey |
@@ -54,7 +54,7 @@ W0 and W1 first, in parallel: they hold the two unknowns (Blockly can draw the l
 
 ## Benchmark
 
-To be checked against each product's current documentation before it goes into docs/benchmark.md (see below once done).
+Checked on 2026-12-08: [benchmark.md](../benchmark.md), section "Slice 3a". In short: everyone binds live values to named variables, as we do; nobody shows them over every procedure (Typhoon even forbids its panels during a test); Python underneath tests is the norm; Simulink's Test Sequence is the closest to drawn blocks and has a `verify` with a tolerance, which our block set lacked; no tool documents a user calibration of the controller's sensors, and OwnTech Core already stores calibration in NVS.
 
 ## Risks
 

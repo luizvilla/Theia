@@ -106,6 +106,17 @@ quadrantChart
   "This project": [0.85, 0.85]
 ```
 
+## Slice 3a: live values, test sequences, calibration
+
+Checked against each vendor's current documentation on 2026-12-08 (sources at the end). "Not found" means the documentation we read does not describe it, not that the product cannot do it.
+
+| Question | Ours (round 37) | Typhoon HIL | imperix | PLECS RT Box | TI | MATLAB | Verdict |
+|---|---|---|---|---|---|---|---|
+| **Live values while the board runs** | A live bar of up to six values over every procedure, from blue Monitor probes, read over ThingSet; record to CSV | HIL SCADA panels: monitoring, action, data-logging and analysis widgets; action widgets run embedded Python; a SCADA API drives panels from scripts | Cockpit: a GUI builder of widgets bound to control variables; a rolling plot for long monitoring; a data logger straight to disk; a Python library | External Mode shows the running waveforms in the PLECS Scope; a web interface loads and runs models | GUI Composer: widgets bound to global variables, read through the debug probe (C2000, Cortex) or a serial monitor protocol (MSP430, which slows the program) | Not checked this round | **=** values bound to named variables, as everyone. **≠** a bar over every procedure, not a separate dashboard page. ⚠ less room than a free dashboard: the larger plot and the bar's six values must be enough for a student. |
+| **Live values during a test** | The bar keeps reading while a sequence runs; a Monitor block outlines its value | HIL SCADA cannot work at the same time as the TyphoonTest IDE | Not found | Not found | Not found | | **≠** on purpose: watching the board during a test is the point of the bar. |
+| **Test sequences** | Drawn blocks that generate Python, run on board and simulator; "Edit as Python" one-way | TyphoonTest: Python tests on pytest, Allure reports | Python library for acquisition and export | XML/JSON-RPC scripts (non-deterministic delay: test automation, not control), demos with Robot Framework | Not found | Simulink Test's Test Sequence block: a table of steps with actions and transitions, nested substeps, `verify` statements with a tolerance | **=** Python underneath, as Typhoon, imperix and PLECS. **≠** drawn blocks for students; Simulink's Test Sequence is the closest (steps, nesting). ⚠ **Simulink has `verify` with a tolerance; our proposed first block set has no check block.** Round 38 should decide one. |
+| **Sensor calibration by the user** | A procedure in five steps, three points, stored on the board, witness check | Not found | Sensor auto-identification on B-Box 4, set in Cockpit; offset and gain calibration not found | Not found | Not found | | **≠** none of the four documents a calibration procedure for the controller's own sensors. OwnTech Core already has the pieces: `setParameters`, `storeParametersInMemory` and `retrieveParametersFromMemory` in Zephyr's NVS, with error codes for empty, old-version, corrupt and missing data. ⚠ Core issue 54: calibration values set before `enableTwistDefaultChannels()` are not applied: W6 must call in the right order. |
+
 ## Sources
 
 - Typhoon HIL Control Center: https://typhoon-hil.com/documentation/typhoon-hil-software-manual/concepts/typhoon_hil_control_center.html
@@ -116,3 +127,9 @@ quadrantChart
 - PSIM SimCoder tutorial: https://2023.help.altair.com/psim-tut/tutorials/Tutorial%20-%20Auto%20Code%20Generation%20for%20F2833x%20Target.pdf
 - Theia perspectives: https://theia-ide.org/docs/perspectives/
 - Pulsim: https://pypi.org/project/pulsim/
+- Slice 3a, Typhoon HIL: panel widgets https://typhoon-hil.com/documentation/typhoon-hil-software-manual/concepts/panel_widgets.html · SCADA API https://www.typhoon-hil.com/documentation/typhoon-hil-api-documentation/scada_api.html · TyphoonTest IDE https://typhoon-hil.com/documentation/typhoon-hil-software-manual/concepts/typhoontest_ide.html · TyphoonTest https://pypi.org/project/typhoontest/
+- Slice 3a, imperix: Cockpit user guide https://imperix.com/doc/PN300 · rolling plot https://imperix.com/doc/PN303 · scope https://imperix.com/doc/PN301 · sensor auto-identification https://imperix.com/doc/wp-content/uploads/post_to_pdf/PN255.pdf
+- Slice 3a, PLECS RT Box: scripting https://docs.plexim.com/tsp/rtbox/4.0/scripting/ · RPC demo https://docs.plexim.com/tsp/rtbox-demos/toolsconnectivity/rlc-network-scripting/ · Robot Framework demo https://docs.plexim.com/tsp/rtbox-demos/toolsconnectivity/automated-testing-robot-framework/ · manual https://docs.plexim.com/tsp/rtbox/latest/
+- Slice 3a, TI GUI Composer: user guide https://dev.ti.com/gc/v2/help/GC_UserGuide_v2/index.html · FAQ https://dev.ti.com/gc/v2/help/GC_UserGuide_v2/gc-faq.html
+- Slice 3a, MATLAB: Test Sequence block https://www.mathworks.com/help/sltest/ref/testsequence.html · basics https://www.mathworks.com/help/sltest/ug/test-sequence-basics.html
+- Slice 3a, OwnTech Core: calibration call order, issue 54 https://gitlab.laas.fr/owntech/power-api/core/-/issues/54 · Sensors.h in Core (storeParametersInMemory, retrieveParametersFromMemory)
