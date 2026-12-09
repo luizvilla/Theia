@@ -4,6 +4,7 @@
 
 import { TestStates } from './test-states.js';
 import { ProcedureInfo } from './procedure-protocol.js';
+import type { InstrumentDriver } from './instruments.js';
 
 export const BOARD_SERVICE_PATH = '/services/ownstudio-board';
 export const BoardService = Symbol('BoardService');
@@ -98,6 +99,8 @@ export interface BoardService {
     design(missionPath: string, script: string, args: (string | number)[]): Promise<unknown>;
     /** The mission's procedures (tests/procedures/*.py), read without running them. */
     procedures(missionPath: string): Promise<ProcedureInfo[]>;
+    /** W5: the Inspector's Test: what the instrument answers to *IDN? through its driver. */
+    identifyInstrument(missionPath: string, part: string, driver: InstrumentDriver): Promise<{ identity: string }>;
     /** The installed board pack's board.yaml, or undefined if no pack has that name. */
     boardPack(name: string): Promise<{ path: string; text: string } | undefined>;
 }

@@ -26,7 +26,8 @@ import { ProcedureModel } from '../procedure-model.js';
 import { PROCEDURE_WIDGET_ID } from '../procedure-widget.js';
 import { CanvasState } from '../canvas-state.js';
 import { RENDERER_NAME, justify, registerSequenceRenderer } from './sequence-renderer.js';
-import { registerSequenceBlocks, showRefusals } from './sequence-blocks.js';
+import { registerSequenceBlocks, showDriverNote, showRefusals } from './sequence-blocks.js';
+import { driverNote } from '../../common/instruments.js';
 import { SEQUENCE_WIDGET_ID } from './sequence-open.js';
 import { SequenceConnectionChecker, SequenceDropLine } from './sequence-drag.js';
 
@@ -148,6 +149,17 @@ export class SequenceWidget extends BaseWidget {
         if (this.workspace) {
             Blockly.svgResize(this.workspace);
         }
+    }
+
+    /** Shown again (its tab chosen from the Lab's list): the blocks take the size the tab has now. */
+    protected override onAfterShow(msg: Message): void {
+        super.onAfterShow(msg);
+        this.resizeSoon();
+    }
+
+    /** Fit Blockly to its area once the layout settles: after showing, or when the run line above it grows or goes. */
+    protected resizeSoon(): void {
+        requestAnimationFrame(() => this.workspace && Blockly.svgResize(this.workspace));
     }
 
     protected override onActivateRequest(msg: Message): void {
@@ -341,6 +353,10 @@ export class SequenceWidget extends BaseWidget {
         const byPath = this.blocksByPath();
         for (const [path, block] of byPath) {
             showRefusals(block, this.problems.filter(p => p.path.join('.') === path));
+            const node = (block as unknown as { ownstudio?: SequenceNode }).ownstudio;
+            if (node?.kind === 'instr') {
+                showDriverNote(block, driverNote(board.instruments[node.fields?.instrument ?? ''], node.fields?.setting));
+            }
         }
         const generated = this.problems.length ? undefined
             : sequencePythonMap(tree, board, this.uri.path.base, tree.fields?.title || this.uri.path.name);
@@ -421,6 +437,7 @@ export class SequenceWidget extends BaseWidget {
         if (!this.runNode) {
             return;
         }
+        this.resizeSoon();      // the run line above the blocks grows or goes: the blocks keep the room left
         const run = this.myRun;
         const running = this.procedures.running;
         const ready = !!this.python && !running;

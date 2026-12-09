@@ -68,3 +68,8 @@
 .ownstudio-sequence-ask { margin-top: 6px; padding: 6px 8px; border: 1px dashed #b49cf0; border-radius: 6px; }
 .ownstudio-sequence-ask input { width: 90px; margin-left: 6px; }
 .ownstudio-sequence .ownstudio-running > .blocklyPath { stroke: #f0dc55 !important; stroke-width: 2px !important; }
+
+/* W5 (frame 27): who sets an instrument's value on the board, after its sentence. */
+.ownstudio-sequence .blocklyText.ownstudio-driver-note,
+.ownstudio-sequence .ownstudio-driver-note .blocklyText,
+.ownstudio-sequence text.ownstudio-driver-note { fill: #c9d6d2 !important; opacity: .75; font: 11px Inter, system-ui, sans-serif !important; }

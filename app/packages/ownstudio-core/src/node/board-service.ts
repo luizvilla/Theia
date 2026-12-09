@@ -9,6 +9,7 @@ import {
     BoardClient, BoardInfo, BoardService, BoardStatus, LinkInfo, LiveSample, MissionIdentity, RecordColumn, RecordingInfo, WatchCounts
 } from '../common/board-protocol.js';
 import { TestStates } from '../common/test-states.js';
+import type { InstrumentDriver } from '../common/instruments.js';
 import { ProcedureInfo } from '../common/procedure-protocol.js';
 
 interface Pending { resolve: (value: unknown) => void; reject: (error: Error) => void; }
@@ -65,6 +66,9 @@ export class BoardServiceImpl implements BoardService {
     }
     procedures(missionPath: string): Promise<ProcedureInfo[]> {
         return this.call('procedures', { mission: missionPath }) as Promise<ProcedureInfo[]>;
+    }
+    identifyInstrument(missionPath: string, part: string, driver: InstrumentDriver): Promise<{ identity: string }> {
+        return this.call('identify_instrument', { mission: missionPath, part, driver }) as Promise<{ identity: string }>;
     }
     tests(missionPath: string): Promise<TestStates> { return this.call('tests', { mission: missionPath }) as Promise<TestStates>; }
 

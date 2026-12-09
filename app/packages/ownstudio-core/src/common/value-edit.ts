@@ -125,6 +125,18 @@ export function checkValue(canvas: Canvas, nodeId: string, key: string, text: st
         }
         return { ok: true, value };
     }
+    if (def.kind === 'load' && key === 'current') {
+        // W5: an electronic load's current, bounded by its port's rating.
+        if (value <= 0) {
+            return { ok: false, reason: `An electronic load needs a current above 0 A.${stays}` };
+        }
+        const port = (['LOW1', 'LOW2'] as const).find(p => wiredTo(canvas, p)?.id === nodeId);
+        const rating = ctx.ratings?.[port ?? 'LOW1']?.current;
+        if (rating && value > rating.high) {
+            return { ok: false, reason: `${shown} is above ${port ?? 'LOW1'}'s ${eng(rating.high, 'A')} rating.${stays}` };
+        }
+        return { ok: true, value };
+    }
     return value > 0 ? { ok: true, value } : { ok: false, reason: `${spec.label} must be above 0 ${spec.unit}.${stays}` };
 }
 

@@ -42,6 +42,8 @@ import { InspectorAction, InspectorEditor, InspectorRow, InspectorWidget } from 
 import { PROBE_MIME, PortTag, SHOW_LABEL, liveBarProbes, liveLabel, liveLimit, portTags, removeMonitor, setShow, showFromLabel, showOf } from '../common/live-bar.js';
 import { LIVE_PERIOD_MS } from './live-values.js';
 import { LOAD_VOLTAGE, ValueCheck, checkValue, loadPower, valueSummary } from '../common/value-edit.js';
+import { DRIVER_CHOICES, INSTRUMENT_PARTS, InstrumentDriver, addressLink, driverKind, driverLabel } from '../common/instruments.js';
+import { BoardService } from '../common/board-protocol.js';
 import { BuildService } from '../common/build-protocol.js';
 import { eng } from '../common/units.js';
 import { WhatIf, boardHardware, whatIfs } from '../common/what-if.js';
@@ -155,6 +157,7 @@ export class CanvasWidget extends ReactWidget {
     @inject(OpenerService) protected readonly opener: OpenerService;
     @inject(MonacoTextModelService) protected readonly textModels: MonacoTextModelService;
     @inject(EditorManager) protected readonly editors: EditorManager;
+    @inject(BoardService) protected readonly boardService: BoardService;
 
     protected readonly slot = BOTTOM_SLOTS[0];
     protected workbench: WorkbenchId = 'code';
@@ -946,7 +949,7 @@ export class CanvasWidget extends ReactWidget {
         const def = node && partDef(node.part);
         if (node && def) {
             const { rows, back } = this.valueRows(node);
-            if (def.kind === 'load') {
+            if (def.kind === 'load' && node.part === 'resistor') {
                 rows.push([`Power at ${LOAD_VOLTAGE} V`, eng(loadPower(node.values?.ohm ?? def.values[0].default), 'W')]);
             }
             if (def.kind === 'board') {
@@ -957,7 +960,92 @@ export class CanvasWidget extends ReactWidget {
             const editors: InspectorEditor[] = def.kind === 'board' ? [] : def.values.map(v => ({
                 field: v.label, key: v.key, apply: (text: string) => this.applyValue(id, v.key, text),
             }));
-            this.inspector.select(def.label, rows, back, editors, id);
+            const actions = [...back];
+            if (INSTRUMENT_PARTS[node.part]) {
+                this.driverRows(node, rows, editors, actions);
+            }
+            this.inspector.select(def.label, rows, actions, editors, id);
+        }
+    }
+
+    /**
+     * W5 (decision log note on Q98): an instrument's driver, in its Inspector: none (the person is asked),
+     * SCPI with its address, or a Python file of the setup; Test asks the instrument who it is.
+     */
+    protected driverRows(node: CanvasNode, rows: InspectorRow[], editors: InspectorEditor[], actions: InspectorAction[]): void {
+        const driver: InstrumentDriver = node.driver ?? { kind: 'none' };
+        rows.push(['Driver', driverLabel(driver)]);
+        editors.push({ field: 'Driver', key: 'driver', choices: [...DRIVER_CHOICES],
+            apply: (text: string) => this.applyDriver(node.id, { ...driver, kind: driverKind(text) }) });
+        if (driver.kind === 'python') {
+            rows.push(['File', driver.file ?? '']);
+            editors.push({ field: 'File', key: 'driver-file', apply: (text: string) => {
+                const file = text.trim();
+                if (!/^ownstudio\/drivers\/[\w.\-]+\.py$/.test(file)) {
+                    const result: ValueCheck = { ok: false, reason: 'A driver is a Python file of the setup, in ownstudio/drivers (ownstudio/drivers/my_load.py).' };
+                    this.inspector.note('File', { kind: 'refused', text: result.reason });
+                    return result;
+                }
+                return this.applyDriver(node.id, { ...driver, file });
+            } });
+        }
+        if (driver.kind !== 'none') {
+            rows.push(['Address', driver.address ?? '']);
+            editors.push({ field: 'Address', key: 'driver-address', apply: (text: string) => {
+                const link = addressLink(text);
+                if (driver.kind === 'scpi' && !link.ok) {
+                    this.inspector.note('Address', { kind: 'refused', text: link.reason });
+                    return { ok: false, reason: link.reason };
+                }
+                const result = this.applyDriver(node.id, { ...driver, address: text.trim() });
+                this.inspector.note('Address', link.ok && driver.kind === 'scpi' ? { kind: 'remark', text: `SCPI over the ${link.link}.` } : undefined);
+                return result;
+            } });
+            actions.push({ label: 'Test', run: () => this.testDriver(node.id) });
+        }
+        rows.push(['In a sequence', driver.kind === 'none' ? 'the person is asked' : 'set by its driver on the board']);
+    }
+
+    protected applyDriver(nodeId: string, driver: InstrumentDriver): ValueCheck {
+        const node = this.canvas.nodes.find(n => n.id === nodeId);
+        if (!node) {
+            return { ok: false, reason: 'That instrument is not on the canvas any more.' };
+        }
+        const was = node.driver ?? { kind: 'none' };
+        const next: InstrumentDriver | undefined = driver.kind === 'none' ? undefined
+            : { kind: driver.kind, ...(driver.address ? { address: driver.address } : {}), ...(driver.kind === 'python' && driver.file ? { file: driver.file } : {}) };
+        if (JSON.stringify(next ?? { kind: 'none' }) !== JSON.stringify(was)) {
+            const label = partDef(node.part)?.label ?? node.part;
+            const summary = was.kind !== (next?.kind ?? 'none')
+                ? `${label} driver ${driverLabel(was)} → ${driverLabel(next)}`
+                : `${label} driver ${next?.address ?? next?.file ?? ''}`.trim();
+            this.changed({ ...this.canvas, nodes: this.canvas.nodes.map(n => {
+                if (n !== node) {
+                    return n;
+                }
+                const { driver: _old, ...rest } = n;
+                return next ? { ...rest, driver: next } : rest;
+            }) }, summary);
+        }
+        if (this.selected === nodeId) {
+            this.select(nodeId);
+        }
+        return { ok: true, value: 0 };
+    }
+
+    /** Test: the instrument's answer to *IDN?, under the Driver field. */
+    protected async testDriver(nodeId: string): Promise<void> {
+        const node = this.canvas.nodes.find(n => n.id === nodeId);
+        if (!node?.driver || !this.folder) {
+            return;
+        }
+        this.inspector.note('Driver', { kind: 'remark', text: 'Asking the instrument who it is…' });
+        try {
+            const { identity } = await this.boardService.identifyInstrument(this.folder, node.part, node.driver);
+            this.inspector.note('Driver', { kind: 'remark', text: `✓ ${identity}` });
+        } catch (error) {
+            const text = String((error as Error)?.message ?? error).replace(/^Error: /, '');
+            this.inspector.note('Driver', { kind: 'refused', text: `${text}.`.replace(/\.\.$/, '.') });
         }
     }
 

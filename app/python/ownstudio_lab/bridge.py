@@ -40,6 +40,7 @@ import time
 from . import flash as flashing
 from . import testing
 from . import capture
+from . import instruments
 from .boards import Board, find_boards
 from .reading import DEFAULT_PERIOD_S, CsvRecorder, ReadingLoop
 from .thingset import ThingSetError, find_thingset_port
@@ -163,6 +164,13 @@ class Bridge:
         prebuilt = json.loads(manifest_path.read_text()) if manifest_path.is_file() else None
         return {"sources": sources, "prebuilt": prebuilt}
 
+    def identify_instrument(self, mission, part, driver):
+        """W5: the Inspector's Test: the instrument's answer to *IDN? through the node's driver."""
+        try:
+            return {"identity": instruments.identify(pathlib.Path(mission), {"part": part, "driver": driver})}
+        except instruments.InstrumentError as err:
+            raise BridgeError(str(err)) from err
+
     def tests(self, mission):
         mission = pathlib.Path(mission)
         if not (mission / "tests" / "catalogue.yaml").is_file():
@@ -266,7 +274,8 @@ class Bridge:
         method = request.get("method")
         params = request.get("params") or {}
         if method not in ("status", "connect", "disconnect", "get", "update", "identity", "tests", "design", "procedures",
-                          "flash", "watch", "unwatch", "watching", "record", "stop_recording", "recording"):
+                          "flash", "watch", "unwatch", "watching", "record", "stop_recording", "recording",
+                          "identify_instrument"):
             return {"id": request.get("id"), "error": f"unknown method {method!r}"}
         try:
             result = getattr(self, method)(**params)

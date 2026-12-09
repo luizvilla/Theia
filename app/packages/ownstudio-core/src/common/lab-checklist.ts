@@ -170,6 +170,8 @@ export function labChecklist(input: LabChecklistInput): LabCheck[] {
         const ohm = node?.values?.ohm;
         if (node && partDef(node.part)?.kind === 'load' && typeof ohm === 'number' && ohm > 0) {
             loads.push(`${number(ohm)} Ω on ${port}`);
+        } else if (node?.part === 'electronic-load') {
+            loads.push(`electronic load on ${port}`);
         }
     }
     const load = loads.length

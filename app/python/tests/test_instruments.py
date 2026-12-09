@@ -199,6 +199,18 @@ class Drivers(Bench):
             bench.open_link("http://lab/load")
 
 
+class InspectorTest(Bench):
+    def test_the_bridge_answers_the_inspector_s_test(self):
+        from ownstudio_lab.bridge import Bridge
+        bridge = Bridge(find=lambda: [])
+        ok = bridge.handle({"id": 1, "method": "identify_instrument", "params": {
+            "mission": str(self.m), "part": "electronic-load", "driver": {"kind": "scpi", "address": self.load.address}}})
+        self.assertEqual(ok, {"id": 1, "result": {"identity": "OwnTech,FAKE-LOAD,0,1.0"}})
+        refused = bridge.handle({"id": 2, "method": "identify_instrument", "params": {
+            "mission": str(self.m), "part": "electronic-load", "driver": {"kind": "scpi", "address": "127.0.0.1:1"}}})
+        self.assertTrue(refused["error"].startswith("nothing answered at 127.0.0.1:1"), refused)
+
+
 class Names(unittest.TestCase):
     def test_names_from_the_canvas(self):
         setup = {"board": "twist", "canvas": {

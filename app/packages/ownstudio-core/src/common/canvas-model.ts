@@ -4,7 +4,7 @@
 // The canvas widget draws this; the rules decide what may be added and wired.
 import type { LineEdit } from './setup-reading.js';
 
-export type PartKind = 'source' | 'board' | 'load';
+export type PartKind = 'source' | 'board' | 'load' | 'meter';
 export type PortType = 'power';
 
 export interface PortDef {
@@ -47,6 +47,17 @@ export const PARTS: PartDef[] = [
         part: 'resistor', kind: 'load', label: 'Resistor', colour: '#2c6f9e',
         ports: [{ id: 'in', label: '+', type: 'power', side: 'left' }],
         values: [{ key: 'ohm', label: 'Value', unit: 'Ω', default: 33 }],
+    },
+    // W5 (#91): instruments a driver can set or read (instruments.ts); without a driver the person is asked.
+    {
+        part: 'electronic-load', kind: 'load', label: 'Electronic load', colour: '#2c6f9e',
+        ports: [{ id: 'in', label: '+', type: 'power', side: 'left' }],
+        values: [{ key: 'current', label: 'Current', unit: 'A', default: 1 }],
+    },
+    {
+        part: 'multimeter', kind: 'meter', label: 'Multimeter', colour: '#7a6bb8',
+        ports: [],
+        values: [],
     },
 ];
 
@@ -209,6 +220,11 @@ export function legRows(canvas: Canvas, phaseShiftDeg?: number): [string, string
 export function simulationMissing(canvas: Canvas): string | undefined {
     // V8 (Q269): a load on LOW1, on LOW2, shared by both, or one on each leg.
     const source = !!wiredTo(canvas, 'HIGH'), load = !!(wiredTo(canvas, 'LOW1') ?? wiredTo(canvas, 'LOW2'));
+    // W5: the simulator's plant has resistors only; an electronic load is not modelled yet.
+    const electronic = (['LOW1', 'LOW2'] as const).find(port => wiredTo(canvas, port)?.part === 'electronic-load');
+    if (electronic) {
+        return `The simulator models a resistor on ${electronic}, not an electronic load: put a resistor there to simulate.`;
+    }
     if (source && load) {
         return undefined;
     }

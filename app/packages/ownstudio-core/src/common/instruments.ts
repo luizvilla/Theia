@@ -75,3 +75,29 @@ export function driverNote(instrument: Instrument | undefined, setting: string |
     }
     return driver.kind === 'scpi' ? `driver: SCPI ${driver.address ?? ''}`.trim() : `driver: ${driver.file ?? 'Python'}`;
 }
+
+export const DRIVER_CHOICES = ['none', 'SCPI', 'Python file'] as const;
+export const driverLabel = (driver: InstrumentDriver | undefined): string =>
+    driver?.kind === 'scpi' ? 'SCPI' : driver?.kind === 'python' ? 'Python file' : 'none';
+export const driverKind = (label: string): InstrumentDriver['kind'] =>
+    label === 'SCPI' ? 'scpi' : label === 'Python file' ? 'python' : 'none';
+
+/**
+ * How an address is reached (ownstudio_lab/instruments.py's open_link), or why it is not an address:
+ * "192.168.1.40:5025" is the network, "/dev/ttyUSB0@9600" or "COM3" a serial port.
+ */
+export function addressLink(address: string): { ok: true; link: string } | { ok: false; reason: string } {
+    const text = address.trim();
+    if (!text) {
+        return { ok: false, reason: 'Type the instrument\'s address: host:port (192.168.1.40:5025) or a serial port (/dev/ttyUSB0@9600).' };
+    }
+    const serial = /^(\/dev\/[^\s@]+|COM\d+)(?:@(\d+))?$/.exec(text);
+    if (serial) {
+        return { ok: true, link: `serial port ${serial[1]}, ${serial[2] ?? '9600'} baud` };
+    }
+    const network = /^\[?([\w.\-:]+?)\]?(?::(\d+))?$/.exec(text);
+    if (network) {
+        return { ok: true, link: `network, ${network[1]} port ${network[2] ?? '5025'}` };
+    }
+    return { ok: false, reason: `${text} is not an address: type host:port (192.168.1.40:5025) or a serial port (/dev/ttyUSB0@9600).` };
+}

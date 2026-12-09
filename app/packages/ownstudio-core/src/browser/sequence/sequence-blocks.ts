@@ -195,6 +195,29 @@ export function showRefusals(block: Blockly.BlockSvg, problems: { field?: string
     block.setTooltip(problems.length ? problems.map(p => p.sentence).join('\n') : plain((block as SequenceBlock).ownstudio?.text ?? ''));
 }
 
+/**
+ * W5 (frame 27): an instrument block says who sets its value on the board, after its sentence:
+ * "· driver: none, so the person is asked", "· driver: SCPI 192.168.1.40:5025".
+ */
+export function showDriverNote(block: Blockly.BlockSvg, note: string): void {
+    const head = block.getInput('HEAD');
+    if (!head) {
+        return;
+    }
+    const field = block.getField('DRIVER_NOTE') as Blockly.FieldLabel | null;
+    const text = note ? `· ${note}` : '';
+    if (field?.getValue() === text) {
+        return;
+    }
+    if (field) {
+        head.removeField('DRIVER_NOTE');
+    }
+    if (text) {
+        head.appendField(new Blockly.FieldLabel(text, 'ownstudio-driver-note'), 'DRIVER_NOTE');
+    }
+    block.getSvgRoot().setAttribute('data-driver-note', note);
+}
+
 let registered = false;
 
 /** Block types ownstudio_<kind>, one per family of the prototype. */

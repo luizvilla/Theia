@@ -64,6 +64,8 @@ export const MENU_MAP: Menu[] = [
                 { label: 'DC source', command: addPartCommand('dc-source') },
                 { label: 'Twist', command: addPartCommand('twist') },
                 { label: 'Resistor', command: addPartCommand('resistor') },
+                { label: 'Electronic load', command: addPartCommand('electronic-load') },
+                { label: 'Multimeter', command: addPartCommand('multimeter') },
             ] },
             later('Libraries…', 3),
             { label: 'Check setup', command: 'ownstudio.setup.check' },

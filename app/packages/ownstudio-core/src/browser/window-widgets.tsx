@@ -52,6 +52,8 @@ const PARTS: Part[] = [
     { name: 'DC source', part: 'dc-source', colour: '#b2532a', note: 'on HIGH' },
     { name: 'Twist 1.4.2', part: 'twist', colour: '#1f5a46', note: 'the board' },
     { name: 'Resistor', part: 'resistor', colour: '#2c6f9e', note: 'on LOW1' },
+    { name: 'Electronic load', part: 'electronic-load', colour: '#2c6f9e', note: 'on LOW1 or LOW2' },
+    { name: 'Multimeter', part: 'multimeter', colour: '#7a6bb8', note: 'reads for you' },
     { name: 'Oscilloscope', colour: '#8ea29c', note: 'later' },
 ];
 
@@ -68,7 +70,7 @@ export class PartsWidget extends WindowPanel {
                 onDragStart={e => { if (p.part) { e.dataTransfer.setData(PART_MIME, p.part); e.dataTransfer.effectAllowed = 'copy'; } }}>
                 <span className='ownstudio-dot' style={{ background: p.colour }} />{p.name}<small>{p.note}</small>
             </div>)}
-            <p className='ownstudio-muted'>Click a part to add it beside the Twist, or drag it onto the setup canvas: one source on HIGH, one Twist, loads on LOW1 or LOW2.
+            <p className='ownstudio-muted'>Click a part to add it beside the Twist, or drag it onto the setup canvas: one source on HIGH, one Twist, loads on LOW1 or LOW2. A source, an electronic load or a multimeter can carry a driver (in its Inspector).
                 Wires that break the rules do not snap.</p>
         </div>;
     }
