@@ -6,6 +6,7 @@ import { PreferenceService } from '@theia/core/lib/common/preferences';
 import { ConfirmDialog } from '@theia/core/lib/browser';
 import { BoardService } from '../common/board-protocol.js';
 import { ProcedureClient, ProcedureEvent, ProcedureInfo, ProcedureProgress, ProcedureService } from '../common/procedure-protocol.js';
+import type { CalibrationEvent } from '../common/calibration.js';
 import { MissionService } from './mission-service.js';
 import { BoardModel } from './board-model.js';
 import { LabChecklistModel } from './lab-checklist-model.js';
@@ -49,6 +50,15 @@ export interface ProcedureRun {
     valuesAt?: number;
     /** W8: what changed in the setup during the run (canvas, code, timeline), as sent to its record. */
     notes?: string[];
+    /** W6: the calibration's events, in order (calibration.py). */
+    calibration?: CalibrationEvent[];
+}
+
+/** W6: what a run needs beyond its procedure: options for ctx.options, its own power dialog, the values it outlines. */
+export interface RunExtras {
+    options?: Record<string, string | number>;
+    dialog?: (checklist: string, board: string) => { title: string; msg: string; ok: string };
+    monitored?: string[];
 }
 
 /**
@@ -151,7 +161,7 @@ export class ProcedureModel {
     }
 
     /** Returns false if the user declined or nothing could start. */
-    async run(info: ProcedureInfo, target: 'simulator' | 'board', sequence?: string): Promise<boolean> {
+    async run(info: ProcedureInfo, target: 'simulator' | 'board', sequence?: string, extras: RunExtras = {}): Promise<boolean> {
         const root = this.missions.root;
         if (!root) {
             return false;
@@ -180,7 +190,8 @@ export class ProcedureModel {
                 return false;
             }
             if (info.power_on) {
-                const ok = await new ConfirmDialog({
+                const own = extras.dialog?.(this.checklist.confirmationSummary(info), board);
+                const ok = await new ConfirmDialog(own ? { ...own, cancel: 'Cancel' } : {
                     title: 'Switch the converter on?',
                     msg: `${this.checklist.confirmationSummary(info)} "${info.title}" switches the converter of board ${board} on. `
                         + 'Stay at the bench. The procedure switches '
@@ -195,7 +206,8 @@ export class ProcedureModel {
             }
             this.restoreBoard = await this.board.release();
         }
-        const run: ProcedureRun = { runId: -1, info, target, started: new Date(), log: [], records: [], ...(sequence ? { sequence } : {}) };
+        const run: ProcedureRun = { runId: -1, info, target, started: new Date(), log: [], records: [], ...(sequence ? { sequence } : {}),
+            ...(extras.monitored ? { monitored: extras.monitored } : {}) };
         this.current = run;
         this.active.push(run);
         this.problem = undefined;
@@ -206,7 +218,8 @@ export class ProcedureModel {
                 mission: root.path.fsPath(), procedure: info.path, target, board,
                 powerToken,
                 // W4: a sequence reads the live bar's values through the link it holds
-                ...(sequence ? { watch: this.live.watched } : {}),
+                ...(sequence || extras.monitored ? { watch: this.live.watched } : {}),
+                ...(extras.options ? { options: extras.options } : {}),
             });
         } catch (error) {
             this.finish(run, { status: 2, error: error instanceof Error ? error.message : String(error) });
@@ -347,6 +360,7 @@ export class ProcedureModel {
             case 'progress': { const { event: _kind, ...progress } = event; run.progress = progress; break; }
             case 'step': run.line = event.line; break;
             case 'monitor': run.monitored = [...new Set([...(run.monitored ?? []), ...event.objects])]; break;
+            case 'calibration': { const { event: _kind, ...step } = event; (run.calibration ??= []).push(step as CalibrationEvent); break; }
             case 'values': {
                 run.valuesAt = Date.now();
                 this.live.ingest({ t: event.t, values: event.values, failed: event.failed, missing: event.missing });

@@ -42,6 +42,9 @@ export class ProcedureServiceImpl implements ProcedureService {
         if (o.watch?.length) {
             args.push('--watch', o.watch.join(','));
         }
+        for (const [name, value] of Object.entries(o.options ?? {})) {
+            args.push('--option', `${name}=${value}`);
+        }
         let tokenFolder: string | undefined;
         if (o.powerToken) {
             if (!this.powerTokens.consume(o.powerToken)) {

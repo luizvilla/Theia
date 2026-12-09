@@ -25,6 +25,9 @@ from ownstudio_lab.thingset import ThingSet, ThingSetError
 
 PYTHON_DIR = pathlib.Path(__file__).resolve().parents[1]
 RECORDED = json.loads((pathlib.Path(__file__).parent / "data" / "twist_0046_names.json").read_text())
+# W6 (#92): what the calibration needs beyond Twist ...0046's firmware, published by the run's fake only: the duty set
+# directly (Converter/Mode 2, wDuty), the control loop off. The mission firmware must add it for the bench half.
+PROPOSED = {"Converter": ["wDuty"]}
 SIX = ["Measurements/rV1Low_V", "Measurements/rI1Low_A", "Measurements/rVHigh_V",
        "Measurements/rV2Low_V", "Measurements/rI2Low_A", "Measurements/rDuty"]
 
@@ -161,7 +164,7 @@ class Names(unittest.TestCase):
             self.assertEqual(list(TWIST_GROUPS[group]), RECORDED[group], group)
         scope_fake = SimulatedBoardLink(StoryboardHarness())
         for group in ("Measurements", "Converter"):
-            self.assertEqual(list(scope_fake.get(group)), RECORDED[group], f"fakes.SimulatedBoardLink {group}")
+            self.assertEqual(list(scope_fake.get(group)), RECORDED[group] + PROPOSED.get(group, []), f"fakes.SimulatedBoardLink {group}")
         app_fake = bridge_module._StoryboardLink("hash", 0.2)
         for group in ("Measurements", "Converter", "Build", "Device"):
             self.assertEqual(list(app_fake.get(group)), RECORDED[group], f"the app's fake Twist {group}")

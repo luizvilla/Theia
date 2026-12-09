@@ -104,6 +104,12 @@ class ThingSet:
             payload = json.dumps({name: value}, separators=(",", ":"))
             self._request(f"={group} {payload}")
 
+    def execute(self, path, args=None):
+        """Call a function (ThingSet's executable items, x-prefixed): `!Device/xReset`, `!Sensors/V1_LOW/xStore`.
+        W6: the calibration's store and the board's restart, as proposed to W9's Core pull request."""
+        payload = json.dumps(list(args or []), separators=(",", ":"))
+        return self._request(f"!{path} {payload}")
+
     # Transport ----------------------------------------------------------
 
     def _request(self, text, timeout=None):

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 // Running a mission procedure (python -m ownstudio_lab.procedure --json) from the
 // app: the backend spawns the runner and relays its JSON-lines events.
+import type { CalibrationEvent } from './calibration.js';
 
 export const PROCEDURE_SERVICE_PATH = '/services/ownstudio-procedure';
 export const ProcedureService = Symbol('ProcedureService');
@@ -47,6 +48,8 @@ export type ProcedureEvent =
     | { event: 'values'; t: number; values: Record<string, unknown>; failed: number; missing?: string[] }
     /** and the values its Monitor blocks watch. */
     | { event: 'monitor'; objects: string[] }
+    /** W6: the calibration's progress, its correction and its witness point (calibration.py). */
+    | ({ event: 'calibration' } & CalibrationEvent)
     | { event: 'done'; status: number; error?: string };
 
 export interface ProcedureStart {
@@ -61,6 +64,8 @@ export interface ProcedureStart {
     powerToken?: string;
     /** W4: data objects a sequence reads during its waits (the live bar's values). */
     watch?: string[];
+    /** W6: passed to the procedure as ctx.options (--option name=value): the sensor, the phase. */
+    options?: Record<string, string | number>;
 }
 
 export interface ProcedureClient {

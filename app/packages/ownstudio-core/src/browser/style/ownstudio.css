@@ -616,3 +616,23 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-serial-mark-unmarked { background: #6b5a1e; color: #ffe9a8; }
 .ownstudio-serial-drop-end { display: inline-block; min-width: 24px; align-self: stretch; }
 .ownstudio-serial-grip { cursor: grab; align-self: center; padding: 0 2px; color: #8fa39d; }
+
+/* W6 (frames 35-39): Calibrate sensors */
+.ownstudio-calibration-body { padding: 12px 16px; display: flex; gap: 16px; overflow: auto; height: 100%; box-sizing: border-box; }
+.ownstudio-calibration-main { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; align-items: flex-start; }
+.ownstudio-calibration-main h3 { margin: 0; }
+.ownstudio-calibration-steps { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0; counter-reset: cal; }
+.ownstudio-calibration-steps li { counter-increment: cal; padding: 2px 8px; border-radius: 10px; background: var(--theia-editorWidget-background); opacity: 0.7; }
+.ownstudio-calibration-steps li::before { content: counter(cal) " · "; }
+.ownstudio-calibration-steps li.ownstudio-current { opacity: 1; outline: 1px solid var(--theia-focusBorder); font-weight: 600; }
+.ownstudio-calibration-steps li.ownstudio-done { opacity: 1; }
+.ownstudio-calibration-table { border-collapse: collapse; }
+.ownstudio-calibration-table th, .ownstudio-calibration-table td { text-align: left; padding: 3px 10px 3px 0; border-bottom: 1px solid var(--theia-panel-border); }
+.ownstudio-calibration-table td:last-child { font-variant-numeric: tabular-nums; }
+.ownstudio-calibration-ask { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px; border-left: 3px solid #7a6bb8; background: var(--theia-editorWidget-background); }
+.ownstudio-calibration-ask p { flex-basis: 100%; margin: 0; }
+.ownstudio-calibration-ask input { width: 90px; }
+.ownstudio-calibration-actions { display: flex; gap: 8px; }
+.ownstudio-calibration-inspector { width: 240px; flex: none; border-left: 1px solid var(--theia-panel-border); padding-left: 12px; }
+.ownstudio-calibration-inspector p { margin: 6px 0; }
+.ownstudio-calibration .ownstudio-refused { color: #ffb4a8; }

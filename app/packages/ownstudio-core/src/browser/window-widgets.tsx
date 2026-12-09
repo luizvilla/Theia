@@ -4,6 +4,7 @@
 // inspector its details in U9, the timeline its dots in U18, the Lab panel its
 // checklist in U11, the Design panel its sheets in U16.
 import { OPEN_SERIAL_LINK_COMMAND, SerialLinkModel } from './serial-link-widget.js';
+import { OPEN_CALIBRATION_COMMAND } from './calibration-widget.js';
 import { SettingRow } from '../common/setup-reading.js';
 import * as React from '@theia/core/shared/react';
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
@@ -321,6 +322,11 @@ export class LabPanelWidget extends WindowPanel {
             {this.serial.available && <div className='ownstudio-procedure-item ownstudio-procedure-own' data-serial-link role='button'
                 title="Open the example's serial data link" onClick={() => this.commands.executeCommand(OPEN_SERIAL_LINK_COMMAND.id)}>
                 <span className='ownstudio-dot ownstudio-dot-serial' /><span>{this.serial.title}<small>{this.serial.description?.listed ? 'example · serial' : 'serial · not in OwnStudio\'s list'}</small></span>
+            </div>}
+            {/* W6 (frame 35): the board offers its calibration, as it offers its capture */}
+            {this.procedures.procedures.some(p => p.capture) && <div className='ownstudio-procedure-item ownstudio-procedure-own' data-calibration
+                role='button' title="Calibrate the board's sensors against your meter" onClick={() => this.commands.executeCommand(OPEN_CALIBRATION_COMMAND.id)}>
+                <span className='ownstudio-dot' /><span>Calibrate sensors<small>board · your meter</small></span>
             </div>}
             <div className='ownstudio-procedure-new' role='button' data-new-sequence
                 onClick={() => this.commands.executeCommand(NEW_SEQUENCE_COMMAND.id)}>New sequence</div>

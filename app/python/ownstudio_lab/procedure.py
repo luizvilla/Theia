@@ -380,6 +380,7 @@ def _title(module, mission):
 
 
 DEFAULT_CAPTURE = "default-capture"   # the board's default capture, by name (for AGENTS.md and the terminal)
+CALIBRATE_SENSORS = "calibrate-sensors"   # W6: the board's calibration procedure (calibration.py), --option sensor=, phase=
 
 
 def consume_power_token(token_file, token):
@@ -401,7 +402,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Run a mission procedure on a target")
     parser.add_argument("mission", type=pathlib.Path)
     parser.add_argument("procedure", type=pathlib.Path,
-                        help=f"path to the procedure, relative to the mission or absolute, or {DEFAULT_CAPTURE!r}")
+                        help=f"path to the procedure, relative to the mission or absolute, {DEFAULT_CAPTURE!r} "
+                             f"or {CALIBRATE_SENSORS!r}")
     parser.add_argument("--target", choices=["simulator", "board"], default="simulator")
     parser.add_argument("--board", help="USB serial number of the board")
     parser.add_argument("--power-token-file", type=pathlib.Path, help=argparse.SUPPRESS)
@@ -421,6 +423,9 @@ def main(argv=None) -> int:
     if str(args.procedure) == DEFAULT_CAPTURE:
         from . import capture
         path = pathlib.Path(capture.__file__).resolve()
+    elif str(args.procedure) == CALIBRATE_SENSORS:
+        from . import calibration
+        path = pathlib.Path(calibration.__file__).resolve()
     else:
         path = args.procedure if args.procedure.is_absolute() else mission / args.procedure
     options = {}

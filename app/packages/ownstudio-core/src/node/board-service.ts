@@ -11,6 +11,7 @@ import {
 import { TestStates } from '../common/test-states.js';
 import type { InstrumentDriver } from '../common/instruments.js';
 import { ProcedureInfo } from '../common/procedure-protocol.js';
+import type { CalibrationPlan, SensorNode } from '../common/calibration.js';
 
 interface Pending { resolve: (value: unknown) => void; reject: (error: Error) => void; }
 
@@ -86,6 +87,18 @@ export class BoardServiceImpl implements BoardService {
         return this.call('serial_save', { mission: missionPath, commands }) as Promise<SerialDescription>;
     }
     async serialClose(): Promise<void> { await this.call('serial_close'); }
+    calibrationPlan(missionPath: string): Promise<CalibrationPlan> {
+        return this.call('calibration_plan', { mission: missionPath }) as Promise<CalibrationPlan>;
+    }
+    sensorStore(sensor: string, gain: number, offset: number): Promise<SensorNode> {
+        return this.call('sensor_store', { sensor, gain, offset }) as Promise<SensorNode>;
+    }
+    sensorRestore(sensor: string, previous: SensorNode): Promise<SensorNode> {
+        return this.call('sensor_restore', { sensor, previous }) as Promise<SensorNode>;
+    }
+    boardRestart(): Promise<Record<string, SensorNode>> {
+        return this.call('board_restart') as Promise<Record<string, SensorNode>>;
+    }
     tests(missionPath: string): Promise<TestStates> { return this.call('tests', { mission: missionPath }) as Promise<TestStates>; }
 
     flash(manifestPath: string, serialNumber?: string): Promise<BoardInfo> {

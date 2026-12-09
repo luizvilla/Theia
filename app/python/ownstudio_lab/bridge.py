@@ -25,6 +25,12 @@ watch {paths, period_s?}      read the groups holding these paths every period (
                               "failed", "missing"?}; kept across disconnect and flash (W1)
 unwatch                       stop reading; returns the loop's counts
 watching                      the loop's counts (reads, failed, late, max_gap_s...)
+calibration_plan {mission}     W6: each sensor's needs and points, and the board's Sensors group
+sensor_store {sensor, gain, offset, date?}
+                              store a correction with the converter off (refused >25 % from the devicetree)
+sensor_restore {sensor, previous}
+                              a failed check: the old calibration back (or the devicetree's: xForget)
+board_restart                 !Device/xReset, then link again; the Sensors group
 """
 import hashlib
 import json
@@ -284,6 +290,77 @@ class Bridge:
             self.serial = None
         return None
 
+    # W6 (frames 35-39): calibrate sensors -------------------------------------
+
+    def calibration_plan(self, mission):
+        """Frame 35: each sensor, what it needs, its points from the canvas, and what the board says of it
+        (its Sensors group, W9), or why the board says nothing."""
+        from . import calibration
+        sensors, problem = None, None
+        if self.link is None:
+            problem = "no board linked: connect the board to read its calibration"
+        else:
+            try:
+                with self.lock:
+                    sensors = self.link.get("Sensors")
+            except ThingSetError as err:
+                problem = f"this firmware does not publish its calibration (the Sensors group): {err}"
+        return {**calibration.plan(mission, sensors), **({"problem": problem} if problem else {})}
+
+    def sensor_store(self, sensor, gain, offset, date=None):
+        """Frame 38: store a correction in the board's memory, with the converter off; refused more than 25 %
+        from the devicetree's (Core2 #44). It is used from the next restart. Gives the sensor's node read back."""
+        import datetime
+        from . import calibration
+        with self.lock:
+            link = self._linked()
+            if link.get("Converter/Mode"):
+                raise BridgeError("the converter is on: the board never writes its memory while it switches")
+            node = link.get(f"Sensors/{sensor}")
+            refused = calibration.refusal({"gain": float(gain), "offset": float(offset), "worst_V": 0.0},
+                                          float(node["rDefaultGain"]), float(node["rDefaultOffset"]))
+            if refused:
+                raise BridgeError(refused)
+            link.update(f"Sensors/{sensor}", {"wGain": float(gain), "wOffset": float(offset),
+                                              "wDate": date or datetime.date.today().isoformat()})
+            link.execute(f"Sensors/{sensor}/xStore")
+            return link.get(f"Sensors/{sensor}")
+
+    def sensor_restore(self, sensor, previous):
+        """Frame 39: a failed check puts the old values back: the old calibration stored again, or, when the board
+        had none (the devicetree's in use), the stored one erased. Used from the next restart."""
+        with self.lock:
+            link = self._linked()
+            if link.get("Converter/Mode"):
+                raise BridgeError("the converter is on: the board never writes its memory while it switches")
+            if previous.get("rOrigin") == "devicetree":
+                link.execute(f"Sensors/{sensor}/xForget")
+            else:
+                link.update(f"Sensors/{sensor}", {"wGain": float(previous["rGain"]), "wOffset": float(previous["rOffset"]),
+                                                  "wDate": previous.get("rDate") or ""})
+                link.execute(f"Sensors/{sensor}/xStore")
+            return link.get(f"Sensors/{sensor}")
+
+    def board_restart(self, attempts=10):
+        """Frame 39: restart the board (Core applies a stored calibration at boot), then link again. Gives its
+        Sensors group."""
+        with self.lock:
+            link = self._linked()
+            serial_number = self.linked["serial_number"]
+            try:
+                link.execute("Device/xReset")
+            except ThingSetError:
+                pass        # a board that restarts may not answer
+        self.disconnect()
+        for _ in range(attempts):
+            try:
+                self.connect(serial_number)
+                break
+            except BridgeError:
+                self.sleep(1.0)
+        with self.lock:
+            return self._linked().get("Sensors")
+
     def _read_group(self, group):
         with self.lock:
             if self.link is None:
@@ -330,7 +407,8 @@ class Bridge:
         if method not in ("status", "connect", "disconnect", "get", "update", "identity", "tests", "design", "procedures",
                           "flash", "watch", "unwatch", "watching", "record", "stop_recording", "recording",
                           "identify_instrument", "serial_describe", "serial_open", "serial_send", "serial_mark", "serial_save",
-                          "serial_close"):
+                          "serial_close", "calibration_plan", "sensor_store", "sensor_restore",
+                          "board_restart"):
             return {"id": request.get("id"), "error": f"unknown method {method!r}"}
         try:
             result = getattr(self, method)(**params)
@@ -384,6 +462,8 @@ class _StoryboardLink:
                              "rIHigh_A": 0.0, "rTemp1_degC": 25.0, "rTemp2_degC": 25.0, "rDuty": 0.0},
             "Converter": {"Mode": 0, "wVoltageRef_V": 12.0},
         }
+        from .fakes import FakeSensors
+        self.sensors = FakeSensors(switching=lambda: bool(self.groups["Converter"].get("Mode")))   # W6
         self.read_s, self.fail_every, self.sleep = read_ms / 1000.0, int(fail_every), sleep
         self.reads = 0
 
@@ -394,6 +474,8 @@ class _StoryboardLink:
         if self.fail_every and self.reads % self.fail_every == 0:
             raise ThingSetError(None, f"no prompt after '?{path}' (storyboard read {self.reads} fails on purpose)")
         group, _, name = path.partition("/")
+        if group == "Sensors":
+            return self.sensors.get(name)
         values = self.rippled(group)
         return values[name] if name else values
 
@@ -403,6 +485,7 @@ class _StoryboardLink:
         or a frame prints)."""
         values = dict(self.groups[group])
         if group == "Measurements":
+            values = self.sensors.measurements(values)
             phase = time.monotonic()
             values["rVHigh_V"] = round(values["rVHigh_V"] * (1 + 0.0007 * math.sin(phase * 1.7)), 4)
             for i, name in enumerate(("rTemp1_degC", "rTemp2_degC")):
@@ -410,7 +493,26 @@ class _StoryboardLink:
         return values
 
     def update(self, group, values):
+        if group.startswith("Sensors/"):
+            self.sensors.update(group.split("/", 1)[1], values)
+            return
         self.groups.setdefault(group, {}).update(values)
+
+    def execute(self, path, args=None):
+        """W6: !Sensors/<name>/xStore and !Device/xReset (the bridge then links again, as after a restart)."""
+        from .fakes import FakeSensorError
+        try:
+            if path.startswith("Sensors/") and path.endswith("/xStore"):
+                self.sensors.store(path.split("/")[1])
+            elif path.startswith("Sensors/") and path.endswith("/xForget"):
+                self.sensors.forget(path.split("/")[1])
+            elif path == "Device/xReset":
+                self.groups["Converter"]["Mode"] = 0
+                self.sensors.reset()
+            else:
+                raise FakeSensorError(f"Not Found: {path}")
+        except FakeSensorError as err:
+            raise ThingSetError(0xA3 if "Forbidden" in str(err) else 0xA4, str(err)) from err
 
     def close(self):
         pass

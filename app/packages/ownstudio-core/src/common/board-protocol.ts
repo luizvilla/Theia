@@ -5,6 +5,7 @@
 import { TestStates } from './test-states.js';
 import { ProcedureInfo } from './procedure-protocol.js';
 import type { InstrumentDriver } from './instruments.js';
+import type { CalibrationPlan, SensorNode } from './calibration.js';
 
 export const BOARD_SERVICE_PATH = '/services/ownstudio-board';
 export const BoardService = Symbol('BoardService');
@@ -132,6 +133,14 @@ export interface BoardService {
     /** W3 round 3: the commands in the person's order, with their marks. */
     serialSave(missionPath: string, commands: SerialCommand[]): Promise<SerialDescription>;
     serialClose(): Promise<void>;
+    /** W6 (frame 35): each sensor's needs and points from the canvas, and the board's Sensors group. */
+    calibrationPlan(missionPath: string): Promise<CalibrationPlan>;
+    /** W6 (frame 38): store a correction with the converter off; refused more than 25 % from the devicetree. */
+    sensorStore(sensor: string, gain: number, offset: number): Promise<SensorNode>;
+    /** W6 (frame 39): a failed check puts the old values back (or erases the stored one). */
+    sensorRestore(sensor: string, previous: SensorNode): Promise<SensorNode>;
+    /** W6: restart the board (a stored calibration is used from then on) and link again; its Sensors group. */
+    boardRestart(): Promise<Record<string, SensorNode>>;
     /** The installed board pack's board.yaml, or undefined if no pack has that name. */
     boardPack(name: string): Promise<{ path: string; text: string } | undefined>;
 }

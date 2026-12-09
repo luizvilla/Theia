@@ -44,6 +44,7 @@ import { BoardClientImpl, BoardModel } from './board-model.js';
 import { BoardContribution, BoardPreferenceContribution } from './board-contribution.js';
 import { SAFETY_WIDGET_ID, SafetyWidget } from './safety-widget.js';
 import { SERIAL_LINK_WIDGET_ID, SerialLinkContribution, SerialLinkModel, SerialLinkWidget } from './serial-link-widget.js';
+import { CALIBRATION_WIDGET_ID, CalibrationContribution, CalibrationWidget } from './calibration-widget.js';
 import { FileWatchingContribution } from './file-watching-contribution.js';
 import { EXTENSIONS_LIMITS_ID, ExtensionsContribution, ExtensionsLimitsWidget, OwnStudioVSXExtensionsModel } from './extensions-contribution.js';
 import { VSXExtensionsModel } from '@theia/vsx-registry/lib/browser/vsx-extensions-model.js';
@@ -149,6 +150,10 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     bind(WidgetFactory).toDynamicValue(ctx => ({ id: SERIAL_LINK_WIDGET_ID, createWidget: () => ctx.container.get(SerialLinkWidget) })).inSingletonScope();
     bind(SerialLinkContribution).toSelf().inSingletonScope();
     bind(CommandContribution).toService(SerialLinkContribution);
+    bind(CalibrationWidget).toSelf();
+    bind(WidgetFactory).toDynamicValue(ctx => ({ id: CALIBRATION_WIDGET_ID, createWidget: () => ctx.container.get(CalibrationWidget) })).inSingletonScope();
+    bind(CalibrationContribution).toSelf().inSingletonScope();
+    bind(CommandContribution).toService(CalibrationContribution);
     bind(SafetyWidget).toSelf();
     bind(WidgetFactory).toDynamicValue(ctx => ({
         id: SAFETY_WIDGET_ID,

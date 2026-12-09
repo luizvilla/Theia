@@ -11,6 +11,10 @@ never be filed in a mission's campaigns: use a copy of the mission.
 """
 from __future__ import annotations
 
+import datetime
+import json
+import os
+import pathlib
 import time
 
 from .target import BoardTarget
@@ -27,6 +31,121 @@ TWIST_GROUPS = {
 }
 IDLE, ARMED, RECORDING, READY = 0, 1, 2, 3
 
+# W6: each sensor's devicetree calibration on a Twist 1.4.2 (default-gain, default-offset in
+# twist_v1_4_2.overlay, tests/data/core), and the data object that publishes its value.
+TWIST_SENSORS = {
+    "V1_LOW": (0.045, -92.203, "rV1Low_V"), "V2_LOW": (0.045, -92.203, "rV2Low_V"),
+    "V_HIGH": (0.029964, 0.0, "rVHigh_V"), "I1_LOW": (0.005, -10.0, "rI1Low_A"),
+    "I2_LOW": (0.005, -10.0, "rI2Low_A"), "I_HIGH": (0.005, -10.0, "rIHigh_A"),
+}
+
+
+class FakeSensorError(Exception):
+    pass
+
+
+class FakeSensors:
+    """The calibration a fake Twist keeps in its memory, behind W9's `Sensors` group (calibration.py).
+
+    OWNSTUDIO_STORYBOARD_SENSORS names a JSON file that stands for the board's memory, shared by the bridge's
+    fake and each run's: {"errors": {"V1_LOW": [1.03, -0.4]}, "stored": {"V1_LOW": {"gain", "offset", "date",
+    "origin"}}}. An error [k, c] makes the sensor read k * v + c with the devicetree's calibration in use
+    (frame 35's V_LOW1: 3 % high, 0.4 V low). Without the file, every sensor reads true and nothing is kept.
+    A stored calibration is used from the next restart (Core applies it at boot)."""
+
+    def __init__(self, path=None, switching=lambda: False):
+        path = path if path is not None else os.environ.get("OWNSTUDIO_STORYBOARD_SENSORS")
+        self.path = pathlib.Path(path) if path else None
+        self.switching = switching
+        self.state = {"errors": {}, "stored": {}}
+        self.staged = {}
+        self.reset()
+
+    def _load(self):
+        if self.path and self.path.is_file():
+            data = json.loads(self.path.read_text() or "{}")
+            self.state = {"errors": data.get("errors") or {}, "stored": data.get("stored") or {}}
+
+    def reset(self):
+        """A restart: the memory read again, its calibrations put in use."""
+        self._load()
+        self.in_use = {name: dict(self.state["stored"].get(name) or {"gain": g, "offset": o, "origin": "devicetree", "date": ""})
+                       for name, (g, o, _) in TWIST_SENSORS.items()}
+        self.staged = {}
+
+    def _true(self, name):
+        gain, offset, _ = TWIST_SENSORS[name]
+        k, c = (self.state["errors"].get(name) or (1.0, 0.0))
+        return gain / k, (offset - c) / k
+
+    def reading(self, name, value):
+        """What the board publishes for a true value, through the calibration in use."""
+        true_gain, true_offset = self._true(name)
+        use = self.in_use[name]
+        return use["gain"] * (value - true_offset) / true_gain + use["offset"]
+
+    def measurements(self, values):
+        if not self.state["errors"] and not self.state["stored"]:
+            return values       # every sensor true and the devicetree's in use: the values as they are
+        out = dict(values)
+        for name, (_, _, item) in TWIST_SENSORS.items():
+            if item in out:
+                out[item] = self.reading(name, float(out[item]))
+        return out
+
+    def node(self, name):
+        gain, offset, _ = TWIST_SENSORS[name]
+        use, stored = self.in_use[name], self.state["stored"].get(name)
+        memory = stored or {"gain": gain, "offset": offset, "date": ""}
+        if stored is None:
+            status = "none stored: the devicetree's in use" if use.get("origin") == "devicetree" \
+                else "erased: the devicetree's in use after a restart"
+        elif stored["gain"] == use["gain"] and stored["offset"] == use["offset"] and use.get("origin") != "devicetree":
+            status = "in use"
+        else:
+            status = "stored: in use after a restart"
+        return {"rGain": use["gain"], "rOffset": use["offset"], "rDefaultGain": gain, "rDefaultOffset": offset,
+                "rOrigin": use.get("origin", "user"), "rDate": use.get("date", ""), "rStatus": status,
+                "wGain": memory["gain"], "wOffset": memory["offset"], "wDate": memory.get("date", "")}
+
+    def get(self, rest):
+        name, _, item = rest.partition("/")
+        if not name:
+            return {n: self.node(n) for n in TWIST_SENSORS}
+        if name not in TWIST_SENSORS:
+            raise FakeSensorError(f"Not Found: Sensors/{name}")
+        node = self.node(name)
+        return node[item] if item else node
+
+    def update(self, name, values):
+        if name not in TWIST_SENSORS:
+            raise FakeSensorError(f"Not Found: Sensors/{name}")
+        self.staged.setdefault(name, {}).update(values)
+
+    def store(self, name):
+        """!Sensors/<name>/xStore: the staged values into the memory. Refused while the converter switches
+        (the board never writes its memory then: W9, kernel liveness)."""
+        if self.switching():
+            raise FakeSensorError("Forbidden: the converter is on; switch it off before storing a calibration")
+        staged = self.staged.pop(name, {})
+        if "wGain" not in staged or "wOffset" not in staged:
+            raise FakeSensorError("Bad Request: write wGain and wOffset before xStore")
+        self.state["stored"][name] = {"gain": float(staged["wGain"]), "offset": float(staged["wOffset"]),
+                                      "date": str(staged.get("wDate") or datetime.date.today().isoformat()),
+                                      "origin": "user"}
+        self._save()
+
+    def forget(self, name):
+        """!Sensors/<name>/xForget: the memory's calibration erased, the devicetree's used from the next restart."""
+        if self.switching():
+            raise FakeSensorError("Forbidden: the converter is on; switch it off before changing a calibration")
+        self.state["stored"].pop(name, None)
+        self._save()
+
+    def _save(self):
+        if self.path:
+            self.path.write_text(json.dumps(self.state, indent=1))
+
 
 class FakeBoard:
     serial_number = "FAKE"
@@ -38,13 +157,14 @@ class StoryboardHarness:
     def __init__(self, high=29.9, tau=0.008):
         self.t, self.v, self.i = 0.0, 0.0, 0.0
         self.mode, self.ref, self.high, self.tau = 0, 10.0, high, tau
+        self.duty = 0.0             # W6: Mode 2, the duty set directly (the control loop off)
         self.trace = []
 
     def get(self, group):
         if group == "Converter":
-            return {"Mode": self.mode, "wVoltageRef_V": self.ref}
+            return {"Mode": self.mode, "wVoltageRef_V": self.ref, "wDuty": self.duty}
         if group == "Measurements":
-            duty = self.v / self.high if self.high else 0.0
+            duty = self.duty if self.mode == 2 else self.v / self.high if self.high else 0.0
             return {"rV1Low_V": self.v, "rV2Low_V": 0.0, "rVHigh_V": self.high, "rI1Low_A": self.i, "rI2Low_A": 0.0,
                     "rIHigh_A": self.i * duty, "rTemp1_degC": 25.0, "rTemp2_degC": 25.0, "rDuty": duty}
         raise KeyError(group)
@@ -54,10 +174,11 @@ class StoryboardHarness:
             raise KeyError(group)
         self.mode = int(values.get("Mode", self.mode))
         self.ref = float(values.get("wVoltageRef_V", self.ref))
+        self.duty = float(values.get("wDuty", self.duty))
 
     def advance(self, seconds):
         for _ in range(max(1, int(round(seconds / 1e-4)))):
-            wanted = self.ref if self.mode else 0.0
+            wanted = self.duty * self.high if self.mode == 2 else self.ref if self.mode else 0.0
             previous = self.v
             self.v += (wanted - self.v) * 1e-4 / self.tau
             self.i = 0.25 + (self.v - previous) * 8.0 if self.mode else 0.0
@@ -80,8 +201,9 @@ class SimulatedBoardLink:
     """The mission firmware's data objects and Scope group, over a simulator harness."""
 
     def __init__(self, harness, length=1024, pretrigger=205, period_s=1e-4, channels=SCOPE_CHANNELS,
-                 offsets=None):
+                 offsets=None, sensors=None):
         self.harness = harness
+        self.sensors = sensors if sensors is not None else FakeSensors(switching=self._switching)
         self.period = period_s
         self.offsets = dict(offsets or {})      # sensor errors to play with: {"rV1Low_V": -0.1}
         self.scope = {"wArm": 0, "rState": IDLE, "rLength": length, "rPretrigger": pretrigger,
@@ -100,8 +222,12 @@ class SimulatedBoardLink:
             node = self.scope
         elif group == "Build":
             node = self.build
+        elif group == "Sensors":
+            return self.sensors.get(name)
         else:
             node = dict(self.harness.get(group))
+            if group == "Measurements":
+                node = self.sensors.measurements(node)
             for key, offset in self.offsets.items():
                 if key in node:
                     node[key] += offset
@@ -109,6 +235,9 @@ class SimulatedBoardLink:
 
     def update(self, group, values):
         self.writes.append((group, dict(values)))
+        if group.startswith("Sensors/"):
+            self.sensors.update(group.split("/", 1)[1], values)
+            return
         if group == "Scope":
             if values.get("wArm") in (1, 2):
                 self.scope["rState"], self._capture = ARMED, None
@@ -122,6 +251,22 @@ class SimulatedBoardLink:
         if group == "Converter" and self.scope["rState"] == ARMED:
             self._trigger_index, self.scope["rState"] = len(self._samples), RECORDING
         self.harness.update(group, values)
+
+    def execute(self, path):
+        """W6: !Sensors/<name>/xStore and !Device/xReset."""
+        self.writes.append((path, None))
+        if path.startswith("Sensors/") and path.endswith("/xStore"):
+            self.sensors.store(path.split("/")[1])
+        elif path.startswith("Sensors/") and path.endswith("/xForget"):
+            self.sensors.forget(path.split("/")[1])
+        elif path == "Device/xReset":
+            self.harness.update("Converter", {"Mode": 0})
+            self.sensors.reset()
+        else:
+            raise FakeSensorError(f"Not Found: {path}")
+
+    def _switching(self):
+        return bool(self.harness.get("Converter").get("Mode"))
 
     def close(self):
         self.closed = True
