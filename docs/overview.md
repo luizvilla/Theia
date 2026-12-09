@@ -96,8 +96,8 @@ flowchart LR
     N94["✓ #94 W8 The run guard"]:::done
     N99["✓ #99 Interface and code<br/>in step?"]:::done
     N100["✓ #100 W11 The code reading"]:::done
-    N101["🔨 #101 W12 Serial commands<br/>both ways"]:::wip
-    N102["🔨 #102 W13 Serial capture"]:::blocked
+    N101["✓ #101 W12 Serial commands<br/>both ways"]:::done
+    N102["🔨 #102 W13 Serial capture"]:::wip
     N103["🔨 #103 W14 Names across panels"]:::blocked
     N96["🔨👤 #96 W10 Slice 3a acceptance"]:::blocked
   end
