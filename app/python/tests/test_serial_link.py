@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1
 """W3 (#89, frame 28, Q290): the serial data link of the classic examples.
 
-Done when: the 24 examples that use `p` refuse it until confirmed; an unlisted example treats every character as
-possible power until confirmed once per session; every example's columns are recognised. (No agent sends a
-character: the agents' sandbox has no serial device and no tool reaches the link; see agent-policy.)
+Done when: the 24 examples that use `p` refuse it until confirmed; every example's columns are recognised; no agent
+sends a character (the agents' sandbox has no serial device and no tool reaches the link; see agent-policy).
+Round 3 (Luiz, 2026-12-09): instead of "possible power once per session", each command is marked "switches the
+converter on" or not, kept in the setup; a command nobody marked asks first; the person orders the
+commands (adding them from the Lab is a ticket of its own).
 """
 import os
 import pathlib
@@ -12,7 +14,7 @@ import tempfile
 import unittest
 
 from ownstudio_lab.serial_link import (LayoutStream, SendGate, _strip, column_name, commands, describe, layouts,
-                                       load_list)
+                                       load_list, save_settings)
 
 EXAMPLES = pathlib.Path(os.environ.get("OWNSTUDIO_EXAMPLES") or pathlib.Path.home() / "code" / "examples")
 BUCK = '''
@@ -80,35 +82,58 @@ class ReadingTheCode(unittest.TestCase):
         self.assertEqual(stream.last_text, "power mode")
 
 
-class TheGate(unittest.TestCase):
-    def test_a_listed_power_character_asks_every_time(self):
-        gate = SendGate(describe(setup_from(BUCK, "TWIST/DC_DC/buck_current_mode")))
-        self.assertEqual(gate.check("p"), "power")
-        gate.confirmed("power")
-        self.assertEqual(gate.check("p"), "power")
-        self.assertIsNone(gate.check("u"))
-        self.assertIsNone(gate.check("i"))
+class TheMarks(unittest.TestCase):
+    def kinds(self, description):
+        return {c["send"]: (c["kind"], c["marked_by"]) for c in description["commands"]}
 
-    def test_an_unlisted_example_asks_once_for_any_character(self):
-        description = describe(setup_from(BUCK, "TWIST/somebody/elses"))
-        self.assertFalse(description["listed"])
-        self.assertEqual({c["kind"] for c in description["commands"]}, {"possible"})
+    def test_a_listed_example_is_marked_by_the_list_and_p_asks_every_time(self):
+        description = describe(setup_from(BUCK, "TWIST/DC_DC/buck_current_mode"))
+        self.assertEqual(self.kinds(description)["p"], ("power", "list"))
+        self.assertEqual(self.kinds(description)["u"], ("safe", "list"))
         gate = SendGate(description)
-        self.assertEqual([gate.check(c) for c in "iup"], ["possible"] * 3)
-        gate.confirmed("possible")
-        self.assertEqual([gate.check(c) for c in "iup"], [None] * 3)
-        self.assertEqual(SendGate(description).check("i"), "possible")       # a new session asks again
+        self.assertEqual([gate.check("p"), gate.check("p"), gate.check("u")], ["power", "power", None])
 
-    def test_a_setup_without_its_example_is_unlisted(self):
-        self.assertEqual(SendGate(describe(setup_from(BUCK, None))).check("u"), "possible")
+    def test_an_unlisted_example_is_unmarked_until_the_person_says(self):
+        setup = setup_from(BUCK, "TWIST/somebody/elses")
+        description = describe(setup)
+        self.assertFalse(description["listed"])
+        self.assertEqual({c["kind"] for c in description["commands"]}, {"unmarked"})
+        self.assertEqual(SendGate(description).check("i"), "mark")
+        for c in description["commands"]:
+            if c["send"] in "ip":
+                c["kind"], c["marked_by"] = ("power" if c["send"] == "p" else "safe"), "person"
+        save_settings(setup, description["commands"])
+        again = describe(setup)        # kept in the setup: the next session knows
+        self.assertEqual(self.kinds(again)["i"], ("safe", "person"))
+        self.assertEqual(self.kinds(again)["p"], ("power", "person"))
+        self.assertEqual(self.kinds(again)["u"], ("unmarked", None))
+        gate = SendGate(again)
+        self.assertEqual([gate.check("i"), gate.check("p"), gate.check("u")], [None, "power", "mark"])
 
-    def test_a_character_the_list_does_not_know_is_possible_power(self):
+    def test_the_person_can_unmark_the_lists_power(self):
+        setup = setup_from(BUCK, "TWIST/DC_DC/buck_current_mode")
+        commands_ = describe(setup)["commands"]
+        next(c for c in commands_ if c["send"] == "p").update(kind="safe", marked_by="person")
+        save_settings(setup, commands_)
+        self.assertIsNone(SendGate(describe(setup)).check("p"))
+
+    def test_a_character_the_list_does_not_know_is_unmarked(self):
         edited = BUCK.replace("case 'u':", "case 'x': mode = POWERMODE; break;\n    case 'u':")
         description = describe(setup_from(edited, "TWIST/DC_DC/buck_current_mode"))
-        self.assertEqual({c["char"]: c["kind"] for c in description["commands"]}["x"], "possible")
-        gate = SendGate(description)
-        self.assertEqual(gate.check("x"), "possible")
-        self.assertIsNone(gate.check("u"))
+        self.assertEqual(self.kinds(description)["x"], ("unmarked", None))
+        self.assertEqual(SendGate(description).check("x"), "mark")
+
+    def test_the_order_is_kept(self):
+        setup = setup_from(BUCK, "TWIST/DC_DC/buck_current_mode")
+        commands_ = describe(setup)["commands"]
+        save_settings(setup, [c for c in commands_ if c["send"] == "p"] + [c for c in commands_ if c["send"] != "p"])
+        again = describe(setup)
+        self.assertEqual([c["send"] for c in again["commands"]], ["p", "h", "i", "u"])
+        self.assertEqual(again["commands"][0]["marked_by"], "list")      # moving a command does not make its mark the person's
+
+    def test_only_the_setups_commands_are_sent(self):
+        with self.assertRaises(ValueError):
+            SendGate(describe(setup_from(BUCK, "TWIST/DC_DC/buck_current_mode"))).check("z")
 
 
 class TheBridge(unittest.TestCase):
@@ -129,7 +154,7 @@ class TheBridge(unittest.TestCase):
             time.sleep(0.02)
         return test()
 
-    def test_lines_become_samples_and_characters_go_through_the_gate(self):
+    def test_lines_become_samples_and_commands_go_through_the_gate(self):
         events, log = [], os.path.join(tempfile.mkdtemp(), "sent.txt")
         sent = lambda: pathlib.Path(log).read_text().split() if os.path.exists(log) else []
         bridge = self.bridge(events, log)
@@ -144,24 +169,27 @@ class TheBridge(unittest.TestCase):
         self.assertEqual(bridge.serial_send("p", confirmed="power"), {"sent": "p"})
         self.assertTrue(self.wait(lambda: any(e.get("text") == "power mode" for e in events)))
         self.assertTrue(self.wait(lambda: any(e.get("values", {}).get("Serial/V1_low_value") == 12.5 for e in events)))
-        self.assertEqual(bridge.serial_send("p", confirmed="possible"), {"ask": "power"})
+        self.assertEqual(bridge.serial_send("p"), {"ask": "power"})      # every time
         self.assertEqual(sent(), ["u", "p"])
         bridge.serial_close()
 
-    def test_an_unlisted_example_asks_once_in_the_session(self):
+    def test_an_unmarked_command_is_marked_first_and_the_mark_is_kept(self):
         events, log = [], os.path.join(tempfile.mkdtemp(), "sent.txt")
         bridge = self.bridge(events, log)
         setup = setup_from(BUCK, None)
         bridge.serial_open(setup)
-        self.assertEqual(bridge.serial_send("i"), {"ask": "possible"})
-        self.assertEqual(bridge.serial_send("i", confirmed="possible"), {"sent": "i"})
+        self.assertEqual(bridge.serial_send("i", confirmed="power"), {"ask": "mark"})    # no yes skips the mark
+        bridge.serial_mark(setup, "i", False)
+        self.assertEqual(bridge.serial_send("i"), {"sent": "i"})
+        bridge.serial_mark(setup, "p", True)
+        self.assertEqual(bridge.serial_send("p"), {"ask": "power"})
         bridge.serial_close()
-        bridge.serial_open(setup)
-        self.assertEqual(bridge.serial_send("p"), {"sent": "p"})        # the same session: confirmed once
-        bridge.serial_close()
-        other = self.bridge([], log)        # a new session (OwnStudio restarted)
+        other = self.bridge([], log)        # a new session (OwnStudio restarted): the marks stay
         other.serial_open(setup)
-        self.assertEqual(other.serial_send("i"), {"ask": "possible"})
+        self.assertEqual((other.serial_send("i"), other.serial_send("p"), other.serial_send("u")),
+                         ({"sent": "i"}, {"ask": "power"}, {"ask": "mark"}))
+        with self.assertRaises(ValueError):
+            other.serial_send("hello")
         other.serial_close()
 
     def test_an_upload_closes_the_link(self):
@@ -184,10 +212,8 @@ class TheExamples(unittest.TestCase):
                 description = describe(setup_from((folder / "main.cpp").read_text(errors="replace"), example))
                 self.assertTrue(description["listed"])
                 gate = SendGate(description)
-                self.assertEqual(gate.check("p"), "power")
-                gate.confirmed("power")
-                gate.confirmed("possible")
-                self.assertEqual(gate.check("p"), "power")
+                self.assertEqual([gate.check("p"), gate.check("p")], ["power", "power"])
+                self.assertTrue(all(c["kind"] != "unmarked" for c in description["commands"]))
 
     def test_the_list_holds_every_character_of_every_example(self):
         listing = load_list()["examples"]

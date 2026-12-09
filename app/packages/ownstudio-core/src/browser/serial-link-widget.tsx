@@ -4,8 +4,8 @@
 // The model reads the setup's link (its commands and columns, from main.cpp and OwnStudio's list) when the
 // setup opens, for the Lab's Procedures list. The tab opens the board's console while it is open: the
 // example's lines scroll in it, its columns become values (Serial/<column>) the live bar can show, its
-// commands are buttons. A power character goes through the checklist and the dialog every time; in an
-// example OwnStudio's list does not hold, any character asks once per session. Agents never send characters:
+// commands are buttons. Each is marked "switches the converter on" or not (OwnStudio's list, or the person,
+// kept in the setup): a power command asks every time, an unmarked one asks once (decision log note on Q290). Agents never send characters:
 // they have no way to the bridge, and their sandbox has no serial device (ADR 0031).
 import * as React from '@theia/core/shared/react';
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
@@ -13,8 +13,8 @@ import { CommandContribution, CommandRegistry, Emitter } from '@theia/core/lib/c
 import { ApplicationShell, ConfirmDialog, WidgetManager, codicon } from '@theia/core/lib/browser';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { BoardService, SerialCommand, SerialDescription } from '../common/board-protocol.js';
-import { SerialCheck, commandLabel, serialChecklist, serialQuestion } from '../common/serial-link.js';
-import { firstFailed } from '../common/lab-checklist.js';
+import { commandLabel, markQuestion, markSentence, moved, powerConditions, powerQuestion } from '../common/serial-link.js';
+import { MarkDialog } from './choice-dialog.js';
 import { BoardClientImpl, BoardModel } from './board-model.js';
 import { CanvasState } from './canvas-state.js';
 import { MissionService } from './mission-service.js';
@@ -121,51 +121,115 @@ export class SerialLinkWidget extends ReactWidget {
         this.update();
     }
 
-    protected checks(description: SerialDescription): SerialCheck[] {
-        const definition = this.canvas.boardDefinition;
-        const ratings = Object.fromEntries((['LOW1', 'LOW2'] as const).map(port => [port, {
-            voltageMax: definition?.port_ratings[port]?.voltage?.high, currentMax: definition?.port_ratings[port]?.current?.high,
-        }]));
-        const plugged = this.board.boards.filter(b => !b.in_bootloader);
-        return serialChecklist({
-            canvas: this.canvas.model, boardProduct: plugged.length === 1 ? plugged[0].product : undefined,
-            boardsToChoose: plugged.length > 1 ? plugged.length : undefined, firmware: this.board.firmware,
-        }, description, this.values, ratings);
+    protected get plugged(): number {
+        return this.board.boards.filter(b => !b.in_bootloader).length;
     }
 
-    /** A command's button: sent at once, or asked first (frame 28). */
+    protected fail(error: unknown): void {
+        this.refused = error instanceof Error ? error.message.replace(/^Error: /, '') : String(error);
+    }
+
+    /** The commands changed (a mark, the order): the tab and the Lab's list follow what the bridge kept. */
+    protected changed(description: SerialDescription): void {
+        this.open = { ...this.open!, ...description };
+        this.model.opened(this.open);
+    }
+
+    /** A command's button (frame 28; decision log note on Q290): sent at once, marked first, or asked every time. */
     async send(command: SerialCommand): Promise<void> {
-        const description = this.open;
-        if (!description || this.sending) {
+        const folder = this.model.folder;
+        if (!this.open || !folder || this.sending) {
             return;
         }
         this.sending = true;
         this.refused = undefined;
+        this.update();
         try {
-            const first = await this.service.serialSend(command.char);
-            if ('ask' in first) {
-                const checks = this.checks(description);
-                const blocker = first.ask === 'power' ? firstFailed(checks) : undefined;
-                if (blocker) {
-                    this.refused = `"${command.char}" switches the converter on: ${blocker.label} · ${blocker.sentence}`;
+            let answer = await this.service.serialSend(command.send);
+            if ('ask' in answer && answer.ask === 'mark') {
+                const question = markQuestion(command);
+                const mark = await new MarkDialog({ title: question.title, msg: question.msg }).open();
+                if (!mark) {
                     return;
                 }
-                const question = serialQuestion(command, command.char, first.ask, checks);
-                const yes = await new ConfirmDialog({ title: question.title, msg: question.msg, ok: question.ok, cancel: 'Cancel' }).open();
-                if (!yes) {
+                this.changed(await this.service.serialMark(folder, command.send, mark === 'power'));
+                command = this.open.commands.find(c => c.send === command.send) ?? command;
+                answer = await this.service.serialSend(command.send);
+            }
+            if ('ask' in answer && answer.ask === 'power') {
+                const conditions = powerConditions(this.canvas.model, this.plugged);
+                if (conditions.blocker) {
+                    this.refused = `"${command.send}" switches the converter on: ${conditions.blocker}`;
                     return;
                 }
-                await this.service.serialSend(command.char, first.ask);
-                this.lines = [...this.lines, `> ${command.char}   (sent after confirmation)`];
-            } else {
-                this.lines = [...this.lines, `> ${command.char}`];
+                const question = powerQuestion(command, conditions);
+                if (!await new ConfirmDialog({ title: question.title, msg: question.msg, ok: question.ok, cancel: 'Cancel' }).open()) {
+                    return;
+                }
+                answer = await this.service.serialSend(command.send, 'power');
+                this.lines = [...this.lines, `> ${command.send}   (sent after confirmation)`];
+            } else if ('sent' in answer) {
+                this.lines = [...this.lines, `> ${command.send}`];
             }
         } catch (error) {
-            this.refused = error instanceof Error ? error.message.replace(/^Error: /, '') : String(error);
+            this.fail(error);
         } finally {
             this.sending = false;
             this.update();
         }
+    }
+
+    /** The mark on a button, changed by the person. Taking the mark off a power command asks first. */
+    async toggleMark(command: SerialCommand): Promise<void> {
+        const folder = this.model.folder;
+        if (!folder) {
+            return;
+        }
+        let power: boolean;
+        if (command.kind === 'unmarked') {
+            const question = markQuestion(command);
+            const mark = await new MarkDialog({ title: question.title, msg: question.msg }).open();
+            if (!mark) {
+                return;
+            }
+            power = mark === 'power';
+        } else if (command.kind === 'power') {
+            const yes = await new ConfirmDialog({
+                title: `"${command.send}" does not switch the converter on?`,
+                msg: `From now on "${command.send}" is sent at once, without the confirmation. Only say so if it never switches the converter on.`,
+                ok: 'It does not', cancel: 'Cancel',
+            }).open();
+            if (!yes) {
+                return;
+            }
+            power = false;
+        } else {
+            power = true;
+        }
+        try {
+            this.changed(await this.service.serialMark(folder, command.send, power));
+        } catch (error) {
+            this.fail(error);
+        }
+        this.update();
+    }
+
+    protected dragged: number | undefined;
+
+    /** Drag and drop: the commands in the person's order, kept in the setup. */
+    async drop(to: number): Promise<void> {
+        const folder = this.model.folder;
+        const from = this.dragged;
+        this.dragged = undefined;
+        if (!this.open || !folder || from === undefined || from === to || from + 1 === to) {
+            return;
+        }
+        try {
+            this.changed(await this.service.serialSave(folder, moved(this.open.commands, from, to)));
+        } catch (error) {
+            this.fail(error);
+        }
+        this.update();
     }
 
     protected render(): React.ReactNode {
@@ -174,15 +238,15 @@ export class SerialLinkWidget extends ReactWidget {
             return <div className='ownstudio-serial-body'><p className='ownstudio-muted'>Reading the setup's serial link…</p></div>;
         }
         const columns = [...new Set(description.layouts.flat())];
-        const checks = this.open ? this.checks(description) : [];
+        const conditions = powerConditions(this.canvas.model, this.plugged);
+        const count = description.commands.length;
         return <div className='ownstudio-serial-body' data-serial-open={!!this.open}>
             <div className='ownstudio-serial-head'><b>{this.model.title}</b>
                 <span className='ownstudio-serial-pill'>serial · {description.baud}</span>
                 {this.open?.port && <small className='ownstudio-muted'> {this.open.port}</small>}</div>
             {this.problem && <p className='ownstudio-refused' data-serial-problem>{this.problem}</p>}
             {!description.listed && <p className='ownstudio-serial-unlisted' data-serial-unlisted>
-                OwnStudio's list does not hold this example: every character may switch the converter on, until you confirm one
-                in this session.</p>}
+                OwnStudio's list does not know this example: each command asks once whether it switches the converter on.</p>}
             <div className='ownstudio-serial-grid'>
                 <div>
                     <div className='ownstudio-field-label'>Columns found in the example's lines</div>
@@ -193,22 +257,32 @@ export class SerialLinkWidget extends ReactWidget {
                 </div>
                 <pre className='ownstudio-serial-text' data-serial-text>{this.lines.slice(-ROLL).join('\n')}</pre>
             </div>
-            <div className='ownstudio-field-label'>Commands from the example</div>
+            <div className='ownstudio-field-label'>Commands from the example <small className='ownstudio-muted'>· drag to reorder;
+                ⚡ switches the converter on, click it to change</small></div>
             <div className='ownstudio-button-row ownstudio-serial-commands'>
-                {description.commands.map(command => <button key={command.char} data-serial-char={command.char} data-kind={command.kind}
-                    className={`theia-button${command.kind === 'power' ? ' ownstudio-serial-power' : ' secondary'}`}
-                    disabled={!this.open || this.sending}
-                    title={command.kind === 'power' ? 'Switches the converter on: the checklist and a confirmation first'
-                        : command.kind === 'possible' ? 'Not in OwnStudio\'s list: may switch the converter on' : 'Sent at once'}
-                    onClick={() => void this.send(command)}>
-                    {command.kind === 'power' && <span className={codicon('zap')} />} {commandLabel(command)}</button>)}
+                {description.commands.map((command, index) => <span key={command.send} className='ownstudio-serial-command'
+                    data-serial-command={command.send}
+                    onDragOver={e => { if (this.dragged !== undefined) { e.preventDefault(); } }}
+                    onDrop={e => { e.preventDefault(); void this.drop(index); }}>
+                    <span className={`${codicon('gripper')} ownstudio-serial-grip`} data-serial-grip={command.send} draggable={!!this.open}
+                        title='Drag to reorder' onDragStart={e => { this.dragged = index; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', command.send); }}
+                        onDragEnd={() => { this.dragged = undefined; }} />
+                    <button data-serial-char={command.send} data-kind={command.kind}
+                        className={`theia-button${command.kind === 'power' ? ' ownstudio-serial-power' : ' secondary'}`}
+                        disabled={!this.open || this.sending} title={markSentence(command)}
+                        onClick={() => void this.send(command)}>{commandLabel(command)}</button>
+                    <button className={`ownstudio-serial-mark ownstudio-serial-mark-${command.kind}`} data-mark-toggle={command.send}
+                        disabled={!this.open || this.sending} title={`${markSentence(command)}. Click to change.`}
+                        onClick={() => void this.toggleMark(command)}>
+                        <span className={codicon(command.kind === 'power' ? 'zap' : command.kind === 'safe' ? 'circle-slash' : 'question')} /></button>
+                </span>)}
+                {!!this.open && <span className='ownstudio-serial-drop-end' data-serial-drop-end
+                    onDragOver={e => { if (this.dragged !== undefined) { e.preventDefault(); } }}
+                    onDrop={e => { e.preventDefault(); void this.drop(count); }} />}
             </div>
             {this.refused && <p className='ownstudio-refused' data-serial-refused>{this.refused}</p>}
-            {this.open && <div className='ownstudio-serial-checks' data-serial-checks>
-                {checks.map(check => <div key={check.id} className={`ownstudio-lab-check ownstudio-lab-check-${check.ok ? (check.unmeasured ? 'unmeasured' : 'ok') : 'bad'}`}
-                    data-check={check.id} data-ok={check.ok} data-unmeasured={!!check.unmeasured}>
-                    <span className='ownstudio-dot' /><span><b>{check.label}</b> · {check.sentence}</span></div>)}
-            </div>}
+            {this.open && <p className='ownstudio-muted' data-serial-bench>{conditions.blocker
+                ? `Power commands are blocked: ${conditions.blocker}` : `Power commands ask first; the bench on the canvas: ${conditions.conditions}.`}</p>}
         </div>;
     }
 }

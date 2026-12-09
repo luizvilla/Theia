@@ -38,3 +38,29 @@ export class ChoiceDialog extends AbstractDialog<'safe' | 'action'> {
         return answer ?? 'safe';
     }
 }
+
+/** W3 round 3: "Does "x" switch the converter on?": Yes, No, or Cancel (Escape, closing: nothing sent, nothing kept). */
+export class MarkDialog extends AbstractDialog<'power' | 'safe' | undefined> {
+    protected answer: 'power' | 'safe' | undefined;
+
+    constructor(protected readonly props: DialogProps & { msg: string }) {
+        super(props);
+        const text = document.createElement('div');
+        text.className = 'ownstudio-choice-msg';
+        text.textContent = props.msg;
+        this.contentNode.appendChild(text);
+        for (const [label, value] of [['Cancel', undefined], ['No', 'safe'], ['Yes, it switches it on', 'power']] as const) {
+            const button = this.createButton(label);
+            button.classList.add(value === 'power' ? 'main' : 'secondary');
+            button.dataset.mark = value ?? 'cancel';
+            this.controlPanel.appendChild(button);
+            this.addAction(button, () => {
+                if (value) { this.answer = value; this.accept(); } else { this.close(); }
+            }, 'click');
+        }
+    }
+
+    get value(): 'power' | 'safe' | undefined {
+        return this.answer;
+    }
+}

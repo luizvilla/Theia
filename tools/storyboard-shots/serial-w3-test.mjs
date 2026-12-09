@@ -4,9 +4,12 @@
 // The setup copy takes TWIST/DC_DC/buck_current_mode's main.cpp and names it as its example; the canvas
 // has 30 V on HIGH and 10 Ω on LOW1. The Lab lists "Serial: buck current mode"; its tab opens the fake
 // board's console (a fake example that prints its line and takes its characters, every character it
-// receives written to a file). u is sent at once; p asks "Send "p"? It switches the converter on.":
-// Cancel sends nothing, Send p sends it, and p asks again the next time. Then the setup names an example
-// OwnStudio's list does not hold: the first character asks "It may switch the converter on", once.
+// receives written to a file). OwnStudio's list marks p as switching the converter on: u is sent at once; p asks
+// "Send "p"? It switches the converter on." every time: Cancel and Escape send nothing, Send p sends it.
+// Round 3 (decision log note on Q290): p dragged first, the order kept; p's mark taken off (asked first), then
+// sent at once, then marked again. Then the setup names an example the list does not know: every command is
+// unmarked; i asks "Does "i" switch the converter on?" (Cancel keeps nothing; No sends it, and at once from then
+// on); p, Yes, goes straight to the power confirmation; the marks are kept in the setup when the tab reopens.
 //
 // Usage: node serial-w3-test.mjs prepare <setup copy>      (before the app starts)
 //        OWNSTUDIO_STORYBOARD_BOARD=1 OWNSTUDIO_STORYBOARD_HIGH=29.9 OWNSTUDIO_STORYBOARD_SERIAL_LOG=<output folder>/sent.txt \
@@ -105,8 +108,7 @@ const tab = () => page.evaluate(sel => {
         text: w.querySelector('[data-serial-text]')?.innerText ?? '',
         values: Object.fromEntries([...w.querySelectorAll('[data-serial-value]')].map(r => [r.dataset.serialValue, r.lastElementChild.innerText])),
         unlisted: !!w.querySelector('[data-serial-unlisted]'), refused: w.querySelector('[data-serial-refused]')?.innerText ?? '',
-        problem: w.querySelector('[data-serial-problem]')?.innerText ?? '',
-        checks: [...w.querySelectorAll('[data-serial-checks] [data-check]')].map(c => `${c.dataset.check}:${c.dataset.ok}${c.dataset.unmeasured === 'true' ? '?' : ''}`) };
+        problem: w.querySelector('[data-serial-problem]')?.innerText ?? '' };
 }, TAB);
 const dialog = () => page.evaluate(() => {
     const d = document.querySelector('.dialogOverlay .dialogBlock');
@@ -132,9 +134,12 @@ await waitFor('lines from the example', async () => /\d:12\.000:/.test((await ta
 let t = await tab();
 check('the columns of the example\'s lines', t.columns === 'mode · Vref · V1_low_value · V2_low_value · PeakRef', t.columns);
 check('its values, idle', t.values.mode === '0' && t.values.Vref === '12', JSON.stringify(t.values));
-check('the commands are buttons, p marked power', await page.evaluate(sel => [...document.querySelectorAll(`${sel} [data-serial-char]`)]
-    .map(b => `${b.dataset.serialChar}:${b.dataset.kind}`).join(' '), TAB) === 'h:safe i:safe p:power u:safe d:safe');
-check('the checklist over serial: HIGH and the firmware not measured, nothing blocking', t.checks.join(' ') === 'board:true firmware:true? high:true? outputs:true load:true', t.checks.join(' '));
+const kinds = () => page.evaluate(sel => [...document.querySelectorAll(`${sel} [data-serial-char]`)]
+    .map(b => `${b.dataset.serialChar}:${b.dataset.kind}`).join(' '), TAB);
+const bench = () => page.evaluate(sel => document.querySelector(`${sel} [data-serial-bench]`)?.innerText ?? '', TAB);
+const settings = () => { const f = path.join(setup, 'ownstudio/serial.yaml'); return fs.existsSync(f) ? yaml.load(fs.readFileSync(f, 'utf8')).commands : []; };
+check('the commands are buttons, marked by OwnStudio\'s list: p switches the converter on', await kinds() === 'h:safe i:safe p:power u:safe d:safe', await kinds());
+check('the bench the power commands will name', await bench() === 'Power commands ask first; the bench on the canvas: 30 V on HIGH, 10 Ω on LOW1.', await bench());
 
 await press('u');
 await waitFor('u sent', () => sent().includes('u'), 5000);
@@ -144,8 +149,8 @@ check('u is sent at once, no question', !(await dialog()) && sent().join('') ===
 await press('p');
 await waitFor('the power question', async () => !!(await dialog()), 5000);
 let d = await dialog();
-check('p asks: it switches the converter on (frame 28)', d?.title === 'Send "p"? It switches the converter on.'
-    && /The checklist holds\./.test(d.text) && /10 Ω on LOW1/.test(d.text) && /Not measured over the serial link: Firmware, HIGH/.test(d.text)
+check('p asks: it switches the converter on, with the bench on the canvas (frame 28)', d?.title === 'Send "p"? It switches the converter on.'
+    && /The bench on the canvas: 30 V on HIGH, 10 Ω on LOW1\./.test(d.text) && /The example says: "power mode"/.test(d.text)
     && /Agents of the AI tab never send characters/.test(d.text) && d.buttons.includes('Send p'), JSON.stringify(d));
 await page.screenshot({ path: path.join(out, 'w3-01-power-asked.png') });
 await page.click('.dialogControl button:text-is("Cancel")');
@@ -168,27 +173,75 @@ await page.keyboard.press('Escape');
 await sleep(1000);
 check('Escape sends nothing', sent().join('') === 'upi', sent().join(''));
 
-// ---- an example OwnStudio's list does not hold ----------------------------------------------
+// the person's marks and order, kept in the setup
+// Playwright over CDP does not drive HTML drag and drop in this Electron window: the drag's events are sent in the page
+await page.evaluate(sel => {
+    const grip = document.querySelector(`${sel} [data-serial-grip="p"]`), target = document.querySelector(`${sel} [data-serial-command="h"]`);
+    const data = new DataTransfer();
+    grip.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: data }));
+    target.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: data }));
+    target.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
+    grip.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: data }));
+}, TAB);
+await waitFor('p first', async () => (await kinds()).startsWith('p:'), 5000);
+check('drag and drop: p first, the order kept in the setup', (await kinds()) === 'p:power h:safe i:safe u:safe d:safe'
+    && settings().map(c => c.send).join('') === 'phiud' && settings().every(c => c.power === undefined), JSON.stringify(settings()));
+await page.click(`${TAB} [data-mark-toggle="p"]`);
+await waitFor('the unmark question', async () => !!(await dialog()), 5000);
+d = await dialog();
+check('taking the power mark off asks first', d?.title === '"p" does not switch the converter on?', JSON.stringify(d));
+await page.click('.dialogControl button:text-is("It does not")');
+await waitFor('p unmarked', async () => (await kinds()).startsWith('p:safe'), 5000);
+await press('p');
+await waitFor('p sent at once', () => sent().join('') === 'upip', 5000);
+check('the person\'s mark: p is sent at once, kept in the setup', !(await dialog()) && settings()[0].power === false, JSON.stringify(settings()[0]));
+await page.click(`${TAB} [data-mark-toggle="p"]`);
+await waitFor('p marked power again', async () => (await kinds()).startsWith('p:power'), 5000);
+await press('p');
+check('marked power again: p asks', await quietly(async () => (await dialog())?.title === 'Send "p"? It switches the converter on.', 5000));
+await page.keyboard.press('Escape');
+await sleep(800);
+
+// ---- an example OwnStudio's list does not know ---------------------------------------------
 fs.writeFileSync(path.join(setup, 'ownstudio/origin.yaml'), yaml.dump({ example: 'TWIST/somebody/own_example' }));
-await page.click('.lm-TabBar-tab:has-text("Serial: buck current mode") .lm-TabBar-tabCloseIcon');
-await waitFor('the tab closed', async () => !(await page.$('.ownstudio-serial-link')), 5000);
+fs.rmSync(path.join(setup, 'ownstudio/serial.yaml'), { force: true });
+const closeTab = async () => {
+    await page.click('.lm-TabBar-tab:has-text("Serial:") .lm-TabBar-tabCloseIcon');
+    await waitFor('the tab closed', async () => !(await page.$('.ownstudio-serial-link')), 5000);
+};
+await closeTab();
 fs.rmSync(sentFile, { force: true });
 await openSerial();
 t = await tab();
 const unlistedItem = await page.evaluate(() => document.querySelector('[data-serial-link]')?.innerText ?? '');
 check('the Lab\'s list says it is not in OwnStudio\'s list', /Serial: own example/.test(unlistedItem) && /not in OwnStudio's list/.test(unlistedItem), unlistedItem);
-check('an unlisted example says every character may switch the converter on', t.unlisted && await page.evaluate(sel =>
-    [...document.querySelectorAll(`${sel} [data-serial-char]`)].every(b => b.dataset.kind === 'possible'), TAB));
+check('an unlisted example: every command unmarked', t.unlisted && (await kinds()) === 'h:unmarked i:unmarked p:unmarked u:unmarked d:unmarked', await kinds());
 await press('i');
-await waitFor('the possible-power question', async () => !!(await dialog()), 5000);
+await waitFor('the mark question', async () => !!(await dialog()), 5000);
 d = await dialog();
-check('the first character asks: it may switch the converter on', d?.title === 'Send "i"? It may switch the converter on.', JSON.stringify(d));
-await page.screenshot({ path: path.join(out, 'w3-03-unlisted-asked.png') });
-await page.click('.dialogControl button:text-is("Send i")');
+check('an unmarked command asks: does it switch the converter on?', d?.title === 'Does "i" switch the converter on?'
+    && d.buttons.join('|') === 'Cancel|No|Yes, it switches it on', JSON.stringify(d));
+await page.screenshot({ path: path.join(out, 'w3-03-mark-asked.png') });
+await page.click('.dialogControl button[data-mark="cancel"]');
+await sleep(1200);
+check('Cancel: nothing sent, nothing kept', sent().length === 0 && (await kinds()).includes('i:unmarked'), sent().join(''));
+await press('i');
+await waitFor('the mark question again', async () => !!(await dialog()), 5000);
+await page.click('.dialogControl button[data-mark="safe"]');
 await waitFor('i sent', () => sent().includes('i'), 5000);
-await press('u');
-await waitFor('u sent', () => sent().includes('u'), 5000);
-check('confirmed once: the next characters go without asking', !(await dialog()) && sent().join('') === 'iu', sent().join(''));
-await page.screenshot({ path: path.join(out, 'w3-04-unlisted-sent.png') });
+await press('i');
+await waitFor('i sent again', () => sent().join('') === 'ii', 5000);
+check('No: i sent, and the next time at once', !(await dialog()) && (await kinds()).includes('i:safe'), sent().join(''));
+await press('p');
+await waitFor('the mark question for p', async () => (await dialog())?.title === 'Does "p" switch the converter on?', 5000);
+await page.click('.dialogControl button[data-mark="power"]');
+await waitFor('the power question after Yes', async () => (await dialog())?.title === 'Send "p"? It switches the converter on.', 5000);
+await page.click('.dialogControl button:text-is("Send p")');
+await waitFor('p sent', () => sent().includes('p'), 5000);
+check('Yes: the power confirmation at once, then sent', sent().join('') === 'iip', sent().join(''));
+await closeTab();
+await openSerial();
+check('the marks are kept in the setup: another session knows them', (await kinds()) === 'h:unmarked i:safe p:power u:unmarked d:unmarked', await kinds());
+await page.screenshot({ path: path.join(out, 'w3-04-marks-kept.png') });
 
 await finish();

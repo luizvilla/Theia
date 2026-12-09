@@ -609,3 +609,10 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-serial-unlisted { color: #E0A23B; margin: 0; }
 .ownstudio-lab-check-unmeasured .ownstudio-dot { background: #E0A23B; }
 .ownstudio-procedure-item .ownstudio-dot-serial { background: #4aa3e0; }
+.ownstudio-serial-command { display: inline-flex; align-items: stretch; gap: 0; }
+.ownstudio-serial-command > .theia-button { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.ownstudio-serial-mark { border: 0; border-radius: 0 2px 2px 0; padding: 0 6px; cursor: pointer; background: #3a4744; color: #cfd8d5; }
+.ownstudio-serial-mark-power { background: #8a2f08; color: #ffd8c2; }
+.ownstudio-serial-mark-unmarked { background: #6b5a1e; color: #ffe9a8; }
+.ownstudio-serial-drop-end { display: inline-block; min-width: 24px; align-self: stretch; }
+.ownstudio-serial-grip { cursor: grab; align-self: center; padding: 0 2px; color: #8fa39d; }

@@ -68,10 +68,12 @@ export interface WatchCounts {
 }
 
 /** W3 (frame 28): a classic example's serial data link, as the bridge reads it from the setup's main.cpp. */
-export interface SerialCommand { char: string; text: string; kind: 'power' | 'safe' | 'possible' }
+/** A command of the example's code (a case of its communication task), and whether it switches the converter on:
+ *  marked by OwnStudio's list, by the person (kept in the setup), or not yet. */
+export interface SerialCommand { send: string; text: string; kind: 'power' | 'safe' | 'unmarked'; marked_by: 'list' | 'person' | null }
 export interface SerialDescription {
     example: string | null;
-    /** Whether OwnStudio's list holds the example: if not, every character is possible power. */
+    /** Whether OwnStudio's list holds the example (and so marks its commands beforehand). */
     listed: boolean;
     commands: SerialCommand[];
     /** The columns of each kind of line the example prints. */
@@ -81,7 +83,7 @@ export interface SerialDescription {
     port?: string;
 }
 /** A character sent, or what the person must confirm first (nothing was sent). */
-export type SerialSendResult = { sent: string } | { ask: 'power' | 'possible' };
+export type SerialSendResult = { sent: string } | { ask: 'power' | 'mark' };
 
 export interface BoardClient {
     onFlashLog(text: string): void;
@@ -123,8 +125,12 @@ export interface BoardService {
     serialDescribe(missionPath: string): Promise<SerialDescription>;
     /** W3: open the board's console: its lines come as onSerialText, and as onValues samples under Serial/<column>. */
     serialOpen(missionPath: string): Promise<SerialDescription>;
-    /** W3: send one character, through the session's gate; `confirmed` is what the person just said yes to. */
-    serialSend(char: string, confirmed?: 'power' | 'possible'): Promise<SerialSendResult>;
+    /** W3: send one of the code's commands; a power command only with `confirmed` 'power', every time; an unmarked one never. */
+    serialSend(send: string, confirmed?: 'power'): Promise<SerialSendResult>;
+    /** W3 round 3: the person's mark, kept in the setup (ownstudio/serial.yaml). */
+    serialMark(missionPath: string, send: string, power: boolean): Promise<SerialDescription>;
+    /** W3 round 3: the commands in the person's order, with their marks. */
+    serialSave(missionPath: string, commands: SerialCommand[]): Promise<SerialDescription>;
     serialClose(): Promise<void>;
     /** The installed board pack's board.yaml, or undefined if no pack has that name. */
     boardPack(name: string): Promise<{ path: string; text: string } | undefined>;

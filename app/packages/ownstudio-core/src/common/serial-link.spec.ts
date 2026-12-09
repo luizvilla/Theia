@@ -2,8 +2,8 @@
 import * as assert from 'assert';
 import { test } from 'node:test';
 import { Canvas } from './canvas-model.js';
-import { SerialDescription } from './board-protocol.js';
-import { commandLabel, serialChecklist, serialQuestion } from './serial-link.js';
+import { SerialCommand } from './board-protocol.js';
+import { commandLabel, markQuestion, markSentence, moved, powerConditions, powerQuestion } from './serial-link.js';
 
 const canvas: Canvas = {
     nodes: [
@@ -16,48 +16,33 @@ const canvas: Canvas = {
         { from: { node: 'board', port: 'LOW1' }, to: { node: 'load', port: 'in' } },
     ],
 };
-const buck: SerialDescription = {
-    example: 'TWIST/DC_DC/buck_current_mode', listed: true, baud: 115200,
-    commands: [{ char: 'i', text: 'idle mode', kind: 'safe' }, { char: 'p', text: 'power mode', kind: 'power' }],
-    layouts: [['mode', 'Vref', 'V1_low_value', 'V2_low_value', 'PeakRef']],
-};
-const boost: SerialDescription = { ...buck, example: 'TWIST/DC_DC/boost_voltage_mode',
-    layouts: [['mode', 'I1_low_value', 'V1_low_value', 'I_high', 'V_high', 'voltage_reference']] };
-const input = { canvas, boardProduct: 'TWIST_V1_4_2', firmware: 'unknown' as const };
-const ratings = { LOW1: { voltageMax: 70, currentMax: 7 } };
+const p: SerialCommand = { send: 'p', text: 'power mode', kind: 'power', marked_by: 'list' };
 
-test('an example that does not print HIGH: the line is named, not measured, and does not block', () => {
-    const checks = serialChecklist(input, buck, { 'Serial/V1_low_value': 0.01 }, ratings);
-    assert.deepEqual(checks.map(c => c.id), ['board', 'firmware', 'high', 'outputs', 'load']);
-    assert.ok(checks.every(c => c.ok), checks.map(c => c.sentence).join('\n'));
-    const high = checks.find(c => c.id === 'high')!;
-    assert.equal(high.unmeasured, true);
-    assert.equal(high.sentence, 'Not printed by this example: check 30 V on the bench.');
-    assert.equal(checks.find(c => c.id === 'firmware')!.sentence, 'Not readable over the serial link: upload this setup before sending power.');
-});
-
-test('an example that prints HIGH is held to it, as the Lab checklist is', () => {
-    let checks = serialChecklist(input, boost, { 'Serial/V_high': 0.2, 'Serial/V1_low_value': 0, 'Serial/I1_low_value': 0 }, ratings);
-    assert.equal(checks.find(c => c.id === 'high')!.ok, false);
-    checks = serialChecklist(input, boost, { 'Serial/V_high': 29.9, 'Serial/V1_low_value': 0, 'Serial/I1_low_value': 0 }, ratings);
-    assert.ok(checks.every(c => c.ok), checks.map(c => c.sentence).join('\n'));
-    assert.equal(checks.find(c => c.id === 'high')!.unmeasured, undefined);
-});
-
-test('no board plugged in, or no load on the canvas, blocks a power character', () => {
-    assert.equal(serialChecklist({ ...input, boardProduct: undefined }, buck, {}, ratings).find(c => c.id === 'board')!.ok, false);
-    const empty = { ...canvas, wires: canvas.wires.slice(0, 1) };
-    assert.equal(serialChecklist({ ...input, canvas: empty }, buck, {}, ratings).find(c => c.id === 'load')!.ok, false);
-});
-
-test('the dialog says what switches the converter on and what is not measured (frame 28)', () => {
-    const checks = serialChecklist(input, buck, { 'Serial/V1_low_value': 0 }, ratings);
-    const question = serialQuestion(buck.commands[1], 'p', 'power', checks);
+test('a power command names the bench on the canvas, and asks', () => {
+    const conditions = powerConditions(canvas, 1);
+    assert.deepEqual(conditions, { blocker: undefined, conditions: '30 V on HIGH, 10 Ω on LOW1' });
+    const question = powerQuestion(p, conditions);
     assert.equal(question.title, 'Send "p"? It switches the converter on.');
-    assert.match(question.msg, /^The checklist holds\. LOW1 0 V \(inside 70 V\)\. Not printed: LOW1 current\. 10 Ω on LOW1\./);
-    assert.match(question.msg, /Not measured over the serial link: Firmware, HIGH; check them on the bench\./);
-    assert.match(question.msg, /Agents of the AI tab never send characters\.$/);
+    assert.equal(question.msg, 'The bench on the canvas: 30 V on HIGH, 10 Ω on LOW1. Check it is wired so before sending. '
+        + 'The example says: "power mode". Agents of the AI tab never send characters.');
     assert.equal(question.ok, 'Send p');
-    assert.match(serialQuestion(undefined, 'x', 'possible', checks).title, /^Send "x"\? It may switch the converter on\.$/);
-    assert.equal(commandLabel(buck.commands[1]), 'p · power mode');
+});
+
+test('no board, several boards, no source or no load blocks a power command', () => {
+    assert.equal(powerConditions(canvas, 0).blocker, 'No board is plugged in.');
+    assert.match(powerConditions(canvas, 2).blocker!, /Several boards/);
+    assert.match(powerConditions({ ...canvas, wires: canvas.wires.slice(1) }, 1).blocker!, /no DC source on HIGH/);
+    assert.match(powerConditions({ ...canvas, wires: canvas.wires.slice(0, 1) }, 1).blocker!, /no load on LOW1 or LOW2/);
+});
+
+test('marks: the question asked once, the button\'s sentence, the label, the order after a drag', () => {
+    const x: SerialCommand = { send: 'x', text: '', kind: 'unmarked', marked_by: null };
+    assert.equal(markQuestion(x).title, 'Does "x" switch the converter on?');
+    assert.equal(markSentence(p), 'Switches the converter on (OwnStudio\'s list): asks every time');
+    assert.equal(markSentence({ ...p, kind: 'safe', marked_by: 'person' }), 'Does not switch the converter on (your mark): sent at once');
+    assert.equal(markSentence(x), 'Not marked yet: asks once whether it switches the converter on');
+    assert.equal(commandLabel(p), 'p · power mode');
+    assert.deepEqual(moved(['h', 'i', 'p', 'u'], 2, 0), ['p', 'h', 'i', 'u']);
+    assert.deepEqual(moved(['h', 'i', 'p', 'u'], 0, 4), ['i', 'p', 'u', 'h']);
+    assert.deepEqual(moved(['h', 'i', 'p', 'u'], 1, 3), ['h', 'p', 'i', 'u']);
 });

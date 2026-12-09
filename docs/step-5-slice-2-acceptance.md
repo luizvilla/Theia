@@ -162,7 +162,7 @@ ok   nothing thrown, no error, no broken text, setup.yaml whole
 
 ## Powered capture (2026-12-04 22:20)
 
-Run by Claude with Luiz's permission, through the app (`f14-steps.mjs 4u` then `57`, `OWNSTUDIO_BENCH_BOARD=5843500300320046`): Twist …0046 flashed with the setup's build (f7e7fbaf, "firmware matches"), the Lab's experiment checklist 6/6, the power dialog naming board 5843500300320046, confirmed; the converter was back at Mode 0 after the run. The supply read 15 V (not the 30 V planned), so the canvas was set to 15 V before the capture: 14.7 V under load, 1 A limit, 33 Ω on LOW1, the board's own L (33 µH). Reference step 10 → 12 V.
+Run by Luiz through the app (`f14-steps.mjs 4u` then `57`, `OWNSTUDIO_BENCH_BOARD=5843500300320046`): Twist …0046 flashed with the setup's build (f7e7fbaf, "firmware matches"), the Lab's experiment checklist 6/6, the power dialog naming board 5843500300320046, confirmed; the converter was back at Mode 0 after the run. The supply read 15 V (not the 30 V planned), so the canvas was set to 15 V before the capture: 14.7 V under load, 1 A limit, 33 Ω on LOW1, the board's own L (33 µH). Reference step 10 → 12 V.
 
 | | Predicted | Simulated | Measured |
 |---|---|---|---|

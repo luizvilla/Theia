@@ -6,7 +6,7 @@ import * as path from 'path';
 import * as readline from 'readline';
 import { BackendApplicationPath } from '@theia/core/lib/node/backend-application';
 import {
-    BoardClient, BoardInfo, BoardService, BoardStatus, LinkInfo, LiveSample, MissionIdentity, RecordColumn, RecordingInfo, SerialDescription, SerialSendResult, WatchCounts
+    BoardClient, BoardInfo, BoardService, BoardStatus, LinkInfo, LiveSample, MissionIdentity, RecordColumn, RecordingInfo, SerialCommand, SerialDescription, SerialSendResult, WatchCounts
 } from '../common/board-protocol.js';
 import { TestStates } from '../common/test-states.js';
 import type { InstrumentDriver } from '../common/instruments.js';
@@ -76,8 +76,14 @@ export class BoardServiceImpl implements BoardService {
     serialOpen(missionPath: string): Promise<SerialDescription> {
         return this.call('serial_open', { mission: missionPath }) as Promise<SerialDescription>;
     }
-    serialSend(char: string, confirmed?: 'power' | 'possible'): Promise<SerialSendResult> {
-        return this.call('serial_send', { char, ...(confirmed ? { confirmed } : {}) }) as Promise<SerialSendResult>;
+    serialSend(send: string, confirmed?: 'power'): Promise<SerialSendResult> {
+        return this.call('serial_send', { send, ...(confirmed ? { confirmed } : {}) }) as Promise<SerialSendResult>;
+    }
+    serialMark(missionPath: string, send: string, power: boolean): Promise<SerialDescription> {
+        return this.call('serial_mark', { mission: missionPath, send, power }) as Promise<SerialDescription>;
+    }
+    serialSave(missionPath: string, commands: SerialCommand[]): Promise<SerialDescription> {
+        return this.call('serial_save', { mission: missionPath, commands }) as Promise<SerialDescription>;
     }
     async serialClose(): Promise<void> { await this.call('serial_close'); }
     tests(missionPath: string): Promise<TestStates> { return this.call('tests', { mission: missionPath }) as Promise<TestStates>; }
