@@ -6,10 +6,10 @@
 //    saved (main.cpp had no unsaved edits); the Inspector shows its line and "Use the board's default (100 ns)".
 // 2. Typed back to 100: the line stays, with 100. Ctrl+Z (focus in the Inspector) takes back each edit, Ctrl+Y redoes;
 //    "Use the board's default" removes the line: main.cpp is as it was.
-// 3. Main.cpp with unsaved edits: the setting goes into the editor, not saved, and the Inspector says so; Ctrl+S saves both.
+// 3. Main.cpp with unsaved edits (W11, Q314): the setting is refused, "Save main.cpp first"; after Ctrl+S it is written.
 // 4. Each setting, one at a time, changes only its own line: legs' mode (a list), frequency, phase shift, period
 //    (written once, in its declaration), capacitor (a list). In Lab too.
-// 5. Refused, the file untouched: a frequency below the board's, text that is not a value, a half-written setup_routine().
+// 5. Refused, the file untouched: a frequency below the board's, text that is not a value, a main.cpp that does not read (W11).
 // Never switches power on: no board is needed.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -167,22 +167,25 @@ await sleep(500);
 await block('driver');
 await until(x => x['Phase shift LEG2']);
 await typeIn('Phase shift LEG2', '180');
-s = await until(x => x['Phase shift LEG2']?.origin === 'code');
+s = await until(x => /Save main\.cpp first/.test(x._notes ?? ''));
 check(read() === original, 'main.cpp with unsaved edits: the file on disk is untouched');
-check(s['Phase shift LEG2']?.value === '180°' && /not saved in main\.cpp yet/.test(s._notes ?? ''), `  the Inspector shows 180 and "not saved in main.cpp yet"`);
-check(await waitFor(`[...document.querySelectorAll('#theia-main-content-panel .view-line')].some(l => l.textContent.replace(/\\u00a0/g, ' ').includes('setPhaseShift(LEG2, 180);'))`),
-    '  the line is in the editor');
+check(/Save main\.cpp first/.test(s._notes ?? '') && s['Phase shift LEG2']?.origin === 'default', `  the setting is refused: "Save main.cpp first" (${(s._notes ?? '').match(/Save main[^|]*/)?.[0]})`);
+check(!await waitFor(`[...document.querySelectorAll('#theia-main-content-panel .view-line')].some(l => l.textContent.replace(/\\u00a0/g, ' ').includes('setPhaseShift(LEG2, 180);'))`, 1500),
+    '  and nothing is written into the editor');
 await shot('v6-unsaved.png');
+await key('Escape');
 await focusEditor();
 await key('s', 2);
-const saved = await untilFile(t => t.includes('setPhaseShift(LEG2, 180);') && t.includes('// my note'));
-if (!check(saved, 'Ctrl+S saves both')) {
+const saved = await untilFile(t => t.includes('// my note'));
+if (!check(saved, 'Ctrl+S saves the note')) {
     await shot('v6-save-failed.png');
     console.log('  dialog:', await app.evaluate(`document.querySelector('.dialogBlock, .theia-dialog')?.textContent ?? 'none'`),
         '| active:', await app.evaluate(`document.activeElement?.className ?? ''`), '| file tail:', JSON.stringify(read().slice(-60)));
 }
-s = await until(x => !/not saved in main\.cpp yet/.test(x._notes ?? ''));
-check(!/not saved in main\.cpp yet/.test(s._notes ?? ''), '  and the Inspector no longer says it is not saved');
+await block('driver');
+await until(x => x['Phase shift LEG2']);
+await typeIn('Phase shift LEG2', '180');
+check(await untilFile(t => t.includes('setPhaseShift(LEG2, 180);') && t.includes('// my note')), '  then the setting is written and saved, the note kept');
 fs.writeFileSync(MAIN, original);
 await until(x => x['Phase shift LEG2']?.origin === 'default');
 
@@ -191,8 +194,16 @@ const one = async (label, act, test) => {
     const before = read();
     await act();
     const ok = await untilFile(t => t !== before && test(t));
+    // The save refreshes the code reading, which redraws the Inspector: wait for it to settle before the next field.
+    for (let prev = '', end = Date.now() + 4000; Date.now() < end; await sleep(300)) {
+        const now = JSON.stringify(await settings());
+        if (now === prev) { break; }
+        prev = now;
+    }
     const dd = diff(before, read());
-    check(ok && dd.before.length <= 1 && dd.after.length === 1, `${label}: one line (${JSON.stringify(dd.before)} → ${JSON.stringify(dd.after)})`);
+    if (!check(ok && dd.before.length <= 1 && dd.after.length === 1, `${label}: one line (${JSON.stringify(dd.before)} → ${JSON.stringify(dd.after)})`)) {
+        console.log('  notes:', (await settings())._notes, '| refusal:', await app.evaluate(`document.querySelector('.ownstudio-canvas-refusal')?.textContent ?? ''`));
+    }
 };
 await one('Legs → boost (the list)', () => choose('Legs', 'boost'), t => t.includes('initBoost(ALL);'));
 await one('Frequency 100k', () => typeIn('Frequency', '100k'), t => t.includes('shield.power.setFrequency(100000);'));
@@ -233,8 +244,9 @@ await sleep(1500);
 await block('driver');
 await until(x => x['Dead time']);
 await typeIn('Dead time', '120');
-s = await until(x => /not finished/.test(x._notes ?? ''));
-check(/setup_routine\(\) is not finished \(main\.cpp:\d+\)/.test(s._notes ?? ''), `a half-written setup_routine() is refused (${(s._notes ?? '').match(/setup_routine\(\) is not finished[^|]*/)?.[0]})`);
+s = await until(x => /Not written: main\.cpp has an error at line \d+/.test(x._notes ?? ''));
+check(/Not written: main\.cpp has an error at line \d+/.test(s._notes ?? ''), `a main.cpp that does not read is refused (${(s._notes ?? '').match(/Not written[^|]*/)?.[0]})`);
+check(/main\.cpp has an error at line \d+: showing the last version that read/.test(s._notes ?? ''), '  the Inspector shows the last reading and says so');
 check(read() === half, '  and the half-written file is not touched');
 await shot('v6-refused.png');
 fs.writeFileSync(MAIN, original);

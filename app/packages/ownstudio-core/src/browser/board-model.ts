@@ -3,7 +3,7 @@ import { inject, injectable, postConstruct } from '@theia/core/shared/inversify'
 import { Emitter } from '@theia/core/lib/common';
 import { PreferenceService } from '@theia/core/lib/common/preferences';
 import {
-    BoardClient, BoardInfo, BoardService, FirmwareState, LinkInfo, LiveSample, MissionIdentity, RecordColumn, RecordingInfo, WatchCounts, firmwareState
+    SerialCaptureEvent, BoardClient, BoardInfo, BoardService, FirmwareState, LinkInfo, LiveSample, MissionIdentity, RecordColumn, RecordingInfo, WatchCounts, firmwareState
 } from '../common/board-protocol.js';
 import { MissionService } from './mission-service.js';
 import { SetupService } from '../common/setup-protocol.js';
@@ -27,6 +27,11 @@ export class BoardClientImpl implements BoardClient {
     }
     protected readonly onSerialTextEmitter = new Emitter<string>();
     readonly onSerialTextEvent = this.onSerialTextEmitter.event;
+    protected readonly onSerialCaptureEmitter = new Emitter<SerialCaptureEvent>();
+    readonly onSerialCaptureEvent = this.onSerialCaptureEmitter.event;
+    onSerialCapture(event: SerialCaptureEvent): void {
+        this.onSerialCaptureEmitter.fire(event);
+    }
     onSerialText(text: string): void {
         this.onSerialTextEmitter.fire(text);
     }

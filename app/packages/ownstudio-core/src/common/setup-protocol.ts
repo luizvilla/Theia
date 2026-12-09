@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 // Setups and the Start page (ADR 0025, ADR 0030): the backend runs
 // ownstudio_lab.start and ownstudio_lab.setups and returns their JSON.
+import type { CodeRead } from './code-reading.js';
+
+/** W12: a write into main.cpp worked out by the backend: the new text and the line it is about, or why not. */
+export type StubResult = { ok: true; text: string; line: number } | { ok: false; reason: string };
 import type { SettingChange, SetupReading, WriteResult } from './setup-reading.js';
 import { DesignSheets } from './design-sheet.js';
 
@@ -70,6 +74,12 @@ export interface SetupService {
     readSetup(folder: string): Promise<SetupReading>;
     /** V6: the same, of main.cpp's text as the editor has it (a canvas edit not saved yet). */
     readSetupText(text: string): Promise<SetupReading>;
+    /** W11 (ADR 0037): the code reading of src/main.cpp and data_objects.yaml as saved, or where the code stops reading. */
+    readCode(folder: string): Promise<CodeRead>;
+    /** W12 (Q310): main.cpp's text with a serial command's stub added (its case and menu line), read back; or why not. */
+    addSerialCommand(text: string, char: string, label: string): Promise<StubResult>;
+    /** W12: main.cpp's text without a command's stub, while it is still the stub; or why not. */
+    removeSerialCommand(text: string, char: string): Promise<StubResult>;
     /** V10: does the control code compile for the simulator (its own command, -fsyntax-only)? The first error if not. */
     checkControl(folder: string): Promise<ControlCheck>;
     /** V6 (frame 18): the line edits that write `change` into setup_routine() of `text`, or why not. */

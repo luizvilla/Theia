@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 // OwnStudio frontend module: branding, the window of 2.0 and the workbench views.
+import { CodeReadingModel } from './code-reading-model.js';
+import { CodeWriter } from './code-writer.js';
 import '../../src/browser/style/ownstudio.css';
 import '../../src/browser/style/sequence.css';
 import '../../src/browser/style/live-bar.css';
@@ -90,6 +92,8 @@ dropCancelledInlayHints();
 
 export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     bind(MissionService).toSelf().inSingletonScope();
+    bind(CodeReadingModel).toSelf().inSingletonScope();
+    bind(CodeWriter).toSelf().inSingletonScope();
 
     bind(BoardClientImpl).toSelf().inSingletonScope();
     bind(BoardService).toDynamicValue(ctx =>

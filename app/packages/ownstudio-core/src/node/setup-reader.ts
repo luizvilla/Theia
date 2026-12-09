@@ -143,7 +143,8 @@ export function setupFunction(root: TSNode): TSNode | undefined {
     });
 }
 
-function readTree(root: TSNode): SetupReading {
+/** W11: the code reading reads the board's settings from a tree it has already parsed. */
+export function readTree(root: TSNode): SetupReading {
     const fn = setupFunction(root);
     if (!fn) {
         return emptyReading(false);

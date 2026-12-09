@@ -141,6 +141,11 @@ def save_settings(setup, commands_):
         if c.get("marked_by") == "person" and c.get("kind") in ("power", "safe"):
             entry["power"] = c["kind"] == "power"
         out.append(entry)
+    _write_settings(setup, out)
+
+
+def _write_settings(setup, out):
+    import yaml
     path = os.path.join(setup, SETTINGS_FILE)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
@@ -149,39 +154,69 @@ def save_settings(setup, commands_):
         yaml.safe_dump({"commands": out}, f, sort_keys=False, allow_unicode=True)
 
 
-def describe(setup, listing=None):
+def describe(setup, listing=None, code=None):
     """What the Lab shows for a setup's serial link (frame 28): its example, whether OwnStudio's list holds it, its
     commands in the person's order, each with its kind (power, safe, or unmarked) and where the mark comes from, and
-    the layouts of its lines."""
+    the layouts of its lines.
+
+    W12 (ADR 0037): `code` is the window's code reading ({"commands": [{char, text, stub}], "layouts"}), the last
+    main.cpp that read; without it (the command line, tests) main.cpp is read here with W3's patterns. A command the
+    setup keeps (a mark, a place in the order) whose case left the code comes back with "gone": it is shown struck
+    through and never sent, until the person renames or removes it."""
     listing = load_list() if listing is None else listing
-    main = os.path.join(setup, "src", "main.cpp")
-    source = pathlib.Path(main).read_text(encoding="utf-8", errors="replace") if os.path.isfile(main) else ""
+    if code is None:
+        main = os.path.join(setup, "src", "main.cpp")
+        source = pathlib.Path(main).read_text(encoding="utf-8", errors="replace") if os.path.isfile(main) else ""
+        code = {"commands": [{**c, "stub": False} for c in commands(source)], "layouts": layouts(source)}
     example = _example_of(setup)
     entry = (listing.get("examples") or {}).get(example) if example else None
-    code = {}
-    for command in commands(source):
+    found = {}
+    for command in code.get("commands") or []:
         char = command["char"]
         if entry is not None and char in entry["power"] + entry["safe"]:
             kind, by = ("power" if char in entry["power"] else "safe"), "list"
         else:
             kind, by = "unmarked", None
-        code[char] = {"send": char, "text": command["text"], "kind": kind, "marked_by": by}
+        found[char] = {"send": char, "text": command.get("text", ""), "kind": kind, "marked_by": by,
+                       "stub": bool(command.get("stub"))}
     out, seen = [], set()
     for stored in load_settings(setup)["commands"]:
         send = str(stored["send"])
         if send in seen:
             continue
-        if send in code:
-            command = dict(code[send])
+        marked = isinstance(stored.get("power"), bool)
+        if send in found:
+            command = dict(found[send])
+        elif marked:
+            command = {"send": send, "text": "", "kind": "unmarked", "marked_by": None, "gone": True}
         else:
-            continue        # a case the code no longer has
-        if isinstance(stored.get("power"), bool):
+            continue        # only a place in the order: nothing of the person's is lost
+        if marked:
             command["kind"], command["marked_by"] = ("power" if stored["power"] else "safe"), "person"
         out.append(command)
         seen.add(send)
-    out += [c for send, c in code.items() if send not in seen]
-    return {"example": example, "listed": entry is not None, "commands": out, "layouts": layouts(source),
-            "baud": 115200}
+    out += [c for send, c in found.items() if send not in seen]
+    return {"example": example, "listed": entry is not None, "commands": out, "layouts": [list(l) for l in code.get("layouts") or []],
+            "baud": 115200, "scope": code.get("scope"), "period_us": code.get("periodUs")}
+
+
+def rename_command(setup, from_send, to_send):
+    """A kept command whose case left the code, moved onto another command (its mark and its place)."""
+    stored = load_settings(setup)["commands"]
+    if not any(str(c["send"]) == from_send for c in stored):
+        raise ValueError(f"{from_send!r} is not kept in this setup")
+    out = []
+    for c in stored:
+        send = str(c["send"])
+        if send == to_send:
+            continue
+        out.append({**c, "send": to_send} if send == from_send else c)
+    _write_settings(setup, out)
+
+
+def forget_command(setup, send):
+    """A kept command whose case left the code, removed from the setup."""
+    _write_settings(setup, [c for c in load_settings(setup)["commands"] if str(c["send"]) != send])
 
 
 class SendGate:
@@ -190,7 +225,7 @@ class SendGate:
     Only the setup's commands are sent: anything else is refused."""
 
     def __init__(self, description):
-        self.kinds = {c["send"]: c["kind"] for c in description["commands"]}
+        self.kinds = {c["send"]: c["kind"] for c in description["commands"] if not c.get("gone")}
 
     def check(self, send):
         if send not in self.kinds:
@@ -224,12 +259,19 @@ class SerialTextLink:
 
     `port` has read(size) (returning b"" on its timeout), write(data) and close(): a pyserial Serial or a fake."""
 
-    def __init__(self, port, description, emit_sample, emit_text):
+    def __init__(self, port, description, emit_sample, emit_text, emit_capture=None, mission=None):
         import threading
+        from .scope_dump import DumpReader
         self.port, self.description = port, description
         self.gate = SendGate(description)
         self.stream = LayoutStream(emit_sample, description["layouts"])
         self.emit_text = emit_text
+        # W13: a ScopeMimicry dump takes its lines (they are neither text for the roll nor values for the live bar).
+        self.emit_capture, self.mission = emit_capture or (lambda event: None), mission
+        self.dump = DumpReader(self._captured, lambda received, total: self.emit_capture(
+            {"stage": "progress", "received": received, "total": total}),
+            lambda reason: self.emit_capture({"stage": "failed", "reason": reason}),
+            expected_samples=(description.get("scope") or {}).get("size"))
         self.buffer = bytearray()
         self.stopped = threading.Event()
         self.thread = threading.Thread(target=self._read, daemon=True)
@@ -248,13 +290,38 @@ class SerialTextLink:
                 end = self.buffer.index(b"\n")
                 line = bytes(self.buffer[:end]).decode(errors="replace").rstrip("\r")
                 del self.buffer[:end + 1]
+                if self.dump.feed(line):
+                    continue
                 self.emit_text(line)
                 self.stream.feed(line)
 
     def reload(self, description):
-        """The person changed the commands (a mark, an order, their own): the gate follows at once."""
+        """The person changed the commands (a mark, an order, their own) or the code changed (W12): the gate and the
+        columns follow at once."""
         self.description = description
         self.gate = SendGate(description)
+        self.stream.layouts = [tuple(l) for l in description["layouts"] if l]
+        self.dump.expected_samples = (description.get("scope") or {}).get("size")
+
+    def _captured(self, capture):
+        """W13: a whole dump: saved as a CSV beside the setup's records, then told to the window."""
+        import datetime
+        from .scope_dump import trigger_index, write_csv
+        from .testing import records_root
+        scope = self.description.get("scope") or {}
+        period_us = self.description.get("period_us")
+        folder = records_root(pathlib.Path(self.mission)) / "captures" if self.mission else pathlib.Path(".")
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"{datetime.datetime.now():%Y-%m-%d_%H%M%S}_capture.csv"
+        write_csv(capture, path, period_s=period_us * 1e-6 if period_us else 1.0)
+        self.emit_capture({"stage": "done", "path": str(path), "channels": capture["channels"], "samples": len(capture["samples"]),
+                           "final": capture["final_index"], "trigger": trigger_index(capture["samples"], scope.get("delay")),
+                           "periodUs": period_us})
+
+    def cancel_capture(self):
+        if self.dump.receiving:
+            self.dump.cancel()
+            self.emit_capture({"stage": "cancelled"})
 
     def send(self, send, confirmed=None):
         """{"sent": send}, or {"ask": "power" | "mark"} when the person must say first (nothing sent). A power
@@ -304,7 +371,7 @@ class FakeExamplePort:
     def _print(self):
         layout = (self.description["layouts"] or [[]])[0]
         while not self.closed.wait(self.period):
-            if layout:
+            if layout and not getattr(self, "dumping", False):
                 self.out.put(("".join(f"{self._value(n)}:" for n in layout) + "\n").encode())
 
     def read(self, size=256):
@@ -331,6 +398,30 @@ class FakeExamplePort:
                 self.reference -= 0.5
             elif char == "h":
                 self.out.put("".join(f"press {c['send']} : {c['text']}\n" for c in self.description["commands"]).encode())
+            elif char in ((self.description.get("scope") or {}).get("retrieve") or []):
+                self._dump()
+
+    def _dump(self):
+        """W13: the example's scope sent as its dump: a step at 20 % on every channel, paced so the progress shows."""
+        import threading
+        from .scope_dump import fake_dump
+        scope = self.description.get("scope") or {}
+        channels, size = scope.get("channels") or ["ch0"], scope.get("size") or 256
+        at = round((scope.get("delay") or 0.2) * size)
+        rows = [[(12.0 if i >= at else 10.0) + 0.1 * k for k in range(len(channels))] for i in range(size)]
+        lines = fake_dump(channels, rows, final=size // 3)
+
+        def send():
+            self.dumping = True             # as the examples: the application task dumps instead of printing its line
+            try:
+                for start in range(0, len(lines), 400):
+                    if self.closed.is_set():
+                        return
+                    self.out.put(("\n".join(lines[start:start + 400]) + "\n").encode())
+                    self.closed.wait(0.05)
+            finally:
+                self.dumping = False
+        threading.Thread(target=send, daemon=True).start()
 
     def close(self):
         self.closed.set()

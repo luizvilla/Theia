@@ -241,21 +241,50 @@ class Bridge:
 
     # W3 (frame 28): the serial data link ----------------------------------
 
-    def serial_describe(self, mission):
-        from .serial_link import describe
-        return describe(mission)
+    def _serial_code(self, mission, code=None):
+        """W12: the window's code reading of a setup's serial link, kept for the calls that do not carry it."""
+        codes = self.__dict__.setdefault("serial_codes", {})
+        if code is not None:
+            codes[mission] = code
+        return codes.get(mission)
 
-    def serial_open(self, mission, serial_number=None):
+    def serial_describe(self, mission, code=None):
+        from .serial_link import describe
+        return describe(mission, code=self._serial_code(mission, code))
+
+    def serial_reload(self, mission, code):
+        """W12: the code reading changed (a save, a stub written): the commands, the gate and the columns follow."""
+        from .serial_link import describe
+        description = describe(mission, code=self._serial_code(mission, code))
+        if self.serial is not None and getattr(self, "serial_mission", None) == mission:
+            self.serial.reload(description)
+        return description
+
+    def serial_rename(self, mission, from_send, to_send):
+        from .serial_link import rename_command
+        try:
+            rename_command(mission, from_send, to_send)
+        except ValueError as err:
+            raise BridgeError(str(err)) from err
+        return self.serial_reload(mission, self._serial_code(mission))
+
+    def serial_forget(self, mission, send):
+        from .serial_link import forget_command
+        forget_command(mission, send)
+        return self.serial_reload(mission, self._serial_code(mission))
+
+    def serial_open(self, mission, serial_number=None, code=None):
         """Open the board's console for a classic example's text and commands (beside ThingSet, on its own port)."""
         from .serial_link import SerialTextLink, describe
         self.serial_close()
         boards = [b for b in self.find() if not b.in_bootloader and (not serial_number or b.serial_number == serial_number)]
         if len(boards) != 1:
             raise BridgeError("connect exactly one board" if not serial_number else f"no board {serial_number} is connected")
-        description = describe(mission)
+        description = describe(mission, code=self._serial_code(mission, code))
         port = self.open_console(boards[0], description)
         self.serial = SerialTextLink(port, description, self._sample,
-                                     lambda text: self.emit({"event": "serial_text", "text": text}))
+                                     lambda text: self.emit({"event": "serial_text", "text": text}),
+                                     lambda event: self.emit({"event": "serial_capture", **event}), mission=mission)
         self.serial_mission = mission
         return {**description, "serial_number": boards[0].serial_number, "port": boards[0].console}
 
@@ -267,8 +296,8 @@ class Bridge:
     def serial_mark(self, mission, send, power):
         """The person's answer to "does it switch the converter on?", kept in the setup from then on."""
         from .serial_link import describe, save_settings
-        commands = describe(mission)["commands"]
-        if not any(c["send"] == send for c in commands):
+        commands = describe(mission, code=self._serial_code(mission))["commands"]
+        if not any(c["send"] == send and not c.get("gone") for c in commands):
             raise BridgeError(f"{send!r} is not one of this setup's commands")
         for c in commands:
             if c["send"] == send:
@@ -279,10 +308,16 @@ class Bridge:
         """The person's commands as the tab shows them: their order, marks and own commands. Gives the new description."""
         from .serial_link import describe, save_settings
         save_settings(mission, commands)
-        description = describe(mission)
+        description = describe(mission, code=self._serial_code(mission))
         if self.serial is not None and getattr(self, "serial_mission", None) == mission:
             self.serial.reload(description)
         return description
+
+    def serial_cancel_capture(self):
+        """W13: drops the scope dump being received; nothing is saved."""
+        if self.serial is not None:
+            self.serial.cancel_capture()
+        return None
 
     def serial_close(self):
         if self.serial is not None:
@@ -406,7 +441,7 @@ class Bridge:
         params = request.get("params") or {}
         if method not in ("status", "connect", "disconnect", "get", "update", "identity", "tests", "design", "procedures",
                           "flash", "watch", "unwatch", "watching", "record", "stop_recording", "recording",
-                          "identify_instrument", "serial_describe", "serial_open", "serial_send", "serial_mark", "serial_save",
+                          "identify_instrument", "serial_describe", "serial_reload", "serial_rename", "serial_forget", "serial_cancel_capture", "serial_open", "serial_send", "serial_mark", "serial_save",
                           "serial_close", "calibration_plan", "sensor_store", "sensor_restore",
                           "board_restart"):
             return {"id": request.get("id"), "error": f"unknown method {method!r}"}

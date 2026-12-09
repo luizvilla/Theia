@@ -6,7 +6,7 @@ import * as path from 'path';
 import * as readline from 'readline';
 import { BackendApplicationPath } from '@theia/core/lib/node/backend-application';
 import {
-    BoardClient, BoardInfo, BoardService, BoardStatus, LinkInfo, LiveSample, MissionIdentity, RecordColumn, RecordingInfo, SerialCommand, SerialDescription, SerialSendResult, WatchCounts
+    BoardClient, BoardInfo, BoardService, BoardStatus, LinkInfo, LiveSample, MissionIdentity, RecordColumn, RecordingInfo, SerialCommand, SerialCaptureEvent, SerialCode, SerialDescription, SerialSendResult, WatchCounts
 } from '../common/board-protocol.js';
 import { TestStates } from '../common/test-states.js';
 import type { InstrumentDriver } from '../common/instruments.js';
@@ -71,11 +71,20 @@ export class BoardServiceImpl implements BoardService {
     identifyInstrument(missionPath: string, part: string, driver: InstrumentDriver): Promise<{ identity: string }> {
         return this.call('identify_instrument', { mission: missionPath, part, driver }) as Promise<{ identity: string }>;
     }
-    serialDescribe(missionPath: string): Promise<SerialDescription> {
-        return this.call('serial_describe', { mission: missionPath }) as Promise<SerialDescription>;
+    serialDescribe(missionPath: string, code?: SerialCode): Promise<SerialDescription> {
+        return this.call('serial_describe', { mission: missionPath, ...(code ? { code } : {}) }) as Promise<SerialDescription>;
     }
-    serialOpen(missionPath: string): Promise<SerialDescription> {
-        return this.call('serial_open', { mission: missionPath }) as Promise<SerialDescription>;
+    serialOpen(missionPath: string, code?: SerialCode): Promise<SerialDescription> {
+        return this.call('serial_open', { mission: missionPath, ...(code ? { code } : {}) }) as Promise<SerialDescription>;
+    }
+    serialReload(missionPath: string, code: SerialCode): Promise<SerialDescription> {
+        return this.call('serial_reload', { mission: missionPath, code }) as Promise<SerialDescription>;
+    }
+    serialRename(missionPath: string, from: string, to: string): Promise<SerialDescription> {
+        return this.call('serial_rename', { mission: missionPath, from_send: from, to_send: to }) as Promise<SerialDescription>;
+    }
+    serialForget(missionPath: string, send: string): Promise<SerialDescription> {
+        return this.call('serial_forget', { mission: missionPath, send }) as Promise<SerialDescription>;
     }
     serialSend(send: string, confirmed?: 'power'): Promise<SerialSendResult> {
         return this.call('serial_send', { send, ...(confirmed ? { confirmed } : {}) }) as Promise<SerialSendResult>;
@@ -87,6 +96,7 @@ export class BoardServiceImpl implements BoardService {
         return this.call('serial_save', { mission: missionPath, commands }) as Promise<SerialDescription>;
     }
     async serialClose(): Promise<void> { await this.call('serial_close'); }
+    async serialCancelCapture(): Promise<void> { await this.call('serial_cancel_capture'); }
     calibrationPlan(missionPath: string): Promise<CalibrationPlan> {
         return this.call('calibration_plan', { mission: missionPath }) as Promise<CalibrationPlan>;
     }
@@ -186,6 +196,10 @@ export class BoardServiceImpl implements BoardService {
         }
         if (message.event === 'serial_text') {
             this.client?.onSerialText(message.text ?? '');
+            return;
+        }
+        if (message.event === 'serial_capture') {
+            this.client?.onSerialCapture(message as unknown as SerialCaptureEvent);
             return;
         }
         if (message.event === 'values') {

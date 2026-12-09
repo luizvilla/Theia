@@ -34,6 +34,8 @@ import {
 } from '../common/canvas-model.js';
 import { INSIDE_VIEW, InsideBlockId, InsideModel, insideLayout, insideModel } from '../common/inside-model.js';
 import { BoardDefinition, SetupService } from '../common/setup-protocol.js';
+import { CodeState, SAVE_FIRST, refusedWhileStale, staleSentence } from '../common/code-reading.js';
+import { CodeReadingModel } from './code-reading-model.js';
 import {
     LineEdit, SettingChange, SettingRow, SetupReading, controllerRows, driverRows, editsStillApply, invertLineEdits, powerRows, settingChange
 } from '../common/setup-reading.js';
@@ -145,6 +147,7 @@ const NODE_TYPES = { part: PartNode };
 @injectable()
 export class CanvasWidget extends ReactWidget {
     @inject(SetupService) protected readonly setups: SetupService;
+    @inject(CodeReadingModel) protected readonly code: CodeReadingModel;
     @inject(WorkspaceService) protected readonly workspace: WorkspaceService;
     @inject(InspectorWidget) protected readonly inspector: InspectorWidget;
     @inject(ApplicationShell) protected readonly shell: ApplicationShell;
@@ -170,7 +173,12 @@ export class CanvasWidget extends ReactWidget {
     /** V6: main.cpp's editor model, held while the canvas's history may undo a setting written into it. */
     protected mainModel: { folder: string; model: MonacoEditorModel; ref: Disposable } | undefined;
     /** V6 (Q254): a setting written into main.cpp that has unsaved edits: the Inspector says so until it is saved. */
-    protected unsavedSetting = false;
+    /** W11: set while the saved main.cpp does not read: the settings shown are the last that read, greyed. */
+    protected stale: CodeState['error'];
+    /** W11: writes into main.cpp, one after another (each waits for the one before to be saved). */
+    protected codeWrites: Promise<void> = Promise.resolve();
+    /** W11: the canvas of the open setup has been drawn once (load() got past setup.yaml). */
+    protected drawn = false;
     protected level: 'setup' | 'inside' = 'setup';
     protected insideSelection: InsideBlockId | undefined;
     protected rfNodes: Node<PartData>[] = [];
@@ -243,14 +251,12 @@ export class CanvasWidget extends ReactWidget {
         this.timeline.onWillMove(event => event.waitUntil(this.flushPending()));
         this.timeline.onDidMove(event => event.waitUntil(this.reload()));
         this.files.onDidFilesChange(event => {
-            if (this.folder && event.contains(new URI(`file://${this.folder}/src/main.cpp`))) {
-                void this.reread();
-            }
             if (this.folder && event.contains(new URI(`file://${this.folder}/ownstudio/setup.yaml`))) {
                 void this.followSetupFile();
             }
         });
         this.inspector.openCode = line => void this.openMain(line);
+        this.code.onDidChange(state => this.followCode(state));
     }
 
     /**
@@ -272,19 +278,25 @@ export class CanvasWidget extends ReactWidget {
         }
     }
 
-    /** V5: main.cpp changed on disk: the board's settings follow, and the Inspector with them. */
-    protected async reread(): Promise<void> {
-        const folder = this.folder;
-        const reading = folder ? await this.setups.readSetup(folder).catch(() => undefined) : undefined;
-        if (folder !== this.folder || !reading) {
+    /** V5, W11: the code reading changed (main.cpp saved, a restore): the board's settings follow, and the Inspector with them. */
+    protected followCode(state: CodeState): void {
+        // Not before the canvas is drawn from setup.yaml (load()): an early render with no nodes would fit the flow's
+        // view to nothing, and the flow fits only once. load() takes the reading itself.
+        if (!this.folder || !this.drawn) {
             return;
         }
-        this.reading = reading;
-        this.unsavedSetting = false;
+        this.stale = state.error;
+        this.reading = state.reading?.setup ?? this.reading;
         if (this.level === 'inside' && this.insideSelection) {
             this.showInside(this.insideSelection);
         }
+        this.update();
         this.onDidChangeEmitter.fire();
+    }
+
+    /** W11: why the canvas may not write into main.cpp now, or undefined. */
+    protected writeRefusal(model: MonacoEditorModel): string | undefined {
+        return this.stale ? refusedWhileStale(this.stale) : model.dirty ? SAVE_FIRST : undefined;
     }
 
     protected async mainCpp(): Promise<MonacoEditorModel | undefined> {
@@ -340,18 +352,26 @@ export class CanvasWidget extends ReactWidget {
      * main.cpp's editor, undoable there; the file is saved when it had no unsaved edits, else the Inspector says
      * it is not saved yet. The canvas's Ctrl+Z takes it back.
      */
-    protected async applySetting(field: string, change: SettingChange): Promise<void> {
+    protected applySetting(field: string, change: SettingChange): Promise<void> {
+        this.codeWrites = this.codeWrites.then(() => this.writeSetting(field, change)).catch(error => console.error('main.cpp not written', error));
+        return this.codeWrites;
+    }
+
+    protected async writeSetting(field: string, change: SettingChange): Promise<void> {
         const model = await this.mainCpp();
         if (!model) {
             return;
         }
-        // A model with no unsaved edits may not have caught up with the file yet (an agent, a restore, a save
-        // elsewhere): the edit starts from the file as it is, so it never writes over what is on disk.
-        if (!model.dirty) {
-            await model.sync();
+        // W11 (Q311, Q314): nothing is written while the saved code does not read or main.cpp has unsaved changes.
+        const refused = this.writeRefusal(model);
+        if (refused) {
+            this.inspector.note(field, { kind: 'refused', text: refused });
+            return;
         }
+        // The model may not have caught up with the file yet (an agent, a restore, a save elsewhere): the edit
+        // starts from the file as it is, so it never writes over what is on disk.
+        await model.sync();
         const before = model.getText();
-        const wasDirty = model.dirty;
         const result = await this.setups.writeSetting(before, change);
         if (!result.ok) {
             this.inspector.note(field, { kind: 'refused', text: result.reason });
@@ -360,46 +380,53 @@ export class CanvasWidget extends ReactWidget {
         this.editMain(model, result.edits);
         this.histories.canvas.record({ from: this.canvas, to: this.canvas, summary: result.summary,
             code: { edits: result.edits, inverse: invertLineEdits(before, result.edits) } });
-        await this.afterCodeEdit(model, wasDirty);
+        await this.afterCodeEdit(model, result.summary);
     }
 
-    /** Saves main.cpp when it was clean (the file watcher then re-reads it); else reads the editor's text and says so. */
-    protected async afterCodeEdit(model: MonacoEditorModel, wasDirty: boolean): Promise<void> {
-        if (!wasDirty) {
-            await model.save();
-            this.reading = await this.setups.readSetupText(model.getText());
-            this.unsavedSetting = false;
-        } else {
-            this.reading = await this.setups.readSetupText(model.getText());
-            this.unsavedSetting = true;
+    /** W11: main.cpp had no unsaved edits (else nothing was written): it is saved, read at once, and the write is a `code` dot (Q315). */
+    protected async afterCodeEdit(model: MonacoEditorModel, summary: string): Promise<void> {
+        await model.save();
+        const folder = this.folder;
+        if (folder) {
+            this.enqueuePersistence(() => this.setups.commitEvent(folder, 'code', summary), 'main.cpp not committed');
         }
+        this.reading = await this.setups.readSetupText(model.getText());
         if (this.level === 'inside' && this.insideSelection) {
             this.showInside(this.insideSelection);
         }
         this.onDidChangeEmitter.fire();
+        void this.code.refresh();
     }
 
-    /** V6: the canvas's undo or redo of a setting written into main.cpp, where its lines still read as it left them. */
+    /**
+     * V6: the canvas's undo or redo of a setting written into main.cpp, where its lines still read as it left them.
+     * W11: one write at a time (a second Ctrl+Z waits for the first one's save), each checked when its turn comes.
+     */
     protected stepCode(direction: 'undo' | 'redo'): boolean {
-        const change = this.histories.canvas.peek(direction);
-        const model = this.mainModel?.model;
-        if (!change?.code) {
+        if (!this.histories.canvas.peek(direction)?.code) {
             return false;
         }
-        const step = CanvasHistory.codeStep(change.code, direction);
-        void (async () => {
-            if (model && !model.dirty) {
-                await model.sync();     // as for a new edit: start from the file as it is
+        this.codeWrites = this.codeWrites.then(async () => {
+            const change = this.histories.canvas.peek(direction);
+            const model = this.mainModel?.model;
+            if (!change?.code) {
+                return;
             }
+            const step = CanvasHistory.codeStep(change.code, direction);
+            const refused = model && this.writeRefusal(model);
+            if (refused) {
+                this.refuse(refused);
+                return;
+            }
+            await model?.sync();     // as for a new edit: start from the file as it is
             if (!model || this.histories.canvas.peek(direction) !== change || !editsStillApply(model.getText(), step.apply, step.expect)) {
                 this.refuse(`Cannot ${direction} "${change.summary}": main.cpp was changed there since. Use the editor's own ${direction}.`);
                 return;
             }
             this.histories.canvas[direction](this.canvas);
-            const wasDirty = model.dirty;
             this.editMain(model, step.apply);
-            await this.afterCodeEdit(model, wasDirty);
-        })();
+            await this.afterCodeEdit(model, `${direction === 'undo' ? 'Undone' : 'Redone'}: ${change.summary}`);
+        }).catch(error => console.error('main.cpp not written', error));
         return true;
     }
 
@@ -466,6 +493,7 @@ export class CanvasWidget extends ReactWidget {
             return;
         }
         this.folder = folder;
+        this.drawn = false;
         // F17: the canvas is drawn from setup.yaml at once; the board's devicetree (a Python parse) and
         // the last build follow, so a restore shows the canvas it brings back without waiting for them.
         const details = Promise.all([
@@ -474,8 +502,9 @@ export class CanvasWidget extends ReactWidget {
                 return undefined;
             }),
             this.builds.lastBuild(folder).catch(() => undefined),
-            this.setups.readSetup(folder).catch(error => {
-                console.error('setup_routine() not read', error);
+            // W11: the board's settings come from the code reading (the last saved main.cpp that read).
+            this.code.ready.then(() => this.code.refresh()).then(state => { this.stale = state.error; return state.reading?.setup; }).catch(error => {
+                console.error('main.cpp not read', error);
                 return undefined;
             }),
         ]);
@@ -483,6 +512,7 @@ export class CanvasWidget extends ReactWidget {
         // The board of a new setup has no place yet: put it in the middle.
         this.canvas.nodes = this.canvas.nodes.map(n => n.x === undefined ? { ...n, x: 300, y: 40 } : n);
         this.syncNodes();
+        this.drawn = true;
         this.update();
         this.onDidChangeEmitter.fire();
         const [definition, built, reading] = await details;
@@ -1235,8 +1265,8 @@ export class CanvasWidget extends ReactWidget {
         const chip = this.chips()?.[id];
         const settings: InspectorRow[] = [...(chip?.rows ?? []), ...this.settingRows(id)];
         const editors = this.settingEditors(settings);
-        if (this.unsavedSetting && settings.length) {
-            settings.push(['main.cpp', 'not saved in main.cpp yet']);
+        if (this.stale && settings.length) {
+            settings.push(['main.cpp', staleSentence(this.stale)]);
         }
         if (id === 'power') {
             // Frame 20: the power stage's L and C as the canvas has them (a what-if marked), then board.yaml's own.
@@ -1270,10 +1300,11 @@ export class CanvasWidget extends ReactWidget {
         const path = (points: [number, number][]) => 'M' + points.map(([x, y]) => `${x} ${y}`).join(' L');
         const { power, control } = layout.sides;
         const chips = this.chips();
-        return <div className='ownstudio-canvas ownstudio-canvas-inside' data-canvas-level='inside'
-            data-selected-block={this.insideSelection ?? ''}>
+        return <div className={'ownstudio-canvas ownstudio-canvas-inside' + (this.stale ? ' ownstudio-code-stale' : '')} data-canvas-level='inside'
+            data-selected-block={this.insideSelection ?? ''} data-code-stale={this.stale ? this.stale.line : undefined}>
             <div className='ownstudio-inside-breadcrumb'><button onClick={this.closeInside}>Setup</button><span>›</span>
                 <b>{model.boardLabel}</b><span>› inside</span></div>
+            {this.stale && <div className='ownstudio-canvas-stale' role='status'>{staleSentence(this.stale)}</div>}
             <svg className='ownstudio-inside-view' viewBox={`0 0 ${INSIDE_VIEW.width} ${INSIDE_VIEW.height}`}
                 preserveAspectRatio='xMidYMid meet'>
                 <defs>
@@ -1346,8 +1377,8 @@ export class CanvasWidget extends ReactWidget {
             id: `w${i}`, source: w.from.node, sourceHandle: w.from.port, target: w.to.node, targetHandle: w.to.port, className: 'ownstudio-wire',
             selected: !!this.selectedWire && sameWire(w, this.selectedWire), reconnectable: true, interactionWidth: 18,
         }));
-        return <div className='ownstudio-canvas' onDrop={this.onDrop} onDragEnter={this.onDragOver} onDragOver={this.onDragOver} data-node-count={this.canvas.nodes.length}
-            data-canvas-level='setup' data-selected-block={this.selected ?? ''}>
+        return <div className={'ownstudio-canvas' + (this.stale ? ' ownstudio-code-stale' : '')} onDrop={this.onDrop} onDragEnter={this.onDragOver} onDragOver={this.onDragOver} data-node-count={this.canvas.nodes.length}
+            data-canvas-level='setup' data-selected-block={this.selected ?? ''} data-code-stale={this.stale ? this.stale.line : undefined}>
             <ReactFlowProvider>
                 <ReactFlow<Node<PartData>, Edge> nodes={this.rfNodes} edges={edges} nodeTypes={NODE_TYPES}
                     connectionMode={ConnectionMode.Loose} isValidConnection={this.isValidConnection}
@@ -1364,6 +1395,7 @@ export class CanvasWidget extends ReactWidget {
                 </ReactFlow>
             </ReactFlowProvider>
             <span className='ownstudio-canvas-mapping'>src/main.cpp · setup_routine()</span>
+            {this.stale && <div className='ownstudio-canvas-stale' role='status'>{staleSentence(this.stale)}</div>}
             {this.renderMenu()}
             {this.refusal && <div className='ownstudio-canvas-refusal' role='status'>{this.refusal}</div>}
             <span className='ownstudio-canvas-label'>{label}</span>

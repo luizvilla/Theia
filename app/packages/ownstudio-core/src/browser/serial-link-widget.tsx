@@ -7,12 +7,26 @@
 // commands are buttons. Each is marked "switches the converter on" or not (OwnStudio's list, or the person,
 // kept in the setup): a power command asks every time, an unmarked one asks once (decision log note on Q290). Agents never send characters:
 // they have no way to the bridge, and their sandbox has no serial device (ADR 0031).
+//
+// W12 (ADR 0037): the commands and columns are the code reading's: they follow main.cpp on every save (a new case is
+// a button by itself), and stay as last read, greyed, while main.cpp does not read. A command added here is a stub
+// case written into main.cpp (OwnStudio's to remove while untouched); a mark whose command left the code is shown
+// struck through, with Rename to… and Remove, never dropped.
 import * as React from '@theia/core/shared/react';
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
 import { CommandContribution, CommandRegistry, Emitter } from '@theia/core/lib/common';
-import { ApplicationShell, ConfirmDialog, WidgetManager, codicon } from '@theia/core/lib/browser';
+import { ApplicationShell, ConfirmDialog, OpenerService, WidgetManager, codicon, open } from '@theia/core/lib/browser';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
-import { BoardService, SerialCommand, SerialDescription } from '../common/board-protocol.js';
+import { BoardService, SerialCode, SerialCommand, SerialDescription } from '../common/board-protocol.js';
+import { CodeState, staleSentence } from '../common/code-reading.js';
+import { SetupService } from '../common/setup-protocol.js';
+import { CodeReadingModel } from './code-reading-model.js';
+import { CodeWriter } from './code-writer.js';
+import { FileService } from '@theia/filesystem/lib/browser/file-service';
+import URI from '@theia/core/lib/common/uri';
+import { Waveform, parseWaveform } from '../common/waveform.js';
+import { InteractiveCapturePlot } from './capture-plot.js';
+import { SerialCaptureEvent } from '../common/board-protocol.js';
 import { commandLabel, markQuestion, markSentence, moved, powerConditions, powerQuestion } from '../common/serial-link.js';
 import { MarkDialog } from './choice-dialog.js';
 import { BoardClientImpl, BoardModel } from './board-model.js';
@@ -26,6 +40,7 @@ const ROLL = 14;
 export class SerialLinkModel {
     @inject(BoardService) protected readonly service: BoardService;
     @inject(MissionService) protected readonly missions: MissionService;
+    @inject(CodeReadingModel) protected readonly code: CodeReadingModel;
 
     description: SerialDescription | undefined;
     protected readonly onDidChangeEmitter = new Emitter<void>();
@@ -34,7 +49,34 @@ export class SerialLinkModel {
     @postConstruct()
     protected init(): void {
         this.missions.onDidChange(() => void this.refresh());
-        void this.refresh();
+        this.code.onDidChange(() => void this.refresh());
+        void this.code.ready.then(() => this.refresh());
+    }
+
+    /** W12: the serial part of the code reading (the last that read), for the bridge. */
+    get serialCode(): SerialCode | undefined {
+        const reading = this.code.reading;
+        const serial = reading?.serial;
+        const scope = reading?.scope;
+        return serial && {
+            commands: serial.commands.map(c => ({ char: c.char, text: c.text, stub: c.stub })), layouts: serial.layouts,
+            ...(scope ? { scope: { size: scope.size, delay: scope.delay, channels: scope.channels.map(c => c.name), retrieve: scope.retrieve, restart: scope.restart, trigger: scope.trigger } } : {}),
+            ...(typeof reading?.setup.period.value === 'number' ? { periodUs: reading.setup.period.value } : {}),
+        };
+    }
+
+    /** W13: the last capture of this setup's scope (the live bar's tile shows it), and a Retrieve asked from the tile. */
+    lastCapture: { waveform: Waveform; path: string; channels: string[]; trigger?: number; periodUs?: number; at: number } | undefined;
+    retrieveAsked = false;
+
+    captured(capture: NonNullable<SerialLinkModel['lastCapture']>): void {
+        this.lastCapture = capture;
+        this.onDidChangeEmitter.fire();
+    }
+
+    /** W12: set while main.cpp does not read: the tab shows the last reading, greyed, and writes nothing. */
+    get stale(): CodeState['error'] {
+        return this.code.state.error;
     }
 
     get folder(): string | undefined {
@@ -57,9 +99,11 @@ export class SerialLinkModel {
         this.onDidChangeEmitter.fire();
     }
 
+    /** The setup or its code changed: the bridge describes the link again from the code reading (and an open link follows). */
     async refresh(): Promise<void> {
         const folder = this.folder;
-        this.description = folder ? await this.service.serialDescribe(folder).catch(() => undefined) : undefined;
+        const code = this.serialCode;
+        this.description = folder ? await (code ? this.service.serialReload(folder, code) : this.service.serialDescribe(folder)).catch(() => undefined) : undefined;
         this.onDidChangeEmitter.fire();
     }
 }
@@ -71,8 +115,17 @@ export class SerialLinkWidget extends ReactWidget {
     @inject(BoardClientImpl) protected readonly client: BoardClientImpl;
     @inject(BoardModel) protected readonly board: BoardModel;
     @inject(CanvasState) protected readonly canvas: CanvasState;
+    @inject(SetupService) protected readonly setups: SetupService;
+    @inject(CodeWriter) protected readonly writer: CodeWriter;
+    @inject(FileService) protected readonly files: FileService;
+    @inject(OpenerService) protected readonly opener: OpenerService;
 
     protected open: SerialDescription | undefined;
+    /** W13: a dump arriving (frame 41), or why the last one did not read. */
+    protected receiving: { received: number; total?: number } | undefined;
+    protected captureProblem: string | undefined;
+    protected newChar = '';
+    protected newText = '';
     protected problem: string | undefined;
     protected refused: string | undefined;
     protected lines: string[] = [];
@@ -99,8 +152,16 @@ export class SerialLinkWidget extends ReactWidget {
                 this.update();
             }
         }));
+        this.toDispose.push(this.client.onSerialCaptureEvent(event => void this.onCapture(event)));
         this.toDispose.push(this.canvas.onDidChange(() => this.update()));
         this.toDispose.push(this.board.onDidChange(() => this.update()));
+        // W12: the code changed (a save, a stub written): an open link shows what the bridge now holds.
+        this.toDispose.push(this.model.onDidChange(() => {
+            if (this.open && this.model.description) {
+                this.open = { ...this.open, ...this.model.description };
+            }
+            this.update();
+        }));
         this.toDispose.push({ dispose: () => void this.service.serialClose().catch(() => undefined) });
         void this.connect();
     }
@@ -111,10 +172,14 @@ export class SerialLinkWidget extends ReactWidget {
             return;
         }
         try {
-            this.open = await this.service.serialOpen(folder);
+            this.open = await this.service.serialOpen(folder, this.model.serialCode);
             this.model.opened(this.open);
             this.title.label = this.model.title;
             this.problem = undefined;
+            if (this.model.retrieveAsked) {           // W13: the live bar's Retrieve opened the tab
+                this.model.retrieveAsked = false;
+                void this.retrieve();
+            }
         } catch (error) {
             this.problem = error instanceof Error ? error.message.replace(/^Error: /, '') : String(error);
         }
@@ -232,6 +297,164 @@ export class SerialLinkWidget extends ReactWidget {
         this.update();
     }
 
+    /** W13 (frames 41-42): the bridge reads a dump arriving; its lines never reach the roll or the live bar. */
+    protected async onCapture(event: SerialCaptureEvent): Promise<void> {
+        if (event.stage === 'progress') {
+            this.receiving = { received: event.received, total: event.total };
+            this.captureProblem = undefined;
+        } else if (event.stage === 'done') {
+            this.receiving = undefined;
+            const text = await this.files.read(new URI(`file://${event.path}`)).then(r => r.value).catch(() => '');
+            this.model.captured({ waveform: parseWaveform(text, 4000), path: event.path, channels: event.channels, trigger: event.trigger,
+                periodUs: event.periodUs, at: Date.now() });
+        } else if (event.stage === 'failed') {
+            this.receiving = undefined;
+            this.captureProblem = `The capture did not read: ${event.reason}.`;
+        } else {
+            this.receiving = undefined;
+        }
+        this.update();
+    }
+
+    /** W13: the scope's Retrieve case, sent as any command (through the gate, its mark asked if it has none). */
+    async retrieve(): Promise<void> {
+        const char = this.model.serialCode?.scope?.retrieve[0];
+        const command = char ? this.open?.commands.find(c => c.send === char && !c.gone) : undefined;
+        if (command) {
+            await this.send(command);
+        }
+    }
+
+    protected async cancelCapture(): Promise<void> {
+        await this.service.serialCancelCapture().catch(error => this.fail(error));
+        this.receiving = undefined;
+        this.update();
+    }
+
+    protected renderCapture(description: SerialDescription): React.ReactNode {
+        const scope = this.model.serialCode?.scope;
+        if (!scope) {
+            return undefined;
+        }
+        const commandOf = (char: string) => description.commands.find(c => c.send === char && !c.gone);
+        const retrieve = scope.retrieve.map(commandOf).filter((c): c is SerialCommand => !!c);
+        const restart = scope.restart.map(commandOf).filter((c): c is SerialCommand => !!c);
+        const capture = this.model.lastCapture;
+        const fraction = this.receiving?.total ? Math.min(1, this.receiving.received / this.receiving.total) : undefined;
+        const delay = typeof scope.delay === 'number' ? `${Math.round(scope.delay * 100)} % before the trigger` : 'trigger position not read';
+        return <div className={'ownstudio-serial-capture' + (this.model.stale ? ' ownstudio-serial-greyed' : '')} data-serial-capture>
+            <div className='ownstudio-serial-capture-head'><b>Capture</b>
+                <small className='ownstudio-muted' data-serial-scope>{scope.channels.length} channels · {scope.size ?? '?'} samples · {delay} · read from main.cpp</small>
+                <span className='ownstudio-serial-capture-buttons'>
+                    {restart.map(c => <button key={c.send} className='theia-button secondary' data-serial-restart={c.send} disabled={!this.open || this.sending}
+                        onClick={() => void this.send(c)}>{c.send} · Restart capture</button>)}
+                    {retrieve.map(c => <button key={c.send} className='theia-button' data-serial-retrieve={c.send} disabled={!this.open || this.sending || !!this.receiving}
+                        onClick={() => void this.send(c)}>{c.send} · Retrieve capture</button>)}
+                </span></div>
+            <div className='ownstudio-serial-chips'>{scope.channels.map(name => <span key={name} className='ownstudio-serial-chip' data-serial-channel={name}>{name}</span>)}</div>
+            {scope.trigger && <small className='ownstudio-muted' data-serial-trigger={scope.trigger.name}>Trigger: <a href='#' onClick={e => { e.preventDefault(); void this.openLine(scope.trigger!.line); }}>
+                {scope.trigger.name}() · main.cpp line {scope.trigger.line}</a> (read only: it is C++)</small>}
+            {this.receiving && <div className='ownstudio-serial-receiving' data-serial-receiving={this.receiving.received}>
+                <span>Receiving capture… {this.receiving.received}{this.receiving.total ? ` / ${this.receiving.total}` : ''} values</span>
+                <div className='ownstudio-serial-progress'><div style={{ width: `${Math.round((fraction ?? 0.05) * 100)}%` }} /></div>
+                <button className='theia-button secondary' data-serial-cancel onClick={() => void this.cancelCapture()}>Cancel</button>
+            </div>}
+            {this.captureProblem && <p className='ownstudio-refused' data-serial-capture-problem>{this.captureProblem}</p>}
+            {capture && !this.receiving && <div data-serial-captured={capture.channels.join(',')} data-serial-capture-file={capture.path}>
+                <small className='ownstudio-muted'>Saved: {capture.path.split('/').slice(-2).join('/')}{typeof capture.trigger === 'number'
+                    ? ` · the trigger at sample ${capture.trigger}${capture.periodUs ? ` (${(capture.trigger * capture.periodUs / 1000).toFixed(1)} ms)` : ''}` : ''}</small>
+                <InteractiveCapturePlot waveform={capture.waveform} />
+            </div>}
+            {!capture && !this.receiving && <small className='ownstudio-muted'>No capture yet: trigger it, then Retrieve.</small>}
+        </div>;
+    }
+
+    /** W13: the trigger's line in main.cpp, opened in the editor. */
+    protected async openLine(line: number): Promise<void> {
+        const folder = this.model.folder;
+        if (folder && line) {
+            await open(this.opener, new URI(`file://${folder}/src/main.cpp`), { selection: { start: { line: line - 1, character: 0 } } });
+        }
+    }
+
+    /** W12 (Q310): a command of the person's own, written into main.cpp as a stub case and a menu line. */
+    async addCommand(): Promise<void> {
+        const folder = this.model.folder;
+        const char = this.newChar;
+        if (!folder || !char) {
+            return;
+        }
+        this.refused = undefined;
+        const label = this.newText;
+        const outcome = await this.writer.write(folder, text => this.setups.addSerialCommand(text, char, label), `Serial: command '${char}' added`);
+        if (outcome.ok) {
+            this.newChar = '';
+            this.newText = '';
+        } else {
+            this.refused = outcome.reason;
+        }
+        this.update();
+    }
+
+    /** W12: a stub OwnStudio wrote, taken out again while it is untouched. */
+    async removeCommand(command: SerialCommand): Promise<void> {
+        const folder = this.model.folder;
+        if (!folder) {
+            return;
+        }
+        this.refused = undefined;
+        const outcome = await this.writer.write(folder, text => this.setups.removeSerialCommand(text, command.send), `Serial: command '${command.send}' removed`);
+        if (!outcome.ok) {
+            this.refused = outcome.reason;
+        }
+        this.update();
+    }
+
+    /** W12 (Q308): a mark whose command left the code: moved onto another command, or removed. */
+    async renameGone(command: SerialCommand, to: string): Promise<void> {
+        const folder = this.model.folder;
+        if (!folder || !to) {
+            return;
+        }
+        try {
+            this.changed(await this.service.serialRename(folder, command.send, to));
+            await this.model.refresh();
+        } catch (error) {
+            this.fail(error);
+        }
+        this.update();
+    }
+
+    async forgetGone(command: SerialCommand): Promise<void> {
+        const folder = this.model.folder;
+        if (!folder) {
+            return;
+        }
+        try {
+            this.changed(await this.service.serialForget(folder, command.send));
+            await this.model.refresh();
+        } catch (error) {
+            this.fail(error);
+        }
+        this.update();
+    }
+
+    protected renderGone(command: SerialCommand, description: SerialDescription): React.ReactNode {
+        const targets = description.commands.filter(c => !c.gone && c.marked_by !== 'person');
+        return <span key={command.send} className='ownstudio-serial-command ownstudio-serial-gone' data-serial-gone={command.send}
+            title='This command is kept in the setup but main.cpp no longer has its case.'>
+            <s className='ownstudio-serial-gone-label'>{commandLabel(command)}</s>
+            <small className='ownstudio-muted'>no longer in the code</small>
+            <select data-serial-rename={command.send} value='' disabled={!!this.model.stale}
+                onChange={e => void this.renameGone(command, e.currentTarget.value)}>
+                <option value=''>Rename to…</option>
+                {targets.map(t => <option key={t.send} value={t.send}>{commandLabel(t)}</option>)}
+            </select>
+            <button className='theia-button secondary' data-serial-forget={command.send} disabled={!!this.model.stale}
+                onClick={() => void this.forgetGone(command)}>Remove</button>
+        </span>;
+    }
+
     protected render(): React.ReactNode {
         const description = this.open ?? this.model.description;
         if (!description) {
@@ -245,6 +468,7 @@ export class SerialLinkWidget extends ReactWidget {
                 <span className='ownstudio-serial-pill'>serial · {description.baud}</span>
                 {this.open?.port && <small className='ownstudio-muted'> {this.open.port}</small>}</div>
             {this.problem && <p className='ownstudio-refused' data-serial-problem>{this.problem}</p>}
+            {this.model.stale && <p className='ownstudio-serial-stale' data-serial-stale={this.model.stale.line}>{staleSentence(this.model.stale)}</p>}
             {!description.listed && <p className='ownstudio-serial-unlisted' data-serial-unlisted>
                 OwnStudio's list does not know this example: each command asks once whether it switches the converter on.</p>}
             <div className='ownstudio-serial-grid'>
@@ -257,10 +481,11 @@ export class SerialLinkWidget extends ReactWidget {
                 </div>
                 <pre className='ownstudio-serial-text' data-serial-text>{this.lines.slice(-ROLL).join('\n')}</pre>
             </div>
-            <div className='ownstudio-field-label'>Commands from the example <small className='ownstudio-muted'>· drag to reorder;
+            {this.renderCapture(description)}
+            <div className='ownstudio-field-label'>Commands, from main.cpp <small className='ownstudio-muted'>· drag to reorder;
                 ⚡ switches the converter on, click it to change</small></div>
             <div className='ownstudio-button-row ownstudio-serial-commands'>
-                {description.commands.map((command, index) => <span key={command.send} className='ownstudio-serial-command'
+                {description.commands.map((command, index) => command.gone ? this.renderGone(command, description) : <span key={command.send} className={'ownstudio-serial-command' + (this.model.stale ? ' ownstudio-serial-greyed' : '')}
                     data-serial-command={command.send}
                     onDragOver={e => { if (this.dragged !== undefined) { e.preventDefault(); } }}
                     onDrop={e => { e.preventDefault(); void this.drop(index); }}>
@@ -275,11 +500,23 @@ export class SerialLinkWidget extends ReactWidget {
                         disabled={!this.open || this.sending} title={`${markSentence(command)}. Click to change.`}
                         onClick={() => void this.toggleMark(command)}>
                         <span className={codicon(command.kind === 'power' ? 'zap' : command.kind === 'safe' ? 'circle-slash' : 'question')} /></button>
+                    {command.stub && <button className='ownstudio-serial-remove' data-serial-remove={command.send} disabled={!!this.model.stale}
+                        title={`Remove "${command.send}": still the case OwnStudio wrote, nothing of yours is lost`}
+                        onClick={() => void this.removeCommand(command)}><span className={codicon('close')} /></button>}
                 </span>)}
                 {!!this.open && <span className='ownstudio-serial-drop-end' data-serial-drop-end
                     onDragOver={e => { if (this.dragged !== undefined) { e.preventDefault(); } }}
                     onDrop={e => { e.preventDefault(); void this.drop(count); }} />}
             </div>
+            <form className='ownstudio-serial-add' onSubmit={e => { e.preventDefault(); void this.addCommand(); }}>
+                <span className='ownstudio-muted'>A command of your own:</span>
+                <input data-serial-new-char maxLength={1} size={2} placeholder='x' value={this.newChar} disabled={!!this.model.stale}
+                    onChange={e => { this.newChar = e.currentTarget.value; this.update(); }} />
+                <input data-serial-new-text placeholder='what it does (the menu line)' value={this.newText} disabled={!!this.model.stale}
+                    onChange={e => { this.newText = e.currentTarget.value; this.update(); }} />
+                <button type='submit' className='theia-button secondary' data-serial-add disabled={!this.newChar || !!this.model.stale}
+                    title='Writes a case for it into main.cpp, for you to fill in'>Add to main.cpp</button>
+            </form>
             {this.refused && <p className='ownstudio-refused' data-serial-refused>{this.refused}</p>}
             {this.open && <p className='ownstudio-muted' data-serial-bench>{conditions.blocker
                 ? `Power commands are blocked: ${conditions.blocker}` : `Power commands ask first; the bench on the canvas: ${conditions.conditions}.`}</p>}

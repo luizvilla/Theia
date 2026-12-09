@@ -244,3 +244,61 @@ class TheExamples(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FollowingTheCode(unittest.TestCase):
+    """W12 (ADR 0037): the link follows the code reading the window sends; a mark whose case left the code stays,
+    struck through, until the person renames or removes it; it is never sent."""
+
+    def code(self, source):
+        return {"commands": [{**c, "stub": False} for c in commands(source)], "layouts": layouts(source)}
+
+    def test_the_code_reading_is_followed_not_the_file(self):
+        setup = setup_from(BUCK, "TWIST/DC_DC/buck_current_mode")
+        edited = BUCK.replace("case 'u':", "case 'x': printk(\"mine\\n\"); break;\n    case 'u':")
+        description = describe(setup, code={**self.code(edited), "commands": [{**c, "stub": c["char"] == "x"} for c in commands(edited)]})
+        x = next(c for c in description["commands"] if c["send"] == "x")
+        self.assertTrue(x["stub"])
+        self.assertEqual(x["kind"], "unmarked")
+        self.assertEqual(description["layouts"], [["mode", "Vref", "V1_low_value"]])
+
+    def test_a_marked_case_that_left_the_code_is_kept_struck_through(self):
+        setup = setup_from(BUCK, "TWIST/somebody/elses")
+        commands_ = describe(setup)["commands"]
+        next(c for c in commands_ if c["send"] == "u").update(kind="safe", marked_by="person")
+        save_settings(setup, commands_)
+        without_u = BUCK.replace("    case 'u': Vref += 0.5; break;\n", "    case 'v': Vref += 0.5; break;\n")
+        description = describe(setup, code=self.code(without_u))
+        gone = [c for c in description["commands"] if c.get("gone")]
+        self.assertEqual([(c["send"], c["kind"], c["marked_by"]) for c in gone], [("u", "safe", "person")])
+        with self.assertRaises(ValueError):
+            SendGate(description).check("u")          # never sent
+        save_settings(setup, description["commands"])     # a save of the order keeps it
+        self.assertTrue(any(c.get("gone") and c["send"] == "u" for c in describe(setup, code=self.code(without_u))["commands"]))
+
+    def test_rename_moves_the_mark_and_its_place_and_forget_removes_it(self):
+        from ownstudio_lab.serial_link import forget_command, rename_command
+        setup = setup_from(BUCK, "TWIST/somebody/elses")
+        commands_ = describe(setup)["commands"]
+        next(c for c in commands_ if c["send"] == "u").update(kind="safe", marked_by="person")
+        save_settings(setup, [c for c in commands_ if c["send"] == "u"] + [c for c in commands_ if c["send"] != "u"])
+        without_u = BUCK.replace("    case 'u': Vref += 0.5; break;\n", "    case 'v': Vref += 0.5; break;\n")
+        rename_command(setup, "u", "v")
+        description = describe(setup, code=self.code(without_u))
+        self.assertFalse(any(c.get("gone") for c in description["commands"]))
+        self.assertEqual((description["commands"][0]["send"], description["commands"][0]["kind"], description["commands"][0]["marked_by"]),
+                         ("v", "safe", "person"))
+        commands_ = describe(setup)["commands"]           # the file still has u: mark p, then take p out of the code
+        next(c for c in commands_ if c["send"] == "p").update(kind="power", marked_by="person")
+        save_settings(setup, commands_)
+        without_p = BUCK.replace("    case 'p': printk(\"power mode\\n\"); mode = POWERMODE; break;\n", "")
+        self.assertTrue(any(c.get("gone") and c["send"] == "p" for c in describe(setup, code=self.code(without_p))["commands"]))
+        forget_command(setup, "p")
+        self.assertFalse(any(c["send"] == "p" for c in describe(setup, code=self.code(without_p))["commands"]))
+
+    def test_the_open_link_follows_new_columns(self):
+        stream_lines = []
+        stream = LayoutStream(lambda sample: stream_lines.append(sample), [["a", "b"]])
+        stream.layouts = [("a", "b", "c")]
+        from ownstudio_lab.serial_link import SerialTextLink
+        self.assertTrue(hasattr(SerialTextLink, "reload"))

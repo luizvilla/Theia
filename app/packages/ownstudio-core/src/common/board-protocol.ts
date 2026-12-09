@@ -71,7 +71,29 @@ export interface WatchCounts {
 /** W3 (frame 28): a classic example's serial data link, as the bridge reads it from the setup's main.cpp. */
 /** A command of the example's code (a case of its communication task), and whether it switches the converter on:
  *  marked by OwnStudio's list, by the person (kept in the setup), or not yet. */
-export interface SerialCommand { send: string; text: string; kind: 'power' | 'safe' | 'unmarked'; marked_by: 'list' | 'person' | null }
+export interface SerialCommand {
+    send: string; text: string; kind: 'power' | 'safe' | 'unmarked'; marked_by: 'list' | 'person' | null;
+    /** W12: still OwnStudio's stub in main.cpp (it may be removed from the Lab). */
+    stub?: boolean;
+    /** W12 (Q308): kept in the setup but no longer in the code: shown struck through, never sent, never dropped silently. */
+    gone?: boolean;
+}
+/** W12 (ADR 0037): what the code reading says of the serial link: the panels follow it, not their own parse. */
+export interface SerialCode {
+    commands: { char: string; text: string; stub: boolean }[];
+    layouts: string[][];
+    /** W13: a ScopeMimicry scope: its size (the progress bar's total), delay, channels, and the cases that retrieve or restart it. */
+    scope?: { size?: number; delay?: number; channels: string[]; retrieve: string[]; restart: string[]; trigger?: { name: string; line: number } };
+    /** W13: the control period in µs, the time between two samples of the scope. */
+    periodUs?: number;
+}
+
+/** W13 (frames 41-42): a ScopeMimicry dump arriving over the serial console, as the bridge reads it. */
+export type SerialCaptureEvent =
+    | { stage: 'progress'; received: number; total?: number }
+    | { stage: 'done'; path: string; channels: string[]; samples: number; final: number; trigger?: number; periodUs?: number }
+    | { stage: 'failed'; reason: string }
+    | { stage: 'cancelled' };
 export interface SerialDescription {
     example: string | null;
     /** Whether OwnStudio's list holds the example (and so marks its commands beforehand). */
@@ -91,6 +113,8 @@ export interface BoardClient {
     onValues(sample: LiveSample): void;
     /** W3: a line of the serial data link, as the example printed it. */
     onSerialText(text: string): void;
+    /** W13: a scope dump arriving, received, or not readable. */
+    onSerialCapture(event: SerialCaptureEvent): void;
 }
 
 export interface BoardService {
@@ -123,9 +147,15 @@ export interface BoardService {
     /** W5: the Inspector's Test: what the instrument answers to *IDN? through its driver. */
     identifyInstrument(missionPath: string, part: string, driver: InstrumentDriver): Promise<{ identity: string }>;
     /** W3: the setup's serial data link, read from its main.cpp and OwnStudio's list. */
-    serialDescribe(missionPath: string): Promise<SerialDescription>;
+    serialDescribe(missionPath: string, code?: SerialCode): Promise<SerialDescription>;
     /** W3: open the board's console: its lines come as onSerialText, and as onValues samples under Serial/<column>. */
-    serialOpen(missionPath: string): Promise<SerialDescription>;
+    serialOpen(missionPath: string, code?: SerialCode): Promise<SerialDescription>;
+    /** W12: the code reading changed while the link is open (or not): the commands, the gate and the columns follow. */
+    serialReload(missionPath: string, code: SerialCode): Promise<SerialDescription>;
+    /** W12 (Q308): a mark whose command left the code, renamed to another command of the code (its mark and place kept). */
+    serialRename(missionPath: string, from: string, to: string): Promise<SerialDescription>;
+    /** W12: a mark whose command left the code, removed from the setup. */
+    serialForget(missionPath: string, send: string): Promise<SerialDescription>;
     /** W3: send one of the code's commands; a power command only with `confirmed` 'power', every time; an unmarked one never. */
     serialSend(send: string, confirmed?: 'power'): Promise<SerialSendResult>;
     /** W3 round 3: the person's mark, kept in the setup (ownstudio/serial.yaml). */
@@ -133,6 +163,8 @@ export interface BoardService {
     /** W3 round 3: the commands in the person's order, with their marks. */
     serialSave(missionPath: string, commands: SerialCommand[]): Promise<SerialDescription>;
     serialClose(): Promise<void>;
+    /** W13: drops the scope dump being received (nothing is saved). */
+    serialCancelCapture(): Promise<void>;
     /** W6 (frame 35): each sensor's needs and points from the canvas, and the board's Sensors group. */
     calibrationPlan(missionPath: string): Promise<CalibrationPlan>;
     /** W6 (frame 38): store a correction with the converter off; refused more than 25 % from the devicetree. */

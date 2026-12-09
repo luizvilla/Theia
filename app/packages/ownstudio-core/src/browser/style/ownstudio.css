@@ -636,3 +636,26 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-calibration-inspector { width: 240px; flex: none; border-left: 1px solid var(--theia-panel-border); padding-left: 12px; }
 .ownstudio-calibration-inspector p { margin: 6px 0; }
 .ownstudio-calibration .ownstudio-refused { color: #ffb4a8; }
+
+/* W11 (ADR 0037): while the saved main.cpp does not read, the canvas shows the last reading, greyed, and says why. */
+.ownstudio-canvas.ownstudio-code-stale .react-flow__node, .ownstudio-canvas.ownstudio-code-stale .ownstudio-inside-view { opacity: 0.55; filter: grayscale(0.6); }
+.ownstudio-canvas-stale { pointer-events: none; position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 10;
+    background: #3a3615; color: #f0dc55; border: 1px solid #6b6224; border-radius: 6px; padding: 4px 12px; font-size: 12px; }
+
+/* W12 (ADR 0037): the serial tab on the code reading. */
+.ownstudio-serial-stale { color: #f0dc55; background: #3a3615; border: 1px solid #6b6224; border-radius: 6px; padding: 4px 10px; margin: 6px 0; }
+.ownstudio-serial-greyed { opacity: 0.55; filter: grayscale(0.6); }
+.ownstudio-serial-gone { display: inline-flex; gap: 6px; align-items: center; padding: 2px 6px; border: 1px dashed var(--theia-errorForeground, #ef6b5b); border-radius: 5px; }
+.ownstudio-serial-gone-label { opacity: 0.65; }
+.ownstudio-serial-remove { background: none; border: none; color: var(--theia-descriptionForeground); cursor: pointer; padding: 0 2px; }
+.ownstudio-serial-add { display: flex; gap: 6px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+.ownstudio-serial-add input[data-serial-new-text] { min-width: 220px; }
+/* W13 (frames 40-42): the scope's capture in the serial tab. */
+.ownstudio-serial-capture { border: 1px solid var(--theia-panel-border); border-radius: 8px; padding: 8px 10px; margin: 10px 0; display: grid; gap: 6px; }
+.ownstudio-serial-capture-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ownstudio-serial-capture-buttons { margin-left: auto; display: flex; gap: 6px; }
+.ownstudio-serial-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.ownstudio-serial-chip { font-family: var(--theia-code-font-family); font-size: 11px; padding: 1px 8px; border-radius: 9px; background: rgba(224, 165, 38, 0.18); }
+.ownstudio-serial-receiving { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
+.ownstudio-serial-progress { height: 8px; background: rgba(255, 255, 255, 0.12); border-radius: 4px; overflow: hidden; }
+.ownstudio-serial-progress > div { height: 100%; background: #e0a526; transition: width 0.2s; }

@@ -2,6 +2,10 @@
 import { emptyReading, SettingChange, SetupReading, WriteResult } from '../common/setup-reading.js';
 import { writeSetting } from './setup-writer.js';
 import { readSetup } from './setup-reader.js';
+import { readCode } from './code-reader.js';
+import { addCommand, removeCommand } from './code-writer.js';
+import type { StubResult } from '../common/setup-protocol.js';
+import type { CodeRead } from '../common/code-reading.js';
 import { execFile, spawn } from 'child_process';
 import { createHash } from 'crypto';
 import * as fs from 'fs';
@@ -234,6 +238,21 @@ export class SetupServiceImpl implements SetupService {
     async readSetup(folder: string): Promise<SetupReading> {
         const main = path.join(folder, 'src', 'main.cpp');
         return fs.existsSync(main) ? readSetup(fs.readFileSync(main, 'utf8')) : emptyReading(false);
+    }
+
+    async readCode(folder: string): Promise<CodeRead> {
+        const main = path.join(folder, 'src', 'main.cpp');
+        const objects = path.join(folder, 'data_objects.yaml');
+        return readCode(fs.existsSync(main) ? fs.readFileSync(main, 'utf8') : undefined,
+            fs.existsSync(objects) ? fs.readFileSync(objects, 'utf8') : undefined);
+    }
+
+    addSerialCommand(text: string, char: string, label: string): Promise<StubResult> {
+        return addCommand(text, char, label);
+    }
+
+    removeSerialCommand(text: string, char: string): Promise<StubResult> {
+        return removeCommand(text, char);
     }
 
     readSetupText(text: string): Promise<SetupReading> {
