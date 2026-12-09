@@ -86,13 +86,13 @@ flowchart LR
     N86["✓ #86 W0 Blockly spike:<br/>the block look"]:::done
     N87["✓ #87 W1 Reading loop"]:::done
     N88["✓ #88 W2 The live bar"]:::done
-    N89["🔨 #89 W3 Serial link,<br/>classic examples"]:::open
+    N89["🔨 #89 W3 Serial link,<br/>classic examples"]:::wip
     N90["✓ #90 W4 Blockly sequences"]:::done
     N91["✓ #91 W5 Instrument drivers"]:::done
     N95["🔨👤 #95 W9 Calibration metadata<br/>in Core (PR)"]:::open
     N92["🔨 #92 W6 Calibrate sensors"]:::blocked
     N93["🔨 #93 W7 Requirement badges"]:::open
-    N94["🔨 #94 W8 The run guard"]:::open
+    N94["✓ #94 W8 The run guard"]:::done
     N96["🔨👤 #96 W10 Slice 3a acceptance"]:::blocked
   end
 
