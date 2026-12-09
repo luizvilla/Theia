@@ -12,14 +12,17 @@ src/main.cpp, so what it finds follows the code as the person edits it:
   without its scope memory); a line is read with the layout of its length.
 - `commands(source)`: each character of the menu, with its sentence.
 
-Which characters switch the converter on is not guessed from the code at run
-time: it is OwnStudio's list (`serial_commands.json`), one entry per example,
-written from the examples at a known commit and checked by a test (Q290: an
-upstream pull request through Luiz's fork may carry it into the examples later).
-A character the list knows as power asks every time, through the Lab checklist
-and the dialog. In an example the list does not hold, or for a character the
-list does not know in a listed example (the person added a case), every
-character counts as possible power until the person confirms once in the session.
+Whether a command switches the converter on is the person's mark, kept in the
+setup (`ownstudio/serial.yaml`) from then on (W3 round 3, Luiz 2026-12-09).
+OwnStudio's list (`serial_commands.json`, one entry per example, written from the
+examples at a known commit and checked by a test; Q290: an upstream pull request
+may carry it into the examples later) marks the 27 known examples beforehand, so
+`p` is already power there. A command with no mark asks once; a power command
+asks every time. The person may add commands of their own (a character, a label,
+its mark): OwnStudio writes its `case` in the communication task's switch and its
+line in the `h` menu, and the person writes what it does (Luiz, 2026-12-09: the
+code stays the one source of the commands). They put the commands in the order
+they like; the bridge sends nothing but the code's commands.
 """
 from __future__ import annotations
 
@@ -39,10 +42,12 @@ _PRINT = re.compile(r'\bprintk\s*\(\s*"((?:[^"\\]|\\.)*)"\s*(?:,\s*((?:[^;()]|\(
 _VALUE_FORMAT = re.compile(r"^\s*%[-+ 0#]*\d*(?:\.\d+)?(?:hh|h|ll|l|z)?[dufgeixX]\s*:\s*$")
 _CASE = re.compile(r"case\s+'(.)'\s*:")
 _MENU = re.compile(r"press\s+(\S)\s*:\s*([^|\"\\]*?)\s*(?:\||\\n|\")")
+# a menu entry of the h case inside its box: `"|     press i : idle mode                |\n"`
+_MENU_ENTRY = re.compile(r'(?P<entry>press\s+\S\s*:[^|"\\]*?)(?P<pad>\s*)(?P<bar>\|)')
 
 
 def _strip(source):
-    return _COMMENTS.sub(lambda m: "\n" * m.group(0).count("\n"), source)
+    return _COMMENTS.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), source)      # same length: positions hold
 
 
 def column_name(expression):
@@ -101,6 +106,92 @@ def commands(source):
     return out
 
 
+def _command_switch(source):
+    """(start, end) of the body of the switch that takes the menu's characters: the switch holding the first
+    `case 'x':`, from after its `{` to its closing `}`. Comments are blanked first, so positions hold in `source`."""
+    clean = _strip(source)
+    first = _CASE.search(clean)
+    if not first:
+        return None
+    switch = clean.rfind("switch", 0, first.start())
+    brace = clean.find("{", switch)
+    if switch < 0 or brace < 0 or brace > first.start():
+        return None
+    depth = 0
+    for i in range(brace, len(clean)):
+        if clean[i] == "{":
+            depth += 1
+        elif clean[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return brace + 1, i
+    return None
+
+
+def add_command(source, char, label):
+    """The code with a new command (W3 round 3, Luiz): a `case` in the communication task's switch that says what it
+    is and does nothing yet, and its line in the `h` menu when there is one. Gives (new source, line of the case).
+
+        case 'x':
+            printk("label\\n");
+            /* OwnStudio: write what 'x' does here */
+            break;
+    """
+    if len(char) != 1 or char in "'\\" or not char.isprintable() or char.isspace():
+        raise ValueError("a command is one printable character")
+    if any(c["char"] == char for c in commands(source)):
+        raise ValueError(f"'{char}' is already a command of this code")
+    label = label.strip().replace("\\", "").replace('"', "'") or char
+    body = _command_switch(source)
+    if body is None:
+        raise ValueError("this code has no switch on the characters it receives (no case 'x':)")
+    start, end = body
+    clean = _strip(source)
+    cases = list(_CASE.finditer(clean, start, end))
+    indent = re.match(r"[ \t]*", source[source.rfind("\n", 0, cases[0].start()) + 1:]).group(0)
+    inner = indent + ("\t" if indent.startswith("\t") else "    ")
+    block = (f"{indent}case '{char}':\n{inner}printk(\"{label}\\n\");\n"
+             f"{inner}/* OwnStudio: write what '{char}' does here */\n{inner}break;\n")
+    default = re.compile(r"^[ \t]*default\s*:", re.M).search(clean, start, end)
+    at = default.start() if default else source.rfind("\n", 0, end) + 1
+    out = source[:at] + block + source[at:]
+    line = out.count("\n", 0, at) + 1
+    # the h menu: a copy of its last "press" line, padded to the same width inside its box
+    lines = out.split("\n")
+    menu = [i for i, text in enumerate(lines) if _MENU_ENTRY.search(text)]
+    if menu:
+        last = menu[-1]
+        found = _MENU_ENTRY.search(lines[last])
+        segment = found.group("entry") + found.group("pad")
+        entry = f"press {char} : {label}"
+        lines.insert(last + 1, lines[last][:found.start()] + entry.ljust(len(segment)) + lines[last][found.start("bar"):])
+        if last + 1 < line:
+            line += 1
+        out = "\n".join(lines)
+    return out, line
+
+
+def remove_command(source, char):
+    """The code without a command added by add_command, as long as its case is still what OwnStudio wrote. A case
+    with code of its own is the person's: it is removed in main.cpp, never here."""
+    stub = re.compile(r"^[ \t]*case '" + re.escape(char) + r"':\n[ \t]*printk\(\"[^\"\n]*\\n\"\);\n"
+                      r"[ \t]*/\* OwnStudio: write what '" + re.escape(char) + r"' does here \*/\n[ \t]*break;\n", re.M)
+    found = stub.search(source)
+    if not found:
+        raise ValueError(f"'{char}' has code of its own: remove its case in main.cpp")
+    out = source[:found.start()] + source[found.end():]
+    menu = re.compile(r"^[^\n]*press " + re.escape(char) + r" :[^\n]*\n", re.M).search(out)
+    return out[:menu.start()] + out[menu.end():] if menu else out
+
+
+def is_stub(source, char):
+    try:
+        remove_command(source, char)
+        return True
+    except ValueError:
+        return False
+
+
 def load_list(path=LIST_FILE):
     with open(path, encoding="utf-8") as f:
         return json.load(f)
@@ -115,48 +206,88 @@ def _example_of(setup):
         return ((yaml.safe_load(f) or {}).get("example") or "").strip("/") or None
 
 
+SETTINGS_FILE = "ownstudio/serial.yaml"
+
+
+def load_settings(setup):
+    path = os.path.join(setup, SETTINGS_FILE)
+    if not os.path.isfile(path):
+        return {"commands": []}
+    import yaml
+    with open(path, encoding="utf-8") as f:
+        data = yaml.safe_load(f) or {}
+    return {"commands": [c for c in data.get("commands") or [] if isinstance(c, dict) and c.get("send")]}
+
+
+def save_settings(setup, commands_):
+    """Write the order of the commands and the person's marks (what describe gives back as `commands`)."""
+    import yaml
+    out = []
+    for c in commands_:
+        send = str(c.get("send") or "")
+        if not send:
+            continue
+        entry = {"send": send}
+        if c.get("marked_by") == "person" and c.get("kind") in ("power", "safe"):
+            entry["power"] = c["kind"] == "power"
+        out.append(entry)
+    path = os.path.join(setup, SETTINGS_FILE)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("# The serial link's commands (W3): their order, and whether each switches the converter on.\n"
+                "# The commands themselves are the cases of main.cpp's communication task.\n")
+        yaml.safe_dump({"commands": out}, f, sort_keys=False, allow_unicode=True)
+
+
 def describe(setup, listing=None):
-    """What the Lab shows for a setup's serial link (frame 28): its example, whether OwnStudio's list holds it,
-    each command with its kind (power, safe, or possible power), and the layouts of its lines."""
+    """What the Lab shows for a setup's serial link (frame 28): its example, whether OwnStudio's list holds it, its
+    commands in the person's order, each with its kind (power, safe, or unmarked) and where the mark comes from, and
+    the layouts of its lines."""
     listing = load_list() if listing is None else listing
     main = os.path.join(setup, "src", "main.cpp")
     source = pathlib.Path(main).read_text(encoding="utf-8", errors="replace") if os.path.isfile(main) else ""
     example = _example_of(setup)
     entry = (listing.get("examples") or {}).get(example) if example else None
-    out = []
+    code = {}
     for command in commands(source):
-        if entry is None or command["char"] not in entry["power"] + entry["safe"]:
-            kind = "possible"
+        char = command["char"]
+        if entry is not None and char in entry["power"] + entry["safe"]:
+            kind, by = ("power" if char in entry["power"] else "safe"), "list"
         else:
-            kind = "power" if command["char"] in entry["power"] else "safe"
-        out.append({**command, "kind": kind})
+            kind, by = "unmarked", None
+        code[char] = {"send": char, "text": command["text"], "kind": kind, "marked_by": by,
+                      "added": is_stub(source, char)}       # still the case OwnStudio wrote: it may be removed here
+    out, seen = [], set()
+    for stored in load_settings(setup)["commands"]:
+        send = str(stored["send"])
+        if send in seen:
+            continue
+        if send in code:
+            command = dict(code[send])
+        else:
+            continue        # a case the code no longer has
+        if isinstance(stored.get("power"), bool):
+            command["kind"], command["marked_by"] = ("power" if stored["power"] else "safe"), "person"
+        out.append(command)
+        seen.add(send)
+    out += [c for send, c in code.items() if send not in seen]
     return {"example": example, "listed": entry is not None, "commands": out, "layouts": layouts(source),
             "baud": 115200}
 
 
 class SendGate:
-    """Whether a character may go to the board now (Q290). One per OwnStudio session: the bridge's.
-
-    `check(char)` gives None (send it) or what to ask: "power" (every time: the checklist must hold and the person
-    confirms) or "possible" (once per session: any character of an unlisted example, or one the list does not know).
-    `confirmed(kind)` records the person's yes; a "possible" yes holds for the rest of the session."""
+    """Whether a command may go to the board now: `check(send)` gives None (send it), "power" (it switches the converter
+    on: the person confirms every time) or "mark" (nobody has said yet: the person marks it first, nothing is sent).
+    Only the setup's commands are sent: anything else is refused."""
 
     def __init__(self, description):
-        self.kinds = {c["char"]: c["kind"] for c in description["commands"]}
-        self.listed = description["listed"]
-        self.possible_confirmed = False
+        self.kinds = {c["send"]: c["kind"] for c in description["commands"]}
 
-    def check(self, char):
-        kind = self.kinds.get(char, "possible")
-        if kind == "power":
-            return "power"
-        if kind == "possible" and not self.possible_confirmed:
-            return "possible"
-        return None
-
-    def confirmed(self, kind):
-        if kind == "possible":
-            self.possible_confirmed = True
+    def check(self, send):
+        if send not in self.kinds:
+            raise ValueError(f"{send!r} is not one of this setup's commands")
+        kind = self.kinds[send]
+        return {"power": "power", "unmarked": "mark"}.get(kind)
 
 
 class LayoutStream(TextStream):
@@ -184,10 +315,10 @@ class SerialTextLink:
 
     `port` has read(size) (returning b"" on its timeout), write(data) and close(): a pyserial Serial or a fake."""
 
-    def __init__(self, port, description, emit_sample, emit_text, gate=None):
+    def __init__(self, port, description, emit_sample, emit_text):
         import threading
         self.port, self.description = port, description
-        self.gate = gate or SendGate(description)
+        self.gate = SendGate(description)
         self.stream = LayoutStream(emit_sample, description["layouts"])
         self.emit_text = emit_text
         self.buffer = bytearray()
@@ -211,17 +342,19 @@ class SerialTextLink:
                 self.emit_text(line)
                 self.stream.feed(line)
 
-    def send(self, char, confirmed=None):
-        """{"sent": char}, or {"ask": "power" | "possible"} when the person must confirm first (nothing sent)."""
-        if len(char) != 1:
-            raise ValueError("one character at a time")
-        kind = self.gate.check(char)
-        if kind is not None and confirmed != kind:
+    def reload(self, description):
+        """The person changed the commands (a mark, an order, their own): the gate follows at once."""
+        self.description = description
+        self.gate = SendGate(description)
+
+    def send(self, send, confirmed=None):
+        """{"sent": send}, or {"ask": "power" | "mark"} when the person must say first (nothing sent). A power
+        command goes only with confirmed="power", every time; an unmarked one never: it is marked first."""
+        kind = self.gate.check(send)
+        if kind == "mark" or (kind == "power" and confirmed != "power"):
             return {"ask": kind}
-        self.port.write(char.encode())
-        if kind is not None:
-            self.gate.confirmed(kind)
-        return {"sent": char}
+        self.port.write(send.encode())
+        return {"sent": send}
 
     def close(self):
         self.stopped.set()
@@ -288,7 +421,7 @@ class FakeExamplePort:
             elif char == "d":
                 self.reference -= 0.5
             elif char == "h":
-                self.out.put("".join(f"press {c['char']} : {c['text']}\n" for c in self.description["commands"]).encode())
+                self.out.put("".join(f"press {c['send']} : {c['text']}\n" for c in self.description["commands"]).encode())
 
     def close(self):
         self.closed.set()
