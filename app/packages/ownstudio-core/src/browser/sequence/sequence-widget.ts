@@ -409,8 +409,7 @@ export class SequenceWidget extends BaseWidget {
 
     /** This sequence's run, if the one in progress (or the last one) came from it. */
     protected get myRun() {
-        const run = this.procedures.current;
-        return run?.sequence === this.uri?.toString() ? run : undefined;
+        return this.uri ? this.procedures.runOf(this.uri.toString()) : undefined;
     }
 
     /**
@@ -418,7 +417,7 @@ export class SequenceWidget extends BaseWidget {
      * blocks stay the source), then run by the runner as any procedure: the power dialog asks on the board.
      */
     async run(target: 'board' | 'simulator'): Promise<void> {
-        if (!this.python || this.procedures.running) {
+        if (!this.python || this.procedures.runningOn(target)) {
             return;
         }
         const relative = `ownstudio/records/.sequences/${this.uri.path.name}.py`;
@@ -439,11 +438,12 @@ export class SequenceWidget extends BaseWidget {
         }
         this.resizeSoon();      // the run line above the blocks grows or goes: the blocks keep the room left
         const run = this.myRun;
-        const running = this.procedures.running;
-        const ready = !!this.python && !running;
-        this.boardButton.disabled = this.simulatorButton.disabled = !ready;
-        const why = running ? 'A run is on: one at a time.' : this.python ? '' : 'Every value must be accepted first.';
-        this.boardButton.title = this.simulatorButton.title = why;
+        // W8 (Q295): one run at a time per target; a simulation may run beside a board run
+        for (const [button, target] of [[this.boardButton, 'board'], [this.simulatorButton, 'simulator']] as const) {
+            const busy = this.procedures.busySentence(target);
+            button.disabled = !this.python || !!busy;
+            button.title = busy ?? (this.python ? '' : 'Every value must be accepted first.');
+        }
         // the block that runs, lit (frame 34)
         const byPath = this.blocksByPath();
         const path = run && !run.done && run.line ? this.linePaths[run.line - 1] : undefined;
@@ -466,7 +466,7 @@ export class SequenceWidget extends BaseWidget {
             pill.className = 'ownstudio-sequence-running';
             pill.textContent = 'running';
             line.append(pill, ` ${where}${block && path !== '' ? ` · ${this.blockName(block).replace(/:$/, '')}` : ''} · started ${run.started.toLocaleTimeString()} `);
-            line.append(this.button(run.target === 'simulator' ? 'Cancel' : 'Stop', () => this.procedures.stop()));
+            line.append(this.button(run.target === 'simulator' ? 'Cancel' : 'Stop', () => this.procedures.stop(run)));
             line.lastElementChild!.classList.add('ownstudio-sequence-stop');
             line.lastElementChild!.setAttribute('data-sequence-stop', '');
         } else {
@@ -488,14 +488,14 @@ export class SequenceWidget extends BaseWidget {
             ask.setAttribute('data-sequence-ask', run.ask.question);
             ask.append(run.ask.question, ' ');
             if (run.ask.kind === 'confirm') {
-                const yes = this.button('Yes', () => this.procedures.answer(true));
+                const yes = this.button('Yes', () => this.procedures.answer(true, run));
                 yes.classList.replace('secondary', 'main');
-                ask.append(yes, this.button('No', () => this.procedures.answer(false)));
+                ask.append(yes, this.button('No', () => this.procedures.answer(false, run)));
             } else {
                 const input = document.createElement('input');
                 input.className = 'theia-input';
                 input.type = 'number';
-                ask.append(input, this.button('OK', () => this.procedures.answer(Number(input.value))));
+                ask.append(input, this.button('OK', () => this.procedures.answer(Number(input.value), run)));
             }
             this.runNode.append(ask);
         }

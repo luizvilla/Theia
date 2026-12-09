@@ -14,6 +14,7 @@ import { uploadTarget } from '../common/board-protocol.js';
 import { SetupService } from '../common/setup-protocol.js';
 import { BOTTOM_SLOTS } from '../common/window-layout.js';
 import { CanvasWidget } from './canvas-widget.js';
+import { RunGuard } from './run-guard.js';
 import { BoardModel } from './board-model.js';
 import { SELECT_BOARD_COMMAND } from './board-contribution.js';
 
@@ -42,6 +43,7 @@ export class BuildContribution implements CommandContribution, KeybindingContrib
     @inject(WidgetManager) protected readonly widgets: WidgetManager;
     @inject(BoardModel) protected readonly board: BoardModel;
     @inject(CommandService) protected readonly commands: CommandService;
+    @inject(RunGuard) protected readonly guard: RunGuard;
 
     protected busy = false;
     protected progress: { report(update: { message?: string; work?: { done: number; total: number } }): void; cancel(): void } | undefined;
@@ -64,11 +66,14 @@ export class BuildContribution implements CommandContribution, KeybindingContrib
             isEnabled: () => !this.busy,
         });
         registry.registerCommand(UPLOAD_COMMAND, {
-            execute: () => this.perform('Uploading to the board', true, async folder => { await this.upload(folder); }),
+            // W8 (Q295): during a board run, asked first: keep running, or stop the run, then upload
+            execute: async () => await this.guard.allowUpload('Upload')
+                && this.perform('Uploading to the board', true, async folder => { await this.upload(folder); }),
             isEnabled: () => !this.busy,
         });
         registry.registerCommand(BUILD_UPLOAD_COMMAND, {
-            execute: () => this.perform('Building and uploading', true, async folder => { await this.build(folder); await this.upload(folder); }),
+            execute: async () => await this.guard.allowUpload('Build and upload')
+                && this.perform('Building and uploading', true, async folder => { await this.build(folder); await this.upload(folder); }),
             isEnabled: () => !this.busy,
         });
         registry.registerCommand(CLEAN_COMMAND, {

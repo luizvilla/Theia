@@ -35,6 +35,7 @@ With --json the runner talks JSON lines, for the app:
             {"event": "monitor", "objects"}                      (a sequence, W4)
             {"event": "record", "path", "verdict"} | {"event": "done", "status", "error"?}
     stdin   {"id", "answer"}
+            {"note"}          W8: a change made in the setup during the run, listed in its record
 """
 from __future__ import annotations
 
@@ -43,7 +44,9 @@ import hmac
 import importlib.util
 import json
 import pathlib
+import queue
 import sys
+import threading
 import time
 import traceback
 
@@ -116,7 +119,8 @@ class Context:
         if self.target.kind == "simulator" and identity:
             versions.update({k: str(v) for k, v in identity.items()})
         passed = testing.write_record(out, procedure, level, self.target.kind, cases, self.mission,
-                                      inputs, versions, board, operator, conditions)
+                                      inputs, versions, board, operator, conditions,
+                                      notes=list(getattr(self.io, "notes", None) or []))
         testing.write_report(self.mission, out)
         verdict = json.loads((out / "record.json").read_text())["verdict"]
         self.records.append((out, verdict))
@@ -157,6 +161,23 @@ class ConsoleIO:
 class JsonIO:
     def __init__(self, out=sys.stdout, inp=sys.stdin):
         self.out, self.inp, self.next_id = out, inp, 1
+        # W8: the app writes at any time (a note while the run goes on), not only answers: one reader
+        # keeps the notes and queues the answers for ask().
+        self.notes = []
+        self._answers = queue.Queue()
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self):
+        for line in self.inp:
+            try:
+                message = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(message, dict) and "note" in message:
+                self.notes.append(str(message["note"]))
+            else:
+                self._answers.put(message)
+        self._answers.put(None)     # the app closed our stdin
 
     def emit(self, message):
         self.out.write(json.dumps(message) + "\n")
@@ -172,16 +193,15 @@ class JsonIO:
         ask_id = self.next_id
         self.next_id += 1
         self.emit({"event": "ask", "id": ask_id, "kind": kind, "question": question})
-        for line in self.inp:
-            try:
-                message = json.loads(line)
-            except ValueError:
-                continue
-            if message.get("id") == ask_id:
+        while True:
+            message = self._answers.get()
+            if message is None:
+                self._answers.put(None)     # later questions get the same answer
+                raise ProcedureError("no answer: the app closed the procedure")
+            if isinstance(message, dict) and message.get("id") == ask_id:
                 if message.get("answer") is None:
                     raise ProcedureError("cancelled by the user")
                 return message["answer"]
-        raise ProcedureError("no answer: the app closed the procedure")
 
     def record(self, path, verdict):
         self.emit({"event": "record", "path": str(path), "verdict": verdict})

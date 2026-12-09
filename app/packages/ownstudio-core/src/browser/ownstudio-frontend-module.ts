@@ -67,6 +67,7 @@ import { TimelineContribution } from './timeline-contribution.js';
 import { TIMELINE_PREVIEW_ID, TimelinePreviewWidget } from './timeline-preview-widget.js';
 import { PROCEDURE_SERVICE_PATH, ProcedureService } from '../common/procedure-protocol.js';
 import { ProcedureClientImpl, ProcedureModel } from './procedure-model.js';
+import { RunGuard } from './run-guard.js';
 import { PROCEDURE_WIDGET_ID, ProcedureWidget } from './procedure-widget.js';
 import { CONTROL_CENTER_WIDGET_ID, ControlCenterWidget } from './control-center-widget.js';
 import { LabContribution } from './lab-contribution.js';
@@ -117,6 +118,8 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     bind(SimulationChecklistModel).toSelf().inSingletonScope();
     bind(LabListModel).toSelf().inSingletonScope();
     bind(ProcedureModel).toSelf().inSingletonScope();
+    bind(RunGuard).toSelf().inSingletonScope();
+    bind(FrontendApplicationContribution).toService(RunGuard);
     bind(LabChecklistContribution).toSelf().inSingletonScope();
     bind(FrontendApplicationContribution).toService(LabChecklistContribution);
 

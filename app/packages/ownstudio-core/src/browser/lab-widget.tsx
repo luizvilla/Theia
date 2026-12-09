@@ -90,8 +90,8 @@ export class LabWidget extends ReactWidget {
         const missing = simulationMissing(this.canvas.model);
         const refused = this.refusal();
         return <button className='theia-button' data-run-target='simulator' data-ready={!missing && !refused}
-            disabled={this.procedures.running || !!missing || !!refused}
-            title={missing ?? refused?.sentence ?? 'Run this capture on the simulator, at the canvas\'s values'}
+            disabled={!!this.procedures.runningOn('simulator') || !!missing || !!refused}
+            title={this.procedures.busySentence('simulator') ?? missing ?? refused?.sentence ?? 'Run this capture on the simulator, at the canvas\'s values'}
             onClick={() => this.commands.executeCommand(RUN_PROCEDURE_COMMAND.id, p, 'simulator')}>
             <span className={codicon('play')} /> Simulate{!missing && refused ? ` · ${refused.short}` : ''}</button>;
     }
@@ -159,8 +159,8 @@ export class LabWidget extends ReactWidget {
                         <span className={codicon('list-tree')} /> Open the blocks</button>}
                     {(p.sequence ? [] : p.capture ? p.targets.filter(t => t === 'board') : p.targets).map(t => <button key={t} className={`theia-button${t === 'board' ? ` ownstudio-run-${ready ? 'ready' : 'blocked'}` : ' secondary'}`}
                         data-run-target={t} data-ready={t === 'board' ? ready : true}
-                        disabled={this.procedures.running || (t === 'board' && !ready)}
-                        title={t === 'board' && blocker ? blocker.sentence : `Run on the ${t}`}
+                        disabled={!!this.procedures.runningOn(t as 'board' | 'simulator') || (t === 'board' && !ready)}
+                        title={this.procedures.busySentence(t as 'board' | 'simulator') ?? (t === 'board' && blocker ? blocker.sentence : `Run on the ${t}`)}
                         onClick={() => this.commands.executeCommand(RUN_PROCEDURE_COMMAND.id, p, t)}>
                         <span className={codicon(t === 'board' ? 'circuit-board' : 'play')} /> {p.capture ? 'Capture from' : 'Run on'} the {t}
                         {t === 'board' && blocker ? ` · ${blocker.sentence}` : ''}</button>)}

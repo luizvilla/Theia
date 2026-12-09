@@ -115,7 +115,7 @@ export class LiveBarWidget extends ReactWidget {
 
     /** The values a running sequence's Monitor blocks watch: outlined on the bar. */
     protected get monitored(): string[] {
-        return this.procedures.running ? this.procedures.current?.monitored ?? [] : [];
+        return this.procedures.liveRun?.monitored ?? [];
     }
 
     /** A value added for the run only: not on the canvas, so it has no × and goes when the run ends. */
@@ -264,7 +264,7 @@ export class LiveBarWidget extends ReactWidget {
     protected status(): { live: boolean; text: string; title: string } {
         if (this.procedures.running) {
             // W4: a sequence reads the bar's values through the link it holds; other runs keep the link to themselves
-            const at = this.procedures.current?.valuesAt;
+            const at = this.procedures.liveRun?.valuesAt;
             if (at !== undefined && Date.now() - at < 2000) {
                 return { live: true, text: 'from the run', title: 'The run holds the board link and reads these values for the bar.' };
             }
@@ -292,7 +292,7 @@ export class LiveBarWidget extends ReactWidget {
         const head = <div className='ownstudio-live-status' title={status.title} data-live={status.live}>
             <span><span className='ownstudio-live-dot' /> <b>live</b></span> <span className='ownstudio-live-rate'>{status.text}</span>{this.recordClock()}</div>;
         const stop = this.procedures.running && <button className='theia-button ownstudio-live-stop' data-live-stop
-            onClick={() => this.procedures.stop()}><span className={codicon('debug-stop')} /> Stop</button>;
+            onClick={() => this.procedures.stop(this.procedures.liveRun)}><span className={codicon('debug-stop')} /> Stop</button>;
         if (mode === 'folded') {
             return <div className='ownstudio-live-row ownstudio-live-folded'>
                 {head}

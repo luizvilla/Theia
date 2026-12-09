@@ -339,7 +339,8 @@ export class LabPanelWidget extends WindowPanel {
             <div className='ownstudio-panel-head'>{title}</div>
             <div className='ownstudio-lab-checks'>{lines}</div>
             <button className={`theia-button ownstudio-lab-run ownstudio-run-${ready ? 'ready' : 'blocked'}`} data-run-list={id}
-                disabled={!ready || !procedure || this.procedures.running}
+                disabled={!ready || !procedure || !!this.procedures.runningOn(target)}
+                title={this.procedures.busySentence(target)}
                 onClick={e => { e.stopPropagation(); this.commands.executeCommand(RUN_PROCEDURE_COMMAND.id, procedure, target); }}>{run}</button>
             {/* V12 (frame 25): how the bench is wired, as TWIST draws it, with the canvas's values. */}
             {id === 'experiment' && <button className='theia-button secondary ownstudio-lab-wiring' data-wiring-open

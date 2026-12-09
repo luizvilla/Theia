@@ -7,12 +7,14 @@ import subprocess
 import tempfile
 import textwrap
 import unittest
+import time
 from unittest import mock
 
 import numpy as np
 
 from ownstudio_lab import procedure as proc
 from ownstudio_lab import capture
+from ownstudio_lab import testing
 from ownstudio_lab.fakes import fake_board_target
 from ownstudio_lab.target import BoardTarget, SimTarget, TargetError, load_harness
 
@@ -422,6 +424,30 @@ class Json(unittest.TestCase):
         j = proc.JsonIO(io.StringIO(), io.StringIO(json.dumps({"id": 1, "answer": None}) + "\n"))
         with self.assertRaises(proc.ProcedureError):
             j.ask("confirm", "Go?")
+
+    def test_notes_come_at_any_time_and_never_answer_a_question(self):
+        """W8 (Q295): edits made during a run reach the runner between answers."""
+        lines = [{"note": "15:02:11 canvas: Resistor 33 Ω → 10 Ω"}, {"id": 1, "answer": True}, {"note": "15:02:40 code: main.cpp"}]
+        j = proc.JsonIO(io.StringIO(), io.StringIO("".join(json.dumps(m) + "\n" for m in lines)))
+        self.assertTrue(j.ask("confirm", "Go?"))
+        for _ in range(50):
+            if len(j.notes) == 2:
+                break
+            time.sleep(0.01)
+        self.assertEqual(j.notes, ["15:02:11 canvas: Resistor 33 Ω → 10 Ω", "15:02:40 code: main.cpp"])
+        with self.assertRaisesRegex(proc.ProcedureError, "no answer"):
+            j.ask("confirm", "Again?")
+
+    def test_the_record_lists_what_changed_during_the_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mission = pathlib.Path(tmp)
+            subprocess.run(["git", "init", "-q", str(mission)], check=True)
+            out = mission / "rec"
+            testing.write_record(out, "P", "L1", "board", [{"id": "C.1", "title": "t", "verdict": "INFO"}], mission,
+                                 notes=["15:02:11 canvas: Resistor 33 Ω → 10 Ω"])
+            self.assertEqual(json.loads((out / "record.json").read_text())["changed_during_run"],
+                             ["15:02:11 canvas: Resistor 33 Ω → 10 Ω"])
+            self.assertIn("  - 15:02:11 canvas: Resistor 33 Ω → 10 Ω", (out / "record.md").read_text())
 
 
 if __name__ == "__main__":

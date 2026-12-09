@@ -47,6 +47,8 @@ export interface ProcedureRun {
     /** the values its Monitor blocks watch, and when the run last sent the live bar's values (ms). */
     monitored?: string[];
     valuesAt?: number;
+    /** W8: what changed in the setup during the run (canvas, code, timeline), as sent to its record. */
+    notes?: string[];
 }
 
 /**
@@ -68,7 +70,13 @@ export class ProcedureModel {
 
     procedures: ProcedureInfo[] = [];
     problem: string | undefined;
+    /** The run shown (the procedure view, the result): the latest started, or one that asks. */
     current: ProcedureRun | undefined;
+    /**
+     * W8 (Q295): the runs in progress, at most one per target: a board run and a simulation may run
+     * together ("Build and Simulate allowed" during a board run), never two on the board.
+     */
+    protected active: ProcedureRun[] = [];
     protected restoreBoard: (() => Promise<void>) | undefined;
 
     protected readonly onDidChangeEmitter = new Emitter<void>();
@@ -83,8 +91,36 @@ export class ProcedureModel {
         this.refresh();
     }
 
+    /** A run is on, on either target. */
     get running(): boolean {
-        return !!this.current && !this.current.done;
+        return this.active.length > 0;
+    }
+
+    runningOn(target: 'simulator' | 'board'): ProcedureRun | undefined {
+        return this.active.find(run => run.target === target);
+    }
+
+    /** W8: the run on the board, which the run guard protects. */
+    get boardRun(): ProcedureRun | undefined {
+        return this.runningOn('board');
+    }
+
+    /** The run the live bar follows and stops: the board's (it reads through the board's link), else the one shown. */
+    get liveRun(): ProcedureRun | undefined {
+        return this.boardRun ?? this.active.find(run => run === this.current) ?? this.active[0];
+    }
+
+    /** The run of a sequence file, in progress or the last one shown. */
+    runOf(sequence: string): ProcedureRun | undefined {
+        return this.active.find(run => run.sequence === sequence) ?? (this.current?.sequence === sequence ? this.current : undefined);
+    }
+
+    /** W8: why a run on this target cannot start now (one run at a time per target), or undefined. */
+    busySentence(target: 'simulator' | 'board'): string | undefined {
+        const busy = this.runningOn(target);
+        return !busy ? undefined : target === 'board'
+            ? `"${busy.info.title}" is running on the board: one run at a time on the board. Stop it first, or wait for its end.`
+            : `"${busy.info.title}" is running on the simulator: one simulation at a time. Stop it first, or wait for its end.`;
     }
 
     async refresh(): Promise<void> {
@@ -105,7 +141,7 @@ export class ProcedureModel {
 
     /** Show a record filed earlier, with its waveform and, for a board record, its simulation. */
     showRecord(path: string, target: 'simulator' | 'board', title = 'Test record'): void {
-        if (this.running) {
+        if (this.current && !this.current.done) {
             return;
         }
         const info: ProcedureInfo = { path: '', title, targets: [target], tests: [], level: '', power_on: false, doc: '' };
@@ -117,7 +153,13 @@ export class ProcedureModel {
     /** Returns false if the user declined or nothing could start. */
     async run(info: ProcedureInfo, target: 'simulator' | 'board', sequence?: string): Promise<boolean> {
         const root = this.missions.root;
-        if (!root || this.running) {
+        if (!root) {
+            return false;
+        }
+        const busy = this.busySentence(target);
+        if (busy) {
+            this.problem = busy;
+            this.onDidChangeEmitter.fire();
             return false;
         }
         let board: string | undefined;
@@ -153,10 +195,13 @@ export class ProcedureModel {
             }
             this.restoreBoard = await this.board.release();
         }
-        this.current = { runId: -1, info, target, started: new Date(), log: [], records: [], ...(sequence ? { sequence } : {}) };
+        const run: ProcedureRun = { runId: -1, info, target, started: new Date(), log: [], records: [], ...(sequence ? { sequence } : {}) };
+        this.current = run;
+        this.active.push(run);
+        this.problem = undefined;
         this.onDidChangeEmitter.fire();
         try {
-            this.current.runId = await this.service.start({
+            run.runId = await this.service.start({
                 python: this.preferences.get<string>('ownstudio.python', ''),
                 mission: root.path.fsPath(), procedure: info.path, target, board,
                 powerToken,
@@ -164,7 +209,7 @@ export class ProcedureModel {
                 ...(sequence ? { watch: this.live.watched } : {}),
             });
         } catch (error) {
-            this.finish({ status: 2, error: error instanceof Error ? error.message : String(error) });
+            this.finish(run, { status: 2, error: error instanceof Error ? error.message : String(error) });
             return false;
         }
         return true;
@@ -175,7 +220,7 @@ export class ProcedureModel {
         const root = this.missions.root;
         const previous = this.current;
         const ownsBoardRecord = previous?.target === 'board' || previous?.simulationOf === path;
-        if (!root || this.running || !previous?.done || !ownsBoardRecord
+        if (!root || this.runningOn('simulator') || !previous?.done || !ownsBoardRecord
             || !previous.records.some(record => record.path === path)) {
             return false;
         }
@@ -184,19 +229,21 @@ export class ProcedureModel {
             this.onDidChangeEmitter.fire();
             return false;
         }
-        this.current = {
+        const run: ProcedureRun = {
             runId: -1, info: previous.info, target: 'simulator', started: new Date(), log: [],
             records: [{ path, verdict: previous.records.find(record => record.path === path)?.verdict ?? '' }],
             simulationOf: path,
         };
+        this.current = run;
+        this.active.push(run);
         this.onDidChangeEmitter.fire();
         try {
-            this.current.runId = await this.service.start({
+            run.runId = await this.service.start({
                 python: this.preferences.get<string>('ownstudio.python', ''),
                 mission: root.path.fsPath(), procedure: previous.info.path, target: 'simulator', fromRecord: path,
             });
         } catch (error) {
-            this.finish({ status: 2, error: error instanceof Error ? error.message : String(error) });
+            this.finish(run, { status: 2, error: error instanceof Error ? error.message : String(error) });
             return false;
         }
         return true;
@@ -212,8 +259,8 @@ export class ProcedureModel {
         if (!info.targets.includes('simulator')) {
             throw new Error(`${info.path} does not run on the simulator`);
         }
-        if (this.running) {
-            throw new Error('another procedure is running');
+        if (this.runningOn('simulator')) {
+            throw new Error('another procedure is running on the simulator');
         }
         if (!await this.run(info, 'simulator')) {
             throw new Error(this.problem ?? 'the procedure did not start');
@@ -234,8 +281,8 @@ export class ProcedureModel {
         return run;
     }
 
-    async answer(value: number | boolean | null): Promise<void> {
-        const run = this.current;
+    async answer(value: number | boolean | null, asking?: ProcedureRun): Promise<void> {
+        const run = asking ?? this.current;
         if (run?.ask) {
             const id = run.ask.id;
             run.ask = undefined;
@@ -244,27 +291,58 @@ export class ProcedureModel {
         }
     }
 
-    async stop(): Promise<void> {
-        if (this.current && !this.current.done) {
-            this.current.cancelled = this.current.target === 'simulator';
-            await this.service.stop(this.current.runId);
+    /** Stops a run: the one given, else the one shown if it runs, else the one in progress. */
+    async stop(which?: ProcedureRun): Promise<void> {
+        const run = which ?? (this.current && !this.current.done ? this.current : this.active[0]);
+        if (run && !run.done) {
+            run.cancelled = run.target === 'simulator';
+            await this.service.stop(run.runId);
         }
     }
 
-    protected receive(runId: number, event: ProcedureEvent): void {
-        const run = this.current;
-        // A very short procedure may emit before start()'s RPC response carries
-        // its id back. There is only one run at a time, so its first event owns
-        // the pending (-1) run; later events still require the exact id.
-        if (run?.runId === -1) {
-            run.runId = runId;
+    /** W8 (Q295): a change made in the setup during a run, for its record. */
+    async note(run: ProcedureRun, text: string): Promise<void> {
+        if (!run.done && run.runId >= 0) {
+            (run.notes ??= []).push(text);
+            await this.service.note(run.runId, text);
+            this.onDidChangeEmitter.fire();
         }
-        if (!run || run.runId !== runId) {
+    }
+
+    /** W8: stops the board's run and waits until it has ended (its process gone, the board link back). */
+    async stopBoardRun(): Promise<void> {
+        const run = this.boardRun;
+        if (!run) {
             return;
         }
+        const ended = new Promise<void>(resolve => {
+            const listener = this.onDidChange(() => {
+                if (!this.active.includes(run) && !this.restoring) {
+                    listener.dispose();
+                    resolve();
+                }
+            });
+        });
+        await this.stop(run);
+        await ended;
+    }
+    protected restoring = false;
+
+    protected receive(runId: number, event: ProcedureEvent): void {
+        // A very short procedure may emit before start()'s RPC response carries
+        // its id back: its first event owns the pending (-1) run; later events still
+        // require the exact id. Runs start one at a time, so one run at most is pending.
+        const run = this.active.find(r => r.runId === runId) ?? this.active.find(r => r.runId === -1);
+        if (!run) {
+            return;
+        }
+        run.runId = runId;
         switch (event.event) {
             case 'log': run.log.push(event.text); break;
-            case 'ask': run.ask = { id: event.id, kind: event.kind, question: event.question }; break;
+            case 'ask':
+                run.ask = { id: event.id, kind: event.kind, question: event.question };
+                this.current = run;     // W8: a run that asks is the one shown, whichever started last
+                break;
             case 'record': run.records.push({ path: event.path, verdict: event.verdict }); break;
             case 'progress': { const { event: _kind, ...progress } = event; run.progress = progress; break; }
             case 'step': run.line = event.line; break;
@@ -274,20 +352,32 @@ export class ProcedureModel {
                 this.live.ingest({ t: event.t, values: event.values, failed: event.failed, missing: event.missing });
                 return;     // the live bar hears it from LiveValues
             }
-            case 'done': this.finish(event); return;
+            case 'done': this.finish(run, event); return;
         }
         this.onDidChangeEmitter.fire();
     }
 
-    protected async finish(done: { status: number; error?: string }): Promise<void> {
-        if (this.current) {
-            this.current.done = done;
-            this.current.ask = undefined;
+    protected async finish(run: ProcedureRun, done: { status: number; error?: string }): Promise<void> {
+        run.done = done;
+        run.ask = undefined;
+        this.active = this.active.filter(r => r !== run);
+        if (!this.current || this.current.done) {
+            this.current = run;     // W8: the last run to end is shown, unless another still runs there
+        }
+        const restore = run.target === 'board' ? this.restoreBoard : undefined;
+        if (run.target === 'board') {
+            this.restoreBoard = undefined;
+            this.restoring = true;
         }
         this.onDidChangeEmitter.fire();
-        const restore = this.restoreBoard;
-        this.restoreBoard = undefined;
-        await restore?.();
+        try {
+            await restore?.();
+        } finally {
+            if (run.target === 'board') {
+                this.restoring = false;
+                this.onDidChangeEmitter.fire();
+            }
+        }
         await this.missions.refreshTests();
     }
 }

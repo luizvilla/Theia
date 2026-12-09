@@ -6,6 +6,7 @@ import { ConfirmDialog, FrontendApplicationContribution, QuickInputService, Quic
 import { boardName } from '../common/board-protocol.js';
 import { BoardClientImpl, BoardModel } from './board-model.js';
 import { MissionService } from './mission-service.js';
+import { RunGuard } from './run-guard.js';
 
 /** F8 (Q179): Board › Select board…, the Spin this setup works with when several are plugged in. */
 export const SELECT_BOARD_COMMAND = { id: 'ownstudio.board.select', category: 'OwnStudio', label: 'Select board…' };
@@ -34,6 +35,7 @@ export const BoardPreferenceContribution: PreferenceContribution = { schema: boa
 export class BoardContribution implements CommandContribution, FrontendApplicationContribution {
 
     @inject(BoardModel) protected readonly board: BoardModel;
+    @inject(RunGuard) protected readonly guard: RunGuard;
     @inject(BoardClientImpl) protected readonly client: BoardClientImpl;
     @inject(MissionService) protected readonly missions: MissionService;
     @inject(StatusBar) protected readonly statusBar: StatusBar;
@@ -84,6 +86,9 @@ export class BoardContribution implements CommandContribution, FrontendApplicati
     }
 
     protected async flash(): Promise<void> {
+        if (!this.board.setup && !await this.guard.allowUpload('Flash')) {
+            return;     // W8: a setup's upload is guarded by its own command
+        }
         if (this.board.setup) {
             await this.uploadSetup();
             return;

@@ -216,8 +216,10 @@ def case_verdict(case: dict) -> str:
 def write_record(out: pathlib.Path, procedure: str, level: str, target: str, cases: list[dict],
                  mission: pathlib.Path, inputs: dict[str, pathlib.Path] | None = None,
                  versions: dict[str, str] | None = None, board: dict | None = None,
-                 operator: dict | None = None, conditions: dict | None = None) -> bool:
+                 operator: dict | None = None, conditions: dict | None = None,
+                 notes: list[str] | None = None) -> bool:
     """Write record.json and record.md. Returns True unless a case fails.
+    notes: what changed in the setup while the run lasted (W8, Q295: edits are allowed and noted).
 
     cases: [{id, title, criterion, measured, expected, unit, passed}] or, for a case
     that only informs or could not run, verdict: INFO / BLOCKED (with a reason).
@@ -244,6 +246,8 @@ def write_record(out: pathlib.Path, procedure: str, level: str, target: str, cas
         record["operator"] = operator
     if conditions:
         record["conditions"] = conditions
+    if notes:
+        record["changed_during_run"] = list(notes)
     (out / "record.json").write_text(json.dumps(record, indent=2) + "\n")
     lines = [f"# Test record: {procedure}", "",
              "- Recorded, with no criterion to judge it" if verdict == "RECORDED" else f"- Verdict: **{verdict}**",
@@ -258,6 +262,8 @@ def write_record(out: pathlib.Path, procedure: str, level: str, target: str, cas
         lines.append("- Conditions: " + ", ".join(f"{k} = {_show(v)}" for k, v in conditions.items()))
     if operator:
         lines.append("- Entered by the operator: " + ", ".join(f"{k} = {_show(v)}" for k, v in operator.items()))
+    if notes:
+        lines += ["- Changed in the setup during the run (the run went on as it started):"] + [f"  - {n}" for n in notes]
     lines += ["",
               "| Case | Requirement | Check | Measured | Expected | Criterion | Verdict |",
               "| --- | --- | --- | --- | --- | --- | --- |"]

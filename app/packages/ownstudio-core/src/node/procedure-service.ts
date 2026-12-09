@@ -84,6 +84,10 @@ export class ProcedureServiceImpl implements ProcedureService {
         return runId;
     }
 
+    async note(runId: number, text: string): Promise<void> {
+        this.runs.get(runId)?.stdin.write(JSON.stringify({ note: text }) + '\n');
+    }
+
     async answer(runId: number, id: number, answer: number | boolean | null): Promise<void> {
         this.runs.get(runId)?.stdin.write(JSON.stringify({ id, answer }) + '\n');
     }

@@ -73,6 +73,8 @@ export interface ProcedureService {
     start(options: ProcedureStart): Promise<number>;
     /** Answer a question; null cancels the procedure. */
     answer(runId: number, id: number, answer: number | boolean | null): Promise<void>;
+    /** W8 (Q295): something changed in the setup during the run; the run's record lists it. */
+    note(runId: number, text: string): Promise<void>;
     stop(runId: number): Promise<void>;
 }
 
