@@ -649,3 +649,15 @@ Note on Q289's point 4, after W0 (2026-12-08): the prototype Luiz chose from dra
 Note on Q288, during W2 (2026-12-08): frame 33 drags a blue probe from the canvas to the live bar, yet a probe and its value on the bar are one object. Asked how a new value comes from the canvas; Luiz chose hollow tags at the ports: in the Lab, each board port shows what it can measure as hollow blue tags (V_HIGH and I_HIGH at HIGH, V_LOW1 and I_LOW1 at LOW1, V_LOW2 and I_LOW2 at LOW2); dragging one to the live bar fills it, a probe and a value at once; deleting a filled tag removes both. (Not chosen: new values only from the bar's "+"; a "Monitor probe" part in Parts.)
 
 Note on Q289, during W4 (2026-12-09): frame 27 draws the Generated Python in the right bar; round 2 put it in the sequence's own tab, so the right bar keeps Parts, Inspector and AI. Luiz: fine with the Python inside the tab. He also asked whether a person who used "Edit as Python" can come back to the blocks. Choices offered: back when it fits; custom-step blocks for any other line (ADR 0029's first idea); keep it one way. Luiz chose **back when it fits** (changes Q289's "one way"): a `.py` whose lines are all block calls (`seq.set`, `seq.wait`, `with seq.power():`, `for …`) opens as blocks again; any other line is refused with its line number and the file stays Python. No custom-step blocks.
+
+## Round 39 (2026-12-09): Blockly for the firmware, scope
+
+From [Blockly for the firmware: build the board's control code from blocks?](https://github.com/luizvilla/Theia/issues/97), opened by W4. The first framing named "visual programming (Node-RED style)" for the Code view (line 10); ADR 0004 then ruled it out of v1, and ADR 0029 brought Blockly to the Lab only.
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q298 | Is firmware from blocks outside this map's destination (after the trial)? | Yes, out of scope: slice 2's canvas already makes `setup_routine()` visual, and the control task is where blocks fit worst | No: in scope as a **pilot** with a reduced scope, on the example the PhD students test, before generalising. Blocks could also keep track of the timing budget, directly or with a horizontal bar that fills as blocks are added. | slice 5 |
+| Q299 | Do the trial's students change the control task as C++ text with the agent, not from blocks? | Yes | Both: C++ with the AI, checked against the blocks. If its development is too big, the blocks stay a pilot; full development is a **slice 6**, after timing. | trial, slice 6 |
+| Q300 | No ADR, a decision-log entry and an Out of scope line only? | Yes | No: an ADR saying a pilot is tried in slice 5 and full development left to slice 6. The pilot is a simple visualisation of the code that lands in slice 5: its structure and its timing. | ADR (after round 40) |
+
+Consequences: the ticket stays open for the pilot's shape (round 40); full Blockly for the firmware joins the map's Out of scope line for slices 6–8.
