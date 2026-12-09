@@ -11,6 +11,8 @@ never be filed in a mission's campaigns: use a copy of the mission.
 """
 from __future__ import annotations
 
+import time
+
 from .target import BoardTarget
 
 SCOPE_CHANNELS = ("rV1Low_V", "rI1Low_A", "rVHigh_V", "rDuty", "wVoltageRef_V")
@@ -155,7 +157,13 @@ class SimulatedBoardLink:
         self.scope["rData"] = [data[i] if i < len(data) else 0.0 for i in range(first, first + 64)]
 
 
-def fake_board_target(harness, guard=None, **link_options) -> BoardTarget:
-    """A BoardTarget over SimulatedBoardLink, whose wait() advances simulated time."""
+def fake_board_target(harness, guard=None, pace=0.0, **link_options) -> BoardTarget:
+    """A BoardTarget over SimulatedBoardLink, whose wait() advances simulated time. pace: real seconds spent per
+    simulated second (W2's test switches workbenches during a run; 0, the default, runs as fast as it can)."""
     link = SimulatedBoardLink(harness, **link_options)
-    return BoardTarget(FakeBoard(), link, guard, sleep=link.advance, clock=link.now)
+
+    def sleep(seconds):
+        link.advance(seconds)
+        if pace:
+            time.sleep(seconds * pace)
+    return BoardTarget(FakeBoard(), link, guard, sleep=sleep, clock=link.now)

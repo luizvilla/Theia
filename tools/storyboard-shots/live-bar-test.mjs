@@ -11,7 +11,9 @@
 // workbenches, opens and closes a procedure, then reloads the window. Off the happy path: the
 // same value offered twice, everything removed, values read while the bar is folded.
 //
-// Usage: run.sh <port> <setup copy> tools/storyboard-shots/live-bar-test.mjs <setup copy> <output folder>
+// Usage: OWNSTUDIO_STORYBOARD_BOARD=1 OWNSTUDIO_STORYBOARD_HIGH=29.9 OWNSTUDIO_STORYBOARD_RUN_PACE=300 \
+//   run.sh <port> <setup copy> tools/storyboard-shots/live-bar-test.mjs <setup copy> <output folder>
+// (the fake Twist only; the pace makes its capture last long enough to switch workbenches during it)
 import { createRequire } from 'module';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -274,6 +276,42 @@ check(JSON.stringify(after) === JSON.stringify(before), `after the reload: ${aft
 check(!!(await page.$('[data-live-path="Measurements/rVHigh_V"][data-live-show="state"]')) && !!(await page.$('[data-live-path="Measurements/rI1Low_A"][data-live-show="plot"]')),
     'how each value is shown, after the reload');
 await shoot('w2-06-reloaded');
+
+// 8. While a run is on (the fake Twist, paced by OWNSTUDIO_STORYBOARD_RUN_PACE so it lasts): in Design and Code the bar
+// shows folded to one line, with Stop; Stop ends the run, and the bar leaves Design and Code.
+{
+    const addBench = await page.$('[data-add-bench]');
+    if (addBench) { await addBench.scrollIntoViewIfNeeded(); await addBench.click(); }
+    const ready = await waitFor('the capture ready on the fake Twist', async () =>
+        await page.evaluate(() => { const b = document.querySelector('[data-run-target="board"]'); return !!b && !b.disabled; }), 20000);
+    if (ready) {
+        await page.$eval('[data-run-target="board"]', e => e.scrollIntoView({ block: 'center' }));
+        await page.click('[data-run-target="board"]');
+        await page.waitForSelector('button:text-is("Switch on and run")', { timeout: 10000 });
+        await page.click('button:text-is("Switch on and run")');     // the fake board's dialog
+        const runStart = Date.now();
+        await workbench('Design');
+        await waitFor('the folded bar in Design during the run', async () => { const b = await bar(); return b.visible && b.mode === 'folded'; }, 10000);
+        b = await bar();
+        check(b.height <= 32 && !!(await page.$('[data-live-stop]')), `the bar in Design during the run: ${JSON.stringify(b)}`);
+        check(!(await page.$('[data-live-unfold]')), 'no unfold outside the Lab');
+        check(/paused/.test(b.status ?? ''), `the status during the run: ${b.status}`);
+        await shoot('w2-13-run-in-design');
+        await workbench('Code');
+        b = await bar();
+        check(b.visible && b.mode === 'folded' && !!(await page.$('[data-live-stop]')), `the bar in Code during the run: ${JSON.stringify(b)}`);
+        await shoot('w2-14-run-in-code');
+        check((await bar()).visible, 'the run still on when Stop is pressed (raise OWNSTUDIO_STORYBOARD_RUN_PACE)');
+        const stopAt = Date.now();
+        await page.click('[data-live-stop]');
+        await waitFor('the run stopped: the bar leaves Code', async () => !(await bar()).visible, 20000);
+        const stopS = (Date.now() - stopAt) / 1000;
+        console.error(`run: Stop pressed ${((stopAt - runStart) / 1000).toFixed(1)} s after the start, the run ended ${stopS.toFixed(1)} s later`);
+        check(stopS < 5, `Stop took ${stopS.toFixed(1)} s to end the run`);
+        await workbench('Lab');
+        await waitFor('the bar back in the Lab after the run', async () => (await bar()).visible);
+    }
+}
 
 // Off the path: everything removed leaves the bar, empty, with its sentence; the file has no Monitor probe.
 for (const p of after) {

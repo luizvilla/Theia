@@ -204,7 +204,8 @@ def open_target(kind: str, mission: pathlib.Path, board_serial: str | None = Non
         if os.environ.get("OWNSTUDIO_STORYBOARD_BOARD"):
             from .fakes import StoryboardHarness, fake_board_target
             high = float(os.environ.get("OWNSTUDIO_STORYBOARD_HIGH", "29.9"))
-            return fake_board_target(StoryboardHarness(high=high), guard=guard)
+            pace = float(os.environ.get("OWNSTUDIO_STORYBOARD_RUN_PACE", "0"))     # W2's test: a run that lasts
+            return fake_board_target(StoryboardHarness(high=high), guard=guard, pace=pace)
         from .boards import find_boards
         from .thingset import find_thingset_port
         boards = [b for b in find_boards() if not b.in_bootloader and (not board_serial or b.serial_number == board_serial)]

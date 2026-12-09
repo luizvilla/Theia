@@ -249,6 +249,10 @@ export class LiveBarWidget extends ReactWidget {
     }
 
     protected status(): { live: boolean; text: string; title: string } {
+        if (this.procedures.running) {
+            // the run's process holds the board link: today's runs read the board themselves (W4's runner will share it)
+            return { live: false, text: 'paused', title: 'The run holds the board link: the values come back when it ends.' };
+        }
         if (!this.board.link) {
             return { live: false, text: 'no board', title: 'No board is linked: the live bar reads it once one is.' };
         }
