@@ -3,7 +3,8 @@
 // the centre, drawn by Blockly with the sequence renderer. Every change is saved to the
 // file within a second, so the sequence survives a reload; Theia reopens the tab.
 // W4 (#90): a sequence of the eleven blocks shows its refusals and its generated Python
-// (frame 27), and "Edit as Python" turns it into a procedure edited by hand (Q289, one way).
+// (frame 27), and "Edit as Python" turns it into a procedure edited by hand (Q289); "Back to
+// blocks" reads it again while every line is a block call.
 import * as Blockly from 'blockly/core';
 import * as BlocklyEnglish from 'blockly/msg/en';
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
@@ -114,7 +115,8 @@ export class SequenceWidget extends BaseWidget {
         this.pythonCode = document.createElement('pre');
         const note = document.createElement('div');
         note.className = 'ownstudio-sequence-python-note';
-        note.textContent = 'Read-only here: the blocks write it. "Edit as Python" makes it a file you edit by hand, one way.';
+        note.textContent = 'Read-only here: the blocks write it. "Edit as Python" makes it a file you edit by hand; '
+            + '"Back to blocks" reads it again while every line is a block call.';
         this.pythonPanel.append(heading, this.pythonCode, note);
         const body = document.createElement('div');
         body.className = 'ownstudio-sequence-body';
@@ -507,8 +509,9 @@ export class SequenceWidget extends BaseWidget {
     }
 
     /**
-     * Q289: "Edit as Python" is one way. The generated procedure becomes `<name>.py` beside the sequence,
-     * now the person's to edit; the `.blockly` file is removed (the setup's timeline keeps it).
+     * Q289: "Edit as Python". The generated procedure becomes `<name>.py` beside the sequence, now the
+     * person's to edit; the `.blockly` file is removed (the setup's timeline keeps it). "Back to blocks"
+     * (sequence-open.ts) is the way back while every line is a block call.
      */
     async editAsPython(): Promise<void> {
         if (!this.python) {
@@ -522,8 +525,8 @@ export class SequenceWidget extends BaseWidget {
         }
         const ok = await new ConfirmDialog({
             title: 'Edit as Python',
-            msg: `The blocks of ${base} become ${target.path.base}, a procedure you edit by hand. This is one way: `
-                + `no blocks write it again, and ${base} is removed (the timeline keeps it).`,
+            msg: `The blocks of ${base} become ${target.path.base}, a procedure you edit by hand, and ${base} is removed `
+                + `(the timeline keeps it). "Back to blocks" in the editor brings the blocks back while every line is a block call.`,
             ok: 'Edit as Python',
             cancel: 'Keep the blocks',
         }).open();

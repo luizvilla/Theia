@@ -175,11 +175,11 @@ await sleep(2500);
 s = await state();
 check('after a reload: the tab, the blocks and the Python', restored && s.tree === before && s.python.includes('seq.check("V_LOW1", 12.0, 0.5'), s?.tree);
 
-// Edit as Python: asked, then one way
+// Edit as Python: asked, with the way back
 await page.click(`${SEQ} .ownstudio-sequence-bar button:text-is("Edit as Python…")`);
 await page.waitForSelector('.dialogOverlay', { timeout: 5000 });
 const question = await page.textContent('.dialogOverlay');
-check('Edit as Python asks first', question.includes('This is one way') && question.includes('capture.blockly is removed'), question);
+check('Edit as Python asks first', question.includes('"Back to blocks"') && question.includes('capture.blockly is removed'), question);
 await page.screenshot({ path: path.join(out, 'w4-04-edit-as-python.png') });
 await page.click('.dialogOverlay .theia-button.main');
 await sleep(2500);

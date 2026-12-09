@@ -424,8 +424,12 @@ export const SEQUENCE_PALETTE: SequenceNode[] = [
 /** A new sequence: the board's capture, so nobody starts from a blank page (frame 27's note). */
 export const NEW_SEQUENCE = CAPTURE_SEQUENCE;
 
-/** "Edit as Python" (Q289, one way): the generated file, now the person's; the blocks no longer write it. */
+/**
+ * "Edit as Python" (Q289): the generated file, now the person's; the blocks no longer write it.
+ * "Back to blocks" (sequence-from-python.ts) reads it again while every line is a block call.
+ */
 export function editedPython(generated: string, source: string): string {
     const [, ...rest] = generated.split('\n');
-    return [`# Made from ${source} with "Edit as Python": this file is yours to edit; no blocks write it any more.`, ...rest].join('\n');
+    return [`# Made from ${source} with "Edit as Python": this file is yours to edit. "Back to blocks" reads it again `
+        + 'while every line is a block call.', ...rest].join('\n');
 }

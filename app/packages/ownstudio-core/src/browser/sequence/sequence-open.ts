@@ -3,15 +3,19 @@
 // (about 1 MB) are loaded by a dynamic import the first time a sequence opens, so the rest
 // of the window starts and switches as it did before (navigation test, W0 log).
 import { inject, injectable, interfaces } from '@theia/core/shared/inversify';
-import { ApplicationShell, OpenHandler, WidgetFactory, WidgetManager } from '@theia/core/lib/browser';
-import { CommandContribution, CommandRegistry, Command } from '@theia/core/lib/common';
+import { ApplicationShell, ConfirmDialog, OpenHandler, Saveable, Widget, WidgetFactory, WidgetManager } from '@theia/core/lib/browser';
+import { TabBarToolbarContribution, TabBarToolbarRegistry } from '@theia/core/lib/browser/shell/tab-bar-toolbar';
+import { CommandContribution, CommandRegistry, Command, MessageService } from '@theia/core/lib/common';
+import { EditorManager, EditorWidget } from '@theia/editor/lib/browser';
 import { OpenerService, open } from '@theia/core/lib/browser';
 import URI from '@theia/core/lib/common/uri';
 import { FileService } from '@theia/filesystem/lib/browser/file-service';
 import { BinaryBuffer } from '@theia/core/lib/common/buffer';
 import { MissionService } from '../mission-service.js';
 import { PROTOTYPE_SEQUENCE, SequenceNode, toWorkspaceState } from '../../common/sequence.js';
-import { NEW_SEQUENCE } from '../../common/sequence-steps.js';
+import { NEW_SEQUENCE, sequenceBoard } from '../../common/sequence-steps.js';
+import { pythonSequence } from '../../common/sequence-from-python.js';
+import { CanvasState } from '../canvas-state.js';
 import type { SequenceWidget } from './sequence-widget.js';
 
 export const SEQUENCE_WIDGET_ID = 'ownstudio.sequence';
@@ -32,6 +36,12 @@ export const NEW_SEQUENCE_COMMAND: Command = {
     label: 'Lab: New Sequence (Blocks)',
 };
 const PROCEDURES = 'ownstudio/procedures';
+
+/** W4 round 4: a procedure's .py opens as blocks again when every line is a block call (decision log, Q289). */
+export const BACK_TO_BLOCKS_COMMAND: Command = {
+    id: 'ownstudio.sequence.backToBlocks',
+    label: 'Lab: Back to Blocks',
+};
 
 /** Builds a sequence widget, loading its code the first time. */
 export function sequenceWidgetFactory(container: interfaces.Container): WidgetFactory {
@@ -70,8 +80,11 @@ export class SequenceOpenHandler implements OpenHandler {
 }
 
 @injectable()
-export class SequenceContribution implements CommandContribution {
+export class SequenceContribution implements CommandContribution, TabBarToolbarContribution {
     @inject(MissionService) protected readonly missions: MissionService;
+    @inject(EditorManager) protected readonly editors: EditorManager;
+    @inject(CanvasState) protected readonly canvas: CanvasState;
+    @inject(MessageService) protected readonly messages: MessageService;
     @inject(FileService) protected readonly files: FileService;
     @inject(SequenceOpenHandler) protected readonly opener: SequenceOpenHandler;
     @inject(OpenerService) protected readonly openers: OpenerService;
@@ -93,6 +106,76 @@ export class SequenceContribution implements CommandContribution {
             execute: () => this.newSequence(),
             isEnabled: () => !!this.missions.root,
         });
+        registry.registerCommand(BACK_TO_BLOCKS_COMMAND, {
+            execute: (widget?: Widget) => this.backToBlocks(this.procedureEditor(widget)),
+            isEnabled: (widget?: Widget) => !!this.procedureEditor(widget),
+            isVisible: (widget?: Widget) => !!this.procedureEditor(widget),
+        });
+    }
+
+    registerToolbarItems(registry: TabBarToolbarRegistry): void {
+        registry.registerItem({
+            id: BACK_TO_BLOCKS_COMMAND.id, command: BACK_TO_BLOCKS_COMMAND.id, text: 'Back to blocks',
+            tooltip: 'Open this procedure as blocks again (every line must be a block call)',
+            isVisible: (widget?: Widget) => !!this.procedureEditor(widget),
+        });
+    }
+
+    /** The editor of a .py in the setup's procedures folder: the given widget, else the current editor. */
+    protected procedureEditor(widget?: Widget): EditorWidget | undefined {
+        const editor = widget instanceof EditorWidget ? widget : widget ? undefined : this.editors.currentEditor;
+        const folder = this.missions.resolve(PROCEDURES);
+        const uri = editor?.editor.uri;
+        return uri && folder && uri.path.ext === '.py' && uri.parent.isEqual(folder) ? editor : undefined;
+    }
+
+    /**
+     * W4 round 4 (decision log, Q289): <name>.py goes back to <name>.blockly when every line is a
+     * block call, as the blocks write them; otherwise the first other line is named and shown.
+     */
+    async backToBlocks(editor: EditorWidget | undefined): Promise<void> {
+        if (!editor) {
+            return;
+        }
+        const uri = editor.editor.uri;
+        const definition = this.canvas.boardDefinition;
+        const board = definition && sequenceBoard(definition);
+        if (!board) {
+            this.messages.warn('Open a setup whose board offers sequence blocks to go back to blocks.');
+            return;
+        }
+        const result = pythonSequence(editor.editor.document.getText(), board);
+        if ('line' in result) {
+            const position = { line: result.line - 1, character: 0 };
+            editor.editor.cursor = position;
+            editor.editor.revealPosition(position);
+            editor.editor.focus();
+            this.messages.warn(`${uri.path.base} stays Python. ${result.sentence}`);
+            return;
+        }
+        const target = uri.parent.resolve(`${uri.path.name}${SEQUENCE_EXTENSION}`);
+        if (await this.files.exists(target)) {
+            this.messages.error(`${target.path.base} already exists beside ${uri.path.base}: rename one of them first.`);
+            return;
+        }
+        const ok = await new ConfirmDialog({
+            title: 'Back to blocks',
+            msg: `Every line of ${uri.path.base} is a block call: it becomes ${target.path.base} again. Comments are not kept, `
+                + `and ${uri.path.base} is removed (the timeline keeps it).`,
+            ok: 'Back to blocks',
+            cancel: 'Keep the Python',
+        }).open();
+        if (!ok) {
+            return;
+        }
+        if (Saveable.isDirty(editor)) {
+            await Saveable.save(editor);     // the timeline keeps the .py as it was read back
+        }
+        const state = JSON.stringify(toWorkspaceState(result.sequence), undefined, 1) + '\n';
+        await this.files.createFile(target, BinaryBuffer.fromString(state));
+        editor.close();
+        await this.files.delete(uri);
+        await this.opener.open(target);
     }
 
     /** W4: a new sequence starts as the board's capture redrawn in blocks (frame 27), named capture, capture-2, … */

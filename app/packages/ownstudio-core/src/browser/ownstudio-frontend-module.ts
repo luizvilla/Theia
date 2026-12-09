@@ -215,6 +215,7 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     bind(OpenHandler).toService(SequenceOpenHandler);
     bind(SequenceContribution).toSelf().inSingletonScope();
     bind(CommandContribution).toService(SequenceContribution);
+    bind(TabBarToolbarContribution).toService(SequenceContribution);
 
     // V12: the wiring diagram, one in the centre.
     bind(WiringWidget).toSelf().inSingletonScope();
