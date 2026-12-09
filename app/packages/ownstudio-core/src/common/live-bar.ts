@@ -2,7 +2,8 @@
 // Slice 3a, W2 (#88), frames 32-34: the live bar. Its values are the canvas's blue Monitor
 // probes (Q288 B): one object, so adding or removing one adds or removes the other, and the
 // bar is saved with the canvas, per setup.
-import { Canvas, CanvasProbe } from './canvas-model.js';
+import { Canvas, CanvasProbe, wiredTo } from './canvas-model.js';
+import type { BoardDefinition } from './setup-protocol.js';
 
 /** Six values before the bar scrolls (note on Q288, 2026-12-08). */
 export const LIVE_BAR_VISIBLE = 6;
@@ -101,9 +102,11 @@ export interface TimedValue { t: number; v: number }
 
 /**
  * The polyline of the last `span` ms, right edge at the newest sample, in a width × height box
- * with 1 px of margin; the vertical range is the samples' own, at least 1 % of the value (a flat line sits in the middle).
+ * with 1 px of margin; the vertical range is the samples' own, at least 1 % of the value (a flat line sits in the middle),
+ * or the one given (the larger plot: zero to the limit).
  */
-export function sparkline(samples: readonly TimedValue[], width: number, height: number, span = SPARK_SPAN_MS): string {
+export function sparkline(samples: readonly TimedValue[], width: number, height: number, span = SPARK_SPAN_MS,
+    range?: readonly [number, number]): string {
     if (samples.length < 2) {
         return '';
     }
@@ -117,8 +120,7 @@ export function sparkline(samples: readonly TimedValue[], width: number, height:
     const floor = 0.01 * Math.max(...values.map(Math.abs));
     const middle = (Math.min(...values) + Math.max(...values)) / 2;
     const half = Math.max((Math.max(...values) - Math.min(...values)) / 2, floor / 2);
-    const low = middle - half;
-    const high = middle + half;
+    const [low, high] = range ?? [middle - half, middle + half];
     const y = (v: number) => high === low ? height / 2 : 1 + (height - 2) * (1 - (v - low) / (high - low));
     const x = (t: number) => width * (1 - (end - t) / span);
     return shown.map(s => `${x(s.t).toFixed(1)},${y(s.v).toFixed(1)}`).join(' ');
@@ -134,4 +136,47 @@ export function csvRow(t: number, probes: readonly CanvasProbe[], values: Readon
         const v = values.get(p.object);
         return typeof v === 'number' && Number.isFinite(v) ? String(v) : '';
     })].join(',');
+}
+
+/** The limit line (frame 33): a port's value against what may flow there. */
+export interface LiveLimit { value: number; unit: string; origin: string }
+
+/**
+ * I_HIGH against the source's current limit when a source is wired to HIGH (frame 33: "1 A (the source's)");
+ * every port value against the board's rating for that port (port_ratings, from the devicetree's thresholds).
+ */
+export function liveLimit(path: string, canvas: Canvas, ratings: BoardDefinition['port_ratings'] | undefined): LiveLimit | undefined {
+    const port = Object.entries(PORT_OBJECTS).find(([, paths]) => paths.includes(path))?.[0];
+    if (!port) {
+        return undefined;
+    }
+    const current = liveUnit(path) === 'A';
+    if (port === 'HIGH' && current) {
+        const source = wiredTo(canvas, 'HIGH');
+        const limit = source?.values?.limit;
+        if (typeof limit === 'number') {
+            return { value: limit, unit: 'A', origin: "the source's" };
+        }
+    }
+    const rating = ratings?.[port]?.[current ? 'current' : 'voltage'];
+    return rating ? { value: rating.high, unit: current ? 'A' : 'V', origin: "the board's rating" } : undefined;
+}
+
+/** The fraction of the gauge a value fills, 0 to 1, against its limit. */
+export function gaugeFraction(value: number, limit: number): number {
+    return limit > 0 ? Math.min(1, Math.max(0, value / limit)) : 0;
+}
+
+export function showOf(probe: CanvasProbe): LiveShow {
+    return probe.show ?? 'number';
+}
+
+export function showFromLabel(label: string): LiveShow | undefined {
+    return (Object.entries(SHOW_LABEL) as [LiveShow, string][]).find(([, text]) => text === label)?.[0];
+}
+
+/** The height of a level (the limit line) in a box drawn over `range`, as sparkline() draws values. */
+export function levelY(v: number, height: number, range: readonly [number, number]): number {
+    const [low, high] = range;
+    return high === low ? height / 2 : 1 + (height - 2) * (1 - (v - low) / (high - low));
 }

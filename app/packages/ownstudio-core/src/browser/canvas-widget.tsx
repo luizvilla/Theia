@@ -39,7 +39,8 @@ import {
 } from '../common/setup-reading.js';
 import { WORKBENCHES, commandId, iconClass } from './workbenches.js';
 import { InspectorAction, InspectorEditor, InspectorRow, InspectorWidget } from './window-widgets.js';
-import { PROBE_MIME, PortTag, liveLabel, portTags, removeMonitor } from '../common/live-bar.js';
+import { PROBE_MIME, PortTag, SHOW_LABEL, liveBarProbes, liveLabel, liveLimit, portTags, removeMonitor, setShow, showFromLabel, showOf } from '../common/live-bar.js';
+import { LIVE_PERIOD_MS } from './live-values.js';
 import { LOAD_VOLTAGE, ValueCheck, checkValue, loadPower, valueSummary } from '../common/value-edit.js';
 import { BuildService } from '../common/build-protocol.js';
 import { eng } from '../common/units.js';
@@ -903,9 +904,39 @@ export class CanvasWidget extends ReactWidget {
         this.selected = this.selectedWire = undefined;
         this.rfNodes = this.rfNodes.map(n => n.selected ? { ...n, selected: false } : n);
         this.syncNodes();
-        this.inspector.select(`Live bar value · ${liveLabel(path)}`, [['Data object', path], ['Read every', '100 ms']], [], [], `probe:${path}`);
+        this.inspectProbe(path);
         this.update();
-        this.node.focus();
+    }
+
+    selectProbe(path: string): void {
+        this.selectTag(path);
+    }
+
+    /** Frame 33: the live bar's value in the Inspector: its object, its period, how it is shown, its limit line. */
+    protected inspectProbe(path: string): void {
+        const probe = liveBarProbes(this.canvas).find(p => p.object === path);
+        if (!probe) {
+            this.inspector.select(undefined);
+            return;
+        }
+        const limit = liveLimit(path, this.canvas, this.definition?.port_ratings);
+        const rows: InspectorRow[] = [['Data object', path], ['Read every', `${LIVE_PERIOD_MS} ms`], ['Shown as', SHOW_LABEL[showOf(probe)]],
+            ['Limit line', limit ? `${eng(limit.value, limit.unit)} (${limit.origin})` : 'none known']];
+        const editors: InspectorEditor[] = [{
+            field: 'Shown as', key: 'show', choices: Object.values(SHOW_LABEL),
+            apply: (text: string) => {
+                const show = showFromLabel(text);
+                if (!show) {
+                    return { ok: false, reason: `${text} is not a way to show a value.` };
+                }
+                if (show !== showOf(probe)) {
+                    this.changed(setShow(this.canvas, path, show), `${probe.label} shown as ${text}`);
+                    this.inspectProbe(path);
+                }
+                return { ok: true, value: 0 };
+            },
+        }];
+        this.inspector.select(`Live bar value · ${probe.label}`, rows, [], editors, `probe:${path}`);
     }
 
     protected select(id: string): void {

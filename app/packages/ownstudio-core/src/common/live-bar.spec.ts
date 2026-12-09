@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
 import {
-    PORT_OBJECTS, addMonitor, csvHeader, portTags, csvRow, hasMonitor, liveBarProbes, liveLabel, liveUnit, missingReason, removeMonitor, setShow, sparkline
+    PORT_OBJECTS, SHOW_LABEL, addMonitor, csvHeader, gaugeFraction, levelY, liveLimit, portTags, showFromLabel, csvRow, hasMonitor, liveBarProbes, liveLabel, liveUnit, missingReason, removeMonitor, setShow, sparkline
 } from './live-bar.js';
 import { Canvas } from './canvas-model.js';
 
@@ -64,4 +64,31 @@ test('the tags beside the ports: hollow until the value is on the bar, the names
     assert.deepEqual(tags.LOW2.map(t => t.label), ['V_LOW2', 'I_LOW2']);
     const published = new Set(RECORDED.map(n => `Measurements/${n}`));
     assert.ok(Object.values(PORT_OBJECTS).flat().every(p => published.has(p)));
+});
+
+test('the limit line: I_HIGH against the source\'s limit when one is wired, otherwise the board\'s rating', () => {
+    const ratings = { HIGH: { voltage: { sensor: 'V_HIGH', low: 0, high: 70 }, current: { sensor: 'I_HIGH', low: -7, high: 7 } },
+        LOW1: { voltage: { sensor: 'V1_LOW', low: 0, high: 70 }, current: { sensor: 'I1_LOW', low: -7, high: 7 } } };
+    const bare: Canvas = { nodes: [{ id: 'board', part: 'twist' }], wires: [] };
+    assert.deepEqual(liveLimit('Measurements/rIHigh_A', bare, ratings), { value: 7, unit: 'A', origin: "the board's rating" });
+    const wired: Canvas = { nodes: [{ id: 'board', part: 'twist' }, { id: 'src', part: 'dc-source', values: { voltage: 30, limit: 1 } }],
+        wires: [{ from: { node: 'src', port: 'out' }, to: { node: 'board', port: 'HIGH' } }] };
+    assert.deepEqual(liveLimit('Measurements/rIHigh_A', wired, ratings), { value: 1, unit: 'A', origin: "the source's" });
+    assert.deepEqual(liveLimit('Measurements/rVHigh_V', wired, ratings), { value: 70, unit: 'V', origin: "the board's rating" });
+    assert.equal(liveLimit('Measurements/rTemp1_degC', wired, ratings), undefined);
+    assert.equal(liveLimit('Measurements/rV2Low_V', wired, ratings), undefined, 'no rating known for LOW2 here');
+});
+
+test('the gauge and the choice of how a value is shown', () => {
+    assert.equal(gaugeFraction(0.5, 1), 0.5);
+    assert.equal(gaugeFraction(3, 1), 1);
+    assert.equal(gaugeFraction(-1, 1), 0);
+    assert.equal(showFromLabel(SHOW_LABEL.gauge), 'gauge');
+    assert.equal(showFromLabel('nonsense'), undefined);
+});
+
+test('the larger plot: zero to the limit, the limit line at the top', () => {
+    const points = sparkline([{ t: 0, v: 0.5 }, { t: 100, v: 0.5 }], 100, 42, 10000, [0, 1]).split(' ');
+    assert.equal(points[1], '100.0,21.0');
+    assert.equal(levelY(1, 42, [0, 1]), 1);
 });

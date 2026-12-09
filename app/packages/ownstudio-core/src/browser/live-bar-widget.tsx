@@ -18,7 +18,8 @@ import { ProcedureModel } from './procedure-model.js';
 import { CanvasProbe } from '../common/canvas-model.js';
 import { WorkbenchId } from '../common/window-layout.js';
 import {
-    LIVE_BAR_VISIBLE, PROBE_MIME, addMonitor, liveBarProbes, liveLabel, liveUnit, missingReason, removeMonitor, sparkline
+    LIVE_BAR_VISIBLE, PROBE_MIME, addMonitor, gaugeFraction, levelY, liveBarProbes, liveLabel, liveLimit, liveUnit, missingReason,
+    removeMonitor, showOf, sparkline
 } from '../common/live-bar.js';
 
 export const LIVE_BAR_WIDGET_ID = 'ownstudio.liveBar';
@@ -240,22 +241,56 @@ export class LiveBarWidget extends ReactWidget {
         return <><span className='ownstudio-live-number'>{formatValue(value)}</span>{value !== undefined && p.unit && <span className='ownstudio-live-unit'> {p.unit}</span>}</>;
     }
 
+    /** One value, drawn as its probe says (frame 33): a number and its last 10 s, a gauge, a state, or a larger plot. */
     protected cell(p: CanvasProbe): React.ReactNode {
         const missing = this.live.missing.has(p.object);
-        const points = sparkline(this.live.history.get(p.object) ?? [], SPARK_W, SPARK_H);
-        return <div key={p.object} className='ownstudio-live-cell' data-live-path={p.object} data-live-missing={missing}
-            title={missing ? missingReason(p.object) : p.object}>
+        const show = showOf(p);
+        const limit = liveLimit(p.object, this.canvas.model, this.canvas.boardDefinition?.port_ratings);
+        const value = this.live.values.get(p.object);
+        return <div key={p.object} className={`ownstudio-live-cell ownstudio-live-show-${show}`} data-live-path={p.object} data-live-missing={missing}
+            data-live-show={show} title={missing ? missingReason(p.object) : `${p.object}: click for its settings in the Inspector`}
+            onClick={() => this.canvas.selectProbe(p.object)}>
             <div className='ownstudio-live-label'>{p.label}
                 <button className='ownstudio-live-remove' title={`Remove ${p.label} from the live bar and its probe from the canvas`}
-                    data-live-remove={p.object} onClick={() => this.remove(p)}><span className={codicon('close')} /></button></div>
+                    data-live-remove={p.object} onClick={e => { e.stopPropagation(); this.remove(p); }}><span className={codicon('close')} /></button></div>
             {missing
                 ? <div className='ownstudio-live-reason'>{missingReason(p.object)}</div>
+                : show === 'state' ? <div className='ownstudio-live-state'>{typeof value === 'number' && Number.isInteger(value) ? String(value) : formatValue(value)}</div>
                 : <>
                     <div className='ownstudio-live-value'>{this.valueText(p)}</div>
-                    <svg className='ownstudio-live-spark' width={SPARK_W} height={SPARK_H} aria-hidden='true'>
-                        {points && <polyline points={points} />}</svg>
+                    {show === 'gauge' ? this.gauge(value, limit?.value)
+                        : show === 'plot' ? this.plot(p, limit?.value)
+                        : <svg className='ownstudio-live-spark' width={SPARK_W} height={SPARK_H} aria-hidden='true'>
+                            {this.points(p, SPARK_W, SPARK_H) && <polyline points={this.points(p, SPARK_W, SPARK_H)} />}</svg>}
                 </>}
         </div>;
+    }
+
+    protected points(p: CanvasProbe, w: number, h: number, range?: readonly [number, number]): string {
+        return sparkline(this.live.history.get(p.object) ?? [], w, h, undefined, range);
+    }
+
+    /** From zero to the limit line; red past 90 % of it. Without a known limit, the number alone. */
+    protected gauge(value: unknown, limit: number | undefined): React.ReactNode {
+        if (limit === undefined || typeof value !== 'number') {
+            return <div className='ownstudio-live-gauge-none'>no limit known</div>;
+        }
+        const f = gaugeFraction(value, limit);
+        return <div className='ownstudio-live-gauge' data-gauge-fraction={f.toFixed(3)} data-gauge-near={f > 0.9}>
+            <div style={{ width: `${f * 100}%` }} /></div>;
+    }
+
+    /** Two cells wide, zero to the limit, the limit line dashed at the top. */
+    protected plot(p: CanvasProbe, limit: number | undefined): React.ReactNode {
+        const w = SPARK_W * 2 + 6;
+        const h = 22;
+        const samples = this.live.history.get(p.object) ?? [];
+        const top = Math.max(limit ?? 0, ...samples.map(s => s.v));
+        const range: [number, number] | undefined = limit !== undefined ? [Math.min(0, ...samples.map(s => s.v)), top] : undefined;
+        const points = this.points(p, w, h, range);
+        return <svg className='ownstudio-live-plotline' width={w} height={h} aria-hidden='true'>
+            {range && limit !== undefined && <line className='ownstudio-live-limit' x1={0} x2={w} y1={levelY(limit, h, range)} y2={levelY(limit, h, range)} />}
+            {points && <polyline points={points} />}</svg>;
     }
 }
 

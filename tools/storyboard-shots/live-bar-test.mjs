@@ -175,6 +175,33 @@ await waitFor('I_HIGH gone from the setup file', async () => !probesOnDisk().inc
 check((await tags()).find(t => t.path === 'Measurements/rIHigh_A')?.filled === false, 'the I_HIGH tag hollow again');
 check(await page.evaluate(() => document.querySelectorAll('.react-flow__node').length) === partsBefore, 'Delete took a part with the tag');
 
+// 3c. Frame 33: a value clicked on the bar opens in the Inspector; "Shown as" changes how the bar draws it, saved with its probe.
+const inspector = () => page.evaluate(() => [...document.querySelectorAll('.ownstudio-field')].filter(f => f.offsetParent)
+    .map(f => `${f.querySelector('span')?.textContent}=${f.querySelector('select')?.value ?? f.querySelector('b')?.textContent}`));
+const showsOnDisk = () => [...fs.readFileSync(path.join(setup, 'ownstudio/setup.yaml'), 'utf8').matchAll(/show: (\S+)/g)].map(m => m[1]);
+async function showAs(p, label, show) {
+    await page.click(`.ownstudio-live-cell[data-live-path="${p}"] .ownstudio-live-value, .ownstudio-live-cell[data-live-path="${p}"] .ownstudio-live-state`);
+    await waitFor(`the Inspector on ${p}`, async () => (await inspector()).includes(`Data object=${p}`));
+    await page.selectOption('select[data-edit="show"]', label);
+    await waitFor(`${p} shown as ${show}`, async () => !!(await page.$(`.ownstudio-live-cell[data-live-path="${p}"][data-live-show="${show}"]`)), 4000);
+}
+await page.click('.ownstudio-live-cell[data-live-path="Measurements/rVHigh_V"] .ownstudio-live-value');
+await waitFor('the Inspector on V_HIGH', async () => (await inspector()).includes('Data object=Measurements/rVHigh_V'));
+{
+    const rows = await inspector();
+    check(rows.includes('Read every=100 ms') && rows.includes('Shown as=number + last 10 s') && rows.some(r => r.startsWith('Limit line=')),
+        `the Inspector rows: ${rows}`);
+}
+await showAs('Measurements/rVHigh_V', 'gauge', 'gauge');
+check(!!(await page.$('[data-live-path="Measurements/rVHigh_V"] .ownstudio-live-gauge, [data-live-path="Measurements/rVHigh_V"] .ownstudio-live-gauge-none')), 'V_HIGH drawn as a gauge');
+await showAs('Measurements/rI1Low_A', 'larger plot', 'plot');
+check(!!(await page.$('[data-live-path="Measurements/rI1Low_A"] .ownstudio-live-plotline')), 'I_LOW1 drawn as a larger plot');
+await sleep(400);
+await shoot('w2-10-gauge-and-plot');
+await showAs('Measurements/rVHigh_V', 'state', 'state');
+await waitFor('the modes in the setup file', async () => JSON.stringify(showsOnDisk()) === JSON.stringify(['state', 'plot']));
+await shoot('w2-11-state-and-plot');
+
 // 4. Fold: one line, the values still read; unfold.
 await page.click('[data-live-fold]');
 await waitFor('folded', async () => (await bar()).mode === 'folded');
@@ -214,6 +241,8 @@ await workbench('Lab');
 await waitFor('the bar after the reload', async () => (await bar())?.cells.length === 3);
 const after = (await bar()).cells.map(c => c.path);
 check(JSON.stringify(after) === JSON.stringify(before), `after the reload: ${after} (before: ${before})`);
+check(!!(await page.$('[data-live-path="Measurements/rVHigh_V"][data-live-show="state"]')) && !!(await page.$('[data-live-path="Measurements/rI1Low_A"][data-live-show="plot"]')),
+    'how each value is shown, after the reload');
 await shoot('w2-06-reloaded');
 
 // Off the path: everything removed leaves the bar, empty, with its sentence; the file has no Monitor probe.

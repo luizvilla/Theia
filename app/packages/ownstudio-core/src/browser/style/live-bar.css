@@ -67,3 +67,16 @@
 }
 .ownstudio-probe-tag.ownstudio-probe-filled { border-style: solid; background: #4aa3e0; color: #10202a; cursor: pointer; }
 .ownstudio-probe-tag.ownstudio-probe-selected { outline: 2px solid #e2ebe8; outline-offset: 1px; }
+
+/* Round 3 (frame 33): how a value is shown, chosen in the Inspector. */
+.ownstudio-live-cell { cursor: pointer; }
+.ownstudio-live-cell:hover { background: color-mix(in srgb, var(--ownstudio-monitor) 8%, transparent); }
+.ownstudio-live-cell.ownstudio-live-show-plot { grid-column: span 2; }
+.ownstudio-live-plotline { display: block; overflow: visible; }
+.ownstudio-live-plotline polyline { fill: none; stroke: var(--ownstudio-monitor); stroke-width: 1.5; }
+.ownstudio-live-limit { stroke: var(--theia-errorForeground); stroke-width: 1; stroke-dasharray: 3 3; }
+.ownstudio-live-gauge { height: 6px; width: 76px; border-radius: 3px; background: color-mix(in srgb, var(--ownstudio-monitor) 18%, transparent); margin-top: 6px; overflow: hidden; }
+.ownstudio-live-gauge > div { height: 100%; background: var(--ownstudio-monitor); }
+.ownstudio-live-gauge[data-gauge-near='true'] > div { background: var(--theia-errorForeground); }
+.ownstudio-live-gauge-none { font-size: 11px; color: var(--theia-descriptionForeground); margin-top: 2px; }
+.ownstudio-live-state { font: 600 17px 'JetBrains Mono', monospace; color: var(--ownstudio-monitor); letter-spacing: 0.04em; line-height: 1.9; }

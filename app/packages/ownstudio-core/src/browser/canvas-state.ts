@@ -14,4 +14,6 @@ export interface CanvasState {
     readonly onDidChange: Event<void>;
     /** W2: the live bar adds, removes and restyles probes as canvas edits (undo, file, timeline). */
     setProbes(probes: CanvasProbe[], summary: string): void;
+    /** W2: a value of the live bar selected (on the bar or as its tag): the Inspector shows it (frame 33). */
+    selectProbe(path: string): void;
 }
