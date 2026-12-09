@@ -242,8 +242,6 @@ class TheExamples(unittest.TestCase):
         self.assertGreaterEqual(recognised, 30)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class FollowingTheCode(unittest.TestCase):
@@ -297,8 +295,39 @@ class FollowingTheCode(unittest.TestCase):
         self.assertFalse(any(c["send"] == "p" for c in describe(setup, code=self.code(without_p))["commands"]))
 
     def test_the_open_link_follows_new_columns(self):
-        stream_lines = []
-        stream = LayoutStream(lambda sample: stream_lines.append(sample), [["a", "b"]])
-        stream.layouts = [("a", "b", "c")]
+        import queue, time
         from ownstudio_lab.serial_link import SerialTextLink
-        self.assertTrue(hasattr(SerialTextLink, "reload"))
+
+        class Port:
+            def __init__(self):
+                self.lines = queue.Queue()
+            def read(self, size):
+                try:
+                    return self.lines.get(timeout=0.05)
+                except queue.Empty:
+                    return b""
+            def write(self, data):
+                pass
+            def close(self):
+                pass
+
+        samples, port = [], Port()
+        link = SerialTextLink(port, {"layouts": [["a", "b"]], "commands": []}, samples.append, lambda text: None)
+        try:
+            def next_values():
+                for _ in range(40):
+                    if samples:
+                        return samples.pop(0)["values"]
+                    time.sleep(0.05)
+            port.lines.put(b"1.0:2.0:3.0:\n")             # three values: the code printed two columns
+            self.assertEqual(next_values(), {"Serial/a": 1.0, "Serial/b": 2.0, "Serial/col3": 3.0})
+            link.reload({"layouts": [["a", "b", "c"]], "commands": []})   # main.cpp saved with a third column
+            port.lines.put(b"1.0:2.0:3.0:\n")
+            self.assertEqual(next_values(), {"Serial/a": 1.0, "Serial/b": 2.0, "Serial/c": 3.0})
+        finally:
+            link.stopped.set()
+            link.thread.join(1)
+
+
+if __name__ == "__main__":
+    unittest.main()
