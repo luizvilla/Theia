@@ -1,0 +1,115 @@
+{
+ "examples_commit": "1af7955",
+ "note": "Characters that switch the converter on (power) and those that do not (safe), per example; written from the examples and checked by hand (W3, Q290). Any other character counts as possible power.",
+ "examples": {
+  "OWNVERTER/BLDC_hall_sensor": {
+   "power": "p",
+   "safe": "dhiu"
+  },
+  "OWNVERTER/FOC_hall_sensor": {
+   "power": "p",
+   "safe": "dimqru"
+  },
+  "OWNVERTER/basic/power_open_loop_manual_duty": {
+   "power": "p",
+   "safe": "dhimqru"
+  },
+  "OWNVERTER/basic/sine_modulation_ot_sin": {
+   "power": "p",
+   "safe": "dfghimqru"
+  },
+  "OWNVERTER/three phase inverter/grid following": {
+   "power": "p",
+   "safe": "12cdhijqrtu"
+  },
+  "OWNVERTER/three phase inverter/grid forming": {
+   "power": "p",
+   "safe": "cdhijqrtu"
+  },
+  "SPIN/PWM/burst_mode": {
+   "power": "p",
+   "safe": "dehirtuy"
+  },
+  "SPIN/PWM/duty_cycle_setting": {
+   "power": "",
+   "safe": "dhu"
+  },
+  "SPIN/PWM/multiple_pwm": {
+   "power": "",
+   "safe": "dhu"
+  },
+  "SPIN/PWM/phase_shift": {
+   "power": "",
+   "safe": "dhrtu"
+  },
+  "TWIST/Basic/Open-Loop PWM": {
+   "power": "p",
+   "safe": "dhiu"
+  },
+  "TWIST/Communication/RS485": {
+   "power": "p",
+   "safe": "hi"
+  },
+  "TWIST/DC_DC/boost_voltage_mode": {
+   "power": "p",
+   "safe": "dhiu"
+  },
+  "TWIST/DC_DC/buck_current_mode": {
+   "power": "p",
+   "safe": "dhiu"
+  },
+  "TWIST/DC_DC/current_ripple_measurement": {
+   "power": "p",
+   "safe": "acdhiru"
+  },
+  "TWIST/DC_DC/independent": {
+   "power": "p",
+   "safe": "dghitu"
+  },
+  "TWIST/DC_DC/interleaved": {
+   "power": "p",
+   "safe": "dhiu"
+  },
+  "TWIST/DC_DC/scope_simple_example": {
+   "power": "p",
+   "safe": "adhirsuz"
+  },
+  "TWIST/Inverter/DQ/Grid Following": {
+   "power": "p",
+   "safe": "12cdhijrtu"
+  },
+  "TWIST/Inverter/DQ/Grid Forming": {
+   "power": "p",
+   "safe": "cdfghijrtu"
+  },
+  "TWIST/Inverter/DQ/Open-Loop": {
+   "power": "p",
+   "safe": "cdhijrtu"
+  },
+  "TWIST/Inverter/Proportional Resonant/grid_following": {
+   "power": "p",
+   "safe": "dhiru"
+  },
+  "TWIST/Inverter/Proportional Resonant/grid_forming": {
+   "power": "p",
+   "safe": "dhirtu"
+  },
+  "TWIST/Microgrid/AC_client_server": {
+   "power": "p",
+   "safe": "hilmr"
+  },
+  "TWIST/Microgrid/AC_peer_to_peer": {
+   "power": "p",
+   "safe": "hirt"
+  },
+  "TWIST/Microgrid/DC_client_server": {
+   "power": "p",
+   "safe": "dhiu"
+  },
+  "TWIST/Microgrid/DC_droop": {
+   "power": "p",
+   "safe": "dhiu"
+  }
+ },
+ "checked": "2026-12-09: the power characters read from each case's body (a mode set to POWERMODE), then each case read by hand; FOC_hall_sensor's q restarts the scope (safe)."
+}

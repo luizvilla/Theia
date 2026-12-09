@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: LGPL-2.1
+"""The serial data link (slice 3a, W3, frame 28; ADR 0019's amendment, Q273, Q290).
+
+OwnTech's classic examples talk plain text over the board's console: they print
+their values as `printk("%.3f:", (double)V1_low_value)` calls ended by
+`printk("\\n")`, and take single characters (`case 'p':`) from a menu that `h`
+prints ("press p : power mode"). This module reads both from a setup's own
+src/main.cpp, so what it finds follows the code as the person edits it:
+
+- `layouts(source)`: the columns of each kind of line the code prints, in order
+  (an example may print two kinds, as `power_open_loop_manual_duty` with or
+  without its scope memory); a line is read with the layout of its length.
+- `commands(source)`: each character of the menu, with its sentence.
+
+Which characters switch the converter on is not guessed from the code at run
+time: it is OwnStudio's list (`serial_commands.json`), one entry per example,
+written from the examples at a known commit and checked by a test (Q290: an
+upstream pull request through Luiz's fork may carry it into the examples later).
+A character the list knows as power asks every time, through the Lab checklist
+and the dialog. In an example the list does not hold, or for a character the
+list does not know in a listed example (the person added a case), every
+character counts as possible power until the person confirms once in the session.
+"""
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import re
+
+from .reading import TextStream
+
+LIST_FILE = os.path.join(os.path.dirname(__file__), "serial_commands.json")
+ORIGIN_FILE = "ownstudio/origin.yaml"
+
+_COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
+# printk("%.3f:", (double)V1_low_value);  printk("%7d:", control_state);  printk("\n");
+_PRINT = re.compile(r'\bprintk\s*\(\s*"((?:[^"\\]|\\.)*)"\s*(?:,\s*((?:[^;()]|\((?:[^;()]|\([^;()]*\))*\))*))?\)\s*;')
+_VALUE_FORMAT = re.compile(r"^\s*%[-+ 0#]*\d*(?:\.\d+)?(?:hh|h|ll|l|z)?[dufgeixX]\s*:\s*$")
+_CASE = re.compile(r"case\s+'(.)'\s*:")
+_MENU = re.compile(r"press\s+(\S)\s*:\s*([^|\"\\]*?)\s*(?:\||\\n|\")")
+
+
+def _strip(source):
+    return _COMMENTS.sub(lambda m: "\n" * m.group(0).count("\n"), source)
+
+
+def column_name(expression):
+    """A column's name from the printed expression: `(double)V1_low_value` → V1_low_value,
+    `static_cast<double>(Vdq_output.d)` → Vdq_output.d, `is_net_synchronized ? 1 : 0` → is_net_synchronized,
+    `scope.get_channel_value(k_app_idx, 1)` → scope_1."""
+    text = expression.strip()
+    text = re.sub(r"^\(\s*(?:double|float|int|unsigned|uint\d+_t|int\d+_t)\s*\)\s*", "", text)
+    cast = re.match(r"^static_cast\s*<[^>]*>\s*\((.*)\)$", text)
+    if cast:
+        text = cast.group(1).strip()
+    text = text.split("?")[0].strip()
+    channel = re.match(r"^(\w+)\.get_channel_value\s*\([^,]*,\s*(\d+)\s*\)$", text)
+    if channel:
+        return f"{channel.group(1)}_{channel.group(2)}"
+    name = re.match(r"^[A-Za-z_][\w.]*(?:\[\d+\])?", text)
+    return name.group(0) if name else text
+
+
+def layouts(source):
+    """The columns of each kind of data line the code prints: lists of names, distinct, in the order of the code.
+
+    A line is the run of one-value printk calls ("%.3f:") ended by printk("\\n"); a name printed twice in one line
+    is numbered (duty_cycle, duty_cycle_2)."""
+    out, current = [], []
+    for match in _PRINT.finditer(_strip(source)):
+        fmt, args = match.group(1), match.group(2)
+        if _VALUE_FORMAT.match(fmt) and args:
+            current.append(column_name(args))
+        elif fmt.strip() in ("\\n", "\\r\\n") and current:
+            names, seen = [], {}
+            for name in current:
+                seen[name] = seen.get(name, 0) + 1
+                names.append(name if seen[name] == 1 else f"{name}_{seen[name]}")
+            if names not in out:
+                out.append(names)
+            current = []
+        elif "\\n" in fmt:
+            current = []        # a sentence ("idle mode\n") ends whatever came before
+    return out
+
+
+def commands(source):
+    """The characters the code takes (`case 'p':`), each with its sentence from the menu ("power mode"), in order."""
+    clean = _strip(source)
+    menu = {}
+    for match in _MENU.finditer(source):
+        menu.setdefault(match.group(1), match.group(2).strip())
+    out, seen = [], set()
+    for match in _CASE.finditer(clean):
+        char = match.group(1)
+        if char in seen:
+            continue
+        seen.add(char)
+        out.append({"char": char, "text": menu.get(char, "")})
+    return out
+
+
+def load_list(path=LIST_FILE):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _example_of(setup):
+    path = os.path.join(setup, ORIGIN_FILE)
+    if not os.path.isfile(path):
+        return None
+    import yaml
+    with open(path, encoding="utf-8") as f:
+        return ((yaml.safe_load(f) or {}).get("example") or "").strip("/") or None
+
+
+def describe(setup, listing=None):
+    """What the Lab shows for a setup's serial link (frame 28): its example, whether OwnStudio's list holds it,
+    each command with its kind (power, safe, or possible power), and the layouts of its lines."""
+    listing = load_list() if listing is None else listing
+    main = os.path.join(setup, "src", "main.cpp")
+    source = pathlib.Path(main).read_text(encoding="utf-8", errors="replace") if os.path.isfile(main) else ""
+    example = _example_of(setup)
+    entry = (listing.get("examples") or {}).get(example) if example else None
+    out = []
+    for command in commands(source):
+        if entry is None or command["char"] not in entry["power"] + entry["safe"]:
+            kind = "possible"
+        else:
+            kind = "power" if command["char"] in entry["power"] else "safe"
+        out.append({**command, "kind": kind})
+    return {"example": example, "listed": entry is not None, "commands": out, "layouts": layouts(source),
+            "baud": 115200}
+
+
+class SendGate:
+    """Whether a character may go to the board now (Q290). One per OwnStudio session: the bridge's.
+
+    `check(char)` gives None (send it) or what to ask: "power" (every time: the checklist must hold and the person
+    confirms) or "possible" (once per session: any character of an unlisted example, or one the list does not know).
+    `confirmed(kind)` records the person's yes; a "possible" yes holds for the rest of the session."""
+
+    def __init__(self, description):
+        self.kinds = {c["char"]: c["kind"] for c in description["commands"]}
+        self.listed = description["listed"]
+        self.possible_confirmed = False
+
+    def check(self, char):
+        kind = self.kinds.get(char, "possible")
+        if kind == "power":
+            return "power"
+        if kind == "possible" and not self.possible_confirmed:
+            return "possible"
+        return None
+
+    def confirmed(self, kind):
+        if kind == "possible":
+            self.possible_confirmed = True
+
+
+class LayoutStream(TextStream):
+    """TextStream with the example's layouts: a line is named by the layout of its length (the first one), and a
+    line of another length keeps the first layout's names as far as they go."""
+
+    def __init__(self, emit, layouts_=(), **options):
+        self.layouts = [tuple(l) for l in layouts_ if l]
+        super().__init__(emit, columns=self.layouts[0] if self.layouts else (), **options)
+
+    def feed(self, line):
+        count = len([f for f in re.split(r"[:;,\s]+", line.strip()) if f])
+        for layout in self.layouts:
+            if len(layout) == count:
+                self.columns = layout
+                break
+        else:
+            self.columns = self.layouts[0] if self.layouts else ()
+        return super().feed(line)
