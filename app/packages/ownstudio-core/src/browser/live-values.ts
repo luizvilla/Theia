@@ -60,6 +60,16 @@ export class LiveValues {
         });
     }
 
+    /** W4: the values the views watch, for a sequence run that reads them through its own link. */
+    get watched(): string[] {
+        return [...this.subscriptions.keys()].sort();
+    }
+
+    /** W4: a sample read by a sequence run (frame 34), taken as the reading loop's own. */
+    ingest(sample: LiveSample): void {
+        this.receive(sample);
+    }
+
     async write(path: string, value: unknown): Promise<void> {
         const [group, name] = splitPath(path);
         await this.board.write(group, { [name]: value });

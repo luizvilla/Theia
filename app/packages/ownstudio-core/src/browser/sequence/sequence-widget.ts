@@ -8,7 +8,7 @@ import * as Blockly from 'blockly/core';
 import * as BlocklyEnglish from 'blockly/msg/en';
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
 import {
-    BaseWidget, ConfirmDialog, Message, OpenerService, Widget, codicon, open
+    ApplicationShell, BaseWidget, ConfirmDialog, Message, OpenerService, Widget, WidgetManager, codicon, open
 } from '@theia/core/lib/browser';
 import { MessageService } from '@theia/core/lib/common';
 import { BinaryBuffer } from '@theia/core/lib/common/buffer';
@@ -18,8 +18,11 @@ import {
     BlocklyWorkspaceState, PROTOTYPE_PALETTE, STEPS_INPUT, SequenceNode, blockType, dump, fromWorkspaceState, plain
 } from '../../common/sequence.js';
 import {
-    Problem, SEQUENCE_PALETTE, editedPython, sequenceBoard, sequenceProblems, sequencePython
+    Problem, SEQUENCE_PALETTE, editedPython, sequenceBoard, sequenceProblems, sequencePythonMap
 } from '../../common/sequence-steps.js';
+import { ProcedureInfo, statusText } from '../../common/procedure-protocol.js';
+import { ProcedureModel } from '../procedure-model.js';
+import { PROCEDURE_WIDGET_ID } from '../procedure-widget.js';
 import { CanvasState } from '../canvas-state.js';
 import { RENDERER_NAME, justify, registerSequenceRenderer } from './sequence-renderer.js';
 import { registerSequenceBlocks, showRefusals } from './sequence-blocks.js';
@@ -47,6 +50,9 @@ export class SequenceWidget extends BaseWidget {
     @inject(CanvasState) protected readonly canvas: CanvasState;
     @inject(OpenerService) protected readonly openers: OpenerService;
     @inject(MessageService) protected readonly messages: MessageService;
+    @inject(ProcedureModel) protected readonly procedures: ProcedureModel;
+    @inject(WidgetManager) protected readonly widgets: WidgetManager;
+    @inject(ApplicationShell) protected readonly shell: ApplicationShell;
 
     protected uri: URI;
     protected host: HTMLDivElement;
@@ -69,6 +75,13 @@ export class SequenceWidget extends BaseWidget {
     /** After "Edit as Python" the file is gone: nothing is saved any more. */
     protected converted = false;
     protected palette: 'prototype' | 'blocks' = 'prototype';
+    /** W4 round 3: Run on the board / on the simulator, the run's line in the tab, and the block each line comes from. */
+    protected boardButton: HTMLButtonElement;
+    protected simulatorButton: HTMLButtonElement;
+    protected runNode: HTMLDivElement;
+    protected linePaths: (string | undefined)[] = [];
+    protected sequenceTitle = '';
+    protected hasPower = false;
 
     @postConstruct()
     protected init(): void {
@@ -84,7 +97,13 @@ export class SequenceWidget extends BaseWidget {
         this.bar.className = 'ownstudio-sequence-bar';
         this.pythonButton = this.button('Show the Python', () => this.togglePython());
         this.editButton = this.button('Edit as Python…', () => this.editAsPython());
-        this.bar.append(this.pythonButton, this.editButton);
+        this.boardButton = this.button('Run on the board', () => this.run('board'));
+        this.boardButton.classList.replace('secondary', 'main');
+        this.boardButton.classList.add('ownstudio-run-ready');
+        this.simulatorButton = this.button('Run on the simulator', () => this.run('simulator'));
+        this.bar.append(this.boardButton, this.simulatorButton, this.pythonButton, this.editButton);
+        this.runNode = document.createElement('div');
+        this.runNode.className = 'ownstudio-sequence-run';
         this.refusalsNode = document.createElement('div');
         this.refusalsNode.className = 'ownstudio-sequence-refusals';
         this.pythonPanel = document.createElement('div');
@@ -100,8 +119,9 @@ export class SequenceWidget extends BaseWidget {
         const body = document.createElement('div');
         body.className = 'ownstudio-sequence-body';
         body.append(this.host, this.pythonPanel);
-        this.node.append(this.problemNode, this.bar, this.refusalsNode, body);
+        this.node.append(this.problemNode, this.bar, this.runNode, this.refusalsNode, body);
         this.toDispose.push(this.canvas.onDidChange(() => this.refresh()));
+        this.toDispose.push(this.procedures.onDidChange(() => this.renderRun()));
         this.toDispose.push({ dispose: () => { this.flush(); this.workspace?.dispose(); } });
     }
 
@@ -320,8 +340,12 @@ export class SequenceWidget extends BaseWidget {
         for (const [path, block] of byPath) {
             showRefusals(block, this.problems.filter(p => p.path.join('.') === path));
         }
-        this.python = this.problems.length ? ''
-            : sequencePython(tree, board, this.uri.path.base, tree.fields?.title || this.uri.path.name);
+        const generated = this.problems.length ? undefined
+            : sequencePythonMap(tree, board, this.uri.path.base, tree.fields?.title || this.uri.path.name);
+        this.python = generated?.text ?? '';
+        this.linePaths = generated?.paths ?? [];
+        this.sequenceTitle = tree.fields?.title || this.uri.path.name;
+        this.hasPower = JSON.stringify(tree).includes('"kind":"power"');
         this.node.dataset.problems = JSON.stringify(this.problems);
         this.node.dataset.python = this.python;
         this.renderSide();
@@ -361,7 +385,115 @@ export class SequenceWidget extends BaseWidget {
         this.pythonButton.textContent = this.showPython ? 'Hide the Python' : 'Show the Python';
         this.editButton.disabled = !this.python;
         this.editButton.title = this.python ? '' : 'Every value must be accepted first.';
+        this.renderRun();
         requestAnimationFrame(() => this.workspace && Blockly.svgResize(this.workspace));
+    }
+
+    /** This sequence's run, if the one in progress (or the last one) came from it. */
+    protected get myRun() {
+        const run = this.procedures.current;
+        return run?.sequence === this.uri?.toString() ? run : undefined;
+    }
+
+    /**
+     * W4 round 3 (frames 27, 34): the generated procedure is written where records go (git-ignored, so the
+     * blocks stay the source), then run by the runner as any procedure: the power dialog asks on the board.
+     */
+    async run(target: 'board' | 'simulator'): Promise<void> {
+        if (!this.python || this.procedures.running) {
+            return;
+        }
+        const relative = `ownstudio/records/.sequences/${this.uri.path.name}.py`;
+        const file = this.uri.parent.parent.resolve(relative.replace(/^ownstudio\//, ''));
+        await this.flush();
+        await this.files.write(file, this.python).catch(async () => this.files.createFile(file, BinaryBuffer.fromString(this.python)));
+        const info: ProcedureInfo = {
+            path: relative, title: this.sequenceTitle, targets: ['board', 'simulator'], tests: [], level: 'L1',
+            power_on: this.hasPower, doc: `Generated from ${this.uri.path.base}.`, sequence: true,
+        };
+        await this.procedures.run(info, target, this.uri.toString());
+        this.renderRun();
+    }
+
+    protected renderRun(): void {
+        if (!this.runNode) {
+            return;
+        }
+        const run = this.myRun;
+        const running = this.procedures.running;
+        const ready = !!this.python && !running;
+        this.boardButton.disabled = this.simulatorButton.disabled = !ready;
+        const why = running ? 'A run is on: one at a time.' : this.python ? '' : 'Every value must be accepted first.';
+        this.boardButton.title = this.simulatorButton.title = why;
+        // the block that runs, lit (frame 34)
+        const byPath = this.blocksByPath();
+        const path = run && !run.done && run.line ? this.linePaths[run.line - 1] : undefined;
+        for (const [p, block] of byPath) {
+            block.getSvgRoot().classList.toggle('ownstudio-running', p === path && p !== '');
+        }
+        this.node.dataset.running = path ?? '';
+        this.runNode.replaceChildren();
+        if (!run) {
+            this.runNode.style.display = 'none';
+            return;
+        }
+        this.runNode.style.display = '';
+        const line = document.createElement('div');
+        line.className = 'ownstudio-sequence-run-line';
+        const where = `On the ${run.target}`;
+        if (!run.done) {
+            const block = path !== undefined ? byPath.get(path) : undefined;
+            const pill = document.createElement('span');
+            pill.className = 'ownstudio-sequence-running';
+            pill.textContent = 'running';
+            line.append(pill, ` ${where}${block && path !== '' ? ` · ${this.blockName(block).replace(/:$/, '')}` : ''} · started ${run.started.toLocaleTimeString()} `);
+            line.append(this.button(run.target === 'simulator' ? 'Cancel' : 'Stop', () => this.procedures.stop()));
+            line.lastElementChild!.classList.add('ownstudio-sequence-stop');
+            line.lastElementChild!.setAttribute('data-sequence-stop', '');
+        } else {
+            const state = run.cancelled ? 'cancelled: nothing was filed' : statusText(run.done.status);
+            const verdict = document.createElement('b');
+            verdict.className = run.done.status === 0 && !run.cancelled ? 'os-test-pass' : 'os-test-fail';
+            verdict.textContent = state;
+            line.append(`${where}: `, verdict, ` ${run.records.length ? `· ${run.records.map(r => r.verdict === 'RECORDED' ? 'recorded' : r.verdict).join(', ')} ` : ''}`);
+            if (run.records.length) {
+                const show = this.button('Open the result', () => this.openResult());
+                show.setAttribute('data-sequence-result', '');
+                line.append(show);
+            }
+        }
+        this.runNode.append(line);
+        if (run.ask) {
+            const ask = document.createElement('div');
+            ask.className = 'ownstudio-sequence-ask';
+            ask.setAttribute('data-sequence-ask', run.ask.question);
+            ask.append(run.ask.question, ' ');
+            if (run.ask.kind === 'confirm') {
+                const yes = this.button('Yes', () => this.procedures.answer(true));
+                yes.classList.replace('secondary', 'main');
+                ask.append(yes, this.button('No', () => this.procedures.answer(false)));
+            } else {
+                const input = document.createElement('input');
+                input.className = 'theia-input';
+                input.type = 'number';
+                ask.append(input, this.button('OK', () => this.procedures.answer(Number(input.value))));
+            }
+            this.runNode.append(ask);
+        }
+        if (run.done?.error && !run.cancelled) {
+            const error = document.createElement('div');
+            error.className = 'ownstudio-problem';
+            error.textContent = run.done.error.split('\n')[0];
+            this.runNode.append(error);
+        }
+    }
+
+    protected async openResult(): Promise<void> {
+        const widget = await this.widgets.getOrCreateWidget(PROCEDURE_WIDGET_ID);
+        if (!widget.isAttached) {
+            await this.shell.addWidget(widget, { area: 'main' });
+        }
+        await this.shell.activateWidget(widget.id);
     }
 
     protected blockName(block: Blockly.BlockSvg): string {

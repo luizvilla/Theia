@@ -31,6 +31,8 @@ The token arguments are an internal runner interface, not a user override.
 
 With --json the runner talks JSON lines, for the app:
     stdout  {"event": "log", "text"} | {"event": "ask", "id", "kind": "number"|"confirm", "question"}
+            {"event": "step", "line"} | {"event": "values", "t", "values", "failed", "missing"}
+            {"event": "monitor", "objects"}                      (a sequence, W4)
             {"event": "record", "path", "verdict"} | {"event": "done", "status", "error"?}
     stdin   {"id", "answer"}
 """
@@ -63,6 +65,7 @@ class Context:
         self.io = io or ConsoleIO()
         self.records = []
         self.conditions = []
+        self.watch = []             # W4: the live bar's values, read by a sequence during its waits
 
     @property
     def campaign(self) -> pathlib.Path:
@@ -287,7 +290,7 @@ def simulate_record(mission, path, board_path, io, sim_target=None) -> int:
 
 
 def run_procedure(mission, path, target_kind, io, board=None, allow_power=False, campaign=None, options=None,
-                  target=None, twin=False, twin_target=None) -> int:
+                  target=None, twin=False, twin_target=None, watch=None) -> int:
     """0: every record passed; 1: a record failed; 2: the procedure could not run.
     twin: after a board run, run the procedure on the simulator at the same conditions."""
     module = load_procedure(path)
@@ -302,6 +305,7 @@ def run_procedure(mission, path, target_kind, io, board=None, allow_power=False,
             io.progress({"stage": "Building the control code for the simulator…"})
         target = open_target(target_kind, mission, board, guard=power_guard(power_on, allow_power), **(options or {}))
     ctx = Context(mission, target, campaign, io, options)
+    ctx.watch = list(watch or [])
     try:
         module.run(target, ctx)
     finally:
@@ -390,6 +394,7 @@ def main(argv=None) -> int:
     parser.add_argument("--option", action="append", default=[], metavar="NAME=VALUE",
                         help="passed to the procedure as ctx.options (numbers parsed)")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--watch", default="", help="data objects (Group/name, comma-separated) a sequence reads during its waits")
     args = parser.parse_args(argv)
     io = JsonIO() if args.json else ConsoleIO()
     mission = args.mission.resolve()
@@ -413,7 +418,7 @@ def main(argv=None) -> int:
         else:
             allow_power = consume_power_token(args.power_token_file, args.power_token)
             status = run_procedure(mission, path, args.target, io, args.board, allow_power, args.campaign, options,
-                                   twin=args.twin)
+                                   twin=args.twin, watch=[w for w in args.watch.split(",") if w])
         io.done(status)
         return status
     except (ProcedureError, TargetError) as err:

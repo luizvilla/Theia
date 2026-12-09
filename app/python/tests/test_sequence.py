@@ -98,11 +98,11 @@ class Setup(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_on(self, procedure, kind, answers=()):
+    def run_on(self, procedure, kind, answers=(), watch=None):
         io = FakeIO(answers)
         harness = Harness()
         target = fake_board_target(harness) if kind == "board" else SimTarget(harness)
-        status = proc.run_procedure(self.m, procedure, kind, io, allow_power=True, target=target)
+        status = proc.run_procedure(self.m, procedure, kind, io, allow_power=True, target=target, watch=watch)
         return status, io, target
 
     def filed(self, io):
@@ -128,6 +128,35 @@ class CaptureRedrawn(Setup):
                 self.assertEqual(io.records[-1][0].name, f"capture-{kind}")
                 if kind == "board":
                     self.assertEqual(target.link.writes[-1], ("Converter", {"Mode": 0}))
+
+
+class DuringTheRun(Setup):
+    """Round 3 (frame 34): the run tells the app which block runs and what the live bar reads."""
+
+    def test_each_block_names_its_line_of_the_procedure(self):
+        _, io, _ = self.run_on(CAPTURE_SEQUENCE, "simulator")
+        lines = CAPTURE_SEQUENCE.read_text().splitlines()
+        stepped = [lines[e["line"] - 1].strip() for e in io.events if e["event"] == "step"]
+        self.assertEqual(stepped, ["seq.setup_check()", 'seq.set("reference", 10.0)', "with seq.power():", "seq.wait(0.08)",
+                                   'with seq.capture("V_LOW1", "I_LOW1"):', 'seq.set("reference", 12.0)', 'seq.report("capture")'])
+
+    def test_the_live_bar_values_are_read_during_the_waits_and_kept_in_the_record(self):
+        (self.m / "long.py").write_text(STEPS.replace("seq.wait(0.2)", "seq.wait(0.5)"))
+        status, io, _ = self.run_on(self.m / "long.py", "board", answers=[True, True], watch=["Measurements/rV1Low_V"])
+        values = [e for e in io.events if e["event"] == "values"]
+        self.assertGreaterEqual(len(values), 1)
+        self.assertEqual(set(values[-1]["values"]), {"Measurements/rV1Low_V", "Measurements/rVHigh_V"})   # watched and monitored
+        folder, _ = io.records[-1]
+        live = (folder / "live.csv").read_text().splitlines()
+        self.assertEqual(live[0], "time_s,V_LOW1_V,V_HIGH_V")
+        self.assertGreaterEqual(len(live) - 1, 5)           # 0.5 s at 10 Hz
+        self.assertAlmostEqual(float(live[-1].split(",")[1]), 12.0, delta=0.5)
+
+    def test_reading_during_the_run_leaves_todays_capture_record_as_it_was(self):
+        status, io, _ = self.run_on(pathlib.Path(capture.__file__), "board")
+        today = self.filed(io)
+        status, io, _ = self.run_on(CAPTURE_SEQUENCE, "board", watch=["Measurements/rVHigh_V"])
+        self.assertEqual(self.filed(io), today)
 
 
 class Blocks(Setup):

@@ -14,6 +14,7 @@ import { iconClass } from './workbenches.js';
 import { LabChecklistModel } from './lab-checklist-model.js';
 import { CHECK_ACTIONS } from '../common/lab-checklist.js';
 import { ProcedureModel, RUN_PROCEDURE_COMMAND } from './procedure-model.js';
+import { NEW_SEQUENCE_COMMAND, OPEN_PROCEDURE_FILE_COMMAND } from './sequence/sequence-open.js';
 import { SimulationChecklistModel } from './simulation-checklist-model.js';
 import { LabList } from '../common/simulation-checklist.js';
 import { ProcedureInfo } from '../common/procedure-protocol.js';
@@ -302,9 +303,17 @@ export class LabPanelWidget extends WindowPanel {
         return <div className='ownstudio-panel-body ownstudio-lab-panel'>
             <div className='ownstudio-panel-head'>Procedures</div>
             {!this.procedures.procedures.length && <p className='ownstudio-muted'>This board offers no default procedure and the setup has none of its own.</p>}
-            {this.procedures.procedures.map(p => <div key={p.path} className='ownstudio-procedure-item'>
-                <span className='ownstudio-dot' /><span>{p.title}<small>{p.targets?.join(' · ')}</small></span>
-            </div>)}
+            {this.procedures.procedures.map(p => {
+                // W4 (frame 27): the setup's own procedures open on a click: a sequence in its blocks, a .py in the editor
+                const own = p.path.startsWith('ownstudio/procedures/');
+                return <div key={p.path} className={`ownstudio-procedure-item${own ? ' ownstudio-procedure-own' : ''}`} data-procedure={p.path}
+                    title={own ? `Open ${p.path}` : p.path} role={own ? 'button' : undefined}
+                    onClick={() => own && this.commands.executeCommand(OPEN_PROCEDURE_FILE_COMMAND.id, p.path)}>
+                    <span className='ownstudio-dot' /><span>{p.title}<small>{p.sequence ? 'blocks' : own ? 'Python' : p.targets?.join(' · ')}</small></span>
+                </div>;
+            })}
+            <div className='ownstudio-procedure-new' role='button' data-new-sequence
+                onClick={() => this.commands.executeCommand(NEW_SEQUENCE_COMMAND.id)}>New sequence</div>
             {this.list('experiment', 'Experiment checklist', experiment.map(check => <div key={check.id}
                 className={`ownstudio-lab-check ownstudio-lab-check-${check.ok ? 'ok' : 'bad'}`} data-check={check.id} data-ok={check.ok}>
                 <span className='ownstudio-dot' /><span><b>{check.label}</b> · {check.sentence}

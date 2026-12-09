@@ -21,7 +21,7 @@ import { ProcedureModel } from './procedure-model.js';
 import { CanvasProbe } from '../common/canvas-model.js';
 import { WorkbenchId } from '../common/window-layout.js';
 import {
-    LIVE_BAR_VISIBLE, PROBE_MIME, addMonitor, csvColumns, recordFileName, gaugeFraction, levelY, liveBarProbes, liveLabel, liveLimit, liveUnit, missingReason,
+    LIVE_BAR_VISIBLE, PROBE_MIME, addMonitor, monitorProbe, csvColumns, recordFileName, gaugeFraction, levelY, liveBarProbes, liveLabel, liveLimit, liveUnit, missingReason,
     removeMonitor, showOf, sparkline
 } from '../common/live-bar.js';
 
@@ -63,7 +63,7 @@ export class LiveBarWidget extends ReactWidget {
         this.canvas.onDidChange(() => this.follow());
         this.live.onDidChange(() => this.update());
         this.board.onDidChange(() => this.update());
-        this.procedures.onDidChange(() => this.layoutBar());
+        this.procedures.onDidChange(() => { this.layoutBar(); this.follow(); });     // W4: Monitor blocks add values for the run
         this.toDispose.push(Disposable.create(() => this.subscription?.dispose()));
         this.toDispose.push(Disposable.create(() => { if (this.recording) { clearInterval(this.recording.timer); void this.board.stopRecording(); } }));
         const dragging = (on: boolean) => (event: DragEvent) => {
@@ -107,7 +107,20 @@ export class LiveBarWidget extends ReactWidget {
     }
 
     protected get probes(): CanvasProbe[] {
-        return liveBarProbes(this.canvas.model);
+        const own = liveBarProbes(this.canvas.model);
+        // W4 (frame 34): a running sequence's Monitor blocks add their values for the run
+        const extra = this.monitored.filter(path => !own.some(p => p.object === path)).map(monitorProbe);
+        return [...own, ...extra];
+    }
+
+    /** The values a running sequence's Monitor blocks watch: outlined on the bar. */
+    protected get monitored(): string[] {
+        return this.procedures.running ? this.procedures.current?.monitored ?? [] : [];
+    }
+
+    /** A value added for the run only: not on the canvas, so it has no × and goes when the run ends. */
+    protected forTheRun(p: CanvasProbe): boolean {
+        return !liveBarProbes(this.canvas.model).some(q => q.object === p.object);
     }
 
     /** In the Lab, open (or folded by the person); elsewhere only during a run, folded, with Stop. */
@@ -250,7 +263,11 @@ export class LiveBarWidget extends ReactWidget {
 
     protected status(): { live: boolean; text: string; title: string } {
         if (this.procedures.running) {
-            // the run's process holds the board link: today's runs read the board themselves (W4's runner will share it)
+            // W4: a sequence reads the bar's values through the link it holds; other runs keep the link to themselves
+            const at = this.procedures.current?.valuesAt;
+            if (at !== undefined && Date.now() - at < 2000) {
+                return { live: true, text: 'from the run', title: 'The run holds the board link and reads these values for the bar.' };
+            }
             return { live: false, text: 'paused', title: 'The run holds the board link: the values come back when it ends.' };
         }
         if (!this.board.link) {
@@ -318,12 +335,15 @@ export class LiveBarWidget extends ReactWidget {
         const show = showOf(p);
         const limit = liveLimit(p.object, this.canvas.model, this.canvas.boardDefinition?.port_ratings);
         const value = this.live.values.get(p.object);
-        return <div key={p.object} className={`ownstudio-live-cell ownstudio-live-show-${show}`} data-live-path={p.object} data-live-missing={missing}
+        const outlined = this.monitored.includes(p.object);
+        const forRun = this.forTheRun(p);
+        return <div key={p.object} className={`ownstudio-live-cell ownstudio-live-show-${show}${outlined ? ' ownstudio-live-monitored' : ''}`}
+            data-live-path={p.object} data-live-missing={missing} data-live-outlined={outlined} data-live-for-run={forRun}
             data-live-show={show} title={missing ? missingReason(p.object) : `${p.object}: click for its settings in the Inspector`}
             onClick={() => this.canvas.selectProbe(p.object)}>
             <div className='ownstudio-live-label'>{p.label}
-                <button className='ownstudio-live-remove' title={`Remove ${p.label} from the live bar and its probe from the canvas`}
-                    data-live-remove={p.object} onClick={e => { e.stopPropagation(); this.remove(p); }}><span className={codicon('close')} /></button></div>
+                {!forRun && <button className='ownstudio-live-remove' title={`Remove ${p.label} from the live bar and its probe from the canvas`}
+                    data-live-remove={p.object} onClick={e => { e.stopPropagation(); this.remove(p); }}><span className={codicon('close')} /></button>}</div>
             {missing
                 ? <div className='ownstudio-live-reason'>{missingReason(p.object)}</div>
                 : show === 'state' ? <div className='ownstudio-live-state'>{typeof value === 'number' && Number.isInteger(value) ? String(value) : formatValue(value)}</div>

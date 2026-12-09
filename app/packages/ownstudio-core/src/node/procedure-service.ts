@@ -39,6 +39,9 @@ export class ProcedureServiceImpl implements ProcedureService {
         if (o.fromRecord) {
             args.push('--from-record', o.fromRecord);
         }
+        if (o.watch?.length) {
+            args.push('--watch', o.watch.join(','));
+        }
         let tokenFolder: string | undefined;
         if (o.powerToken) {
             if (!this.powerTokens.consume(o.powerToken)) {

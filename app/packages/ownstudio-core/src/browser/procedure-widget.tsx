@@ -367,7 +367,7 @@ export class ProcedureWidget extends ReactWidget {
             </div>}
             {twin && <div className='ownstudio-muted'>Simulated at the same conditions: {sim ? <>{this.renderVerdict(sim.verdict)} {this.renderLink(twin)}</> : 'reading…'}</div>}
             {rec && typeof rec.conditions?.reference_to_V === 'number'
-                ? this.renderStep(rec, path, twin, sim)
+                ? <>{this.renderStep(rec, path, twin, sim)}{this.renderChecks(rec)}</>
                 : twin
                     ? <>{this.renderPlot(this.waveforms.get(path), this.waveforms.get(twin), rec ? rec.cases : [], this.predictions.get(path) ?? undefined)}
                         {rec && this.renderComparison(rec, sim)}</>
@@ -435,6 +435,18 @@ export class ProcedureWidget extends ReactWidget {
                     {table.columns.map(c => <td key={c} data-column={c}>{cellText(row, c, c === table.columns.find(x => row.cells[x]?.value !== undefined))}</td>)}</tr>)}</tbody>
             </table>
         </div>;
+    }
+
+    /** W4: a sequence's Check blocks, each a value within its tolerance, passed or failed (beside a step's own table). */
+    protected renderChecks(record: TestRecord): React.ReactNode {
+        const checks = record.cases.filter(c => c.id.startsWith('CHECK.'));
+        if (!checks.length) {
+            return undefined;
+        }
+        return <table className='ownstudio-table ownstudio-overlay-table' data-checks><thead><tr><th>Check</th><th>Measured</th><th>Verdict</th></tr></thead>
+            <tbody>{checks.map(c => <tr key={c.id} data-check-case={c.id}><td>{c.title}</td>
+                <td>{typeof c.measured === 'number' ? Number(c.measured.toPrecision(4)) : '—'} {c.unit ?? ''}</td>
+                <td>{this.renderVerdict(c.passed ? 'PASS' : 'FAIL')}</td></tr>)}</tbody></table>;
     }
 
     protected renderMetrics(record: TestRecord): React.ReactNode {

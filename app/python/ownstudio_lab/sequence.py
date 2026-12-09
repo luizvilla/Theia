@@ -17,11 +17,18 @@ Names are the ones the person reads (V_LOW1, reference); the board description's
 section (boards/<board>/board.yaml) turns them into data objects. A Capture block captures
 around the step after it: the scope is armed before that step and read at the end of its
 window, as the board's default capture does, and the report files the same record.
+
+While it runs, a sequence shares the board link it holds (W4 round 3, frame 34): during every
+wait it reads the live bar's values (``--watch``) and its Monitor blocks' values, ten times a
+second, sends them to the app and keeps them for the record (live.csv). Each block also tells the
+app which line of the procedure runs, so the editor lights the block.
 """
 from __future__ import annotations
 
 import contextlib
+import inspect
 import re
+import time
 
 import yaml
 
@@ -33,6 +40,9 @@ TWIN = default_capture.PROCEDURE["twin"]
 
 class SequenceError(Exception):
     pass
+
+
+SAMPLE_PERIOD_S = 0.1       # the live bar's rate (frame 32)
 
 
 def live_label(path: str) -> str:
@@ -72,6 +82,53 @@ class Sequence:
         self.checks = []
         self.monitored = []
         self._open = None           # the capture waiting for its step
+        self.watch = list(getattr(ctx, "watch", None) or [])
+        self.rows = []              # (time on the target, {path: value}) read during the waits
+        self._started = target.now()
+        self._sent = None
+        caller = inspect.stack()[1]
+        self._source = caller.filename
+
+    # -- what the app hears ------------------------------------------------------------------
+    def _emit(self, message):
+        emit = getattr(self.ctx.io, "emit", None)
+        if emit:
+            emit(message)
+
+    def _step(self):
+        """The line of the procedure that runs this block, for the editor to light it."""
+        frame = inspect.currentframe()
+        while frame is not None and frame.f_code.co_filename != self._source:
+            frame = frame.f_back
+        if frame is not None:
+            self._emit({"event": "step", "line": frame.f_lineno})
+
+    def _sample(self):
+        """One reading of the watched values over the link the run holds; sent at most ten times a second."""
+        paths = list(dict.fromkeys(self.watch + self.monitored))
+        if not paths:
+            return
+        values, missing, failed = {}, [], 0
+        groups = {}
+        for path in paths:
+            group, _, name = path.partition("/")
+            groups.setdefault(group, []).append((path, name))
+        for group, members in groups.items():
+            try:
+                read = self.target.get(group)
+            except Exception:  # noqa: BLE001 - a failed read is skipped and counted, never shown (W1)
+                failed += 1
+                continue
+            for path, name in members:
+                if name in read:
+                    values[path] = read[name]
+                else:
+                    missing.append(path)
+        self.rows.append((self.target.now() - self._started, values))
+        now = self.target.now()     # the target's clock: real time on a board, simulated time on the simulator
+        if self._sent is None or now - self._sent >= SAMPLE_PERIOD_S * 0.9:
+            self._sent = now
+            self._emit({"event": "values", "t": time.time(), "values": values, "failed": failed, "missing": missing})
 
     # -- names -------------------------------------------------------------------------------
     def _path(self, label, among):
@@ -89,6 +146,8 @@ class Sequence:
     # -- blocks ------------------------------------------------------------------------------
     def setup_check(self):
         """The setup check is the checklist OwnStudio shows before Run; here it only marks the start."""
+        self._step()
+        self._sample()
         self.ctx.log(f"{self.title}: setup check passed in OwnStudio")
 
     def set(self, name, value):
@@ -97,6 +156,7 @@ class Sequence:
             raise SequenceError(f"this board has no setting named {name}")
         group, obj = setting["object"].split("/")
         value = float(value)
+        self._step()
         if self._open is not None and self._open["step"] is None:
             before = self.values.get(name)
             if before is None:
@@ -106,11 +166,21 @@ class Sequence:
         self.values[name] = value
 
     def wait(self, seconds):
-        self.target.wait(float(seconds))
+        self._step()
+        left = float(seconds)
+        if not (self.watch or self.monitored):
+            self.target.wait(left)
+            return
+        while left > 1e-9:
+            chunk = min(SAMPLE_PERIOD_S, left)
+            self.target.wait(chunk)
+            left -= chunk
+            self._sample()
 
     @contextlib.contextmanager
     def power(self):
         power = self.board["power_on"]
+        self._step()
         self.target.update(power["group"], {power["name"]: power["value"]})
         try:
             yield
@@ -123,6 +193,7 @@ class Sequence:
         if instrument is None or setting not in (instrument.get("settings") or {}):
             raise SequenceError(f"no instrument {name} with a {setting} setting on this board")
         unit = instrument["settings"][setting]
+        self._step()
         if self.target.kind == "simulator":
             try:
                 self.target.environment(f"{name}.{setting}", float(value))
@@ -133,6 +204,7 @@ class Sequence:
 
     @contextlib.contextmanager
     def capture(self, *labels):
+        self._step()
         config = default_capture.load_default_capture(self.ctx.mission)
         paths = [self._path(label, "scope") for label in labels]
         channels = [{"label": live_label(p), "object": p.split("/")[-1], "unit": unit_of(p)} for p in paths]
@@ -149,18 +221,20 @@ class Sequence:
 
     def monitor(self, *labels):
         """The live bar outlines these values while the run lasts (frame 34)."""
+        self._step()
         paths = [self._path(label, "values") for label in labels]
-        self.monitored += paths
-        emit = getattr(self.ctx.io, "emit", None)
-        if emit:
-            emit({"event": "monitor", "objects": paths})
+        self.monitored += [p for p in paths if p not in self.monitored]
+        self._emit({"event": "monitor", "objects": paths})
+        self._sample()
 
     def ask(self, question):
+        self._step()
         if not self.ctx.confirm(question):
             raise SequenceError(f"stopped: the answer to \"{question}\" was No")
 
     def check(self, label, expected, tolerance, relative):
         """A value within a tolerance (Simulink's verify): a case of the record, passed or failed."""
+        self._step()
         path = self._path(label, "values")
         measured = self._read(path)
         unit = unit_of(path)
@@ -175,6 +249,7 @@ class Sequence:
 
     def report(self, name):
         """The sequence's record: each capture's curves and figures, then the checks."""
+        self._step()
         cases, conditions, files = [], {}, {}
         for index, (config, channels, raw, before, after) in enumerate(self.captures):
             suffix = "" if index == 0 else f".{index + 1}"
@@ -184,9 +259,21 @@ class Sequence:
                 conditions = parts[1]
             files.update(parts[2])
         cases += self.checks
+        if self.rows:
+            files["live.csv"] = self._live_csv()
         if not cases:
             raise SequenceError("nothing to report: the sequence captured and checked nothing")
         passed = self.ctx.record(f"{name}-{self.target.kind}", name.upper().replace("-", "_"), "L1", cases,
                                  conditions=conditions, files=files)
         self.ctx.log(f"Filed the record {name}-{self.target.kind}.")
         return passed
+
+    def _live_csv(self):
+        """What the live bar read during the run (frame 34: the record keeps the live bar's values too)."""
+        paths = list(dict.fromkeys(p for _, values in self.rows for p in values))
+        head = ["time_s"] + [f"{live_label(p)}_{unit_of(p)}".rstrip("_").replace("°C", "degC").replace("Ω", "Ohm") for p in paths]
+        lines = [",".join(head)]
+        for t, values in self.rows:
+            lines.append(",".join([f"{t:.4f}"] + [f"{values[p]:.9g}" if isinstance(values.get(p), (int, float)) else ""
+                                                  for p in paths]))
+        return "\n".join(lines) + "\n"

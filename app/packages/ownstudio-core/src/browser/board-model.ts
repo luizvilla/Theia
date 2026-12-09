@@ -47,7 +47,9 @@ export class BoardModel {
     link: LinkInfo | undefined;
     identity: MissionIdentity | undefined;
     problem: string | undefined;
-    busy = false;     // a flash is running: no polling, no auto-connect
+    busy = false;     // a flash or a run holds the board: no polling, no auto-connect
+    /** W4: why the board is busy, for the status bar (a run said "Flashing…" before). */
+    busyFor: 'flash' | 'run' | undefined;
     /** F19: the open folder is a setup (built and uploaded by Board › Build/Upload), not a 1.0 mission. */
     setup = false;
 
@@ -171,6 +173,7 @@ export class BoardModel {
             throw new Error('Open a mission first.');
         }
         this.busy = true;
+        this.busyFor = 'flash';
         this.link = undefined;
         this.onDidChangeEmitter.fire();
         try {
@@ -188,6 +191,7 @@ export class BoardModel {
      */
     async release(): Promise<() => Promise<void>> {
         this.busy = true;
+        this.busyFor = 'run';
         this.link = undefined;
         await this.service.disconnect();
         this.onDidChangeEmitter.fire();

@@ -5,6 +5,7 @@
 import { inject, injectable, interfaces } from '@theia/core/shared/inversify';
 import { ApplicationShell, OpenHandler, WidgetFactory, WidgetManager } from '@theia/core/lib/browser';
 import { CommandContribution, CommandRegistry, Command } from '@theia/core/lib/common';
+import { OpenerService, open } from '@theia/core/lib/browser';
 import URI from '@theia/core/lib/common/uri';
 import { FileService } from '@theia/filesystem/lib/browser/file-service';
 import { BinaryBuffer } from '@theia/core/lib/common/buffer';
@@ -22,6 +23,9 @@ export const NEW_PROTOTYPE_SEQUENCE_COMMAND: Command = {
     label: 'Lab: Open the Prototype Sequence (Blocks, W0)',
 };
 const PROTOTYPE_FILE = 'ownstudio/procedures/prototype.blockly';
+
+/** W4: a procedure of the setup (a sequence or a .py), opened from the Lab's list; path relative to the setup. */
+export const OPEN_PROCEDURE_FILE_COMMAND: Command = { id: 'ownstudio.procedure.openFile' };
 
 export const NEW_SEQUENCE_COMMAND: Command = {
     id: 'ownstudio.sequence.new',
@@ -70,11 +74,20 @@ export class SequenceContribution implements CommandContribution {
     @inject(MissionService) protected readonly missions: MissionService;
     @inject(FileService) protected readonly files: FileService;
     @inject(SequenceOpenHandler) protected readonly opener: SequenceOpenHandler;
+    @inject(OpenerService) protected readonly openers: OpenerService;
 
     registerCommands(registry: CommandRegistry): void {
         registry.registerCommand(NEW_PROTOTYPE_SEQUENCE_COMMAND, {
             execute: () => this.openPrototype(),
             isEnabled: () => !!this.missions.root,
+        });
+        registry.registerCommand(OPEN_PROCEDURE_FILE_COMMAND, {
+            execute: async (path: string) => {
+                const uri = this.missions.resolve(path);
+                if (uri) {
+                    await open(this.openers, uri);
+                }
+            },
         });
         registry.registerCommand(NEW_SEQUENCE_COMMAND, {
             execute: () => this.newSequence(),

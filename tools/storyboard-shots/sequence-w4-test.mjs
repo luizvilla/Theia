@@ -41,7 +41,7 @@ const state = () => page.evaluate(sel => {
     return w && { tree: w.dataset.tree, python: w.dataset.python ?? '', problems: JSON.parse(w.dataset.problems || '[]'),
         list: w.querySelector('.ownstudio-sequence-refusals')?.offsetHeight ? w.querySelector('.ownstudio-sequence-refusals').innerText : '',
         panel: w.querySelector('.ownstudio-sequence-python pre')?.innerText ?? '',
-        editDisabled: w.querySelector('.ownstudio-sequence-bar button:nth-child(2)')?.disabled };
+        editDisabled: [...w.querySelectorAll('.ownstudio-sequence-bar button')].find(b => b.textContent.startsWith('Edit as Python'))?.disabled };
 }, SEQ);
 
 async function command(label) {
@@ -176,7 +176,7 @@ s = await state();
 check('after a reload: the tab, the blocks and the Python', restored && s.tree === before && s.python.includes('seq.check("V_LOW1", 12.0, 0.5'), s?.tree);
 
 // Edit as Python: asked, then one way
-await page.click(`${SEQ} .ownstudio-sequence-bar button:nth-child(2)`);
+await page.click(`${SEQ} .ownstudio-sequence-bar button:text-is("Edit as Python…")`);
 await page.waitForSelector('.dialogOverlay', { timeout: 5000 });
 const question = await page.textContent('.dialogOverlay');
 check('Edit as Python asks first', question.includes('This is one way') && question.includes('capture.blockly is removed'), question);

@@ -60,6 +60,26 @@ class Methods(Fixture):
             self.assertEqual(found, [{"path": "tests/procedures/step.py", "title": "Step", "targets": ["simulator"],
                                       "tests": ["T1"], "level": "", "power_on": True, "doc": "Step."}])
 
+    def test_a_setups_sequences_and_its_hand_edited_procedures_are_listed(self):
+        """W4: ownstudio/procedures/ holds sequences (.blockly) and procedures made with "Edit as Python"."""
+        with tempfile.TemporaryDirectory() as tmp:
+            mission = pathlib.Path(tmp)
+            own = mission / "ownstudio" / "procedures"
+            own.mkdir(parents=True)
+            power = {"type": "ownstudio_power", "extraState": {"text": "With the power on", "fields": {}}}
+            seq = {"type": "ownstudio_seq", "extraState": {"text": "Setup check", "fields": {"record": "steps", "title": "Load steps"}},
+                   "inputs": {"STEPS": {"block": {"type": "ownstudio_wait", "next": {"block": power}}}}}
+            (own / "steps.blockly").write_text(json.dumps({"blocks": {"languageVersion": 0, "blocks": [seq]}}))
+            (own / "empty.blockly").write_text(json.dumps({"blocks": {"languageVersion": 0, "blocks": []}}))
+            (own / "capture.py").write_text((pathlib.Path(__file__).parent / "data" / "capture_sequence.py").read_text())
+            found = {p["path"]: p for p in self.call("procedures", mission=tmp)["result"]}
+            self.assertEqual(found["ownstudio/procedures/steps.blockly"]["title"], "Load steps")
+            self.assertTrue(found["ownstudio/procedures/steps.blockly"]["power_on"])
+            self.assertTrue(found["ownstudio/procedures/steps.blockly"]["sequence"])
+            self.assertEqual(found["ownstudio/procedures/empty.blockly"]["problem"], "it holds no sequence")
+            self.assertEqual(found["ownstudio/procedures/capture.py"]["title"], "Capture: reference step")   # "twist": TWIST read as None
+            self.assertTrue(found["ownstudio/procedures/capture.py"]["power_on"])
+
     def test_a_setup_gets_its_boards_default_capture_without_example_extras(self):
         with tempfile.TemporaryDirectory() as tmp:
             mission = pathlib.Path(tmp)

@@ -9,7 +9,7 @@ import * as yaml from 'js-yaml';
 import { dump, fromWorkspaceState, SequenceNode, toWorkspaceState, tokens } from './sequence.js';
 import {
     CAPTURE_SEQUENCE, SEQUENCE_PALETTE, SequenceBoard, block, chipFields, editedPython, quantity, sequenceProblems,
-    sequencePython, withField
+    sequencePython, sequencePythonMap, withField
 } from './sequence-steps.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -156,4 +156,14 @@ test('"Edit as Python" keeps the code and says the file is now yours', () => {
     const edited = editedPython(python, 'capture.blockly');
     assert.match(edited, /^# Made from capture\.blockly with "Edit as Python": this file is yours/);
     assert.equal(edited.split('\n').slice(1).join('\n'), python.split('\n').slice(1).join('\n'));
+});
+
+test('each line of the Python names the block it comes from, so a run lights its block (frame 34)', () => {
+    const { text, paths } = sequencePythonMap(CAPTURE_SEQUENCE, TWIST, 'capture.blockly', 'Capture: reference step');
+    const lines = text.split('\n');
+    assert.equal(paths.length, lines.length);
+    const of = (code: string) => paths[lines.findIndex(l => l.trim() === code)];
+    assert.deepEqual([of('seq.setup_check()'), of('seq.set("reference", 10.0)'), of('with seq.power():'), of('seq.wait(0.08)'),
+        of('with seq.capture("V_LOW1", "I_LOW1"):'), of('seq.set("reference", 12.0)'), of('seq.report("capture")'), of('def run(target, ctx):')],
+        ['', '0', '1', '1.0', '1.1', '1.2', '', undefined]);
 });

@@ -190,30 +190,19 @@ class Bridge:
         return json.loads(result.stdout)
 
     def procedures(self, mission):
-        import ast
+        """The board's default capture, the setup's sequences and procedures (ownstudio/procedures/, W4), then
+        tests/procedures/ (1.0 missions)."""
         mission = pathlib.Path(mission)
-        folder = mission / "tests" / "procedures"
         default = capture.procedure_info(mission)
         found = [default] if default else []
-        for path in sorted(folder.glob("*.py")) if folder.is_dir() else []:
-            try:
-                tree = ast.parse(path.read_text())
-            except SyntaxError as err:
-                found.append({"path": f"tests/procedures/{path.name}", "title": path.stem, "problem": f"syntax error: {err}"})
-                continue
-            meta = None
-            for node in tree.body:
-                if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "PROCEDURE" for t in node.targets):
-                    try:
-                        meta = ast.literal_eval(node.value)
-                    except ValueError:
-                        meta = None
-            if not isinstance(meta, dict):
-                continue
-            found.append({"path": f"tests/procedures/{path.name}", "title": meta.get("title", path.stem),
-                          "targets": meta.get("targets", []), "tests": meta.get("tests", []),
-                          "level": meta.get("level", ""), "power_on": bool(meta.get("power_on")),
-                          "doc": (ast.get_docstring(tree) or "").split("\n\n")[0]})
+        own = mission / "ownstudio" / "procedures"
+        for path in sorted(own.glob("*.blockly")) if own.is_dir() else []:
+            found.append(_sequence_info(path, f"ownstudio/procedures/{path.name}"))
+        for folder in (own, mission / "tests" / "procedures"):
+            for path in sorted(folder.glob("*.py")) if folder.is_dir() else []:
+                info = _procedure_info(path, str(path.relative_to(mission)))
+                if info:
+                    found.append(info)
         return found
 
     def flash(self, manifest, serial_number=None, mcumgr=None):
@@ -412,6 +401,66 @@ def _storyboard_bridge(emit):
                       read_ms=float(os.environ.get("OWNSTUDIO_STORYBOARD_READ_MS", "0")),
                       fail_every=int(os.environ.get("OWNSTUDIO_STORYBOARD_READ_FAIL_EVERY", "0")))),
                   emit=emit)
+
+
+
+def _literal(node):
+    """A PROCEDURE dict's value; a name (TWIN, from a generated sequence) reads as None."""
+    import ast
+    def strip(n):
+        if isinstance(n, ast.Name):
+            return ast.Constant(value=None)
+        for field, value in ast.iter_fields(n):
+            if isinstance(value, list):
+                setattr(n, field, [strip(v) if isinstance(v, ast.AST) else v for v in value])
+            elif isinstance(value, ast.AST):
+                setattr(n, field, strip(value))
+        return n
+    return ast.literal_eval(strip(node))
+
+
+def _procedure_info(path, relative):
+    import ast
+    try:
+        tree = ast.parse(path.read_text())
+    except SyntaxError as err:
+        return {"path": relative, "title": path.stem, "problem": f"syntax error: {err}"}
+    meta = None
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "PROCEDURE" for t in node.targets):
+            try:
+                meta = _literal(node.value)
+            except ValueError:
+                meta = None
+    if not isinstance(meta, dict):
+        return None
+    return {"path": relative, "title": meta.get("title", path.stem),
+            "targets": meta.get("targets", []), "tests": meta.get("tests", []),
+            "level": meta.get("level", ""), "power_on": bool(meta.get("power_on")),
+            "doc": (ast.get_docstring(tree) or "").split("\n\n")[0]}
+
+
+def _sequence_info(path, relative):
+    """A sequence drawn in blocks (W4): run from its own tab, which generates its procedure."""
+    def walk(block):
+        while block:
+            yield block
+            inner = (block.get("inputs") or {}).get("STEPS", {}).get("block")
+            yield from walk(inner)
+            block = (block.get("next") or {}).get("block")
+    info = {"path": relative, "title": path.stem, "targets": ["board", "simulator"], "tests": [], "level": "L1",
+            "power_on": False, "doc": "A sequence in blocks.", "sequence": True}
+    try:
+        blocks = (json.loads(path.read_text()).get("blocks") or {}).get("blocks") or []
+    except (OSError, ValueError) as err:
+        return {**info, "problem": f"cannot read it: {err}"}
+    top = next((b for b in blocks if b.get("type") == "ownstudio_seq"), None)
+    if top is None:
+        return {**info, "problem": "it holds no sequence"}
+    fields = (top.get("extraState") or {}).get("fields") or {}
+    info["title"] = fields.get("title") or path.stem
+    info["power_on"] = any(b.get("type") == "ownstudio_power" for b in walk(top))
+    return info
 
 
 if __name__ == "__main__":

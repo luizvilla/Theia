@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-only
+import { OPEN_PROCEDURE_FILE_COMMAND } from './sequence/sequence-open.js';
 import * as React from '@theia/core/shared/react';
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
 import { Message } from '@theia/core/shared/@lumino/messaging';
@@ -151,9 +152,12 @@ export class LabWidget extends ReactWidget {
                         {p.capture.reference.from} → {p.capture.reference.to} {p.capture.reference.unit}</div>
                     <div><span className='ownstudio-field-label'>Window</span> {(p.capture.duration_s * 1e3).toFixed(0)} ms ·{' '}
                         {(p.capture.pretrigger_s * 1e3).toFixed(0)} ms before · {(p.capture.sample_period_s * 1e6).toFixed(0)} µs/sample</div>
-                </div> : <div className='ownstudio-muted'>Tests {p.tests.join(', ')} · <code>{p.path}</code></div>}
+                </div> : <div className='ownstudio-muted'>{p.tests.length ? `Tests ${p.tests.join(', ')} · ` : ''}<code>{p.path}</code></div>}
                 <div className='ownstudio-button-row'>
-                    {(p.capture ? p.targets.filter(t => t === 'board') : p.targets).map(t => <button key={t} className={`theia-button${t === 'board' ? ` ownstudio-run-${ready ? 'ready' : 'blocked'}` : ' secondary'}`}
+                    {p.sequence && <button className='theia-button' data-open-sequence={p.path}
+                        onClick={() => this.commands.executeCommand(OPEN_PROCEDURE_FILE_COMMAND.id, p.path)}>
+                        <span className={codicon('list-tree')} /> Open the blocks</button>}
+                    {(p.sequence ? [] : p.capture ? p.targets.filter(t => t === 'board') : p.targets).map(t => <button key={t} className={`theia-button${t === 'board' ? ` ownstudio-run-${ready ? 'ready' : 'blocked'}` : ' secondary'}`}
                         data-run-target={t} data-ready={t === 'board' ? ready : true}
                         disabled={this.procedures.running || (t === 'board' && !ready)}
                         title={t === 'board' && blocker ? blocker.sentence : `Run on the ${t}`}

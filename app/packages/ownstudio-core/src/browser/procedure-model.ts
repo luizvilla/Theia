@@ -9,6 +9,7 @@ import { ProcedureClient, ProcedureEvent, ProcedureInfo, ProcedureProgress, Proc
 import { MissionService } from './mission-service.js';
 import { BoardModel } from './board-model.js';
 import { LabChecklistModel } from './lab-checklist-model.js';
+import { LiveValues } from './live-values.js';
 
 export const RUN_PROCEDURE_COMMAND = { id: 'ownstudio.procedure.run', category: 'OwnStudio', label: 'Run a Procedure…' };
 export const RUN_SIMULATOR_COMMAND = { id: 'ownstudio.procedure.runSimulator', category: 'OwnStudio', label: 'Run on the Simulator…' };
@@ -40,6 +41,12 @@ export interface ProcedureRun {
     past?: boolean;
     /** Board record being replayed on the simulator after its result-level action. */
     simulationOf?: string;
+    /** W4: the sequence file this run was generated from, the line of its procedure that runs, */
+    sequence?: string;
+    line?: number;
+    /** the values its Monitor blocks watch, and when the run last sent the live bar's values (ms). */
+    monitored?: string[];
+    valuesAt?: number;
 }
 
 /**
@@ -57,6 +64,7 @@ export class ProcedureModel {
     @inject(MissionService) protected readonly missions: MissionService;
     @inject(PreferenceService) protected readonly preferences: PreferenceService;
     @inject(LabChecklistModel) protected readonly checklist: LabChecklistModel;
+    @inject(LiveValues) protected readonly live: LiveValues;
 
     procedures: ProcedureInfo[] = [];
     problem: string | undefined;
@@ -70,7 +78,7 @@ export class ProcedureModel {
     protected init(): void {
         this.client.onEvent(({ runId, event }) => this.receive(runId, event));
         this.missions.onDidChange(() => this.refresh());
-        this.missions.onDidChangeFiles(uris => uris.some(u => u.path.toString().includes('/tests/procedures/')) && this.refresh());
+        this.missions.onDidChangeFiles(uris => uris.some(u => /\/(tests|ownstudio)\/procedures\//.test(u.path.toString())) && this.refresh());
         this.timeline.onDidMove(() => void this.refresh());     // F17: a restore rarely changes the procedures: not on the move's path
         this.refresh();
     }
@@ -107,7 +115,7 @@ export class ProcedureModel {
     }
 
     /** Returns false if the user declined or nothing could start. */
-    async run(info: ProcedureInfo, target: 'simulator' | 'board'): Promise<boolean> {
+    async run(info: ProcedureInfo, target: 'simulator' | 'board', sequence?: string): Promise<boolean> {
         const root = this.missions.root;
         if (!root || this.running) {
             return false;
@@ -145,13 +153,15 @@ export class ProcedureModel {
             }
             this.restoreBoard = await this.board.release();
         }
-        this.current = { runId: -1, info, target, started: new Date(), log: [], records: [] };
+        this.current = { runId: -1, info, target, started: new Date(), log: [], records: [], ...(sequence ? { sequence } : {}) };
         this.onDidChangeEmitter.fire();
         try {
             this.current.runId = await this.service.start({
                 python: this.preferences.get<string>('ownstudio.python', ''),
                 mission: root.path.fsPath(), procedure: info.path, target, board,
                 powerToken,
+                // W4: a sequence reads the live bar's values through the link it holds
+                ...(sequence ? { watch: this.live.watched } : {}),
             });
         } catch (error) {
             this.finish({ status: 2, error: error instanceof Error ? error.message : String(error) });
@@ -257,6 +267,13 @@ export class ProcedureModel {
             case 'ask': run.ask = { id: event.id, kind: event.kind, question: event.question }; break;
             case 'record': run.records.push({ path: event.path, verdict: event.verdict }); break;
             case 'progress': { const { event: _kind, ...progress } = event; run.progress = progress; break; }
+            case 'step': run.line = event.line; break;
+            case 'monitor': run.monitored = [...new Set([...(run.monitored ?? []), ...event.objects])]; break;
+            case 'values': {
+                run.valuesAt = Date.now();
+                this.live.ingest({ t: event.t, values: event.values, failed: event.failed, missing: event.missing });
+                return;     // the live bar hears it from LiveValues
+            }
             case 'done': this.finish(event); return;
         }
         this.onDidChangeEmitter.fire();

@@ -59,3 +59,12 @@
 .ownstudio-sequence .ownstudio-chip-refused > rect { fill: #E5484D !important; stroke: #ffd9d4 !important; stroke-width: 1px; }
 .ownstudio-sequence .ownstudio-chip-refused text { fill: #fff !important; }
 .ownstudio-sequence .ownstudio-refused > .blocklyPath { stroke: #E5484D !important; stroke-width: 2px !important; }
+
+/* W4 round 3 (frames 27, 34): Run, the run's line, its question; the block that runs is outlined yellow. */
+.ownstudio-sequence-run { margin: 0 10px 6px; padding: 6px 10px; background: #22302d; border-radius: 4px; font: 12px Inter, system-ui, sans-serif; color: #e2ebe8; }
+.ownstudio-sequence-run .theia-button { margin: 0 0 0 6px; min-width: 0; }
+.ownstudio-sequence-running { background: #5a4a16; color: #f0dc55; border-radius: 8px; padding: 0 7px; font-size: 11px; }
+.ownstudio-sequence-stop { background: #7a2e27 !important; color: #ffd9d4 !important; }
+.ownstudio-sequence-ask { margin-top: 6px; padding: 6px 8px; border: 1px dashed #b49cf0; border-radius: 6px; }
+.ownstudio-sequence-ask input { width: 90px; margin-left: 6px; }
+.ownstudio-sequence .ownstudio-running > .blocklyPath { stroke: #f0dc55 !important; stroke-width: 2px !important; }

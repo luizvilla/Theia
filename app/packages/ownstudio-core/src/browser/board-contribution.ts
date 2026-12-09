@@ -153,7 +153,10 @@ export class BoardContribution implements CommandContribution, FrontendApplicati
         let className = 'ownstudio-board';
         const kind = this.board.setup ? 'setup' : 'mission';
         const flashHint = this.board.setup ? "Click to upload the setup's build." : "Click to flash the mission's pre-built firmware.";
-        if (this.board.busy) {
+        if (this.board.busy && this.board.busyFor === 'run') {
+            text = '$(sync~spin) Running on the board…';
+            tooltip = 'A procedure holds the board link until it ends.';
+        } else if (this.board.busy) {
             text = '$(sync~spin) Flashing…';
             tooltip = 'The board is being flashed.';
         } else if (problem && !boards.length) {

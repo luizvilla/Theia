@@ -14,6 +14,8 @@ export interface ProcedureInfo {
     power_on: boolean;
     doc: string;
     problem?: string;
+    /** W4: a sequence in blocks (ownstudio/procedures/*.blockly), run from its own tab. */
+    sequence?: boolean;
     /** Board-supplied default capture, shown as a form in the Lab. */
     capture?: {
         channels: { label: string; object: string; unit: string }[];
@@ -39,6 +41,12 @@ export type ProcedureEvent =
     | { event: 'ask'; id: number; kind: 'number' | 'confirm'; question: string }
     | { event: 'record'; path: string; verdict: 'PASS' | 'FAIL' | 'BLOCKED' | 'RECORDED' }
     | ({ event: 'progress' } & ProcedureProgress)
+    /** W4 (frame 34): a sequence's block starts (its line in the generated procedure), */
+    | { event: 'step'; line: number }
+    /** what the live bar reads through the run's link, */
+    | { event: 'values'; t: number; values: Record<string, unknown>; failed: number; missing?: string[] }
+    /** and the values its Monitor blocks watch. */
+    | { event: 'monitor'; objects: string[] }
     | { event: 'done'; status: number; error?: string };
 
 export interface ProcedureStart {
@@ -51,6 +59,8 @@ export interface ProcedureStart {
     fromRecord?: string;
     /** One-use capability returned by issuePowerToken after the confirmation dialog. */
     powerToken?: string;
+    /** W4: data objects a sequence reads during its waits (the live bar's values). */
+    watch?: string[];
 }
 
 export interface ProcedureClient {

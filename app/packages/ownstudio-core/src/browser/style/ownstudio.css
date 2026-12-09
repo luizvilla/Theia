@@ -589,3 +589,8 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-extensions-limits { padding: 4px 12px; overflow-y: auto; }
 .ownstudio-extensions-limits p { margin: 6px 0; line-height: 1.4; }
 .ownstudio-extensions-limits .codicon-warning { color: var(--ownstudio-persimmon, #e07a2f); vertical-align: text-bottom; }
+/* W4: the setup's own procedures open on a click; "New sequence" under the list (frame 27) */
+.ownstudio-procedure-own { cursor: pointer; }
+.ownstudio-procedure-own:hover > span:last-child { text-decoration: underline; }
+.ownstudio-procedure-new { cursor: pointer; font-size: 12px; opacity: 0.75; padding: 2px 0 8px 14px; }
+.ownstudio-procedure-new:hover { opacity: 1; text-decoration: underline; }

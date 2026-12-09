@@ -290,30 +290,43 @@ export function sequenceProblems(sequence: SequenceNode, board: SequenceBoard): 
  * the ones the person reads. "Edit as Python" copies this file out: from then on it is the person's.
  */
 export function sequencePython(sequence: SequenceNode, board: SequenceBoard, source: string, title: string): string {
+    return sequencePythonMap(sequence, board, source, title).text;
+}
+
+/** The generated procedure and, for each of its lines, the block it comes from ("0.2", '' for the sequence). */
+export function sequencePythonMap(sequence: SequenceNode, board: SequenceBoard, source: string, title: string):
+    { text: string; paths: (string | undefined)[] } {
     const lines: string[] = [];
-    const emit = (depth: number, text: string) => lines.push('    '.repeat(depth) + text);
+    const paths: (string | undefined)[] = [];
+    let at: number[] | undefined;
+    const emit = (depth: number, text: string) => {
+        lines.push('    '.repeat(depth) + text);
+        paths.push(at?.join('.'));
+    };
     const value = (text: string | undefined, unit: string, vars: Set<string>): string =>
         text && vars.has(text) ? text : fmt(quantity(text ?? '', unit) ?? NaN);
-    const walk = (kids: SequenceNode[], depth: number, vars: Set<string>) => {
+    const walk = (kids: SequenceNode[], depth: number, vars: Set<string>, path: number[] = [], offset = 0) => {
         if (!kids.length) {
+            at = undefined;
             emit(depth, 'pass');
         }
         for (let i = 0; i < kids.length; i++) {
             const node = kids[i];
             const f = node.fields ?? {};
+            at = [...path, i + offset];
             switch (node.kind) {
                 case 'power':
                     emit(depth, 'with seq.power():');
-                    walk(node.kids ?? [], depth + 1, vars);
+                    walk(node.kids ?? [], depth + 1, vars, at);
                     break;
                 case 'loop': {
                     if (f.var !== undefined) {
                         const values = loopTexts(f.values ?? '').map(v => fmt(loopValue(v) ?? NaN));
                         emit(depth, `for ${f.var} in [${values.join(', ')}]:`);
-                        walk(node.kids ?? [], depth + 1, new Set([...vars, f.var]));
+                        walk(node.kids ?? [], depth + 1, new Set([...vars, f.var]), at);
                     } else {
                         emit(depth, `for _ in range(${Number(f.count)}):`);
-                        walk(node.kids ?? [], depth + 1, vars);
+                        walk(node.kids ?? [], depth + 1, vars, at);
                     }
                     break;
                 }
@@ -332,7 +345,7 @@ export function sequencePython(sequence: SequenceNode, board: SequenceBoard, sou
                     // captures around the next step: that step runs inside the capture
                     emit(depth, `with seq.capture(${signals(f.signals ?? '').map(py).join(', ')}):`);
                     const next = kids[++i];
-                    walk(next ? [next] : [], depth + 1, vars);
+                    walk(next ? [next] : [], depth + 1, vars, path, i);
                     break;
                 }
                 case 'mon':
@@ -365,11 +378,16 @@ export function sequencePython(sequence: SequenceNode, board: SequenceBoard, sou
         '',
         'def run(target, ctx):',
         `    seq = Sequence(target, ctx, ${py(title)})`,
-        '    seq.setup_check()',
     );
+    paths.push(...lines.map(() => undefined));
+    at = [];
+    emit(1, 'seq.setup_check()');
     walk(sequence.kids ?? [], 1, new Set());
-    lines.push(`    seq.report(${py(sequence.fields?.record ?? '')})`, '');
-    return lines.join('\n');
+    at = [];
+    emit(1, `seq.report(${py(sequence.fields?.record ?? '')})`);
+    lines.push('');
+    paths.push(undefined);
+    return { text: lines.join('\n'), paths };
 }
 
 // ---- the board's capture, redrawn ------------------------------------------------------------
