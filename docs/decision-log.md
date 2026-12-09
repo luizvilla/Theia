@@ -685,3 +685,32 @@ Recorded in [ADR 0036](adr/0036-firmware-blocks-view-pilot.md); the unit is T9 i
 | Q305 | One build ticket T9, after T2 and T4, gating slice 5's acceptance; growth beyond one unit moves to slice 6? | Yes | Yes. | T9, #40 |
 
 Consequences: the Blocks view joins the glossary; slice 6's block editor joins the map's Out of scope line for slices 6–8; ADR 0004 is narrowed for the Code view (the text stays the source).
+
+## Round 41 (2026-12-09): the interface following the code, and the code following the interface
+
+From [The interface following the code, and the code following the interface](https://github.com/luizvilla/Theia/issues/99), split off W3. Recorded in [ADR 0037](adr/0037-the-code-reading.md); drawn in [frames 40–44](design/slice-3-storyboards.html); units W11–W14 in [plan: Slice 3a](plan.md#slice-3a-the-lab). Before the questions: the canvas already went both ways (V5 reads `setup_routine()`, V6 writes one line, refuses unfinished code, reads back); W3 read commands and columns but kept marks by letter; the live bar said "not published"; sequences and probes were not checked against the code; a ScopeMimicry dump over serial (14 examples) was not decoded at all.
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q306 | The mechanism in slice 3, so slice 4 starts with it? | Yes | Yes. | W11–W14 |
+| Q307 | One mechanism for every panel, extended from V5/V6: one reading of what the code declares on every save; writes that change only their lines, refuse unfinished code and read back? | Yes | Yes. | ADR 0037, W11 |
+| Q308 | The code (`main.cpp`, `data_objects.yaml`) is the source; OwnStudio's files keep only what the code cannot say, by name; a vanished name struck through, "no longer in the code", Rename to… / Remove, never dropped? | Yes | Yes. | W11, W14 |
+| Q309 | A rename only offered ("Was it renamed to V1_LOW?"), never applied by itself? | Yes | Yes. | W14 |
+| Q310 | The interface writes only stubs it can recognise; a stub is OwnStudio's to remove while untouched, the person's once edited? | Yes | Yes. | W12 |
+| Q311 | While the code does not read: the last good reading, greyed, "error at line N", writes refused? | Yes | Yes. | W11 |
+| Q312 | Units in order: code reading, serial commands, names across panels? | Yes | Yes (serial capture added by Q324). | W11–W14 |
+| Q313 | `main.cpp` and `data_objects.yaml` only in slice 3; other files later; panels say "read from main.cpp"? | Yes | Yes. | W11 |
+| Q314 | A write refused while `main.cpp` has unsaved changes ("Save main.cpp first")? | Yes | Yes. | W11 |
+| Q315 | Each write: a `code` dot on the timeline, undone by restoring the dot before, shown at once in an open editor? | Yes | Yes. | W11, W12 |
+| Q316 | One rename notice per save, renaming in every OwnStudio file at once, the files listed? | Yes | Yes. | W14 |
+| Q317 | Frames before the build, ADR 0037, the units inside W10's acceptance? | Yes | Yes. | frames 40–44, #96 |
+| Q318 | Three states worded apart: no longer in the code; not on the board yet, build and flash; not published? | Yes | Yes. | W14 |
+| Q319 | Lists follow the code by themselves (a case is a button, a printed column a column); choices never change by themselves (data objects offered, probes and sequences never added)? | Yes | Yes. | W12, W14 |
+| Q320 | A serial dump (`begin record … end record`) decoded by its names line and trigger index, shown in the same capture view as the ThingSet scope, saved as a CSV with the channel names? | Yes | Yes. Luiz asked whether widgets have a future ticket and whether there should be one as in modular: Q325. | W13 |
+| Q321 | The scope in the code reading (channels in `connectChannel` order, size, delay, trigger function); a case calling the dump is "Retrieve capture", one calling only `scope.start()` "Restart capture"; replay columns named from `connectChannel`? | Yes | Yes; Luiz asked to see how the channels are shown: [frames 40–44](design/slice-3-storyboards.html). | W13 |
+| Q322 | Dump lines kept out of the live bar and the text roll, "Receiving capture… 412/2048" instead? | Yes | Yes, with a progress bar. | W13 |
+| Q323 | The trigger read only in slice 3, a link to its line? | Yes | Yes. | W13 |
+| Q324 | A fourth unit, serial capture, after serial commands and before names across panels? | Yes | Yes. | W13 |
+| Q325 | A capture tile on the live bar now (frame 44 A); widgets as in modular (B) a grilling ticket in slice 4? | Yes | Yes, and the ticket should go through what from modular is brought into OwnStudio, widget by widget. | W13, [Widgets for slow code](https://github.com/luizvilla/Theia/issues/104) |
+
+Consequences: Code reading and Stub join the glossary; W10 waits for W11–W14; triggers written from the interface and source files other than `main.cpp` join the map's Not yet specified.

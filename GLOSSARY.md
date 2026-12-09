@@ -240,6 +240,14 @@ _Avoid_: communication task (the firmware's), serial port (the wire, not the lan
 The table view of all data objects of a firmware, edited by the user and stored as a text file from which the firmware's declarations are generated; it is shared by panels, procedures, the AI agent, test records and the simulator target, and adding a row adds a data object.
 _Avoid_: variable dictionary, object tree (ThingSet's term), register map
 
+**Code reading**:
+What a setup's firmware declares (board settings, data objects, printed columns, serial commands), as read from the last saved version that could be read; every panel shows the code through it, and a name that leaves it is shown as no longer in the code, never dropped.
+_Avoid_: model (unqualified), sync, binding
+
+**Stub**:
+A piece of firmware that OwnStudio writes for the person to fill in, such as a serial command's case, which stays OwnStudio's to remove only until the person edits it, and is the person's after that.
+_Avoid_: template, scaffold, generated code (that is the data object table's)
+
 **Build identity**:
 The git commit, dirty flag and binary hash compiled into a firmware and reported by the board, used to tell whether the board runs the project's code.
 _Avoid_: firmware version (unqualified), hash (unqualified)

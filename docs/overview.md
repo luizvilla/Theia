@@ -72,7 +72,8 @@ flowchart LR
     N28["✓ #28 Specify slice 2"]:::done
     N29["✓ #29 Specify slice 3a<br/>the Lab"]:::done
     N85["👤 #85 Specify slice 3b<br/>libraries, remotes"]:::open
-    N30["👤 #30 Specify slice 4"]:::blocked
+    N30["👤 #30 Specify slice 4"]:::open
+    N104["👤 #104 Widgets for slow code:<br/>what modular brings"]:::open
     N97["✓ #97 Blockly for<br/>the firmware?"]:::done
     F3B["slice 3b build units"]:::fog
     F4["slice 4 build units"]:::fog
@@ -93,7 +94,11 @@ flowchart LR
     N92["🔨 #92 W6 Calibrate sensors"]:::wip
     N93["🔨 #93 W7 Requirement badges"]:::open
     N94["✓ #94 W8 The run guard"]:::done
-    N99["👤 #99 Interface and code<br/>in step? (blocks slice 4)"]:::open
+    N99["✓ #99 Interface and code<br/>in step?"]:::done
+    N100["🔨 #100 W11 The code reading"]:::open
+    N101["🔨 #101 W12 Serial commands<br/>both ways"]:::blocked
+    N102["🔨 #102 W13 Serial capture"]:::blocked
+    N103["🔨 #103 W14 Names across panels"]:::blocked
     N96["🔨👤 #96 W10 Slice 3a acceptance"]:::blocked
   end
 
@@ -162,6 +167,10 @@ flowchart LR
   N94 --> N96
   N99 --> N30
   N99 --> N96
+  N100 --> N101
+  N101 --> N102
+  N102 --> N103
+  N103 --> N96
   N31 --> N32
   N32 --> N33_38
   N33_38 --> N98

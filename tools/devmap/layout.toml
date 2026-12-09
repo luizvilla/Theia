@@ -111,6 +111,7 @@ nodes = [
     { id = "N29", tickets = [29], label = "Specify slice 3a<br/>the Lab" },
     { id = "N85", tickets = [85], label = "Specify slice 3b<br/>libraries, remotes" },
     { id = "N30", tickets = [30], label = "Specify slice 4" },
+    { id = "N104", tickets = [104], label = "Widgets for slow code:<br/>what modular brings" },
     { id = "N97", tickets = [97], label = "Blockly for<br/>the firmware?" },
     { id = "F3B", fog = "slice 3b build units" },
     { id = "F4", fog = "slice 4 build units" },
@@ -157,7 +158,11 @@ nodes = [
     { id = "N92", tickets = [92], label = "W6 Calibrate sensors" },
     { id = "N93", tickets = [93], label = "W7 Requirement badges" },
     { id = "N94", tickets = [94], label = "W8 The run guard" },
-    { id = "N99", tickets = [99], label = "Interface and code<br/>in step? (blocks slice 4)" },
+    { id = "N99", tickets = [99], label = "Interface and code<br/>in step?" },
+    { id = "N100", tickets = [100], label = "W11 The code reading" },
+    { id = "N101", tickets = [101], label = "W12 Serial commands<br/>both ways" },
+    { id = "N102", tickets = [102], label = "W13 Serial capture" },
+    { id = "N103", tickets = [103], label = "W14 Names across panels" },
     { id = "N96", tickets = [96], label = "W10 Slice 3a acceptance" },
 ]
 
