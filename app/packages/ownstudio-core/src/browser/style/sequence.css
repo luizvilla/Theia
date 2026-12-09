@@ -35,3 +35,27 @@
 .ownstudio-sequence .ownstudio-drop-bar { fill: #f0dc55 !important; }
 .ownstudio-sequence .ownstudio-drop-refused .ownstudio-drop-bar { fill: #ef6b5b !important; }
 .ownstudio-sequence .ownstudio-drop-words { fill: #ef6b5b !important; font: 11px Inter, system-ui, sans-serif !important; }
+
+/* W4 (#90): the toolbar, the refusals and the Generated Python panel (frame 27). Only for a sequence of the eleven blocks. */
+.ownstudio-sequence-bar, .ownstudio-sequence-python, .ownstudio-sequence-refusals { display: none; }
+.ownstudio-sequence.ownstudio-sequence-blocks { background: #1a2321 !important; }
+.ownstudio-sequence-blocks .ownstudio-sequence-bar { background: #1a2321; display: flex; gap: 6px; justify-content: flex-end; padding: 6px 10px; }
+.ownstudio-sequence-blocks .ownstudio-sequence-refusals { display: block; }
+.ownstudio-sequence-blocks .ownstudio-sequence-python { display: flex; }
+.ownstudio-sequence-button { min-width: 0; margin: 0; }
+.ownstudio-sequence-body { flex: 1; min-height: 0; display: flex; }
+.ownstudio-sequence-python { flex-direction: column; width: 340px; flex: none; border-left: 1px solid #33433f; background: #141b1a; }
+.ownstudio-sequence-python-head { font: 600 11px Inter, system-ui, sans-serif; color: #b9c7c2; padding: 8px 10px 4px; text-transform: uppercase; letter-spacing: .04em; }
+.ownstudio-sequence-python pre { flex: 1; margin: 0; padding: 6px 10px; overflow: auto; font: 10.5px/1.5 "JetBrains Mono", monospace; color: #e2ebe8; white-space: pre; }
+.ownstudio-sequence-python pre .k { color: #c792ea; } .ownstudio-sequence-python pre .s { color: #c3e88d; }
+.ownstudio-sequence-python pre .n { color: #f78c6c; } .ownstudio-sequence-python pre .c { color: #6b7a74; }
+.ownstudio-sequence-python pre.ownstudio-sequence-python-waiting { color: #8fa39c; font-style: italic; white-space: normal; }
+.ownstudio-sequence-python-note { font: 11px Inter, system-ui, sans-serif; color: #8fa39c; padding: 6px 10px 10px; }
+.ownstudio-sequence-refusals { margin: 0 10px 6px; padding: 6px 10px; border-left: 3px solid #E5484D; background: #2a1c1c; font: 12px Inter, system-ui, sans-serif; color: #ffd9d4; }
+.ownstudio-sequence-refusals-head { font-weight: 600; margin-bottom: 2px; }
+.ownstudio-sequence-refusal { cursor: pointer; padding: 1px 0; }
+.ownstudio-sequence-refusal:hover { text-decoration: underline; }
+.ownstudio-sequence .ownstudio-chip-editable { cursor: text; }
+.ownstudio-sequence .ownstudio-chip-refused > rect { fill: #E5484D !important; stroke: #ffd9d4 !important; stroke-width: 1px; }
+.ownstudio-sequence .ownstudio-chip-refused text { fill: #fff !important; }
+.ownstudio-sequence .ownstudio-refused > .blocklyPath { stroke: #E5484D !important; stroke-width: 2px !important; }

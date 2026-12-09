@@ -78,12 +78,35 @@ export function sentence(kind: StepKind | 'seq' | 'power' | 'loop', f: Fields): 
         case 'wait': return `Wait {v:${f.time ?? ''}}`;
         case 'loop': return f.var !== undefined
             ? `For each {x:${f.var}} in {v:${f.values ?? ''}}` : `Repeat {v:${f.count ?? ''}} times`;
-        case 'instr': return `${f.instrument ?? ''}: set ${f.setting ?? ''} to ${valueChip(f.value)}`;
+        case 'instr': return `{v:${f.instrument ?? ''}} set {v:${f.setting ?? ''}} to ${valueChip(f.value)}`;
         case 'cap': return `Capture ${signals(f.signals ?? '').map(s => `{c:${s}}`).join(' ')} around the next step`;
         case 'mon': return `Monitor ${signals(f.signals ?? '').map(s => `{m:${s}}`).join(' ')} while it runs`;
         case 'ask': return `Ask: {v:"${f.question ?? ''}"}`;
         case 'check': return `Check {m:${f.signal ?? ''}} is {v:${f.value ?? ''}} ± {v:${f.tolerance ?? ''}}`;
     }
+}
+
+/**
+ * The field each chip of the sentence edits, in the chips' order. A signal list (Capture, Monitor)
+ * is one field: each of its chips edits the whole list.
+ */
+export function chipFields(kind: SequenceNode['kind'], f: Fields): string[] {
+    switch (kind) {
+        case 'set': return ['name', 'value'];
+        case 'wait': return ['time'];
+        case 'loop': return f.var !== undefined ? ['var', 'values'] : ['count'];
+        case 'instr': return ['instrument', 'setting', 'value'];
+        case 'cap': case 'mon': return signals(f.signals ?? '').map(() => 'signals');
+        case 'ask': return ['question'];
+        case 'check': return ['signal', 'value', 'tolerance'];
+        default: return [];
+    }
+}
+
+/** The block with one field changed, its sentence made again. */
+export function withField(node: SequenceNode, field: string, value: string): SequenceNode {
+    const fields = { ...node.fields, [field]: value };
+    return { ...node, fields, text: node.kind === 'seq' ? node.text : sentence(node.kind as StepKind, fields) };
 }
 
 /** A value typed in, or the variable of a loop around it (drawn as a variable chip). */
@@ -356,7 +379,7 @@ export function sequencePython(sequence: SequenceNode, board: SequenceBoard, sou
  * V_LOW1 and I_LOW1 around the step to 12 V. On both targets it files today's capture record.
  */
 export const CAPTURE_SEQUENCE: SequenceNode = {
-    ...block('seq', { record: 'capture' }, [
+    ...block('seq', { record: 'capture', title: 'Capture: reference step' }, [
         block('set', { name: 'reference', value: '10 V' }),
         block('power', {}, [
             block('wait', { time: '80 ms' }),
@@ -365,3 +388,26 @@ export const CAPTURE_SEQUENCE: SequenceNode = {
         ]),
     ]),
 };
+
+/** The palette (frame 27): the eleven blocks, with values to change. The setup check and the report are the sequence itself. */
+export const SEQUENCE_PALETTE: SequenceNode[] = [
+    block('power', {}, []),
+    block('set', { name: 'reference', value: '12 V' }),
+    block('wait', { time: '200 ms' }),
+    block('loop', { count: '3' }, []),
+    block('loop', { var: 'I_load', values: '2 A, 4 A' }, []),
+    block('instr', { instrument: 'Load on LOW1', setting: 'current', value: '2 A' }),
+    block('cap', { signals: 'V_LOW1 I_LOW1' }),
+    block('mon', { signals: 'V_HIGH' }),
+    block('ask', { question: 'Probe on?' }),
+    block('check', { signal: 'V_LOW1', value: '12 V', tolerance: '2 %' }),
+];
+
+/** A new sequence: the board's capture, so nobody starts from a blank page (frame 27's note). */
+export const NEW_SEQUENCE = CAPTURE_SEQUENCE;
+
+/** "Edit as Python" (Q289, one way): the generated file, now the person's; the blocks no longer write it. */
+export function editedPython(generated: string, source: string): string {
+    const [, ...rest] = generated.split('\n');
+    return [`# Made from ${source} with "Edit as Python": this file is yours to edit; no blocks write it any more.`, ...rest].join('\n');
+}

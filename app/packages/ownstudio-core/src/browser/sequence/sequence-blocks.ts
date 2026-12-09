@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 // Slice 3a, W0 (#86): the blocks of the prototype, drawn by the sequence renderer.
 // Each block is built from its sentence ("Set {v:duty} to {v:0.5}"), kept as the block's
-// extra state. W4 replaces the sentences with the eleven blocks' own fields.
+// extra state. W4 (#90): a block with fields (the eleven blocks) makes its sentence from them,
+// and each of its chips edits one field.
 import * as Blockly from 'blockly/core';
 import {
-    ChipKind, SequenceKind, footText, STEPS_INPUT, blockType, isLevel, kindOf, plain, tokens
+    ChipKind, SequenceKind, StepKind, footText, STEPS_INPUT, blockType, isLevel, kindOf, plain, tokens
 } from '../../common/sequence.js';
 import { look } from './sequence-renderer.js';
+import { chipFields, sentence } from '../../common/sequence-steps.js';
 import { SingleStepDragStrategy } from './sequence-drag.js';
 
 // The prototype's icons (set B1, objects), as 24×24 strokes.
@@ -32,13 +34,21 @@ function icon(name: string): Blockly.FieldImage {
     return new Blockly.FieldImage(`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`, 16, 16, '');
 }
 
-/** A value, a variable or a signal, drawn as the prototype's chips. W0: not editable yet (W4). */
-export class FieldChip extends Blockly.Field<string> {
-    override EDITABLE = false;
+/** What a chip edits (W4): a field of its block; a signal chip edits its own place in the list. */
+export interface ChipEdit {
+    field: string;
+    /** For a signal list: which signal this chip is. */
+    index?: number;
+    onEdit(value: string, done: boolean): void;
+}
+
+/** A value, a variable or a signal, drawn as the prototype's chips; editable when it holds a field (W4). */
+export class FieldChip extends Blockly.FieldTextInput {
     override SERIALIZABLE = false;
 
-    constructor(readonly chip: ChipKind, text: string) {
+    constructor(readonly chip: ChipKind, text: string, readonly edit?: ChipEdit) {
         super(text);
+        this.EDITABLE = !!edit;
     }
 
     override initView(): void {
@@ -46,6 +56,31 @@ export class FieldChip extends Blockly.Field<string> {
         this.createTextElement_();
         const group = this.getSvgRoot();
         group?.classList.add('ownstudio-chip', `ownstudio-chip-${this.chip}`);
+        if (this.edit) {
+            group?.classList.add('ownstudio-chip-editable');
+            group?.setAttribute('data-field', this.edit.field);
+        }
+    }
+
+    /** A question shows in quotes; it is typed without them. */
+    protected override getText_(): string | null {
+        const value = this.getValue() ?? '';
+        return this.edit?.field === 'question' && !this.isBeingEdited_ ? `"${value}"` : value;
+    }
+
+    protected override doValueUpdate_(value: string): void {
+        super.doValueUpdate_(value);
+        this.edit?.onEdit(value, false);
+    }
+
+    override onFinishEditing_(value: string): void {
+        this.edit?.onEdit(value, true);
+    }
+
+    /** W4: a refused value is drawn in red, with its sentence as the chip's tooltip. */
+    refuse(sentence: string | undefined): void {
+        this.getSvgRoot()?.classList.toggle('ownstudio-chip-refused', !!sentence);
+        this.setTooltip(sentence ?? '');
     }
 
     protected override updateSize_(): void {
@@ -53,7 +88,7 @@ export class FieldChip extends Blockly.Field<string> {
         const width = text ? Blockly.utils.dom.getTextSize(text).width : 0;
         const border = this.chip === 'x' ? 1.3 : 0;
         const height = 15.2 + 2 * border;           // 10.5 px × 1.45
-        this.size_ = new Blockly.utils.Size(width + 12 + 2 * border, height);
+        this.size_ = new Blockly.utils.Size(Math.max(width + 12 + 2 * border, 18), height);
         text?.setAttribute('x', String(6 + border));
         text?.setAttribute('y', String(height / 2));
         const rect = this.borderRect_;
@@ -70,10 +105,44 @@ export class FieldChip extends Blockly.Field<string> {
     }
 }
 
-type SequenceBlock = Blockly.BlockSvg & { ownstudio: { kind: SequenceKind; text: string; fields?: Record<string, string>; naturalWidth?: number; evenWidth?: number } };
+export type SequenceBlock = Blockly.BlockSvg & {
+    ownstudio: { kind: SequenceKind; text: string; fields?: Record<string, string>; naturalWidth?: number; evenWidth?: number };
+};
+
+/** A chip's edit: the block's fields and sentence follow; a signal list is drawn again once typed. */
+function chipEdit(block: SequenceBlock, field: string, index?: number): ChipEdit {
+    return {
+        field, index,
+        onEdit: (value, done) => {
+            if (field === 'signals' && !done) {
+                return;     // a signal list changes once typed: its chip's place would move under the keystrokes
+            }
+            const fields = { ...block.ownstudio.fields };
+            if (field === 'signals') {
+                const list = (fields.signals ?? '').split(/[\s,]+/).filter(Boolean);
+                list.splice(index ?? 0, 1, ...value.split(/[\s,]+/).filter(Boolean));
+                fields.signals = list.join(' ');
+            } else {
+                fields[field] = value;
+            }
+            block.ownstudio.fields = fields;
+            if (block.ownstudio.kind !== 'seq') {
+                block.ownstudio.text = sentence(block.ownstudio.kind as StepKind, fields);
+            }
+            if (field === 'signals') {
+                setTimeout(() => {
+                    if (!block.isDisposed()) {
+                        build(block);
+                        block.queueRender();
+                    }
+                });
+            }
+        },
+    };
+}
 
 function build(block: SequenceBlock): void {
-    const { kind, text } = block.ownstudio;
+    const { kind, text, fields } = block.ownstudio;
     for (const input of [...block.inputList]) {
         if (input.name !== STEPS_INPUT) {
             block.removeInput(input.name);
@@ -81,9 +150,18 @@ function build(block: SequenceBlock): void {
     }
     const head = block.appendDummyInput('HEAD');
     head.appendField(icon(kind === 'seq' ? 'setup' : kind));
+    const keys = fields ? chipFields(kind, fields) : [];
+    let chip = 0;
+    let signal = 0;
     for (const token of tokens(text)) {
-        head.appendField(token.chip ? new FieldChip(token.chip, token.text)
-            : new Blockly.FieldLabel(token.text, isLevel(kind) ? 'ownstudio-seq-head' : 'ownstudio-seq-words'));
+        if (!token.chip) {
+            head.appendField(new Blockly.FieldLabel(token.text, isLevel(kind) ? 'ownstudio-seq-head' : 'ownstudio-seq-words'));
+            continue;
+        }
+        const field = keys[chip++];
+        const edit = field ? chipEdit(block, field, field === 'signals' ? signal++ : undefined) : undefined;
+        const value = field && field !== 'signals' ? fields?.[field] ?? token.text : token.text;
+        head.appendField(new FieldChip(token.chip, value, edit));
     }
     if (isLevel(kind)) {
         if (!block.getInput(STEPS_INPUT)) {
@@ -94,10 +172,27 @@ function build(block: SequenceBlock): void {
         if (footIcon) {
             foot.appendField(icon(footIcon));
         }
-        foot.appendField(new Blockly.FieldLabel(footText({ kind, text, fields: block.ownstudio.fields }), 'ownstudio-seq-foot'));
+        if (kind === 'seq' && fields) {
+            foot.appendField(new Blockly.FieldLabel('Report:', 'ownstudio-seq-foot'));
+            foot.appendField(new FieldChip('v', fields.record ?? '', chipEdit(block, 'record')));
+        } else {
+            foot.appendField(new Blockly.FieldLabel(footText({ kind, text, fields }), 'ownstudio-seq-foot'));
+        }
         block.moveInputBefore('HEAD', STEPS_INPUT);
     }
     block.setTooltip(plain(text));
+}
+
+/** W4: the block's refusals, drawn: its refused chips in red, a refusal of the whole block as a red outline. */
+export function showRefusals(block: Blockly.BlockSvg, problems: { field?: string; sentence: string }[]): void {
+    const chips = block.inputList.flatMap(i => i.fieldRow).filter((f): f is FieldChip => f instanceof FieldChip);
+    for (const chip of chips) {
+        chip.refuse(problems.find(p => p.field && p.field === chip.edit?.field)?.sentence);
+    }
+    const whole = problems.filter(p => !p.field || !chips.some(c => c.edit?.field === p.field));
+    block.getSvgRoot().classList.toggle('ownstudio-refused', whole.length > 0);
+    block.getSvgRoot().setAttribute('data-refusals', problems.map(p => p.sentence).join('\n'));
+    block.setTooltip(problems.length ? problems.map(p => p.sentence).join('\n') : plain((block as SequenceBlock).ownstudio?.text ?? ''));
 }
 
 let registered = false;

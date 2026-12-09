@@ -2,19 +2,27 @@
 // Slice 3a, W0 (#86): a sequence (`ownstudio/procedures/<name>.blockly`, SPEC §4) opens in
 // the centre, drawn by Blockly with the sequence renderer. Every change is saved to the
 // file within a second, so the sequence survives a reload; Theia reopens the tab.
+// W4 (#90): a sequence of the eleven blocks shows its refusals and its generated Python
+// (frame 27), and "Edit as Python" turns it into a procedure edited by hand (Q289, one way).
 import * as Blockly from 'blockly/core';
 import * as BlocklyEnglish from 'blockly/msg/en';
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
 import {
-    BaseWidget, Message, Widget, codicon
+    BaseWidget, ConfirmDialog, Message, OpenerService, Widget, codicon, open
 } from '@theia/core/lib/browser';
+import { MessageService } from '@theia/core/lib/common';
+import { BinaryBuffer } from '@theia/core/lib/common/buffer';
 import URI from '@theia/core/lib/common/uri';
 import { FileService } from '@theia/filesystem/lib/browser/file-service';
 import {
-    BlocklyWorkspaceState, PROTOTYPE_PALETTE, blockType, dump, fromWorkspaceState
+    BlocklyWorkspaceState, PROTOTYPE_PALETTE, STEPS_INPUT, SequenceNode, blockType, dump, fromWorkspaceState, plain
 } from '../../common/sequence.js';
+import {
+    Problem, SEQUENCE_PALETTE, editedPython, sequenceBoard, sequenceProblems, sequencePython
+} from '../../common/sequence-steps.js';
+import { CanvasState } from '../canvas-state.js';
 import { RENDERER_NAME, justify, registerSequenceRenderer } from './sequence-renderer.js';
-import { registerSequenceBlocks } from './sequence-blocks.js';
+import { registerSequenceBlocks, showRefusals } from './sequence-blocks.js';
 import { SEQUENCE_WIDGET_ID } from './sequence-open.js';
 import { SequenceConnectionChecker, SequenceDropLine } from './sequence-drag.js';
 
@@ -36,6 +44,9 @@ const THEME = () => Blockly.Theme.defineTheme('ownstudio-sequence', {
 @injectable()
 export class SequenceWidget extends BaseWidget {
     @inject(FileService) protected readonly files: FileService;
+    @inject(CanvasState) protected readonly canvas: CanvasState;
+    @inject(OpenerService) protected readonly openers: OpenerService;
+    @inject(MessageService) protected readonly messages: MessageService;
 
     protected uri: URI;
     protected host: HTMLDivElement;
@@ -45,6 +56,19 @@ export class SequenceWidget extends BaseWidget {
     protected saveTimer: ReturnType<typeof setTimeout> | undefined;
     protected settling = false;
     protected loading = false;
+    /** W4: the toolbar, the refusals and the Generated Python panel (shown for a sequence of the eleven blocks). */
+    protected bar: HTMLDivElement;
+    protected refusalsNode: HTMLDivElement;
+    protected pythonPanel: HTMLDivElement;
+    protected pythonCode: HTMLPreElement;
+    protected pythonButton: HTMLButtonElement;
+    protected editButton: HTMLButtonElement;
+    protected showPython = true;
+    protected problems: Problem[] = [];
+    protected python = '';
+    /** After "Edit as Python" the file is gone: nothing is saved any more. */
+    protected converted = false;
+    protected palette: 'prototype' | 'blocks' = 'prototype';
 
     @postConstruct()
     protected init(): void {
@@ -56,7 +80,28 @@ export class SequenceWidget extends BaseWidget {
         this.problemNode.className = 'ownstudio-problem ownstudio-sequence-problem';
         this.host = document.createElement('div');
         this.host.className = 'ownstudio-sequence-host';
-        this.node.append(this.problemNode, this.host);
+        this.bar = document.createElement('div');
+        this.bar.className = 'ownstudio-sequence-bar';
+        this.pythonButton = this.button('Show the Python', () => this.togglePython());
+        this.editButton = this.button('Edit as Python…', () => this.editAsPython());
+        this.bar.append(this.pythonButton, this.editButton);
+        this.refusalsNode = document.createElement('div');
+        this.refusalsNode.className = 'ownstudio-sequence-refusals';
+        this.pythonPanel = document.createElement('div');
+        this.pythonPanel.className = 'ownstudio-sequence-python';
+        const heading = document.createElement('div');
+        heading.className = 'ownstudio-sequence-python-head';
+        heading.textContent = 'Generated Python';
+        this.pythonCode = document.createElement('pre');
+        const note = document.createElement('div');
+        note.className = 'ownstudio-sequence-python-note';
+        note.textContent = 'Read-only here: the blocks write it. "Edit as Python" makes it a file you edit by hand, one way.';
+        this.pythonPanel.append(heading, this.pythonCode, note);
+        const body = document.createElement('div');
+        body.className = 'ownstudio-sequence-body';
+        body.append(this.host, this.pythonPanel);
+        this.node.append(this.problemNode, this.bar, this.refusalsNode, body);
+        this.toDispose.push(this.canvas.onDidChange(() => this.refresh()));
         this.toDispose.push({ dispose: () => { this.flush(); this.workspace?.dispose(); } });
     }
 
@@ -132,6 +177,7 @@ export class SequenceWidget extends BaseWidget {
             }
             this.saved = this.serialise();
             this.setProblem(undefined);
+            this.usePalette(fromWorkspaceState(state).fields ? 'blocks' : 'prototype');
         } catch (error) {
             this.setProblem(`This sequence cannot be read: ${error instanceof Error ? error.message : error}`);
         } finally {
@@ -140,6 +186,27 @@ export class SequenceWidget extends BaseWidget {
         await this.settle();
         ws.scroll(24, 24);
         this.settleFlyout();
+    }
+
+    protected button(label: string, run: () => void): HTMLButtonElement {
+        const button = document.createElement('button');
+        button.className = 'theia-button secondary ownstudio-sequence-button';
+        button.textContent = label;
+        button.addEventListener('click', run);
+        return button;
+    }
+
+    /** The prototype's sequence keeps the prototype's palette (W0's test); a sequence of the eleven blocks gets theirs. */
+    protected usePalette(palette: 'prototype' | 'blocks'): void {
+        this.palette = palette;
+        const nodes = palette === 'blocks' ? SEQUENCE_PALETTE : PROTOTYPE_PALETTE;
+        this.workspace?.updateToolbox({
+            kind: 'flyoutToolbox',
+            contents: nodes.map(node => ({
+                kind: 'block', type: blockType(node.kind), gap: 6,
+                extraState: node.fields ? { text: node.text, fields: node.fields } : { text: node.text },
+            })),
+        });
     }
 
     protected setProblem(problem: string | undefined): void {
@@ -195,7 +262,148 @@ export class SequenceWidget extends BaseWidget {
             this.settling = false;
         }
         this.showTree();
+        this.refresh();
         this.scheduleSave();
+    }
+
+    /** The blocks of the sequence by their place in the tree ("0.2.1"), as sequenceProblems() names them. */
+    protected blocksByPath(): Map<string, Blockly.BlockSvg> {
+        const out = new Map<string, Blockly.BlockSvg>();
+        const top = this.workspace?.getTopBlocks(false).find(b => b.type === blockType('seq'));
+        const walk = (first: Blockly.BlockSvg | null, path: number[]) => {
+            let i = 0;
+            for (let b = first; b; b = b.getNextBlock(), i++) {
+                const here = [...path, i];
+                out.set(here.join('.'), b);
+                if (b.getInput(STEPS_INPUT)) {
+                    walk(b.getInputTargetBlock(STEPS_INPUT) as Blockly.BlockSvg | null, here);
+                }
+            }
+        };
+        if (top) {
+            out.set('', top);
+            walk(top.getInputTargetBlock(STEPS_INPUT) as Blockly.BlockSvg | null, []);
+        }
+        return out;
+    }
+
+    /** W4: refusals on the blocks and in the list, the Python beside them. */
+    protected refresh(): void {
+        if (!this.workspace || this.converted) {
+            return;
+        }
+        let tree: SequenceNode | undefined;
+        try {
+            tree = fromWorkspaceState(Blockly.serialization.workspaces.save(this.workspace) as BlocklyWorkspaceState);
+        } catch {
+            tree = undefined;
+        }
+        const definition = this.canvas.boardDefinition;
+        const board = definition && sequenceBoard(definition);
+        const blocks = tree?.fields !== undefined;
+        this.node.classList.toggle('ownstudio-sequence-blocks', blocks);
+        if (!tree || !blocks) {
+            this.problems = [];
+            this.python = '';
+            this.node.dataset.problems = '[]';
+            this.node.dataset.python = '';
+            return;
+        }
+        if (!board) {
+            this.problems = [];
+            this.python = '';
+            this.renderSide('Open a setup whose board offers sequence blocks to check the values and see the Python.');
+            return;
+        }
+        this.problems = sequenceProblems(tree, board);
+        const byPath = this.blocksByPath();
+        for (const [path, block] of byPath) {
+            showRefusals(block, this.problems.filter(p => p.path.join('.') === path));
+        }
+        this.python = this.problems.length ? ''
+            : sequencePython(tree, board, this.uri.path.base, tree.fields?.title || this.uri.path.name);
+        this.node.dataset.problems = JSON.stringify(this.problems);
+        this.node.dataset.python = this.python;
+        this.renderSide();
+    }
+
+    protected renderSide(notice?: string): void {
+        this.refusalsNode.replaceChildren();
+        const byPath = this.blocksByPath();
+        if (this.problems.length) {
+            const head = document.createElement('div');
+            head.className = 'ownstudio-sequence-refusals-head';
+            head.textContent = this.problems.length === 1 ? 'This sequence cannot run yet: one value is refused.'
+                : `This sequence cannot run yet: ${this.problems.length} values are refused.`;
+            this.refusalsNode.append(head);
+            for (const problem of this.problems) {
+                const block = byPath.get(problem.path.join('.'));
+                const item = document.createElement('div');
+                item.className = 'ownstudio-sequence-refusal';
+                const what = document.createElement('b');
+                what.textContent = block ? this.blockName(block) : 'The sequence';
+                item.append(what, ` ${problem.sentence}`);
+                item.addEventListener('click', () => {
+                    if (block && !block.isDisposed()) {
+                        block.select();
+                        this.workspace?.centerOnBlock(block.id);
+                    }
+                });
+                this.refusalsNode.append(item);
+            }
+        }
+        this.refusalsNode.style.display = this.problems.length ? '' : 'none';
+        this.pythonCode.replaceChildren(...(notice ? [document.createTextNode(notice)]
+            : this.python ? highlight(this.python)
+                : [document.createTextNode('The Python appears once every value is accepted.')]));
+        this.pythonCode.classList.toggle('ownstudio-sequence-python-waiting', !this.python);
+        this.pythonPanel.style.display = this.showPython ? '' : 'none';
+        this.pythonButton.textContent = this.showPython ? 'Hide the Python' : 'Show the Python';
+        this.editButton.disabled = !this.python;
+        this.editButton.title = this.python ? '' : 'Every value must be accepted first.';
+        requestAnimationFrame(() => this.workspace && Blockly.svgResize(this.workspace));
+    }
+
+    protected blockName(block: Blockly.BlockSvg): string {
+        const text = plain((block as unknown as { ownstudio?: { text?: string } }).ownstudio?.text ?? '');
+        return block.type === blockType('seq') ? 'Report:' : `${text}:`;
+    }
+
+    protected togglePython(): void {
+        this.showPython = !this.showPython;
+        this.renderSide();
+    }
+
+    /**
+     * Q289: "Edit as Python" is one way. The generated procedure becomes `<name>.py` beside the sequence,
+     * now the person's to edit; the `.blockly` file is removed (the setup's timeline keeps it).
+     */
+    async editAsPython(): Promise<void> {
+        if (!this.python) {
+            return;
+        }
+        const base = this.uri.path.base;
+        const target = this.uri.parent.resolve(`${this.uri.path.name}.py`);
+        if (await this.files.exists(target)) {
+            this.messages.error(`${target.path.base} already exists beside ${base}: rename one of them first.`);
+            return;
+        }
+        const ok = await new ConfirmDialog({
+            title: 'Edit as Python',
+            msg: `The blocks of ${base} become ${target.path.base}, a procedure you edit by hand. This is one way: `
+                + `no blocks write it again, and ${base} is removed (the timeline keeps it).`,
+            ok: 'Edit as Python',
+            cancel: 'Keep the blocks',
+        }).open();
+        if (!ok) {
+            return;
+        }
+        await this.flush();
+        await this.files.createFile(target, BinaryBuffer.fromString(editedPython(this.python, base)));
+        this.converted = true;
+        await this.files.delete(this.uri);
+        this.close();
+        await open(this.openers, target);
     }
 
     protected async settleFlyout(): Promise<void> {
@@ -229,7 +437,7 @@ export class SequenceWidget extends BaseWidget {
     protected async flush(): Promise<void> {
         clearTimeout(this.saveTimer);
         this.saveTimer = undefined;
-        if (!this.workspace || this.problemNode.textContent) {
+        if (!this.workspace || this.problemNode.textContent || this.converted) {
             return;
         }
         const text = this.serialise();
@@ -240,4 +448,21 @@ export class SequenceWidget extends BaseWidget {
         await this.files.write(this.uri, text);
         this.node.dataset.savedAt = String(Date.now());
     }
+}
+
+/** Python, coloured as frame 27's panel: keywords, strings, numbers. */
+function highlight(code: string): Node[] {
+    const out: Node[] = [];
+    const re = /(#[^\n]*)|("(?:[^"\\]|\\.)*")|\b(from|import|def|with|for|in|pass|True|False)\b|\b(\d+(?:\.\d+)?(?:e[-+]?\d+)?)\b/g;
+    let at = 0;
+    for (let m = re.exec(code); m; m = re.exec(code)) {
+        out.push(document.createTextNode(code.slice(at, m.index)));
+        const span = document.createElement('span');
+        span.className = m[1] ? 'c' : m[2] ? 's' : m[3] ? 'k' : 'n';
+        span.textContent = m[0];
+        out.push(span);
+        at = m.index + m[0].length;
+    }
+    out.push(document.createTextNode(code.slice(at)));
+    return out;
 }

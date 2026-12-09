@@ -9,7 +9,8 @@ import URI from '@theia/core/lib/common/uri';
 import { FileService } from '@theia/filesystem/lib/browser/file-service';
 import { BinaryBuffer } from '@theia/core/lib/common/buffer';
 import { MissionService } from '../mission-service.js';
-import { PROTOTYPE_SEQUENCE, toWorkspaceState } from '../../common/sequence.js';
+import { PROTOTYPE_SEQUENCE, SequenceNode, toWorkspaceState } from '../../common/sequence.js';
+import { NEW_SEQUENCE } from '../../common/sequence-steps.js';
 import type { SequenceWidget } from './sequence-widget.js';
 
 export const SEQUENCE_WIDGET_ID = 'ownstudio.sequence';
@@ -21,6 +22,12 @@ export const NEW_PROTOTYPE_SEQUENCE_COMMAND: Command = {
     label: 'Lab: Open the Prototype Sequence (Blocks, W0)',
 };
 const PROTOTYPE_FILE = 'ownstudio/procedures/prototype.blockly';
+
+export const NEW_SEQUENCE_COMMAND: Command = {
+    id: 'ownstudio.sequence.new',
+    label: 'Lab: New Sequence (Blocks)',
+};
+const PROCEDURES = 'ownstudio/procedures';
 
 /** Builds a sequence widget, loading its code the first time. */
 export function sequenceWidgetFactory(container: interfaces.Container): WidgetFactory {
@@ -69,6 +76,27 @@ export class SequenceContribution implements CommandContribution {
             execute: () => this.openPrototype(),
             isEnabled: () => !!this.missions.root,
         });
+        registry.registerCommand(NEW_SEQUENCE_COMMAND, {
+            execute: () => this.newSequence(),
+            isEnabled: () => !!this.missions.root,
+        });
+    }
+
+    /** W4: a new sequence starts as the board's capture redrawn in blocks (frame 27), named capture, capture-2, … */
+    async newSequence(): Promise<URI | undefined> {
+        for (let n = 1; n < 100; n++) {
+            const uri = this.missions.resolve(`${PROCEDURES}/${n === 1 ? 'capture' : `capture-${n}`}${SEQUENCE_EXTENSION}`);
+            if (!uri) {
+                return undefined;
+            }
+            if (!await this.files.exists(uri)) {
+                const sequence: SequenceNode = { ...NEW_SEQUENCE, fields: { ...NEW_SEQUENCE.fields, record: n === 1 ? 'capture' : `capture-${n}` } };
+                await this.files.createFile(uri, BinaryBuffer.fromString(JSON.stringify(toWorkspaceState(sequence), undefined, 1) + '\n'));
+                await this.opener.open(uri);
+                return uri;
+            }
+        }
+        return undefined;
     }
 
     /** W0: the prototype's sequence, written into the setup the first time, then opened. */

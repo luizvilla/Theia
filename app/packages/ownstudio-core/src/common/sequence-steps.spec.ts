@@ -6,9 +6,10 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as yaml from 'js-yaml';
-import { dump, fromWorkspaceState, SequenceNode, toWorkspaceState } from './sequence.js';
+import { dump, fromWorkspaceState, SequenceNode, toWorkspaceState, tokens } from './sequence.js';
 import {
-    CAPTURE_SEQUENCE, SequenceBoard, block, quantity, sequenceProblems, sequencePython
+    CAPTURE_SEQUENCE, SEQUENCE_PALETTE, SequenceBoard, block, chipFields, editedPython, quantity, sequenceProblems,
+    sequencePython, withField
 } from './sequence-steps.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -128,4 +129,31 @@ test('loops, instruments, monitor, ask and check in Python', () => {
     assert.match(python, /\n {4}seq\.monitor\("V_HIGH"\)\n {4}with seq\.power\(\):\n {8}for I_load in \[2\.0, 0\.5\]:\n/);
     assert.match(python, /\n {12}seq\.instrument\("Load on LOW1", "current", I_load\)\n {12}seq\.check\("V_LOW1", 12\.0, 2\.0, relative=True\)\n/);
     assert.match(python, /\n {8}for _ in range\(3\):\n {12}pass\n {8}seq\.ask\("Load back to 2 A\?"\)\n {4}seq\.report\("steps"\)\n$/);
+});
+
+test('each chip edits a field; a changed field makes the sentence again', () => {
+    for (const node of [...SEQUENCE_PALETTE, ...CAPTURE_SEQUENCE.kids!]) {
+        const chips = tokens(node.text).filter(t => t.chip).length;
+        assert.equal(chipFields(node.kind, node.fields ?? {}).length, chips, node.text);
+    }
+    const set = withField(block('set', { name: 'reference', value: '12 V' }), 'value', '80 V');
+    assert.equal(set.text, 'Set {v:reference} to {v:80 V}');
+    assert.deepEqual(sequenceProblems(seq(set), TWIST).map(p => p.field), ['value']);
+    assert.equal(withField(block('cap', { signals: 'V_LOW1' }), 'signals', 'V_LOW1 V_HIGH').text,
+        'Capture {c:V_LOW1} {c:V_HIGH} around the next step');
+});
+
+test('the palette offers the eleven blocks, each accepted as it comes', () => {
+    const kinds = new Set(['seq', ...SEQUENCE_PALETTE.map(n => n.kind)]);
+    assert.deepEqual([...kinds].sort(), ['ask', 'cap', 'check', 'instr', 'loop', 'mon', 'power', 'seq', 'set', 'wait']);
+    for (const node of SEQUENCE_PALETTE.filter(n => !n.kids)) {
+        assert.deepEqual(refusals(node), [], node.text);
+    }
+});
+
+test('"Edit as Python" keeps the code and says the file is now yours', () => {
+    const python = sequencePython(CAPTURE_SEQUENCE, TWIST, 'capture.blockly', 'Capture: reference step');
+    const edited = editedPython(python, 'capture.blockly');
+    assert.match(edited, /^# Made from capture\.blockly with "Edit as Python": this file is yours/);
+    assert.equal(edited.split('\n').slice(1).join('\n'), python.split('\n').slice(1).join('\n'));
 });
