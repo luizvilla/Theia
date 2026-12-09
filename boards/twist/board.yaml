@@ -79,6 +79,23 @@ examples:
   - TWIST/DC_DC/buck_voltage_mode
 wiring_templates: []   # draw.io templates arrive in slice 2
 
+# W4 (#90): what the sequence blocks need that the devicetree does not say. Values are data objects
+# (Group/name); blocks show them as the probes do (V_LOW1). Limits come from the port ratings.
+sequence:
+  power_on: {group: Converter, name: Mode, value: 1}
+  # "Set <name> to <value>": a value the firmware takes, and the port whose rating bounds it.
+  settings:
+    reference: {object: Converter/wVoltageRef_V, unit: V, port: LOW1}
+  # What the firmware scope records (Capture), and what ThingSet reads while it runs (Monitor, Check).
+  scope: [Measurements/rV1Low_V, Measurements/rI1Low_A, Measurements/rVHigh_V, Measurements/rDuty]
+  values: [Measurements/rVHigh_V, Measurements/rIHigh_A, Measurements/rV1Low_V, Measurements/rI1Low_A,
+           Measurements/rV2Low_V, Measurements/rI2Low_A, Measurements/rDuty]
+  # Instruments on the canvas's ports. Without a driver (W5) the person is asked to set them.
+  instruments:
+    Source: {port: HIGH, settings: {voltage: V, current: A}}
+    Load on LOW1: {port: LOW1, settings: {current: A}}
+    Load on LOW2: {port: LOW2, settings: {current: A}}
+
 # Every Twist setup gets this procedure without adding files to an example.
 # Channels are data-object names reported by the firmware scope; the labels are
 # the probe names shown on the setup canvas and in the result viewer.

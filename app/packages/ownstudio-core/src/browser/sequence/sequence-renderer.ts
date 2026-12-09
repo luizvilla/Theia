@@ -34,15 +34,16 @@ const BODY_BOTTOM = 1;      // the band's 3 px padding, less the last step's 2 p
 export const EDGE_COLOUR: Partial<Record<SequenceKind, string>> = {
     set: '#e2ebe8', instr: '#e2ebe8', wait: '#7d8f89', ask: '#b49cf0',
     cap: '#e0a526', mon: '#4aa3e0',
+    check: '#5cc489',     // W4: a check passes or fails; green as the verdicts
     // No edge on the setup check and the report: the prototype's look, kept by Luiz after W0
     // (decision log, note after round 38), where Q289's point 4 said green.
 };
 export const FILL: Record<SequenceKind, string> = {
-    set: '#3a4744', wait: '#3a4744', instr: '#3a4744', cap: '#3a4744', mon: '#3a4744', ask: '#3a474400',     // ask: see-through, yet it takes the pointer (fill none would not)
+    set: '#3a4744', wait: '#3a4744', instr: '#3a4744', cap: '#3a4744', mon: '#3a4744', check: '#3a4744', ask: '#3a474400',     // ask: see-through, yet it takes the pointer (fill none would not)
     seq: '#2c3a37', power: '#b84a12', loop: '#6b7a74',
 };
 const STROKE: Partial<Record<SequenceKind, string>> = {
-    set: '#8fa39c', wait: '#8fa39c', instr: '#8fa39c', cap: '#8fa39c', mon: '#8fa39c', ask: '#8fa39c', seq: '#4a5a56',
+    set: '#8fa39c', wait: '#8fa39c', instr: '#8fa39c', cap: '#8fa39c', mon: '#8fa39c', check: '#8fa39c', ask: '#8fa39c', seq: '#4a5a56',
 };
 
 /** What the renderer needs to know of a block, kept on the block itself. */

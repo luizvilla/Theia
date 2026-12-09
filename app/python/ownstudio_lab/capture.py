@@ -277,6 +277,34 @@ def _ripple(raw: dict, channel: str, kind: str, sample_period_s: float) -> dict:
     return {**case, "measured": float(last.max() - last.min()) * 1e3, "unit": "mV"}
 
 
+def capture_parts(target, ctx, config, raw, channels, before, after, suffix=""):
+    """One capture's part of a record: its cases (level before, final, rise, overshoot, ripple), the run's
+    conditions and its waveform file. The default capture and a sequence's Capture block (W4) both file it."""
+    wave = _aligned_waveform(raw, float(config["sample_period_s"]))
+    if target.kind == "simulator":
+        wave = _window(wave, float(config["pretrigger_s"]))
+    available = next((c["object"] for c in channels if c.get("object") in wave), None)
+    if available is None:
+        raise CaptureError("the firmware scope returned none of the configured probe channels")
+    files = {f"waveform{suffix}.csv": waveform_csv(wave, channels)}
+    # V3: the L and C the canvas had, and the what-if sentence when they are not the board's own.
+    conditions = {**_canvas_conditions(ctx.mission), **_gains(ctx.mission), **what_if.conditions(ctx.mission),
+                  "reference_from_V": before, "reference_to_V": after,
+                  "sample_period_s": float(wave.get("period_s", config["sample_period_s"]))}
+    if target.kind == "board" and "rVHigh_V" in wave:
+        conditions["v_high_V"] = float(np.asarray(wave["rVHigh_V"], dtype=float)[-1])
+    elif target.kind == "simulator":
+        conditions["v_high_V"] = ctx.options.get("v_in", conditions.get("v_high_V"))
+        conditions["load_ohm"] = ctx.options.get("load_ohm", conditions.get("load_ohm"))
+        conditions.pop("what_if", None)
+        conditions.update(what_if.conditions(ctx.mission, {k: ctx.options.get(k) for k in ("inductance_H", "capacitance_F")}))
+    conditions = {key: value for key, value in conditions.items() if value is not None}
+    cases = _metrics(wave, available, before, after) + [_ripple(raw, available, target.kind, float(config["sample_period_s"]))]
+    if suffix:
+        cases = [{**case, "id": case["id"] + suffix} for case in cases]
+    return cases, conditions, files
+
+
 def run(target, ctx):
     config = load_default_capture(ctx.mission)
     reference = config["reference"]
@@ -294,26 +322,6 @@ def run(target, ctx):
     target.update(reference["group"], {reference["name"]: after})
     target.wait(max(0.0, float(config["duration_s"]) - float(config["pretrigger_s"])))
     raw = target.capture()
-    wave = _aligned_waveform(raw, float(config["sample_period_s"]))
-    if target.kind == "simulator":
-        wave = _window(wave, float(config["pretrigger_s"]))
-    available = next((c["object"] for c in config["channels"] if c.get("object") in wave), None)
-    if available is None:
-        raise CaptureError("the firmware scope returned none of the configured probe channels")
-    files = {"waveform.csv": waveform_csv(wave, config["channels"])}
-    # V3: the L and C the canvas had, and the what-if sentence when they are not the board's own.
-    conditions = {**_canvas_conditions(ctx.mission), **_gains(ctx.mission), **what_if.conditions(ctx.mission),
-                  "reference_from_V": before, "reference_to_V": after,
-                  "sample_period_s": float(wave.get("period_s", config["sample_period_s"]))}
-    if target.kind == "board" and "rVHigh_V" in wave:
-        conditions["v_high_V"] = float(np.asarray(wave["rVHigh_V"], dtype=float)[-1])
-    elif target.kind == "simulator":
-        conditions["v_high_V"] = ctx.options.get("v_in", conditions.get("v_high_V"))
-        conditions["load_ohm"] = ctx.options.get("load_ohm", conditions.get("load_ohm"))
-        conditions.pop("what_if", None)
-        conditions.update(what_if.conditions(ctx.mission, {k: ctx.options.get(k) for k in ("inductance_H", "capacitance_F")}))
-    conditions = {key: value for key, value in conditions.items() if value is not None}
-    ctx.record(f"capture-{target.kind}", "CAPTURE", "L1",
-               _metrics(wave, available, before, after) + [_ripple(raw, available, target.kind, float(config["sample_period_s"]))],
-               conditions=conditions, files=files)
-    ctx.log(f"Filed {len(wave['t'])} samples; power is switching off.")
+    cases, conditions, files = capture_parts(target, ctx, config, raw, config["channels"], before, after)
+    ctx.record(f"capture-{target.kind}", "CAPTURE", "L1", cases, conditions=conditions, files=files)
+    ctx.log(f"Filed {len(files['waveform.csv'].splitlines()) - 1} samples; power is switching off.")

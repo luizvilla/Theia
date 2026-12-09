@@ -4,7 +4,7 @@
 // extra state. W4 replaces the sentences with the eleven blocks' own fields.
 import * as Blockly from 'blockly/core';
 import {
-    ChipKind, FOOT, LevelKind, SequenceKind, STEPS_INPUT, blockType, isLevel, kindOf, plain, tokens
+    ChipKind, SequenceKind, footText, STEPS_INPUT, blockType, isLevel, kindOf, plain, tokens
 } from '../../common/sequence.js';
 import { look } from './sequence-renderer.js';
 import { SingleStepDragStrategy } from './sequence-drag.js';
@@ -20,6 +20,7 @@ const ICON: Record<string, string> = {
     cap: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M5 15h3l2-7 3 9 2-5h4"/>',
     mon: '<path d="M3 17a9 9 0 0 1 18 0"/><path d="M12 17l4-5"/><circle cx="12" cy="17" r="1.2"/>',
     ask: '<circle cx="9" cy="7" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17.5 7.5a2.5 2.5 0 1 1 3 2.4c-.6.2-1 .7-1 1.3v.6M19.5 15v.2"/>',
+    check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',
     report: '<path d="M6 2h9l4 4v16H6z"/><path d="M15 2v4h4M9 12h7M9 16h7M9 8h3"/>',
 };
 const ICON_COLOUR: Record<string, string> = { cap: '#e0a526', mon: '#4aa3e0' };
@@ -69,7 +70,7 @@ export class FieldChip extends Blockly.Field<string> {
     }
 }
 
-type SequenceBlock = Blockly.BlockSvg & { ownstudio: { kind: SequenceKind; text: string; naturalWidth?: number; evenWidth?: number } };
+type SequenceBlock = Blockly.BlockSvg & { ownstudio: { kind: SequenceKind; text: string; fields?: Record<string, string>; naturalWidth?: number; evenWidth?: number } };
 
 function build(block: SequenceBlock): void {
     const { kind, text } = block.ownstudio;
@@ -93,7 +94,7 @@ function build(block: SequenceBlock): void {
         if (footIcon) {
             foot.appendField(icon(footIcon));
         }
-        foot.appendField(new Blockly.FieldLabel(FOOT[kind as LevelKind], 'ownstudio-seq-foot'));
+        foot.appendField(new Blockly.FieldLabel(footText({ kind, text, fields: block.ownstudio.fields }), 'ownstudio-seq-foot'));
         block.moveInputBefore('HEAD', STEPS_INPUT);
     }
     block.setTooltip(plain(text));
@@ -107,7 +108,7 @@ export function registerSequenceBlocks(): void {
         return;
     }
     registered = true;
-    for (const kind of ['seq', 'power', 'loop', 'set', 'wait', 'instr', 'cap', 'mon', 'ask'] as SequenceKind[]) {
+    for (const kind of ['seq', 'power', 'loop', 'set', 'wait', 'instr', 'cap', 'mon', 'ask', 'check'] as SequenceKind[]) {
         Blockly.Blocks[blockType(kind)] = {
             init(this: SequenceBlock) {
                 this.ownstudio = { kind, text: '' };
@@ -123,10 +124,12 @@ export function registerSequenceBlocks(): void {
                 }
             },
             saveExtraState(this: SequenceBlock) {
-                return { text: this.ownstudio.text };
+                const { text, fields } = this.ownstudio;
+                return fields ? { text, fields } : { text };
             },
-            loadExtraState(this: SequenceBlock, state: { text?: string }) {
+            loadExtraState(this: SequenceBlock, state: { text?: string; fields?: Record<string, string> }) {
                 this.ownstudio.text = state.text ?? '';
+                this.ownstudio.fields = state.fields;
                 build(this);
             },
         };

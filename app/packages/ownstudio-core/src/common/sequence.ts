@@ -5,7 +5,7 @@
 // the prototype's sequence and palette, the tree as the prototype prints it, and the
 // conversion to and from the `.blockly` file (Blockly's own JSON).
 
-export type StepKind = 'set' | 'wait' | 'instr' | 'cap' | 'mon' | 'ask';
+export type StepKind = 'set' | 'wait' | 'instr' | 'cap' | 'mon' | 'ask' | 'check';
 export type LevelKind = 'seq' | 'power' | 'loop';
 export type SequenceKind = StepKind | LevelKind;
 
@@ -14,6 +14,8 @@ export interface SequenceNode {
     kind: SequenceKind;
     /** The sentence, with chips: {v:value} {x:variable} {c:captured signal} {m:monitored signal}. */
     text: string;
+    /** W4: what the person typed in the block's fields; the sentence is made from them (sequence-steps.ts). */
+    fields?: Record<string, string>;
     kids?: SequenceNode[];
 }
 
@@ -59,7 +61,12 @@ export function dump(node: SequenceNode, depth = 0): string {
         return `${pad}· ${plain(node.text)}\n`;
     }
     return `${pad}▼ ${plain(node.text)}\n` + node.kids.map(k => dump(k, depth + 1)).join('')
-        + `${pad}▲ ${FOOT[node.kind as LevelKind]}\n`;
+        + `${pad}▲ ${footText(node)}\n`;
+}
+
+/** A level's footer; a sequence with a named record (W4) reports it. */
+export function footText(node: SequenceNode): string {
+    return node.kind === 'seq' && node.fields?.record ? `Report: ${node.fields.record}` : FOOT[node.kind as LevelKind];
 }
 
 export const hasPower = (node: SequenceNode): boolean => node.kind === 'power' || (node.kids ?? []).some(hasPower);
@@ -106,7 +113,7 @@ export interface BlocklyBlockState {
     y?: number;
     deletable?: boolean;
     movable?: boolean;
-    extraState?: { text: string };
+    extraState?: { text: string; fields?: Record<string, string> };
     inputs?: Record<string, { block?: BlocklyBlockState }>;
     next?: { block?: BlocklyBlockState };
 }
@@ -120,7 +127,7 @@ export const blockType = (kind: SequenceKind): string => BLOCK_PREFIX + kind;
 
 export function kindOf(type: string): SequenceKind | undefined {
     const kind = type.startsWith(BLOCK_PREFIX) ? type.slice(BLOCK_PREFIX.length) : '';
-    return (['set', 'wait', 'instr', 'cap', 'mon', 'ask', ...LEVELS] as string[]).includes(kind) ? kind as SequenceKind : undefined;
+    return (['set', 'wait', 'instr', 'cap', 'mon', 'ask', 'check', ...LEVELS] as string[]).includes(kind) ? kind as SequenceKind : undefined;
 }
 
 /** One block (and the steps after it, as Blockly's `next` chain). */
@@ -129,7 +136,9 @@ export function toBlockState(nodes: SequenceNode[]): BlocklyBlockState | undefin
     if (!first) {
         return undefined;
     }
-    const state: BlocklyBlockState = { type: blockType(first.kind), extraState: { text: first.text } };
+    const state: BlocklyBlockState = {
+        type: blockType(first.kind), extraState: first.fields ? { text: first.text, fields: first.fields } : { text: first.text },
+    };
     if (first.kids) {
         const inner = toBlockState(first.kids);
         state.inputs = inner ? { [STEPS_INPUT]: { block: inner } } : {};
@@ -155,6 +164,9 @@ function fromChain(state: BlocklyBlockState | undefined): SequenceNode[] {
             throw new Error(`not a sequence block: ${b.type}`);
         }
         const node: SequenceNode = { kind, text: b.extraState?.text ?? '' };
+        if (b.extraState?.fields) {
+            node.fields = b.extraState.fields;
+        }
         if (isLevel(kind)) {
             node.kids = fromChain(b.inputs?.[STEPS_INPUT]?.block);
         }

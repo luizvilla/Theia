@@ -1,0 +1,192 @@
+# SPDX-License-Identifier: LGPL-2.1
+"""What a sequence drawn in blocks runs (slice 3a, W4, #90).
+
+OwnStudio generates a procedure from a ``.blockly`` sequence; the procedure calls this module,
+one call per block, so it stays readable and runs from the command line like any procedure:
+
+    seq = Sequence(target, ctx, "Capture: reference step")
+    seq.setup_check()
+    seq.set("reference", 10.0)
+    with seq.power():
+        seq.wait(0.08)
+        with seq.capture("V_LOW1", "I_LOW1"):
+            seq.set("reference", 12.0)
+    seq.report("capture")
+
+Names are the ones the person reads (V_LOW1, reference); the board description's ``sequence``
+section (boards/<board>/board.yaml) turns them into data objects. A Capture block captures
+around the step after it: the scope is armed before that step and read at the end of its
+window, as the board's default capture does, and the report files the same record.
+"""
+from __future__ import annotations
+
+import contextlib
+import re
+
+import yaml
+
+from . import capture as default_capture
+
+# A board run's simulation at the same conditions (procedure --twin): as the default capture.
+TWIN = default_capture.PROCEDURE["twin"]
+
+
+class SequenceError(Exception):
+    pass
+
+
+def live_label(path: str) -> str:
+    """The name a person reads, as live-bar.ts's liveLabel: Measurements/rV1Low_V is V_LOW1."""
+    name = path.split("/")[-1]
+    bare = re.sub(r"_[A-Za-z]+$", "", re.sub(r"^[rwcse](?=[A-Z])", "", name))
+    sensor = re.fullmatch(r"([VI])(\d?)(Low|High)", bare)
+    if sensor:
+        return f"{sensor[1]}_{sensor[3].upper()}{sensor[2]}"
+    return re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", bare).upper()
+
+
+def unit_of(path: str) -> str:
+    suffix = re.search(r"_([A-Za-z]+)$", path.split("/")[-1])
+    return {"degC": "°C", "Ohm": "Ω"}.get(suffix[1], suffix[1]) if suffix else ""
+
+
+def board_sequence(mission) -> dict:
+    """The ``sequence`` section of this setup's board description."""
+    setup = yaml.safe_load((mission / "ownstudio" / "setup.yaml").read_text()) or {}
+    board = setup.get("board")
+    path = next((d / board / "board.yaml" for d in default_capture._board_dirs() if (d / board / "board.yaml").is_file()), None)
+    if path is None:
+        raise SequenceError(f"no board description for {board}")
+    section = (yaml.safe_load(path.read_text()) or {}).get("sequence")
+    if not isinstance(section, dict):
+        raise SequenceError(f"the {board} board has no sequence blocks")
+    return section
+
+
+class Sequence:
+    def __init__(self, target, ctx, title):
+        self.target, self.ctx, self.title = target, ctx, title
+        self.board = board_sequence(ctx.mission)
+        self.values = {}            # what each setting was last set to
+        self.captures = []          # (channels, raw, before, after)
+        self.checks = []
+        self.monitored = []
+        self._open = None           # the capture waiting for its step
+
+    # -- names -------------------------------------------------------------------------------
+    def _path(self, label, among):
+        paths = self.board.get(among) or []
+        found = next((p for p in paths if live_label(p) == label), None)
+        if found is None:
+            known = ", ".join(live_label(p) for p in paths)
+            raise SequenceError(f"{label} is not one of this board's values ({known})")
+        return found
+
+    def _read(self, path):
+        group, name = path.split("/")
+        return float(self.target.get(group)[name])
+
+    # -- blocks ------------------------------------------------------------------------------
+    def setup_check(self):
+        """The setup check is the checklist OwnStudio shows before Run; here it only marks the start."""
+        self.ctx.log(f"{self.title}: setup check passed in OwnStudio")
+
+    def set(self, name, value):
+        setting = (self.board.get("settings") or {}).get(name)
+        if setting is None:
+            raise SequenceError(f"this board has no setting named {name}")
+        group, obj = setting["object"].split("/")
+        value = float(value)
+        if self._open is not None and self._open["step"] is None:
+            before = self.values.get(name)
+            if before is None:
+                before = float(self.target.get(group)[obj])
+            self._open["step"] = (name, before, value)
+        self.target.update(group, {obj: value})
+        self.values[name] = value
+
+    def wait(self, seconds):
+        self.target.wait(float(seconds))
+
+    @contextlib.contextmanager
+    def power(self):
+        power = self.board["power_on"]
+        self.target.update(power["group"], {power["name"]: power["value"]})
+        try:
+            yield
+        finally:
+            self.target.update(power["group"], {power["name"]: 0})
+
+    def instrument(self, name, setting, value):
+        """W5 gives instruments drivers; until then the simulator sets its plant and a person sets the bench."""
+        instrument = (self.board.get("instruments") or {}).get(name)
+        if instrument is None or setting not in (instrument.get("settings") or {}):
+            raise SequenceError(f"no instrument {name} with a {setting} setting on this board")
+        unit = instrument["settings"][setting]
+        if self.target.kind == "simulator":
+            try:
+                self.target.environment(f"{name}.{setting}", float(value))
+            except Exception as err:  # noqa: BLE001 - the plant names what it can change
+                raise SequenceError(f"the simulator cannot set {name}'s {setting}: {err}") from err
+        elif not self.ctx.confirm(f"Set {name}'s {setting} to {float(value):g} {unit}, then confirm."):
+            raise SequenceError(f"stopped: {name}'s {setting} was not set")
+
+    @contextlib.contextmanager
+    def capture(self, *labels):
+        config = default_capture.load_default_capture(self.ctx.mission)
+        paths = [self._path(label, "scope") for label in labels]
+        channels = [{"label": live_label(p), "object": p.split("/")[-1], "unit": unit_of(p)} for p in paths]
+        self.target.arm()
+        self._open = {"step": None}
+        try:
+            yield
+            self.target.wait(max(0.0, float(config["duration_s"]) - float(config["pretrigger_s"])))
+            raw = self.target.capture()
+        finally:
+            step, self._open = self._open["step"], None
+        _, before, after = step or (None, 0.0, 0.0)
+        self.captures.append((config, channels, raw, before, after))
+
+    def monitor(self, *labels):
+        """The live bar outlines these values while the run lasts (frame 34)."""
+        paths = [self._path(label, "values") for label in labels]
+        self.monitored += paths
+        emit = getattr(self.ctx.io, "emit", None)
+        if emit:
+            emit({"event": "monitor", "objects": paths})
+
+    def ask(self, question):
+        if not self.ctx.confirm(question):
+            raise SequenceError(f"stopped: the answer to \"{question}\" was No")
+
+    def check(self, label, expected, tolerance, relative):
+        """A value within a tolerance (Simulink's verify): a case of the record, passed or failed."""
+        path = self._path(label, "values")
+        measured = self._read(path)
+        unit = unit_of(path)
+        allowed = abs(expected) * tolerance / 100 if relative else tolerance
+        shown = f"{tolerance:g} %" if relative else f"{tolerance:g} {unit}".rstrip()
+        number = len(self.checks) + 1
+        self.checks.append({"id": f"CHECK.{number}", "title": f"{label} is {expected:g} {unit} ± {shown}".replace("  ", " "),
+                            "criterion": f"within ± {shown}", "measured": measured, "expected": expected,
+                            "unit": unit, "passed": abs(measured - expected) <= allowed})
+        verdict = "passed" if self.checks[-1]["passed"] else "failed"
+        self.ctx.log(f"Check {label}: {measured:g} {unit} against {expected:g} ± {shown}, {verdict}")
+
+    def report(self, name):
+        """The sequence's record: each capture's curves and figures, then the checks."""
+        cases, conditions, files = [], {}, {}
+        for index, (config, channels, raw, before, after) in enumerate(self.captures):
+            suffix = "" if index == 0 else f".{index + 1}"
+            parts = default_capture.capture_parts(self.target, self.ctx, config, raw, channels, before, after, suffix)
+            cases += parts[0]
+            if index == 0:
+                conditions = parts[1]
+            files.update(parts[2])
+        cases += self.checks
+        if not cases:
+            raise SequenceError("nothing to report: the sequence captured and checked nothing")
+        passed = self.ctx.record(f"{name}-{self.target.kind}", name.upper().replace("-", "_"), "L1", cases,
+                                 conditions=conditions, files=files)
+        self.ctx.log(f"Filed the record {name}-{self.target.kind}.")
+        return passed
