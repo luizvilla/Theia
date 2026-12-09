@@ -10,18 +10,24 @@ import * as yaml from 'js-yaml';
 import { SequenceNode } from './sequence.js';
 import { CAPTURE_SEQUENCE, SequenceBoard, block, editedPython, sequencePython } from './sequence-steps.js';
 import { pythonSequence, quantityText } from './sequence-from-python.js';
+import { canvasInstruments } from './instruments.js';
+import type { Canvas } from './canvas-model.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '../../../../..');
-const description = yaml.load(fs.readFileSync(path.join(repo, 'boards/twist/board.yaml'), 'utf8')) as { sequence: Omit<SequenceBoard, 'ratings'> };
-const TWIST: SequenceBoard = { ...description.sequence, ratings: {} };
+const description = yaml.load(fs.readFileSync(path.join(repo, 'boards/twist/board.yaml'), 'utf8')) as { sequence: Omit<SequenceBoard, 'ratings' | 'instruments'> };
+const BENCH: Canvas = {
+    nodes: [{ id: 'board', part: 'twist' }, { id: 'l1', part: 'electronic-load' }],
+    wires: [{ from: { node: 'l1', port: 'in' }, to: { node: 'board', port: 'LOW1' } }],
+};
+const TWIST: SequenceBoard = { ...description.sequence, instruments: canvasInstruments(BENCH), ratings: {} };
 
 const STEPS: SequenceNode = block('seq', { record: 'steps', title: 'Load steps' }, [
     block('mon', { signals: 'V_HIGH' }),
     block('set', { name: 'reference', value: '12 V' }),
     block('power', {}, [
         block('loop', { var: 'I_load', values: '2 A, 500 mA' }, [
-            block('instr', { instrument: 'Load on LOW1', setting: 'current', value: 'I_load' }),
+            block('instr', { instrument: 'Electronic load on LOW1', setting: 'current', value: 'I_load' }),
             block('wait', { time: '200 ms' }),
             block('check', { signal: 'V_LOW1', value: '12 V', tolerance: '2 %' }),
             block('check', { signal: 'V_LOW1', value: '12 V', tolerance: '300 mV' }),

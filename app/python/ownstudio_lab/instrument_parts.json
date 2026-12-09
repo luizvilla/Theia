@@ -1,0 +1,21 @@
+{
+  "dc-source": {
+    "label": "DC source",
+    "settings": {"voltage": "V", "limit": "A"},
+    "asked": ["limit"],
+    "reads": {"voltage": "V", "current": "A"},
+    "scpi": {"set": {"voltage": "VOLT {value}"}, "read": {"voltage": "MEAS:VOLT?", "current": "MEAS:CURR?"}}
+  },
+  "electronic-load": {
+    "label": "Electronic load",
+    "settings": {"current": "A"},
+    "reads": {"voltage": "V", "current": "A"},
+    "scpi": {"set": {"current": "CURR {value}"}, "read": {"voltage": "MEAS:VOLT?", "current": "MEAS:CURR?"}}
+  },
+  "multimeter": {
+    "label": "Multimeter",
+    "settings": {},
+    "reads": {"voltage": "V", "current": "A"},
+    "scpi": {"set": {}, "read": {"voltage": "MEAS:VOLT:DC?", "current": "MEAS:CURR:DC?"}}
+  }
+}

@@ -7,6 +7,8 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as yaml from 'js-yaml';
 import { dump, fromWorkspaceState, SequenceNode, toWorkspaceState, tokens } from './sequence.js';
+import type { Canvas } from './canvas-model.js';
+import { canvasInstruments } from './instruments.js';
 import {
     CAPTURE_SEQUENCE, SEQUENCE_PALETTE, SequenceBoard, block, chipFields, editedPython, quantity, sequenceProblems,
     sequencePython, sequencePythonMap, withField
@@ -14,10 +16,19 @@ import {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '../../../../..');
-const description = yaml.load(fs.readFileSync(path.join(repo, 'boards/twist/board.yaml'), 'utf8')) as { sequence: Omit<SequenceBoard, 'ratings'> };
+const description = yaml.load(fs.readFileSync(path.join(repo, 'boards/twist/board.yaml'), 'utf8')) as { sequence: Omit<SequenceBoard, 'ratings' | 'instruments'> };
 // Twist 1.4.2's port ratings, from the devicetree thresholds (board_definition on tests/data/core).
+// W5: the instruments are the canvas's: a DC source on HIGH, an electronic load on each LOW port.
+const BENCH: Canvas = {
+    nodes: [{ id: 'source', part: 'dc-source' }, { id: 'board', part: 'twist' }, { id: 'l1', part: 'electronic-load' },
+        { id: 'l2', part: 'electronic-load' }],
+    wires: [{ from: { node: 'source', port: 'out' }, to: { node: 'board', port: 'HIGH' } },
+        { from: { node: 'l1', port: 'in' }, to: { node: 'board', port: 'LOW1' } },
+        { from: { node: 'l2', port: 'in' }, to: { node: 'board', port: 'LOW2' } }],
+};
 const TWIST: SequenceBoard = {
     ...description.sequence,
+    instruments: canvasInstruments(BENCH),
     ratings: {
         HIGH: { voltage: { sensor: 'V_HIGH', low: 10, high: 100 }, current: { sensor: 'I_HIGH', low: -7, high: 7 } },
         LOW1: { voltage: { sensor: 'V1_LOW', low: -10, high: 70 }, current: { sensor: 'I1_LOW', low: -7, high: 7 } },
@@ -74,10 +85,10 @@ test('every block refuses a bad value with its sentence', () => {
         [block('loop', { count: '0' }, [block('wait', { time: '1 ms' })]), 'Repeat 1 to 1000 times.'],
         [block('loop', { var: 'I load', values: '2 A' }, []), 'Name the variable with letters, digits and _, for example I_load.'],
         [block('loop', { var: 'I_load', values: 'two' }, []), 'Give one or more values separated by commas, for example 2 A, 4 A.'],
-        [block('instr', { instrument: 'Load on LOW1', setting: 'voltage', value: '3 V' }),
-            'No such instrument setting: Source (voltage, current); Load on LOW1 (current); Load on LOW2 (current).'],
-        [block('instr', { instrument: 'Load on LOW1', setting: 'current', value: '9 A' }),
-            "The Load on LOW1's current must be between 0 and 7 A (LOW1's rating)."],
+        [block('instr', { instrument: 'Electronic load on LOW1', setting: 'voltage', value: '3 V' }),
+            'No such instrument setting: DC source on HIGH (voltage, limit); Electronic load on LOW1 (current); Electronic load on LOW2 (current).'],
+        [block('instr', { instrument: 'Electronic load on LOW1', setting: 'current', value: '9 A' }),
+            "The Electronic load on LOW1's current must be between 0 and 7 A (LOW1's rating)."],
         [block('cap', { signals: 'TEMP1' }), 'Capture only what the firmware scope records: V_LOW1, I_LOW1, V_HIGH, DUTY.'],
         [block('mon', { signals: 'TEMP1' }), 'Monitor a value the board publishes: V_HIGH, I_HIGH, V_LOW1, I_LOW1, V_LOW2, I_LOW2, DUTY.'],
         [block('ask', { question: ' ' }), 'Type the question the person answers Yes or No.'],
@@ -89,7 +100,7 @@ test('every block refuses a bad value with its sentence', () => {
     }
     // a good value of each is accepted
     for (const step of [block('set', { name: 'reference', value: '12 V' }), block('wait', { time: '200 ms' }),
-        block('instr', { instrument: 'Source', setting: 'voltage', value: '30 V' }), block('cap', { signals: 'V_LOW1 I_LOW1' }),
+        block('instr', { instrument: 'DC source on HIGH', setting: 'voltage', value: '30 V' }), block('cap', { signals: 'V_LOW1 I_LOW1' }),
         block('mon', { signals: 'V_HIGH' }), block('ask', { question: 'Probe on?' }),
         block('check', { signal: 'V_LOW1', value: '12 V', tolerance: '0.2 V' })]) {
         assert.deepEqual(refusals(step), [], step.text);
@@ -106,12 +117,12 @@ test('a capture needs a step after it; power never inside power; the report name
 
 test("a loop's variable is checked as each of its values", () => {
     const loop = (values: string) => seq(block('loop', { var: 'I_load', values }, [
-        block('instr', { instrument: 'Load on LOW1', setting: 'current', value: 'I_load' }),
+        block('instr', { instrument: 'Electronic load on LOW1', setting: 'current', value: 'I_load' }),
         block('wait', { time: '10 ms' }),
     ]));
     assert.deepEqual(sequenceProblems(loop('2 A, 4 A'), TWIST), []);
     assert.deepEqual(sequenceProblems(loop('2 A, 8 A'), TWIST).map(p => [p.path, p.sentence]),
-        [[[0, 0], "The Load on LOW1's current must be between 0 and 7 A (LOW1's rating)."]]);
+        [[[0, 0], "The Electronic load on LOW1's current must be between 0 and 7 A (LOW1's rating)."]]);
 });
 
 test('loops, instruments, monitor, ask and check in Python', () => {
@@ -119,7 +130,7 @@ test('loops, instruments, monitor, ask and check in Python', () => {
         block('mon', { signals: 'V_HIGH' }),
         block('power', {}, [
             block('loop', { var: 'I_load', values: '2 A, 500 mA' }, [
-                block('instr', { instrument: 'Load on LOW1', setting: 'current', value: 'I_load' }),
+                block('instr', { instrument: 'Electronic load on LOW1', setting: 'current', value: 'I_load' }),
                 block('check', { signal: 'V_LOW1', value: '12 V', tolerance: '2 %' }),
             ]),
             block('loop', { count: '3' }, []),
@@ -127,7 +138,7 @@ test('loops, instruments, monitor, ask and check in Python', () => {
         ]),
     ), TWIST, 'steps.blockly', 'Load steps');
     assert.match(python, /\n {4}seq\.monitor\("V_HIGH"\)\n {4}with seq\.power\(\):\n {8}for I_load in \[2\.0, 0\.5\]:\n/);
-    assert.match(python, /\n {12}seq\.instrument\("Load on LOW1", "current", I_load\)\n {12}seq\.check\("V_LOW1", 12\.0, 2\.0, relative=True\)\n/);
+    assert.match(python, /\n {12}seq\.instrument\("Electronic load on LOW1", "current", I_load\)\n {12}seq\.check\("V_LOW1", 12\.0, 2\.0, relative=True\)\n/);
     assert.match(python, /\n {8}for _ in range\(3\):\n {12}pass\n {8}seq\.ask\("Load back to 2 A\?"\)\n {4}seq\.report\("steps"\)\n$/);
 });
 

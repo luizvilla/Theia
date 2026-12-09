@@ -90,11 +90,7 @@ sequence:
   scope: [Measurements/rV1Low_V, Measurements/rI1Low_A, Measurements/rVHigh_V, Measurements/rDuty]
   values: [Measurements/rVHigh_V, Measurements/rIHigh_A, Measurements/rV1Low_V, Measurements/rI1Low_A,
            Measurements/rV2Low_V, Measurements/rI2Low_A, Measurements/rDuty]
-  # Instruments on the canvas's ports. Without a driver (W5) the person is asked to set them.
-  instruments:
-    Source: {port: HIGH, settings: {voltage: V, current: A}}
-    Load on LOW1: {port: LOW1, settings: {current: A}}
-    Load on LOW2: {port: LOW2, settings: {current: A}}
+  # Instruments are the canvas's (W5): a DC source, an electronic load or a multimeter there.
 
 # Every Twist setup gets this procedure without adding files to an example.
 # Channels are data-object names reported by the firmware scope; the labels are

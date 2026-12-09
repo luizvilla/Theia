@@ -50,7 +50,11 @@ export const PARTS: PartDef[] = [
     },
 ];
 
-export interface CanvasNode { id: string; part: string; x?: number; y?: number; values?: Record<string, number> }
+/** driver: W5, an instrument's driver (instruments.ts); without one the person is asked. */
+export interface CanvasNode {
+    id: string; part: string; x?: number; y?: number; values?: Record<string, number>;
+    driver?: { kind: 'none' | 'scpi' | 'python'; address?: string; file?: string };
+}
 export interface WireEnd { node: string; port: string }
 export interface CanvasWire { from: WireEnd; to: WireEnd }
 /**

@@ -139,7 +139,7 @@ export class SequenceContribution implements CommandContribution, TabBarToolbarC
         }
         const uri = editor.editor.uri;
         const definition = this.canvas.boardDefinition;
-        const board = definition && sequenceBoard(definition);
+        const board = definition && sequenceBoard(definition, this.canvas.model);
         if (!board) {
             this.messages.warn('Open a setup whose board offers sequence blocks to go back to blocks.');
             return;

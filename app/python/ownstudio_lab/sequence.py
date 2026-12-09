@@ -33,6 +33,7 @@ import time
 import yaml
 
 from . import capture as default_capture
+from . import instruments as bench
 
 # A board run's simulation at the same conditions (procedure --twin): as the default capture.
 TWIN = default_capture.PROCEDURE["twin"]
@@ -77,6 +78,10 @@ class Sequence:
     def __init__(self, target, ctx, title):
         self.target, self.ctx, self.title = target, ctx, title
         self.board = board_sequence(ctx.mission)
+        setup = yaml.safe_load((ctx.mission / "ownstudio" / "setup.yaml").read_text()) or {}
+        self.instruments = bench.canvas_instruments(setup)      # W5: the canvas's, by the names the blocks show
+        self.drivers = {}           # name: an open driver (board runs only)
+        self.identities = {}        # name: what the instrument said it is (*IDN?), for the record
         self.values = {}            # what each setting was last set to
         self.captures = []          # (channels, raw, before, after)
         self.checks = []
@@ -145,10 +150,34 @@ class Sequence:
 
     # -- blocks ------------------------------------------------------------------------------
     def setup_check(self):
-        """The setup check is the checklist OwnStudio shows before Run; here it only marks the start."""
+        """The setup check is the checklist OwnStudio shows before Run; here it marks the start and,
+        on the board, opens every instrument driver of the canvas, before any power (W5): a driver
+        that does not answer stops the run while the converter is still off."""
         self._step()
+        if self.target.kind == "board":
+            for name, instrument in self.instruments.items():
+                try:
+                    driver = bench.open_driver(self.ctx.mission, instrument)
+                    if driver is None:
+                        continue
+                    self.drivers[name] = driver
+                    self.identities[name] = driver.identify()
+                except Exception as err:  # noqa: BLE001 - a driver's own error, said with the instrument's name
+                    self.close()
+                    raise SequenceError(f"{name}'s driver: {err}. Check its address in its Inspector, "
+                                        "or set its driver to none to be asked.") from err
+                self.ctx.log(f"{name}: {self.identities[name]}, driven by OwnStudio")
         self._sample()
         self.ctx.log(f"{self.title}: setup check passed in OwnStudio")
+
+    def close(self):
+        """The instruments' links closed (after the report, or when the run stops)."""
+        for driver in self.drivers.values():
+            try:
+                driver.close()
+            except Exception:  # noqa: BLE001 - closing never hides why the run stopped
+                pass
+        self.drivers = {}
 
     def set(self, name, value):
         setting = (self.board.get("settings") or {}).get(name)
@@ -188,18 +217,31 @@ class Sequence:
             self.target.update(power["group"], {power["name"]: 0})
 
     def instrument(self, name, setting, value):
-        """W5 gives instruments drivers; until then the simulator sets its plant and a person sets the bench."""
-        instrument = (self.board.get("instruments") or {}).get(name)
-        if instrument is None or setting not in (instrument.get("settings") or {}):
-            raise SequenceError(f"no instrument {name} with a {setting} setting on this board")
+        """W5: an instrument of the canvas. On the simulator it sets the plant; on the board its driver
+        sets it, or the person is asked and the run waits. A source's limit is always asked (Q220)."""
+        instrument = self.instruments.get(name)
+        if instrument is None:
+            known = ", ".join(self.instruments) or "none"
+            raise SequenceError(f"{name} is not an instrument on the canvas (instruments: {known})")
+        if setting not in instrument["settings"]:
+            raise SequenceError(f"{name} has no {setting} to set ({', '.join(instrument['settings']) or 'nothing'})")
         unit = instrument["settings"][setting]
+        value = float(value)
         self._step()
         if self.target.kind == "simulator":
             try:
-                self.target.environment(f"{name}.{setting}", float(value))
+                self.target.environment(f"{name}.{setting}", value)
             except Exception as err:  # noqa: BLE001 - the plant names what it can change
                 raise SequenceError(f"the simulator cannot set {name}'s {setting}: {err}") from err
-        elif not self.ctx.confirm(f"Set {name}'s {setting} to {float(value):g} {unit}, then confirm."):
+            return
+        driver = self.drivers.get(name)
+        if driver is not None and setting not in instrument["asked"]:
+            try:
+                driver.set(setting, value)
+            except Exception as err:  # noqa: BLE001 - the driver says what went wrong
+                raise SequenceError(f"{name}'s driver could not set its {setting} to {value:g} {unit}: {err}") from err
+            self.ctx.log(f"{name}: {setting} set to {value:g} {unit} by its driver")
+        elif not self.ctx.confirm(f"Set {name}'s {setting} to {value:g} {unit}, then confirm."):
             raise SequenceError(f"stopped: {name}'s {setting} was not set")
 
     @contextlib.contextmanager
@@ -263,8 +305,10 @@ class Sequence:
             files["live.csv"] = self._live_csv()
         if not cases:
             raise SequenceError("nothing to report: the sequence captured and checked nothing")
+        versions = {f"instrument: {n}": idn for n, idn in self.identities.items()}
+        self.close()
         passed = self.ctx.record(f"{name}-{self.target.kind}", name.upper().replace("-", "_"), "L1", cases,
-                                 conditions=conditions, files=files)
+                                 conditions=conditions, files=files, versions=versions)
         self.ctx.log(f"Filed the record {name}-{self.target.kind}.")
         return passed
 

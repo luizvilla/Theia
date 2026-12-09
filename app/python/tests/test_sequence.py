@@ -35,7 +35,7 @@ def run(target, ctx):
         seq.wait(0.2)
         seq.check("V_LOW1", 12.0, 2.0, relative=True)
         seq.check("V_LOW1", 10.0, 0.5, relative=False)
-        seq.instrument("Load on LOW1", "current", 2.0)
+        seq.instrument("Electronic load on LOW1", "current", 2.0)
         seq.ask("Load back to 2 A?")
     seq.report("checks")
 '''
@@ -85,7 +85,9 @@ class Setup(unittest.TestCase):
                 - {id: source, part: dc-source, values: {voltage: 30, limit: 1}}
                 - {id: board, part: twist}
                 - {id: load, part: resistor, values: {ohm: 33}}
-              wires: []
+                - {id: eload, part: electronic-load}
+              wires:
+                - {from: {node: eload, port: in}, to: {node: board, port: LOW1}}
             """))
         (self.m / "src").mkdir()
         (self.m / "src" / "control.cpp").write_text("static const float kp = 0.000215F;\nstatic const float Ti = 7.5175e-5F;\n")
@@ -177,11 +179,11 @@ class Blocks(Setup):
 
     def test_on_the_simulator_an_instrument_sets_the_plant(self):
         _, _, target = self.run_on(self.m / "steps.py", "simulator", answers=[True])
-        self.assertEqual(target.harness.environment_set, {"Load on LOW1.current": 2.0})
+        self.assertEqual(target.harness.environment_set, {"Electronic load on LOW1.current": 2.0})
 
     def test_on_the_board_an_instrument_without_a_driver_asks_the_person(self):
         status, io, _ = self.run_on(self.m / "steps.py", "board", answers=[True, True])
-        self.assertIn("asked: Set Load on LOW1's current to 2 A, then confirm.", io.logs)
+        self.assertIn("asked: Set Electronic load on LOW1's current to 2 A, then confirm.", io.logs)
         self.assertEqual(status, 1)
 
     def test_no_to_a_question_stops_the_run_and_switches_power_off(self):

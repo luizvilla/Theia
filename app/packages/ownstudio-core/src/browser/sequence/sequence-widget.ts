@@ -321,7 +321,7 @@ export class SequenceWidget extends BaseWidget {
             tree = undefined;
         }
         const definition = this.canvas.boardDefinition;
-        const board = definition && sequenceBoard(definition);
+        const board = definition && sequenceBoard(definition, this.canvas.model);
         const blocks = tree?.fields !== undefined;
         this.node.classList.toggle('ownstudio-sequence-blocks', blocks);
         if (!tree || !blocks) {

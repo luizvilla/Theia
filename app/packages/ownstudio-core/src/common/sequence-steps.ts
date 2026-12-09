@@ -6,6 +6,8 @@
 import { liveLabel, liveUnit } from './live-bar.js';
 import type { BoardDefinition, PortSensorRating } from './setup-protocol.js';
 import { SequenceNode, StepKind } from './sequence.js';
+import type { Canvas } from './canvas-model.js';
+import { Instrument, canvasInstruments } from './instruments.js';
 
 export type Fields = Record<string, string>;
 
@@ -15,13 +17,15 @@ export interface SequenceBoard {
     settings: Record<string, { object: string; unit: string; port?: string }>;
     scope: string[];
     values: string[];
-    instruments: Record<string, { port?: string; settings: Record<string, string> }>;
+    /** W5: the canvas's instruments (instruments.ts), not the board's. */
+    instruments: Record<string, Instrument>;
     ratings: BoardDefinition['port_ratings'];
 }
 
-export function sequenceBoard(definition: BoardDefinition): SequenceBoard | undefined {
-    const section = (definition.description as { sequence?: Omit<SequenceBoard, 'ratings'> }).sequence;
-    return section ? { ...section, ratings: definition.port_ratings ?? {} } : undefined;
+/** What the blocks may use: the board description's `sequence` section, its ratings and the canvas's instruments. */
+export function sequenceBoard(definition: BoardDefinition, canvas?: Canvas): SequenceBoard | undefined {
+    const section = (definition.description as { sequence?: Omit<SequenceBoard, 'ratings' | 'instruments'> }).sequence;
+    return section ? { ...section, instruments: canvasInstruments(canvas), ratings: definition.port_ratings ?? {} } : undefined;
 }
 
 // ---- quantities ------------------------------------------------------------------------------
@@ -189,8 +193,11 @@ function stepProblems(node: SequenceNode, board: SequenceBoard, scope: Scope, la
             const instrument = board.instruments[f.instrument ?? ''];
             const unit = instrument?.settings[f.setting ?? ''];
             if (!instrument || !unit) {
-                const offered = Object.entries(board.instruments).map(([n, i]) => `${n} (${Object.keys(i.settings).join(', ')})`);
-                out.push({ field: 'instrument', sentence: `No such instrument setting: ${offered.join('; ')}.` });
+                const offered = Object.entries(board.instruments).filter(([, i]) => Object.keys(i.settings).length)
+                    .map(([n, i]) => `${n} (${Object.keys(i.settings).join(', ')})`);
+                out.push({ field: instrument ? 'setting' : 'instrument', sentence: offered.length
+                    ? `No such instrument setting: ${offered.join('; ')}.`
+                    : 'No instrument on the canvas takes a setting: add a DC source or an electronic load in the Lab.' });
                 break;
             }
             const problem = valueProblem(f.value, unit, scope, rating(board, instrument.port, unit), instrument.port,
@@ -414,7 +421,7 @@ export const SEQUENCE_PALETTE: SequenceNode[] = [
     block('wait', { time: '200 ms' }),
     block('loop', { count: '3' }, []),
     block('loop', { var: 'I_load', values: '2 A, 4 A' }, []),
-    block('instr', { instrument: 'Load on LOW1', setting: 'current', value: '2 A' }),
+    block('instr', { instrument: 'Electronic load on LOW1', setting: 'current', value: '2 A' }),
     block('cap', { signals: 'V_LOW1 I_LOW1' }),
     block('mon', { signals: 'V_HIGH' }),
     block('ask', { question: 'Probe on?' }),
