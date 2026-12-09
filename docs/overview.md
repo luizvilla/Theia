@@ -73,6 +73,7 @@ flowchart LR
     N29["✓ #29 Specify slice 3a<br/>the Lab"]:::done
     N85["👤 #85 Specify slice 3b<br/>libraries, remotes"]:::open
     N30["👤 #30 Specify slice 4"]:::open
+    N97["👤 #97 Blockly for<br/>the firmware?"]:::open
     F3B["slice 3b build units"]:::fog
     F4["slice 4 build units"]:::fog
   end
@@ -176,6 +177,7 @@ flowchart LR
   N29 -.-> N87
   N85 -.-> F3B
   N30 -.-> F4
+  N90 -.-> N97
   N88 -.-> N31
   N41 -.-> FT
   N42 -.-> FT
