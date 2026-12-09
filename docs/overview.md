@@ -73,7 +73,7 @@ flowchart LR
     N29["✓ #29 Specify slice 3a<br/>the Lab"]:::done
     N85["👤 #85 Specify slice 3b<br/>libraries, remotes"]:::open
     N30["👤 #30 Specify slice 4"]:::open
-    N97["👤 #97 Blockly for<br/>the firmware?"]:::blocked
+    N97["👤 #97 Blockly for<br/>the firmware?"]:::open
     F3B["slice 3b build units"]:::fog
     F4["slice 4 build units"]:::fog
   end
@@ -87,8 +87,8 @@ flowchart LR
     N87["✓ #87 W1 Reading loop"]:::done
     N88["✓ #88 W2 The live bar"]:::done
     N89["🔨 #89 W3 Serial link,<br/>classic examples"]:::open
-    N90["🔨 #90 W4 Blockly sequences"]:::wip
-    N91["🔨 #91 W5 Instrument drivers"]:::blocked
+    N90["✓ #90 W4 Blockly sequences"]:::done
+    N91["🔨 #91 W5 Instrument drivers"]:::open
     N95["🔨👤 #95 W9 Calibration metadata<br/>in Core (PR)"]:::open
     N92["🔨 #92 W6 Calibrate sensors"]:::blocked
     N93["🔨 #93 W7 Requirement badges"]:::open
