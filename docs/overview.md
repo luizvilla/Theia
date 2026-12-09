@@ -90,7 +90,7 @@ flowchart LR
     N90["✓ #90 W4 Blockly sequences"]:::done
     N91["✓ #91 W5 Instrument drivers"]:::done
     N95["🔨👤 #95 W9 Calibration metadata<br/>in Core (PR)"]:::open
-    N92["🔨 #92 W6 Calibrate sensors"]:::blocked
+    N92["🔨 #92 W6 Calibrate sensors"]:::wip
     N93["🔨 #93 W7 Requirement badges"]:::open
     N94["✓ #94 W8 The run guard"]:::done
     N99["👤 #99 Interface and code<br/>in step? (blocks slice 4)"]:::open
