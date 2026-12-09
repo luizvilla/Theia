@@ -86,7 +86,7 @@ flowchart LR
     N86["✓ #86 W0 Blockly spike:<br/>the block look"]:::done
     N87["✓ #87 W1 Reading loop"]:::done
     N88["✓ #88 W2 The live bar"]:::done
-    N89["🔨 #89 W3 Serial link,<br/>classic examples"]:::wip
+    N89["✓ #89 W3 Serial link,<br/>classic examples"]:::done
     N90["✓ #90 W4 Blockly sequences"]:::done
     N91["✓ #91 W5 Instrument drivers"]:::done
     N95["🔨👤 #95 W9 Calibration metadata<br/>in Core (PR)"]:::open
