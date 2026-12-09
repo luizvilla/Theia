@@ -176,3 +176,119 @@ class LayoutStream(TextStream):
         else:
             self.columns = self.layouts[0] if self.layouts else ()
         return super().feed(line)
+
+
+class SerialTextLink:
+    """The open link (round 2): lines from the board's console into samples ("Serial/<column>", the live bar's
+    stream) and text events (the tab's roll); characters out through the session's gate.
+
+    `port` has read(size) (returning b"" on its timeout), write(data) and close(): a pyserial Serial or a fake."""
+
+    def __init__(self, port, description, emit_sample, emit_text, gate=None):
+        import threading
+        self.port, self.description = port, description
+        self.gate = gate or SendGate(description)
+        self.stream = LayoutStream(emit_sample, description["layouts"])
+        self.emit_text = emit_text
+        self.buffer = bytearray()
+        self.stopped = threading.Event()
+        self.thread = threading.Thread(target=self._read, daemon=True)
+        self.thread.start()
+
+    def _read(self):
+        while not self.stopped.is_set():
+            try:
+                data = self.port.read(256)
+            except OSError:
+                break
+            if not data:
+                continue
+            self.buffer.extend(data)
+            while b"\n" in self.buffer:
+                end = self.buffer.index(b"\n")
+                line = bytes(self.buffer[:end]).decode(errors="replace").rstrip("\r")
+                del self.buffer[:end + 1]
+                self.emit_text(line)
+                self.stream.feed(line)
+
+    def send(self, char, confirmed=None):
+        """{"sent": char}, or {"ask": "power" | "possible"} when the person must confirm first (nothing sent)."""
+        if len(char) != 1:
+            raise ValueError("one character at a time")
+        kind = self.gate.check(char)
+        if kind is not None and confirmed != kind:
+            return {"ask": kind}
+        self.port.write(char.encode())
+        if kind is not None:
+            self.gate.confirmed(kind)
+        return {"sent": char}
+
+    def close(self):
+        self.stopped.set()
+        try:
+            self.port.close()
+        except OSError:
+            pass
+        self.thread.join(timeout=1)
+
+
+class FakeExamplePort:
+    """A classic example on the fake board (storyboard runs and tests): prints its layout's line every period, takes
+    its menu's characters (p power, i idle, u and d move the reference, h the menu), and writes each character it
+    receives to `log` (a file), so a test can tell what reached the board."""
+
+    def __init__(self, description, high=29.9, period=0.1, log=None):
+        import queue
+        import threading
+        self.description, self.high, self.period, self.log = description, high, period, log
+        self.mode, self.reference = 0, 12.0
+        self.out = queue.Queue()
+        self.closed = threading.Event()
+        self.thread = threading.Thread(target=self._print, daemon=True)
+        self.thread.start()
+
+    def _value(self, name):
+        low = name.lower()
+        if low in ("mode", "control_state"):
+            return str(self.mode)
+        if low in ("vref", "voltage_reference", "voltage_ref") or "reference" in low:
+            return f"{self.reference:.3f}"
+        if low in ("v_high", "vh", "v_high_value", "v_high_filt"):
+            return f"{self.high:.3f}"
+        if low.startswith("v1_low") or low in ("v1", "voltage_meas"):
+            return f"{self.reference * self.mode:.3f}"
+        return "0.000"
+
+    def _print(self):
+        layout = (self.description["layouts"] or [[]])[0]
+        while not self.closed.wait(self.period):
+            if layout:
+                self.out.put(("".join(f"{self._value(n)}:" for n in layout) + "\n").encode())
+
+    def read(self, size=256):
+        import queue
+        try:
+            return self.out.get(timeout=0.1)
+        except queue.Empty:
+            return b""
+
+    def write(self, data):
+        for char in data.decode():
+            if self.log:
+                with open(self.log, "a", encoding="utf-8") as f:
+                    f.write(char + "\n")
+            if char == "p":
+                self.mode = 1
+                self.out.put(b"power mode\n")
+            elif char == "i":
+                self.mode = 0
+                self.out.put(b"idle mode\n")
+            elif char == "u":
+                self.reference += 0.5
+            elif char == "d":
+                self.reference -= 0.5
+            elif char == "h":
+                self.out.put("".join(f"press {c['char']} : {c['text']}\n" for c in self.description["commands"]).encode())
+
+    def close(self):
+        self.closed.set()

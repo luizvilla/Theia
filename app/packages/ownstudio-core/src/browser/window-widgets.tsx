@@ -3,6 +3,7 @@
 // frame the later commits fill: Parts and the canvas get React Flow in U8, the
 // inspector its details in U9, the timeline its dots in U18, the Lab panel its
 // checklist in U11, the Design panel its sheets in U16.
+import { OPEN_SERIAL_LINK_COMMAND, SerialLinkModel } from './serial-link-widget.js';
 import { SettingRow } from '../common/setup-reading.js';
 import * as React from '@theia/core/shared/react';
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
@@ -287,10 +288,12 @@ export class LabPanelWidget extends WindowPanel {
     @inject(SimulationChecklistModel) protected readonly simulation: SimulationChecklistModel;
     @inject(ProcedureModel) protected readonly procedures: ProcedureModel;
     @inject(CommandRegistry) protected readonly commands: CommandRegistry;
+    @inject(SerialLinkModel) protected readonly serial: SerialLinkModel;
 
     @postConstruct()
     protected override init(): void {
         super.init();
+        this.serial.onDidChange(() => this.update());
         this.checklist.onDidChange(() => this.update());
         this.simulation.onDidChange(() => this.update());
         this.procedures.onDidChange(() => this.update());
@@ -314,6 +317,11 @@ export class LabPanelWidget extends WindowPanel {
                     <span className='ownstudio-dot' /><span>{p.title}<small>{p.sequence ? 'blocks' : own ? 'Python' : p.targets?.join(' · ')}</small></span>
                 </div>;
             })}
+            {/* W3 (frame 28): a classic example's serial link, when its code takes characters or prints lines */}
+            {this.serial.available && <div className='ownstudio-procedure-item ownstudio-procedure-own' data-serial-link role='button'
+                title="Open the example's serial data link" onClick={() => this.commands.executeCommand(OPEN_SERIAL_LINK_COMMAND.id)}>
+                <span className='ownstudio-dot ownstudio-dot-serial' /><span>{this.serial.title}<small>{this.serial.description?.listed ? 'example · serial' : 'serial · not in OwnStudio\'s list'}</small></span>
+            </div>}
             <div className='ownstudio-procedure-new' role='button' data-new-sequence
                 onClick={() => this.commands.executeCommand(NEW_SEQUENCE_COMMAND.id)}>New sequence</div>
             {this.list('experiment', 'Experiment checklist', experiment.map(check => <div key={check.id}

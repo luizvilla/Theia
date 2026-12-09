@@ -25,6 +25,11 @@ export class BoardClientImpl implements BoardClient {
     onFlashLog(text: string): void {
         this.onFlashLogEmitter.fire(text);
     }
+    protected readonly onSerialTextEmitter = new Emitter<string>();
+    readonly onSerialTextEvent = this.onSerialTextEmitter.event;
+    onSerialText(text: string): void {
+        this.onSerialTextEmitter.fire(text);
+    }
 }
 
 /**

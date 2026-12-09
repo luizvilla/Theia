@@ -67,9 +67,27 @@ export interface WatchCounts {
     max_gap_s?: number;
 }
 
+/** W3 (frame 28): a classic example's serial data link, as the bridge reads it from the setup's main.cpp. */
+export interface SerialCommand { char: string; text: string; kind: 'power' | 'safe' | 'possible' }
+export interface SerialDescription {
+    example: string | null;
+    /** Whether OwnStudio's list holds the example: if not, every character is possible power. */
+    listed: boolean;
+    commands: SerialCommand[];
+    /** The columns of each kind of line the example prints. */
+    layouts: string[][];
+    baud: number;
+    serial_number?: string;
+    port?: string;
+}
+/** A character sent, or what the person must confirm first (nothing was sent). */
+export type SerialSendResult = { sent: string } | { ask: 'power' | 'possible' };
+
 export interface BoardClient {
     onFlashLog(text: string): void;
     onValues(sample: LiveSample): void;
+    /** W3: a line of the serial data link, as the example printed it. */
+    onSerialText(text: string): void;
 }
 
 export interface BoardService {
@@ -101,6 +119,13 @@ export interface BoardService {
     procedures(missionPath: string): Promise<ProcedureInfo[]>;
     /** W5: the Inspector's Test: what the instrument answers to *IDN? through its driver. */
     identifyInstrument(missionPath: string, part: string, driver: InstrumentDriver): Promise<{ identity: string }>;
+    /** W3: the setup's serial data link, read from its main.cpp and OwnStudio's list. */
+    serialDescribe(missionPath: string): Promise<SerialDescription>;
+    /** W3: open the board's console: its lines come as onSerialText, and as onValues samples under Serial/<column>. */
+    serialOpen(missionPath: string): Promise<SerialDescription>;
+    /** W3: send one character, through the session's gate; `confirmed` is what the person just said yes to. */
+    serialSend(char: string, confirmed?: 'power' | 'possible'): Promise<SerialSendResult>;
+    serialClose(): Promise<void>;
     /** The installed board pack's board.yaml, or undefined if no pack has that name. */
     boardPack(name: string): Promise<{ path: string; text: string } | undefined>;
 }

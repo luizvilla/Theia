@@ -52,7 +52,7 @@ class BridgeError(Exception):
 
 class Bridge:
     def __init__(self, find=find_boards, open_link=find_thingset_port, flash=flashing.flash, emit=None,
-                 sleep=time.sleep):
+                 sleep=time.sleep, open_console=None):
         self.find = find
         self.open_link = open_link
         self.flash_fn = flash
@@ -64,6 +64,9 @@ class Bridge:
         self.watched = None               # (paths, period_s) asked for by watch
         self.loop = None
         self.recorder = None              # W2: the live bar's CSV, fed by the reading loop
+        self.open_console = open_console or _open_console
+        self.serial = None                # W3: the serial data link of a classic example, on the console port
+        self.serial_gates = {}            # W3: per setup, for the session: a yes to "possible power" holds
 
     # Methods ------------------------------------------------------------
 
@@ -215,6 +218,7 @@ class Bridge:
 
     def flash(self, manifest, serial_number=None, mcumgr=None):
         self.disconnect()
+        self.serial_close()     # W3: the console takes the restart into the bootloader
         try:
             board = self.flash_fn(manifest, serial_number, mcumgr,
                                   log=lambda text: self.emit({"event": "log", "text": text}))
@@ -229,6 +233,38 @@ class Bridge:
         return board.to_json()
 
     # Plumbing -----------------------------------------------------------
+
+    # W3 (frame 28): the serial data link ----------------------------------
+
+    def serial_describe(self, mission):
+        from .serial_link import describe
+        return describe(mission)
+
+    def serial_open(self, mission, serial_number=None):
+        """Open the board's console for a classic example's text and characters (beside ThingSet, on its own port)."""
+        from .serial_link import SendGate, SerialTextLink, describe
+        self.serial_close()
+        boards = [b for b in self.find() if not b.in_bootloader and (not serial_number or b.serial_number == serial_number)]
+        if len(boards) != 1:
+            raise BridgeError("connect exactly one board" if not serial_number else f"no board {serial_number} is connected")
+        description = describe(mission)
+        key = (mission, json.dumps(description["commands"]), description["listed"])
+        gate = self.serial_gates.setdefault(key, SendGate(description))
+        port = self.open_console(boards[0], description)
+        self.serial = SerialTextLink(port, description, self._sample,
+                                     lambda text: self.emit({"event": "serial_text", "text": text}), gate=gate)
+        return {**description, "serial_number": boards[0].serial_number, "port": boards[0].console}
+
+    def serial_send(self, char, confirmed=None):
+        if self.serial is None:
+            raise BridgeError("the serial link is not open")
+        return self.serial.send(char, confirmed)
+
+    def serial_close(self):
+        if self.serial is not None:
+            self.serial.close()
+            self.serial = None
+        return None
 
     def _read_group(self, group):
         with self.lock:
@@ -275,7 +311,7 @@ class Bridge:
         params = request.get("params") or {}
         if method not in ("status", "connect", "disconnect", "get", "update", "identity", "tests", "design", "procedures",
                           "flash", "watch", "unwatch", "watching", "record", "stop_recording", "recording",
-                          "identify_instrument"):
+                          "identify_instrument", "serial_describe", "serial_open", "serial_send", "serial_close"):
             return {"id": request.get("id"), "error": f"unknown method {method!r}"}
         try:
             result = getattr(self, method)(**params)
@@ -284,6 +320,11 @@ class Bridge:
                 self.disconnect()  # the port went away: the board was unplugged or reset
             return {"id": request.get("id"), "error": str(err)}
         return {"id": request.get("id"), "result": result}
+
+
+def _open_console(board, description):
+    import serial
+    return serial.Serial(board.console, description.get("baud", 115200), timeout=0.1)
 
 
 def main():
@@ -409,8 +450,13 @@ def _storyboard_bridge(emit):
                       source_hash, high, board.serial_number,
                       read_ms=float(os.environ.get("OWNSTUDIO_STORYBOARD_READ_MS", "0")),
                       fail_every=int(os.environ.get("OWNSTUDIO_STORYBOARD_READ_FAIL_EVERY", "0")))),
-                  emit=emit)
+                  emit=emit, open_console=lambda board, description: _fake_console(description, high))
 
+
+
+def _fake_console(description, high):
+    from .serial_link import FakeExamplePort
+    return FakeExamplePort(description, high=high, log=os.environ.get("OWNSTUDIO_STORYBOARD_SERIAL_LOG") or None)
 
 
 def _literal(node):

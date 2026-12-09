@@ -111,6 +111,68 @@ class TheGate(unittest.TestCase):
         self.assertIsNone(gate.check("u"))
 
 
+class TheBridge(unittest.TestCase):
+    """Round 2: the link through the bridge, on a fake example (never a real board)."""
+
+    def bridge(self, events, log):
+        from ownstudio_lab.boards import Board
+        from ownstudio_lab.bridge import Bridge
+        from ownstudio_lab.serial_link import FakeExamplePort
+        board = Board("FAKE", "TWIST_V1_4_2", {"1.0": "/dev/fake-console", "1.2": "/dev/fake-thingset"})
+        return Bridge(find=lambda: [board], emit=events.append,
+                      open_console=lambda b, d: FakeExamplePort(d, period=0.02, log=log))
+
+    def wait(self, test, seconds=3.0):
+        import time
+        end = time.time() + seconds
+        while time.time() < end and not test():
+            time.sleep(0.02)
+        return test()
+
+    def test_lines_become_samples_and_characters_go_through_the_gate(self):
+        events, log = [], os.path.join(tempfile.mkdtemp(), "sent.txt")
+        sent = lambda: pathlib.Path(log).read_text().split() if os.path.exists(log) else []
+        bridge = self.bridge(events, log)
+        opened = bridge.serial_open(setup_from(BUCK, "TWIST/DC_DC/buck_current_mode"))
+        self.assertEqual((opened["port"], opened["listed"]), ("/dev/fake-console", True))
+        self.assertTrue(self.wait(lambda: any(e.get("event") == "values" for e in events)))
+        sample = next(e for e in events if e.get("event") == "values")
+        self.assertEqual(set(sample["values"]), {"Serial/mode", "Serial/Vref", "Serial/V1_low_value"})
+        self.assertEqual(bridge.serial_send("u"), {"sent": "u"})
+        self.assertEqual(bridge.serial_send("p"), {"ask": "power"})
+        self.assertEqual(sent(), ["u"])
+        self.assertEqual(bridge.serial_send("p", confirmed="power"), {"sent": "p"})
+        self.assertTrue(self.wait(lambda: any(e.get("text") == "power mode" for e in events)))
+        self.assertTrue(self.wait(lambda: any(e.get("values", {}).get("Serial/V1_low_value") == 12.5 for e in events)))
+        self.assertEqual(bridge.serial_send("p", confirmed="possible"), {"ask": "power"})
+        self.assertEqual(sent(), ["u", "p"])
+        bridge.serial_close()
+
+    def test_an_unlisted_example_asks_once_in_the_session(self):
+        events, log = [], os.path.join(tempfile.mkdtemp(), "sent.txt")
+        bridge = self.bridge(events, log)
+        setup = setup_from(BUCK, None)
+        bridge.serial_open(setup)
+        self.assertEqual(bridge.serial_send("i"), {"ask": "possible"})
+        self.assertEqual(bridge.serial_send("i", confirmed="possible"), {"sent": "i"})
+        bridge.serial_close()
+        bridge.serial_open(setup)
+        self.assertEqual(bridge.serial_send("p"), {"sent": "p"})        # the same session: confirmed once
+        bridge.serial_close()
+        other = self.bridge([], log)        # a new session (OwnStudio restarted)
+        other.serial_open(setup)
+        self.assertEqual(other.serial_send("i"), {"ask": "possible"})
+        other.serial_close()
+
+    def test_an_upload_closes_the_link(self):
+        bridge = self.bridge([], None)
+        bridge.flash_fn = lambda *a, **k: (_ for _ in ()).throw(OSError("no board"))
+        bridge.serial_open(setup_from(BUCK, "TWIST/DC_DC/buck_current_mode"))
+        with self.assertRaises(Exception):
+            bridge.flash("manifest.json")
+        self.assertIsNone(bridge.serial)
+
+
 @unittest.skipUnless(EXAMPLES.is_dir(), f"the examples repository is not at {EXAMPLES}")
 class TheExamples(unittest.TestCase):
     def test_the_24_examples_that_use_p_refuse_it_until_confirmed(self):

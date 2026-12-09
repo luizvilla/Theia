@@ -6,7 +6,7 @@ import * as path from 'path';
 import * as readline from 'readline';
 import { BackendApplicationPath } from '@theia/core/lib/node/backend-application';
 import {
-    BoardClient, BoardInfo, BoardService, BoardStatus, LinkInfo, LiveSample, MissionIdentity, RecordColumn, RecordingInfo, WatchCounts
+    BoardClient, BoardInfo, BoardService, BoardStatus, LinkInfo, LiveSample, MissionIdentity, RecordColumn, RecordingInfo, SerialDescription, SerialSendResult, WatchCounts
 } from '../common/board-protocol.js';
 import { TestStates } from '../common/test-states.js';
 import type { InstrumentDriver } from '../common/instruments.js';
@@ -70,6 +70,16 @@ export class BoardServiceImpl implements BoardService {
     identifyInstrument(missionPath: string, part: string, driver: InstrumentDriver): Promise<{ identity: string }> {
         return this.call('identify_instrument', { mission: missionPath, part, driver }) as Promise<{ identity: string }>;
     }
+    serialDescribe(missionPath: string): Promise<SerialDescription> {
+        return this.call('serial_describe', { mission: missionPath }) as Promise<SerialDescription>;
+    }
+    serialOpen(missionPath: string): Promise<SerialDescription> {
+        return this.call('serial_open', { mission: missionPath }) as Promise<SerialDescription>;
+    }
+    serialSend(char: string, confirmed?: 'power' | 'possible'): Promise<SerialSendResult> {
+        return this.call('serial_send', { char, ...(confirmed ? { confirmed } : {}) }) as Promise<SerialSendResult>;
+    }
+    async serialClose(): Promise<void> { await this.call('serial_close'); }
     tests(missionPath: string): Promise<TestStates> { return this.call('tests', { mission: missionPath }) as Promise<TestStates>; }
 
     flash(manifestPath: string, serialNumber?: string): Promise<BoardInfo> {
@@ -153,6 +163,10 @@ export class BoardServiceImpl implements BoardService {
         }
         if (message.event === 'log') {
             this.client?.onFlashLog(message.text ?? '');
+            return;
+        }
+        if (message.event === 'serial_text') {
+            this.client?.onSerialText(message.text ?? '');
             return;
         }
         if (message.event === 'values') {
