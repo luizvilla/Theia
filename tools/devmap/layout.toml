@@ -29,6 +29,7 @@ edges = [
     "N85 -.-> F3B",
     "N30 -.-> F4",
     "N88 -.-> N31",
+    "N97 -.-> N98",
     "N41 -.-> FT",
     "N42 -.-> FT",
     "N43 -.-> FT",
@@ -168,6 +169,7 @@ nodes = [
     { id = "N31", tickets = [31], label = "T1 Spin API probes" },
     { id = "N32", tickets = [32], label = "T2 Timing check" },
     { id = "N33_38", tickets = [33, 34, 35, 36, 37, 38], label = "T3–T8<br/>gauge, tab, CodeLens,<br/>dots, restore, agent recipe" },
+    { id = "N98", tickets = [98], label = "T9 Blocks view<br/>(pilot)" },
     { id = "N39", tickets = [39], label = "Examples<br/>on ThingSet" },
     { id = "N40", tickets = [40], label = "Slice 5 accepted<br/>on the bench" },
 ]

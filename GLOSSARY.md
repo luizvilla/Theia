@@ -174,6 +174,10 @@ _Avoid_: profiling, benchmark, timing test (that is Core2's L0-TIM)
 The setup's own firmware built with timing probes compiled in and PWM outputs inhibited; on the board only during a Timing check.
 _Avoid_: test firmware, debug build
 
+**Blocks view**:
+A read-only drawing of the firmware's critical task as blocks, each with its time from the newest Timing check, under a bar of the budget used. The C++ stays the source; the view never edits it.
+_Avoid_: block editor, visual firmware, Blockly firmware (that is slice 6's editor)
+
 **Section**:
 A named part of the critical task whose cycles a Timing check reports: an automatic group (task API, sensor reads, PWM writes) or a block marked with `OWN_TIMING("name")`.
 _Avoid_: probe (that is the canvas term), span, region

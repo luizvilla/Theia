@@ -117,6 +117,14 @@ Checked against each vendor's current documentation on 2026-12-08 (sources at th
 | **Test sequences** | Drawn blocks that generate Python, run on board and simulator; "Edit as Python" one-way | TyphoonTest: Python tests on pytest, Allure reports | Python library for acquisition and export | XML/JSON-RPC scripts (non-deterministic delay: test automation, not control), demos with Robot Framework | Not found | Simulink Test's Test Sequence block: a table of steps with actions and transitions, nested substeps, `verify` statements with a tolerance | **=** Python underneath, as Typhoon, imperix and PLECS. **≠** drawn blocks for students; Simulink's Test Sequence is the closest (steps, nesting). ⚠ **Simulink has `verify` with a tolerance; our proposed first block set has no check block.** Round 38 should decide one. |
 | **Sensor calibration by the user** | A procedure in five steps, three points, stored on the board, witness check | Not found | Sensor auto-identification on B-Box 4, set in Cockpit; offset and gain calibration not found | Not found | Not found | | **≠** none of the four documents a calibration procedure for the controller's own sensors. OwnTech Core already has the pieces: `setParameters`, `storeParametersInMemory` and `retrieveParametersFromMemory` in Zephyr's NVS, with error codes for empty, old-version, corrupt and missing data. ⚠ Core issue 54: calibration values set before `enableTwistDefaultChannels()` are not applied: W6 must call in the right order. |
 
+## Slice 5 pilot: the firmware drawn in blocks
+
+From general knowledge, not checked against each vendor's documentation this round (round 40).
+
+| Question | Ours (ADR 0036) | Typhoon HIL | imperix | PLECS RT Box | TI | MATLAB | Verdict |
+|---|---|---|---|---|---|---|---|
+| **Control code from blocks** | Slice 5: a read-only Blocks view of the C++ critical task, with measured time per block; slice 6: an editor generating C++ | Not checked | ACG SDK: a Simulink/PLECS blockset generating the B-Box controller's code | Code generation from PLECS models | C2000 blocks for Simulink (Embedded Coder support) | Embedded Coder generates C from Simulink models | **≠** the others start from the model and generate the code; we start from the C++ and draw it, the text staying the source (ADR 0004). ⚠ measured time per block is ours to prove: none of these, as far as we know, puts a measured cost on each block. |
+
 ## Sources
 
 - Typhoon HIL Control Center: https://typhoon-hil.com/documentation/typhoon-hil-software-manual/concepts/typhoon_hil_control_center.html

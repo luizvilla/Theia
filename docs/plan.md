@@ -699,5 +699,8 @@ Decided in [round 22](decision-log.md#round-22-2026-11-13-timing-on-the-spin), s
 | T6 | Theia | Timing dots on the timeline (stopwatch, green or red), previous run paired, "Compare with…", restore brings the record back | Before/after step equals the difference of the two records | T-7 |
 | T7 | Theia | Firmware match "TIMING image", Lab checklist line, "Put my firmware back" on the next connection | Pulling the cable mid-run leaves a board that the next connection restores | T-8 |
 | T8 | Theia | Timing check recipe in the setup's `AGENTS.md`/`CLAUDE.md`; an agent run test | The agent runs a check and quotes the verdict lines and the step | T-9 |
+| T9 | Theia | Blocks view of the critical task (pilot, ADR 0036): "View as blocks" CodeLens, side panel, Power API calls as named blocks, state `if`/`switch` as C-shaped blocks, other lines as grey C++ blocks; each block's time from the newest Timing check and a budget bar; click selects the C++ lines | On the trial example, every line of the critical task is in a block; the block times add up to the record's total; the panel refreshes after a build and after a check | — |
+
+T9 is a pilot (rounds 39–40): if it grows past one unit, the rest moves to slice 6, the block editor, after the trial.
 
 Also in slice 5: the Twist examples the tutorials use move to ThingSet (buck voltage mode already has), so they get the gauge. A generic ThingSet example, and a few like it, is a direction to keep in mind, not a slice 5 item.

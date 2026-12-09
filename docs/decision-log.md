@@ -661,3 +661,17 @@ From [Blockly for the firmware: build the board's control code from blocks?](htt
 | Q300 | No ADR, a decision-log entry and an Out of scope line only? | Yes | No: an ADR saying a pilot is tried in slice 5 and full development left to slice 6. The pilot is a simple visualisation of the code that lands in slice 5: its structure and its timing. | ADR (after round 40) |
 
 Consequences: the ticket stays open for the pilot's shape (round 40); full Blockly for the firmware joins the map's Out of scope line for slices 6–8.
+
+## Round 40 (2026-12-09): Blockly for the firmware, the pilot's shape
+
+Recorded in [ADR 0036](adr/0036-firmware-blocks-view-pilot.md); the unit is T9 in [plan: Slice 5](plan.md#slice-5-timing-on-the-spin-planned).
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q301 | The slice 5 pilot is read-only: it draws the critical task as blocks; every change stays in C++; editing and the filling bar wait for slice 6? | Yes | Yes. | T9 |
+| Q302 | It reads only the trial example's critical task: Power API calls as named blocks, the state `if`/`switch` as C-shaped blocks, any other line as a grey "C++" block; never refuses a file? | Yes | Yes. | T9 |
+| Q303 | Each block's time from the newest Timing check (`OWN_TIMING` sections and automatic groups), a budget bar against 80 %, "no check yet" in grey; no estimates? | Yes, measured only | Yes. | T9 |
+| Q304 | Opened by a "View as blocks" CodeLens as a side panel beside the code; clicking a block selects its lines; refreshed after builds and checks? | Yes | Yes. | T9 |
+| Q305 | One build ticket T9, after T2 and T4, gating slice 5's acceptance; growth beyond one unit moves to slice 6? | Yes | Yes. | T9, #40 |
+
+Consequences: the Blocks view joins the glossary; slice 6's block editor joins the map's Out of scope line for slices 6–8; ADR 0004 is narrowed for the Code view (the text stays the source).

@@ -73,7 +73,7 @@ flowchart LR
     N29["✓ #29 Specify slice 3a<br/>the Lab"]:::done
     N85["👤 #85 Specify slice 3b<br/>libraries, remotes"]:::open
     N30["👤 #30 Specify slice 4"]:::open
-    N97["👤 #97 Blockly for<br/>the firmware?"]:::open
+    N97["✓ #97 Blockly for<br/>the firmware?"]:::done
     F3B["slice 3b build units"]:::fog
     F4["slice 4 build units"]:::fog
   end
@@ -100,6 +100,7 @@ flowchart LR
     N31["🔨 #31 T1 Spin API probes"]:::blocked
     N32["🔨 #32 T2 Timing check"]:::blocked
     N33_38["🔨 #33–#38 T3–T8<br/>gauge, tab, CodeLens,<br/>dots, restore, agent recipe"]:::blocked
+    N98["🔨 #98 T9 Blocks view<br/>(pilot)"]:::blocked
     N39["🔨 #39 Examples<br/>on ThingSet"]:::blocked
     N40["👤 #40 Slice 5 accepted<br/>on the bench"]:::blocked
   end
@@ -160,7 +161,8 @@ flowchart LR
   N94 --> N96
   N31 --> N32
   N32 --> N33_38
-  N33_38 --> N40
+  N33_38 --> N98
+  N98 --> N40
   N39 --> N40
   N40 --> N41
   N40 --> N42
@@ -179,6 +181,7 @@ flowchart LR
   N85 -.-> F3B
   N30 -.-> F4
   N88 -.-> N31
+  N97 -.-> N98
   N41 -.-> FT
   N42 -.-> FT
   N43 -.-> FT

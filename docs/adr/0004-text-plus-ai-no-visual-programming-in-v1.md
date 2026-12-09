@@ -1,5 +1,5 @@
 ---
-status: superseded for the Lab by ADR 0029 (test sequences in Blockly)
+status: superseded for the Lab by ADR 0029 (test sequences in Blockly); narrowed for the Code view by ADR 0036 (a read-only Blocks view in slice 5)
 ---
 
 # Text is the source of truth; AI is the "vibe coding" layer; no visual programming in v1
