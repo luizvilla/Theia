@@ -14,3 +14,4 @@ This supersedes ADR 0004 (no visual programming in v1) for the Lab. ADR 0004's c
 
 - A procedure is the setup check, the test sequence, and the data handling afterwards (collecting captures and monitor logs into a record, the overlay with simulation, a light report).
 - The Blockly block set is versioned with OwnStudio; boards may add blocks.
+- Amended 2026-12-09 (W4, decision log note on Q289): no custom-step blocks. "Edit as Python" turns a sequence into a `.py` the person edits; "Back to blocks" reads it back when every line is a block call, and otherwise names the first line that is not one.
