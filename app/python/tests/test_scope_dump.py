@@ -61,14 +61,27 @@ class TheDump(unittest.TestCase):
         self.assertEqual(taken[-1], False)
 
     def test_cancel_drops_it(self):
-        got = []
-        reader = DumpReader(got.append)
-        for line in fake_dump(CHANNELS, SAMPLES, final=3)[:8]:
+        """Cancel drops the dump: the rest of it is still taken (never text or values), nothing is decoded, and the
+        board's own lines come back afterwards; also when the board never sends "end record"."""
+        lines = fake_dump(CHANNELS, SAMPLES, final=3)
+        got, failed = [], []
+        reader = DumpReader(got.append, failed=failed.append)
+        for line in lines[:8]:
             reader.feed(line)
         self.assertTrue(reader.receiving)
         reader.cancel()
         self.assertFalse(reader.receiving)
+        self.assertTrue(all(reader.feed(line) for line in lines[8:]))
+        self.assertEqual((got, failed), ([], []))
+        self.assertFalse(reader.feed("1:12.0:"))
+        for line in lines[:8]:
+            reader.feed(line)
+        reader.cancel()
+        self.assertTrue(reader.feed(lines[8]))
+        self.assertFalse(reader.feed("power mode"))
         self.assertFalse(reader.feed("3f800000"))
+        self.assertTrue(reader.feed(lines[0]))        # a new dump reads again
+        self.assertTrue(reader.receiving)
 
     def test_counts_that_do_not_fit(self):
         self.assertRegex(decode(CHANNELS, 0, [1.0] * 7), r"not a whole number")
@@ -79,8 +92,10 @@ class TheDump(unittest.TestCase):
         self.assertIsNone(trigger_index(SAMPLES, None))
         got, _, _, _ = self.read(fake_dump(CHANNELS, SAMPLES, final=2, own_loop=True))
         path = write_csv(got[0], os.path.join(tempfile.mkdtemp(), "c.csv"), period_s=1e-4, commit="584efeb")
-        with open(path) as f:
-            lines = f.read().splitlines()
+        with open(path, newline="") as f:
+            text = f.read()
+        self.assertNotIn("\r", text)
+        lines = text.splitlines()
         self.assertEqual(lines[0], "# firmware 584efeb")
         self.assertEqual(lines[1], "t_s,I1_low,V1_low,duty_cycle")
         self.assertEqual(lines[3].split(",")[0], "0.0001")

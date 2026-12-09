@@ -78,7 +78,8 @@ export class BoardModel {
     protected init(): void {
         this.missions.onDidChange(() => { void this.refreshIdentity(); void this.loadChoice(); });
         this.missions.onDidChangeFiles(uris => {
-            if (uris.some(uri => /\/(firmware|bin)\/|data_objects\.yaml$/.test(uri.path.toString()))) {
+            // W14: a saved source changes the identity too (the board runs older code: "not on the board yet").
+            if (uris.some(uri => /\/(firmware|bin|src)\/|data_objects\.yaml$/.test(uri.path.toString()))) {
                 clearTimeout(this.identityTimer);
                 this.identityTimer = setTimeout(() => this.refreshIdentity(), 500);
             }

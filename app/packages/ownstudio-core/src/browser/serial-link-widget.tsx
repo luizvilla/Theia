@@ -22,9 +22,11 @@ import { CodeState, staleSentence } from '../common/code-reading.js';
 import { SetupService } from '../common/setup-protocol.js';
 import { CodeReadingModel } from './code-reading-model.js';
 import { CodeWriter } from './code-writer.js';
+import { RETRIEVE_CAPTURE_COMMAND, SHOW_CAPTURE_COMMAND, SerialCapture, SerialCaptureState } from './serial-capture.js';
 import { FileService } from '@theia/filesystem/lib/browser/file-service';
 import URI from '@theia/core/lib/common/uri';
-import { Waveform, parseWaveform } from '../common/waveform.js';
+import { parseWaveform } from '../common/waveform.js';
+import { NameState, stateSentence } from '../common/names.js';
 import { InteractiveCapturePlot } from './capture-plot.js';
 import { SerialCaptureEvent } from '../common/board-protocol.js';
 import { commandLabel, markQuestion, markSentence, moved, powerConditions, powerQuestion } from '../common/serial-link.js';
@@ -41,6 +43,7 @@ export class SerialLinkModel {
     @inject(BoardService) protected readonly service: BoardService;
     @inject(MissionService) protected readonly missions: MissionService;
     @inject(CodeReadingModel) protected readonly code: CodeReadingModel;
+    @inject(SerialCaptureState) protected readonly captures: SerialCaptureState;
 
     description: SerialDescription | undefined;
     protected readonly onDidChangeEmitter = new Emitter<void>();
@@ -48,7 +51,10 @@ export class SerialLinkModel {
 
     @postConstruct()
     protected init(): void {
-        this.missions.onDidChange(() => void this.refresh());
+        this.missions.onDidChange(() => {
+            this.captures.clear();
+            void this.refresh();
+        });
         this.code.onDidChange(() => void this.refresh());
         void this.code.ready.then(() => this.refresh());
     }
@@ -65,13 +71,15 @@ export class SerialLinkModel {
         };
     }
 
-    /** W13: the last capture of this setup's scope (the live bar's tile shows it), and a Retrieve asked from the tile. */
-    lastCapture: { waveform: Waveform; path: string; channels: string[]; trigger?: number; periodUs?: number; at: number } | undefined;
+    /** W13: the last capture of this setup's scope (the live bar's tile shows it too), and a Retrieve asked from the tile
+     *  before the tab was open. */
+    get lastCapture(): SerialCapture | undefined {
+        return this.captures.last;
+    }
     retrieveAsked = false;
 
-    captured(capture: NonNullable<SerialLinkModel['lastCapture']>): void {
-        this.lastCapture = capture;
-        this.onDidChangeEmitter.fire();
+    captured(capture: SerialCapture): void {
+        this.captures.captured(capture);
     }
 
     /** W12: set while main.cpp does not read: the tab shows the last reading, greyed, and writes nothing. */
@@ -119,10 +127,16 @@ export class SerialLinkWidget extends ReactWidget {
     @inject(CodeWriter) protected readonly writer: CodeWriter;
     @inject(FileService) protected readonly files: FileService;
     @inject(OpenerService) protected readonly opener: OpenerService;
+    @inject(SerialCaptureState) protected readonly captures: SerialCaptureState;
 
     protected open: SerialDescription | undefined;
-    /** W13: a dump arriving (frame 41), or why the last one did not read. */
-    protected receiving: { received: number; total?: number } | undefined;
+    /** W13: a dump arriving (frame 41; the live bar's tile shows it too), or why the last one did not read. */
+    protected get receiving(): SerialCaptureState['receiving'] {
+        return this.captures.receiving;
+    }
+    protected set receiving(receiving: SerialCaptureState['receiving']) {
+        this.captures.progress(receiving);
+    }
     protected captureProblem: string | undefined;
     protected newChar = '';
     protected newText = '';
@@ -153,6 +167,7 @@ export class SerialLinkWidget extends ReactWidget {
             }
         }));
         this.toDispose.push(this.client.onSerialCaptureEvent(event => void this.onCapture(event)));
+        this.toDispose.push(this.captures.onDidChange(() => this.update()));
         this.toDispose.push(this.canvas.onDidChange(() => this.update()));
         this.toDispose.push(this.board.onDidChange(() => this.update()));
         // W12: the code changed (a save, a stub written): an open link shows what the bridge now holds.
@@ -179,6 +194,7 @@ export class SerialLinkWidget extends ReactWidget {
             if (this.model.retrieveAsked) {           // W13: the live bar's Retrieve opened the tab
                 this.model.retrieveAsked = false;
                 void this.retrieve();
+                requestAnimationFrame(() => this.revealCapture());
             }
         } catch (error) {
             this.problem = error instanceof Error ? error.message.replace(/^Error: /, '') : String(error);
@@ -316,6 +332,16 @@ export class SerialLinkWidget extends ReactWidget {
         this.update();
     }
 
+    /** The link is open (the tile's Retrieve can go straight through). */
+    get connected(): boolean {
+        return !!this.open;
+    }
+
+    /** W13: the tile's thumbnail: the capture card in view. */
+    revealCapture(): void {
+        this.node.querySelector('[data-serial-capture]')?.scrollIntoView({ block: 'nearest' });
+    }
+
     /** W13: the scope's Retrieve case, sent as any command (through the gate, its mark asked if it has none). */
     async retrieve(): Promise<void> {
         const char = this.model.serialCode?.scope?.retrieve[0];
@@ -351,7 +377,7 @@ export class SerialLinkWidget extends ReactWidget {
                     {retrieve.map(c => <button key={c.send} className='theia-button' data-serial-retrieve={c.send} disabled={!this.open || this.sending || !!this.receiving}
                         onClick={() => void this.send(c)}>{c.send} · Retrieve capture</button>)}
                 </span></div>
-            <div className='ownstudio-serial-chips'>{scope.channels.map(name => <span key={name} className='ownstudio-serial-chip' data-serial-channel={name}>{name}</span>)}</div>
+            <div className='ownstudio-serial-chips'>{this.channelChips(scope.channels, capture?.channels)}</div>
             {scope.trigger && <small className='ownstudio-muted' data-serial-trigger={scope.trigger.name}>Trigger: <a href='#' onClick={e => { e.preventDefault(); void this.openLine(scope.trigger!.line); }}>
                 {scope.trigger.name}() · main.cpp line {scope.trigger.line}</a> (read only: it is C++)</small>}
             {this.receiving && <div className='ownstudio-serial-receiving' data-serial-receiving={this.receiving.received}>
@@ -363,10 +389,27 @@ export class SerialLinkWidget extends ReactWidget {
             {capture && !this.receiving && <div data-serial-captured={capture.channels.join(',')} data-serial-capture-file={capture.path}>
                 <small className='ownstudio-muted'>Saved: {capture.path.split('/').slice(-2).join('/')}{typeof capture.trigger === 'number'
                     ? ` · the trigger at sample ${capture.trigger}${capture.periodUs ? ` (${(capture.trigger * capture.periodUs / 1000).toFixed(1)} ms)` : ''}` : ''}</small>
-                <InteractiveCapturePlot waveform={capture.waveform} />
+                <InteractiveCapturePlot waveform={capture.waveform}
+                    triggerAt={typeof capture.trigger === 'number' ? capture.trigger * (capture.periodUs ? capture.periodUs * 1e-6 : 1) : undefined} />
             </div>}
             {!capture && !this.receiving && <small className='ownstudio-muted'>No capture yet: trigger it, then Retrieve.</small>}
         </div>;
+    }
+
+    /** W14 (frame 43): the code's channels against the last capture's: a channel the capture does not have yet is "not on
+     *  the board yet" while the board runs older code (dashed); a captured channel that left the code is struck through. */
+    protected channelChips(code: string[], captured: string[] | undefined): React.ReactNode {
+        const firmware = this.board.firmware;
+        const flashed = firmware !== 'prebuilt' && firmware !== 'differs';
+        const chips = code.map(name => {
+            const state: NameState = !captured || captured.includes(name) ? 'shown' : flashed ? 'not-published' : 'not-flashed';
+            return <span key={name} className={`ownstudio-serial-chip ownstudio-serial-chip-${state}`} data-serial-channel={name} data-serial-channel-state={state}
+                title={state === 'not-flashed' ? stateSentence(state, name) : state === 'shown' ? name : `${name} was not in the last capture.`}>{name}</span>;
+        });
+        const gone = (captured ?? []).filter(name => !code.includes(name)).map(name =>
+            <span key={`gone-${name}`} className='ownstudio-serial-chip ownstudio-serial-chip-gone' data-serial-channel-gone={name}
+                title={stateSentence('gone', name)}><s>{name}</s> <small>no longer in the code</small></span>);
+        return [...chips, ...gone];
     }
 
     /** W13: the trigger's line in main.cpp, opened in the editor. */
@@ -534,6 +577,26 @@ export class SerialLinkContribution implements CommandContribution {
 
     registerCommands(registry: CommandRegistry): void {
         registry.registerCommand(OPEN_SERIAL_LINK_COMMAND, { execute: () => this.open(), isEnabled: () => this.model.available });
+        // W13 (frame 44 A): the live bar's capture tile. Retrieve goes through the tab (its gate, its marks, its progress).
+        registry.registerCommand(RETRIEVE_CAPTURE_COMMAND, { execute: () => this.retrieve(), isEnabled: () => this.model.available });
+        registry.registerCommand(SHOW_CAPTURE_COMMAND, { execute: () => this.showCapture(), isEnabled: () => this.model.available });
+    }
+
+    async retrieve(): Promise<void> {
+        const existing = this.widgets.tryGetWidget<SerialLinkWidget>(SERIAL_LINK_WIDGET_ID);
+        if (existing?.isAttached && existing.connected) {
+            await this.open();
+            existing.revealCapture();             // the progress bar in view
+            await existing.retrieve();
+            return;
+        }
+        this.model.retrieveAsked = true;          // the tab retrieves once its link is open
+        await this.open();
+    }
+
+    async showCapture(): Promise<void> {
+        await this.open();
+        this.widgets.tryGetWidget<SerialLinkWidget>(SERIAL_LINK_WIDGET_ID)?.revealCapture();
     }
 
     async open(): Promise<void> {

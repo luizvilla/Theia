@@ -37,7 +37,8 @@ class DumpReader:
 
     feed(line) gives True when the line belonged to a dump. `progress(received, total)` is called every 64 values
     (total from `expected_samples` × channels, or None when the code reading has no size); `done(capture)` at
-    "end record", `failed(reason)` when the dump does not read. cancel() drops a dump being received."""
+    "end record", `failed(reason)` when the dump does not read. cancel() drops a dump being received: its remaining
+    lines are still taken (dropped) until "end record", or until a line that is not part of a dump."""
 
     def __init__(self, done, progress=None, failed=None, expected_samples=None):
         self.done, self.progress, self.failed = done, progress or (lambda *_: None), failed or (lambda *_: None)
@@ -47,9 +48,16 @@ class DumpReader:
 
     @property
     def receiving(self):
-        return self.state != "idle"
+        return self.state not in ("idle", "dropping")
 
     def cancel(self):
+        """A dump being received is dropped: the rest of it never reaches the roll or the values."""
+        dropping = self.receiving
+        self._reset()
+        if dropping:
+            self.state = "dropping"
+
+    def _reset(self):
         self.state, self.channels, self.final, self.values = "idle", [], None, []
 
     def _total(self):
@@ -57,6 +65,16 @@ class DumpReader:
 
     def feed(self, line):
         text = line.strip()
+        if self.state == "dropping":
+            if text == END:
+                self._reset()
+                return True
+            if text != BEGIN:
+                if _HEX.match(text) or text.startswith("#"):
+                    return True
+                self._reset()         # the board went back to its own lines: this one is text again
+                return False
+            self._reset()
         if self.state == "idle":
             if text == BEGIN:
                 self.state, self.channels, self.final, self.values = "names", [], None, []
@@ -80,7 +98,7 @@ class DumpReader:
             return True
         if text == END:
             capture = decode(self.channels, self.final, self.values)
-            self.cancel()
+            self._reset()
             if isinstance(capture, str):
                 self.failed(capture)
             else:
@@ -127,7 +145,7 @@ def write_csv(capture, path, period_s=None, commit=None):
     with open(path, "w", newline="", encoding="utf-8") as f:
         if commit:
             f.write(f"# firmware {commit}\n")
-        writer = csv.writer(f)
+        writer = csv.writer(f, lineterminator="\n")
         writer.writerow((["t_s"] if period_s else []) + capture["channels"])
         for i, row in enumerate(capture["samples"]):
             writer.writerow(([f"{i * period_s:.6g}"] if period_s else []) + ["" if math.isnan(v) else f"{v:.6g}" for v in row])

@@ -10,7 +10,8 @@ import { PredictedStep, predictedAt } from '../common/design-sheet.js';
 // TypeScript output, so the constructor is its default export at runtime.
 const UPlot = ((uPlot as unknown as { default?: typeof uPlot }).default ?? uPlot) as typeof uPlot;
 
-interface PlotProps { waveform: Waveform; predicted?: PredictedStep; simulated?: Waveform; }
+/** `triggerAt` (W13): the time of a scope's trigger, drawn as a dashed vertical line. */
+interface PlotProps { waveform: Waveform; predicted?: PredictedStep; simulated?: Waveform; triggerAt?: number; }
 
 const PREDICTED = { name: 'Predicted V_LOW1_V', stroke: '#b49cf0' };
 const PLOT_COLOURS = ['#d99128', '#2c8dbf', '#2f9e60', '#9b6dcc'];
@@ -36,7 +37,8 @@ export class InteractiveCapturePlot extends React.Component<PlotProps> {
         }
     }
     componentDidUpdate(previous: PlotProps): void {
-        if (previous.waveform !== this.props.waveform || previous.predicted !== this.props.predicted || previous.simulated !== this.props.simulated) {
+        if (previous.waveform !== this.props.waveform || previous.predicted !== this.props.predicted || previous.simulated !== this.props.simulated
+            || previous.triggerAt !== this.props.triggerAt) {
             this.plot?.destroy();
             this.build();
         }
@@ -92,9 +94,31 @@ export class InteractiveCapturePlot extends React.Component<PlotProps> {
                     plot.setScale('x', { min: initial[0], max: initial[1] });
                 }],
                 setScale: [(plot, key) => { if (key === 'x') { this.markScale(plot); } }],
+                draw: [plot => this.drawTrigger(plot)],
             },
         };
         this.plot = new UPlot(options, [this.props.waveform.t, ...series.map(channel => channel.values)] as uPlot.AlignedData, mount);
+    }
+
+    protected drawTrigger(plot: uPlot): void {
+        const at = this.props.triggerAt;
+        if (at === undefined) {
+            return;
+        }
+        const x = plot.valToPos(at, 'x', true);
+        if (x < plot.bbox.left || x > plot.bbox.left + plot.bbox.width) {
+            return;
+        }
+        const ctx = plot.ctx;
+        ctx.save();
+        ctx.strokeStyle = '#e0a526';
+        ctx.lineWidth = 1.5 * devicePixelRatio;
+        ctx.setLineDash([5 * devicePixelRatio, 4 * devicePixelRatio]);
+        ctx.beginPath();
+        ctx.moveTo(x, plot.bbox.top);
+        ctx.lineTo(x, plot.bbox.top + plot.bbox.height);
+        ctx.stroke();
+        ctx.restore();
     }
 
     /** Wheel zooms around the cursor; Shift+wheel pans. Drag selects a zoom window. */
@@ -142,7 +166,7 @@ export class InteractiveCapturePlot extends React.Component<PlotProps> {
     render(): React.ReactNode {
         const series = this.channels();
         const initial = eventWindow(this.props.waveform.t);
-        return <div className='ownstudio-capture-result' data-view-start={initial[0]} data-view-end={initial[1]}>
+        return <div className='ownstudio-capture-result' data-view-start={initial[0]} data-view-end={initial[1]} data-trigger-at={this.props.triggerAt}>
             <div className='ownstudio-button-row ownstudio-plot-controls'>
                 <button className='theia-button secondary' onClick={() => this.wholeRun()}>Whole run</button>
                 {series.map((channel, index) => <button key={channel.name} className={`theia-button secondary${this.visible[index] === false ? ' os-channel-off' : ''}`}

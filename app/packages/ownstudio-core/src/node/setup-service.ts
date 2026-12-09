@@ -4,6 +4,7 @@ import { writeSetting } from './setup-writer.js';
 import { readSetup } from './setup-reader.js';
 import { readCode } from './code-reader.js';
 import { addCommand, removeCommand } from './code-writer.js';
+import { renameInSequence } from '../common/names.js';
 import type { StubResult } from '../common/setup-protocol.js';
 import type { CodeRead } from '../common/code-reading.js';
 import { execFile, spawn } from 'child_process';
@@ -249,6 +250,22 @@ export class SetupServiceImpl implements SetupService {
 
     addSerialCommand(text: string, char: string, label: string): Promise<StubResult> {
         return addCommand(text, char, label);
+    }
+
+    async renameInSequences(folder: string, paths: { from: string; to: string }[], dryRun = false): Promise<string[]> {
+        const dir = path.join(folder, 'ownstudio', 'procedures');
+        const changed: string[] = [];
+        for (const name of fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.blockly')).sort() : []) {
+            const file = path.join(dir, name);
+            const out = renameInSequence(fs.readFileSync(file, 'utf8'), paths);
+            if (out !== undefined) {
+                if (!dryRun) {
+                    fs.writeFileSync(file, out);
+                }
+                changed.push(path.relative(folder, file));
+            }
+        }
+        return changed;
     }
 
     removeSerialCommand(text: string, char: string): Promise<StubResult> {

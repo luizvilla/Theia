@@ -414,11 +414,11 @@ class FakeExamplePort:
         def send():
             self.dumping = True             # as the examples: the application task dumps instead of printing its line
             try:
-                for start in range(0, len(lines), 400):
+                for start in range(0, len(lines), 200):
                     if self.closed.is_set():
                         return
-                    self.out.put(("\n".join(lines[start:start + 400]) + "\n").encode())
-                    self.closed.wait(0.05)
+                    self.out.put(("\n".join(lines[start:start + 200]) + "\n").encode())
+                    self.closed.wait(0.1)      # about 6 s for 2048 x 6 values: a real dump at 115200 bauds takes ~10 s
             finally:
                 self.dumping = False
         threading.Thread(target=send, daemon=True).start()

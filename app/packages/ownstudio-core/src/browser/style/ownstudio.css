@@ -659,3 +659,8 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-serial-receiving { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
 .ownstudio-serial-progress { height: 8px; background: rgba(255, 255, 255, 0.12); border-radius: 4px; overflow: hidden; }
 .ownstudio-serial-progress > div { height: 100%; background: #e0a526; transition: width 0.2s; }
+
+/* W14 (#103, frame 43): the capture's channels against the code: new ones dashed until a capture brings them, gone ones struck. */
+.ownstudio-serial-chip-not-flashed, .ownstudio-serial-chip-not-published { border: 1px dashed currentColor; background: transparent; }
+.ownstudio-serial-chip-gone { opacity: 0.7; }
+.ownstudio-serial-chip-gone small { font-size: 10px; margin-left: 2px; }

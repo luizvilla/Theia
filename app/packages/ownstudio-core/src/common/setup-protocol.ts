@@ -80,6 +80,8 @@ export interface SetupService {
     addSerialCommand(text: string, char: string, label: string): Promise<StubResult>;
     /** W12: main.cpp's text without a command's stub, while it is still the stub; or why not. */
     removeSerialCommand(text: string, char: string): Promise<StubResult>;
+    /** W14: renamed live values moved in the setup's sequences (their monitored, captured and checked signals); the files changed. */
+    renameInSequences(folder: string, paths: { from: string; to: string }[], dryRun?: boolean): Promise<string[]>;
     /** V10: does the control code compile for the simulator (its own command, -fsyntax-only)? The first error if not. */
     checkControl(folder: string): Promise<ControlCheck>;
     /** V6 (frame 18): the line edits that write `change` into setup_routine() of `text`, or why not. */

@@ -46,6 +46,8 @@ import { BoardClientImpl, BoardModel } from './board-model.js';
 import { BoardContribution, BoardPreferenceContribution } from './board-contribution.js';
 import { SAFETY_WIDGET_ID, SafetyWidget } from './safety-widget.js';
 import { SERIAL_LINK_WIDGET_ID, SerialLinkContribution, SerialLinkModel, SerialLinkWidget } from './serial-link-widget.js';
+import { SerialCaptureState } from './serial-capture.js';
+import { NameCheck } from './name-check.js';
 import { CALIBRATION_WIDGET_ID, CalibrationContribution, CalibrationWidget } from './calibration-widget.js';
 import { FileWatchingContribution } from './file-watching-contribution.js';
 import { EXTENSIONS_LIMITS_ID, ExtensionsContribution, ExtensionsLimitsWidget, OwnStudioVSXExtensionsModel } from './extensions-contribution.js';
@@ -149,6 +151,9 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     bind(PreferenceContribution).toConstantValue(BoardPreferenceContribution);
 
     // W3 (#89, frame 28): a classic example's serial data link
+    bind(SerialCaptureState).toSelf().inSingletonScope();
+    bind(NameCheck).toSelf().inSingletonScope();
+    bind(FrontendApplicationContribution).toService(NameCheck);
     bind(SerialLinkModel).toSelf().inSingletonScope();
     bind(SerialLinkWidget).toSelf();
     bind(WidgetFactory).toDynamicValue(ctx => ({ id: SERIAL_LINK_WIDGET_ID, createWidget: () => ctx.container.get(SerialLinkWidget) })).inSingletonScope();

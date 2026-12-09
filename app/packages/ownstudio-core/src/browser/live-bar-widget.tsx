@@ -14,6 +14,10 @@ import { Disposable, MessageService } from '@theia/core/lib/common';
 import { OpenerService, open } from '@theia/core/lib/browser/opener-service';
 import URI from '@theia/core/lib/common/uri';
 import { MissionService } from './mission-service.js';
+import { CommandService } from '@theia/core/lib/common/command';
+import { CodeReadingModel } from './code-reading-model.js';
+import { RETRIEVE_CAPTURE_COMMAND, SHOW_CAPTURE_COMMAND, SerialCaptureState } from './serial-capture.js';
+import { NameState, STATE_SHORT, codeNames, nameState, renameProbes, stateSentence } from '../common/names.js';
 import { CanvasState } from './canvas-state.js';
 import { LIVE_PERIOD_MS, LiveValues, formatValue } from './live-values.js';
 import { BoardModel } from './board-model.js';
@@ -45,6 +49,9 @@ export class LiveBarWidget extends ReactWidget {
     @inject(MissionService) protected readonly missions: MissionService;
     @inject(MessageService) protected readonly messages: MessageService;
     @inject(OpenerService) protected readonly opener: OpenerService;
+    @inject(CodeReadingModel) protected readonly code: CodeReadingModel;
+    @inject(SerialCaptureState) protected readonly captures: SerialCaptureState;
+    @inject(CommandService) protected readonly commands: CommandService;
 
     protected workbench: WorkbenchId | undefined;
     protected folded = localStorage.getItem(FOLDED_KEY) === '1';
@@ -62,6 +69,8 @@ export class LiveBarWidget extends ReactWidget {
         this.addClass('ownstudio-live-bar');
         this.canvas.onDidChange(() => this.follow());
         this.live.onDidChange(() => this.update());
+        this.code.onDidChange(() => this.layoutBar());       // W13: the capture tile follows the scope in the code
+        this.captures.onDidChange(() => this.update());
         this.board.onDidChange(() => this.update());
         this.procedures.onDidChange(() => { this.layoutBar(); this.follow(); });     // W4: Monitor blocks add values for the run
         this.toDispose.push(Disposable.create(() => this.subscription?.dispose()));
@@ -128,7 +137,12 @@ export class LiveBarWidget extends ReactWidget {
         if (this.workbench === 'lab') {
             return this.folded ? 'folded' : 'open';
         }
-        return this.workbench && this.procedures.running ? 'folded' : 'hidden';
+        // W13 (frame 44 A): the capture tile is in every workbench, so a scope in the code shows the bar folded there.
+        return this.workbench && (this.procedures.running || this.hasCaptureTile) ? 'folded' : 'hidden';
+    }
+
+    protected get hasCaptureTile(): boolean {
+        return !!this.code.reading?.scope?.retrieve.length;
     }
 
     relayout(): void {
@@ -298,6 +312,7 @@ export class LiveBarWidget extends ReactWidget {
                 {head}
                 <div className='ownstudio-live-inline'>{probes.map(p => <span key={p.object} className='ownstudio-live-pair' data-live-path={p.object}>
                     <span className='ownstudio-live-label'>{p.label}</span> {this.valueText(p)}</span>)}</div>
+                {this.captureTile()}
                 {stop}
                 {this.recording && this.recordButton()}
                 {this.workbench === 'lab' && <button className='ownstudio-live-button' title='Open the live bar' data-live-unfold onClick={() => this.fold(false)}>
@@ -312,6 +327,7 @@ export class LiveBarWidget extends ReactWidget {
                 {!probes.length && !this.probeDrag && <div className='ownstudio-live-empty' data-live-empty>
                     No live values yet: drag a blue tag from the canvas here, or "+" for any value the firmware publishes.</div>}
             </div>
+            {this.captureTile()}
             {stop}
             <button className='ownstudio-live-button' title='Add a value to the live bar' data-live-add onClick={() => this.pick()}>
                 <span className={codicon('add')} /></button>
@@ -321,9 +337,34 @@ export class LiveBarWidget extends ReactWidget {
         </div>;
     }
 
+    /** W14 (ADR 0037): no longer in the code; not on the board yet (the board runs older code); not published. */
+    protected stateOf(p: CanvasProbe): NameState {
+        const firmware = this.board.firmware;
+        return nameState(p.object, codeNames(this.code.reading), !this.live.missing.has(p.object), firmware !== 'prebuilt' && firmware !== 'differs');
+    }
+
+    protected reason(p: CanvasProbe, state: NameState): string {
+        return state === 'not-published' ? missingReason(p.object) : stateSentence(state, p.object.split('/').pop() ?? p.object);
+    }
+
+    /** W14: a value whose column left the code, moved onto another column the code prints (no other probe on it). */
+    protected renameTo(p: CanvasProbe, to: string): void {
+        const probes = this.canvas.model.probes ?? [];
+        this.canvas.setProbes(renameProbes(probes, [{ from: p.object, to }]), `Live bar: ${p.object} renamed ${to}`);
+    }
+
+    protected renameTargets(p: CanvasProbe): string[] {
+        if (!p.object.startsWith('Serial/')) {
+            return [];
+        }
+        const used = new Set((this.canvas.model.probes ?? []).map(q => q.object));
+        return [...codeNames(this.code.reading).columns].filter(c => !used.has(c));
+    }
+
     protected valueText(p: CanvasProbe): React.ReactNode {
-        if (this.live.missing.has(p.object)) {
-            return <span className='ownstudio-live-missing'>not published</span>;
+        const state = this.stateOf(p);
+        if (state !== 'shown') {
+            return <span className='ownstudio-live-missing' data-live-state={state}>{STATE_SHORT[state]}</span>;
         }
         const value = this.live.values.get(p.object);
         return <><span className='ownstudio-live-number'>{formatValue(value)}</span>{value !== undefined && p.unit && <span className='ownstudio-live-unit'> {p.unit}</span>}</>;
@@ -331,7 +372,8 @@ export class LiveBarWidget extends ReactWidget {
 
     /** One value, drawn as its probe says (frame 33): a number and its last 10 s, a gauge, a state, or a larger plot. */
     protected cell(p: CanvasProbe): React.ReactNode {
-        const missing = this.live.missing.has(p.object);
+        const state = this.stateOf(p);
+        const missing = state !== 'shown';
         const show = showOf(p);
         const limit = liveLimit(p.object, this.canvas.model, this.canvas.boardDefinition?.port_ratings);
         const value = this.live.values.get(p.object);
@@ -339,13 +381,18 @@ export class LiveBarWidget extends ReactWidget {
         const forRun = this.forTheRun(p);
         return <div key={p.object} className={`ownstudio-live-cell ownstudio-live-show-${show}${outlined ? ' ownstudio-live-monitored' : ''}`}
             data-live-path={p.object} data-live-missing={missing} data-live-outlined={outlined} data-live-for-run={forRun}
-            data-live-show={show} title={missing ? missingReason(p.object) : `${p.object}: click for its settings in the Inspector`}
+            data-live-show={show} data-live-state={state} title={missing ? this.reason(p, state) : `${p.object}: click for its settings in the Inspector`}
             onClick={() => this.canvas.selectProbe(p.object)}>
-            <div className='ownstudio-live-label'>{p.label}
+            <div className='ownstudio-live-label'>{state === 'gone' ? <s>{p.label}</s> : p.label}
                 {!forRun && <button className='ownstudio-live-remove' title={`Remove ${p.label} from the live bar and its probe from the canvas`}
                     data-live-remove={p.object} onClick={e => { e.stopPropagation(); this.remove(p); }}><span className={codicon('close')} /></button>}</div>
             {missing
-                ? <div className='ownstudio-live-reason'>{missingReason(p.object)}</div>
+                ? <div className='ownstudio-live-reason'>{this.reason(p, state)}
+                    {state === 'gone' && this.renameTargets(p).length > 0 && <select className='ownstudio-live-rename' data-live-rename={p.object} value=''
+                        onClick={e => e.stopPropagation()} onChange={e => this.renameTo(p, e.currentTarget.value)}>
+                        <option value=''>Rename to…</option>
+                        {this.renameTargets(p).map(c => <option key={c} value={c}>{c.split('/').pop()}</option>)}
+                    </select>}</div>
                 : show === 'state' ? <div className='ownstudio-live-state'>{typeof value === 'number' && Number.isInteger(value) ? String(value) : formatValue(value)}</div>
                 : <>
                     <div className='ownstudio-live-value'>{this.valueText(p)}</div>
@@ -354,6 +401,35 @@ export class LiveBarWidget extends ReactWidget {
                         : <svg className='ownstudio-live-spark' width={SPARK_W} height={SPARK_H} aria-hidden='true'>
                             {this.points(p, SPARK_W, SPARK_H) && <polyline points={this.points(p, SPARK_W, SPARK_H)} />}</svg>}
                 </>}
+        </div>;
+    }
+
+    /** W13 (frame 44 A): when the code has a ScopeMimicry scope with a Retrieve case, the last capture as a thumbnail
+     *  (click: the capture in the serial tab) and Retrieve, in every workbench. */
+    protected captureTile(): React.ReactNode {
+        const scope = this.code.reading?.scope;
+        const retrieve = scope?.retrieve[0];
+        if (!scope || !retrieve) {
+            return undefined;
+        }
+        const last = this.captures.last;
+        const receiving = this.captures.receiving;
+        const first = last?.waveform.series?.[0]?.values ?? last?.waveform.v ?? [];
+        const samples = first.map((v, i) => ({ t: i, v })).filter(s => Number.isFinite(s.v));
+        const points = samples.length > 1 ? sparkline(samples, SPARK_W, SPARK_H, samples[samples.length - 1].t - samples[0].t) : '';
+        const stale = !!this.code.state.error;
+        return <div className='ownstudio-live-capture' data-live-capture={last ? 'shown' : 'none'} data-live-capture-receiving={receiving?.received}>
+            <button className='ownstudio-live-capture-thumb' disabled={!last} data-live-capture-show
+                title={last ? `The last capture of ${scope.name} (${last.channels.join(', ')}): click to open it` : `No capture of ${scope.name} yet`}
+                onClick={() => void this.commands.executeCommand(SHOW_CAPTURE_COMMAND.id)}>
+                <span className='ownstudio-live-label'>capture</span>
+                {receiving
+                    ? <span className='ownstudio-live-capture-progress'>{receiving.received}{receiving.total ? ` / ${receiving.total}` : ''}</span>
+                    : <svg className='ownstudio-live-spark' width={SPARK_W} height={SPARK_H} aria-hidden='true'>{points && <polyline points={points} />}</svg>}
+            </button>
+            <button className='theia-button ownstudio-live-capture-retrieve' data-live-capture-retrieve={retrieve} disabled={stale || !!receiving}
+                title={stale ? 'main.cpp does not read: fix it and save first' : `Retrieve the capture (sends '${retrieve}')`}
+                onClick={() => void this.commands.executeCommand(RETRIEVE_CAPTURE_COMMAND.id)}>{retrieve}</button>
         </div>;
     }
 

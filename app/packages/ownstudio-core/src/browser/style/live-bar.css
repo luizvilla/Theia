@@ -87,3 +87,23 @@
 .ownstudio-live-recording { background: #b13a32 !important; border-color: #b13a32; }
 .ownstudio-live-recording .codicon { color: #fff; }
 .ownstudio-live-rec { color: #e0574a; font: 600 10px 'JetBrains Mono', monospace; white-space: nowrap; }
+
+/* W13 (#102), frame 44 A: the capture tile. A capture is triggered, so its thumbnail is amber, not the bar's blue. */
+.ownstudio-live-capture {
+    display: flex; align-items: center; gap: 6px; flex: none; padding-left: 10px; border-left: 1px solid var(--theia-panel-border); height: 100%;
+}
+.ownstudio-live-capture-thumb {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 1px; border: 1px solid transparent; border-radius: 4px;
+    background: none; padding: 2px 4px; cursor: pointer; color: inherit;
+}
+.ownstudio-live-capture-thumb:hover:not(:disabled) { border-color: #e0a526; }
+.ownstudio-live-capture-thumb:disabled { cursor: default; opacity: 0.6; }
+.ownstudio-live-capture .ownstudio-live-spark polyline { stroke: #e0a526; }
+.ownstudio-live-folded .ownstudio-live-capture-thumb { flex-direction: row; align-items: center; gap: 6px; }
+.ownstudio-live-capture-progress { font: 500 11px 'JetBrains Mono', monospace; color: #e0a526; min-width: 76px; }
+.ownstudio-live-capture-retrieve { min-width: 0; padding: 1px 9px; margin: 0; font-family: 'JetBrains Mono', monospace; }
+
+/* W14 (#103, ADR 0037): a value whose name left the code: struck through, with Rename to… */
+.ownstudio-live-cell[data-live-state='gone'] .ownstudio-live-label s { color: var(--theia-descriptionForeground); }
+.ownstudio-live-cell[data-live-state='not-flashed'] { outline: 1px dashed var(--ownstudio-monitor); }
+.ownstudio-live-rename { display: block; margin-top: 2px; font-size: 11px; max-width: 100%; }
