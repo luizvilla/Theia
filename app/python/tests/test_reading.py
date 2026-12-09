@@ -12,6 +12,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -19,7 +20,7 @@ import unittest
 from fake_board import FakeShellPort
 from ownstudio_lab import bridge as bridge_module
 from ownstudio_lab.fakes import TWIST_GROUPS, SimulatedBoardLink, StoryboardHarness
-from ownstudio_lab.reading import ReadingLoop, TextStream, parse_line
+from ownstudio_lab.reading import CsvRecorder, ReadingLoop, TextStream, parse_line
 from ownstudio_lab.thingset import ThingSet, ThingSetError
 
 PYTHON_DIR = pathlib.Path(__file__).resolve().parents[1]
@@ -131,6 +132,27 @@ class Text(unittest.TestCase):
         self.assertEqual((stream.ignored, stream.last_text, bytes(buffer)), (1, "idle mode", b"1:0.5"))
 
 
+class Recording(unittest.TestCase):
+    """W2: the live bar's ● writes every sample as a CSV row."""
+
+    def test_rows_from_samples_with_empty_cells_where_nothing_was_read(self):
+        with tempfile.TemporaryDirectory() as d:
+            file = os.path.join(d, "records", "live.csv")
+            rec = CsvRecorder(file, [{"path": "Measurements/rVHigh_V", "name": "V_HIGH_V"}, {"path": "Converter/Mode", "name": "MODE"}])
+            rec.write({"t": 100.0, "values": {"Measurements/rVHigh_V": 29.9, "Converter/Mode": 0}, "failed": 0})
+            rec.write({"t": 100.1, "values": {"Measurements/rVHigh_V": None}, "failed": 1})
+            with open(file) as f:
+                self.assertEqual(f.read().splitlines()[:2], ["time_s,V_HIGH_V,MODE", "0.000,29.9,0"], "each row is on disk at once")
+            self.assertEqual(rec.close(), {"file": file, "rows": 2})
+            rec.write({"t": 100.2, "values": {}, "failed": 1})   # after close: ignored
+            with open(file) as f:
+                self.assertEqual(f.read().splitlines(), ["time_s,V_HIGH_V,MODE", "0.000,29.9,0", "0.100,,"])
+
+    def test_nothing_to_record_is_refused(self):
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(ValueError):
+            CsvRecorder(os.path.join(d, "x.csv"), [])
+
+
 class Names(unittest.TestCase):
     """Fake and real boards give the same names."""
 
@@ -208,6 +230,8 @@ class Bridge(unittest.TestCase):
         try:
             self.assertIn("result", call(1, "connect", serial_number="STORYBOARD"))
             call(2, "watch", paths=SIX, period_s=0.1)
+            self.csv = os.path.join(tempfile.mkdtemp(), "live.csv")
+            assert "result" in call(5, "record", file=self.csv, columns=[{"path": p, "name": p.split("/")[1]} for p in SIX])
             end = time.monotonic() + seconds
             i = 10
             while time.monotonic() < end:     # requests from the app meanwhile, as the panels make
@@ -219,6 +243,7 @@ class Bridge(unittest.TestCase):
                 else:
                     self.assertIn("fails on purpose", answer["error"])
             counts = call(3, "unwatch")["result"]
+            recorded = self.recorded = call(4, "stop_recording")["result"]
         finally:
             proc.stdin.close()
             proc.wait(timeout=10)
@@ -237,6 +262,11 @@ class Bridge(unittest.TestCase):
         self.assertLessEqual(max(gaps), 0.2 + 0.005, "a gap over two periods (5 ms allowed for the computer's timer)")
         self.assertGreater(counts["failed"], 0, "the fake made some reads fail on purpose")
         self.assertEqual(events[-1][1]["failed"], counts["failed"])
+        with open(self.csv) as f:
+            rows = f.read().splitlines()
+        self.assertEqual(rows[0], "time_s," + ",".join(p.split("/")[1] for p in SIX))
+        self.assertEqual(self.recorded["rows"], len(rows) - 1)
+        self.assertGreaterEqual(len(rows) - 1, len(events) - 2, "every sample recorded (two may fall outside record and stop)")
         for _, message in events:
             self.assertEqual(sorted(message["values"]), sorted(SIX))
             self.assertTrue(all(isinstance(v, (int, float)) for v in message["values"].values()))

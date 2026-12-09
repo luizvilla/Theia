@@ -202,14 +202,44 @@ await showAs('Measurements/rVHigh_V', 'state', 'state');
 await waitFor('the modes in the setup file', async () => JSON.stringify(showsOnDisk()) === JSON.stringify(['state', 'plot']));
 await shoot('w2-11-state-and-plot');
 
+// 3d. Frame 32's ●: the bar's values to a CSV in the setup's records, through the fold, until ■.
+const recordsDir = path.join(setup, 'ownstudio/records');
+const liveFiles = () => fs.existsSync(recordsDir) ? fs.readdirSync(recordsDir).filter(f => /^live-.*\.csv$/.test(f)) : [];
+check(liveFiles().length === 0, `a recording before ●: ${liveFiles()}`);
+await page.click('[data-live-record="off"]');
+await waitFor('recording', async () => !!(await page.$('[data-live-record="on"]')) && !!(await page.$('[data-live-rec]')));
+const recordStart = Date.now();
+await sleep(2500);
+await shoot('w2-12-recording');
+
 // 4. Fold: one line, the values still read; unfold.
 await page.click('[data-live-fold]');
 await waitFor('folded', async () => (await bar()).mode === 'folded');
 b = await bar();
 check(b.height <= 32 && b.cells.some(c => /V_HIGH 29\.\d+ V/.test(c.text)), `folded: ${JSON.stringify(b)}`);
+check(!!(await page.$('[data-live-record="on"]')) && !!(await page.$('[data-live-rec]')), 'the folded bar shows the recording and its ■');
 await shoot('w2-03-folded');
 await page.click('[data-live-unfold]');
 await waitFor('open again', async () => (await bar()).mode === 'open');
+await page.click('[data-live-record="on"]');
+const recordSeconds = (Date.now() - recordStart) / 1000;
+await waitFor('stopped', async () => !!(await page.$('[data-live-record="off"]')) && !(await page.$('[data-live-rec]')));
+await waitFor('the notice of the recording', async () => /Live bar recorded: \d+ rows in ownstudio\/records\/live-/.test(
+    await page.evaluate(() => document.querySelector('.theia-notification-list')?.textContent ?? '')));
+{
+    check(liveFiles().length === 1, `recordings: ${liveFiles()}`);
+    const rows = fs.readFileSync(path.join(recordsDir, liveFiles()[0] ?? 'none'), 'utf8').trim().split('\n');
+    check(rows[0] === 'time_s,NOPE_V,V_HIGH_V,I_LOW1_A', `the CSV header: ${rows[0]}`);
+    const data = rows.slice(1).map(r => r.split(','));
+    check(data.length >= recordSeconds * 9 - 3 && data.length <= recordSeconds * 10 + 3, `${data.length} rows for ${recordSeconds.toFixed(1)} s at 10 Hz`);
+    check(data.every(r => r[1] === '' && Math.abs(Number(r[2]) - 29.9) < 0.1 && r[3] !== ''), `rows: ${rows.slice(1, 3)}`);
+    const t = data.map(r => Number(r[0]));
+    check(t[0] === 0 && t.every((v, i) => i === 0 || v > t[i - 1]), 'time_s from 0, rising');
+}
+await page.click('.theia-notification-list-item .theia-button:text("Open")').catch(() => fail('no Open in the notice'));
+await waitFor('the CSV open in the centre', async () => (await page.evaluate(() => [...document.querySelectorAll('.lm-TabBar-tabLabel')].map(t => t.textContent))).some(t => /^live-.*\.csv$/.test(t ?? '')));
+await page.keyboard.press('Control+w').catch(() => undefined);
+await sleep(500);
 
 // 5. Every workbench: hidden in Design and Code (no run on), back in the Lab as it was.
 for (const name of ['Design', 'Code']) {
@@ -252,6 +282,7 @@ for (const p of after) {
     await sleep(400);
 }
 await waitFor('the empty bar', async () => (await bar()).empty);
+check(await page.$eval('[data-live-record]', e => e.disabled), '● with nothing to record');
 await waitFor('no probe on disk', async () => probesOnDisk().length === 0);
 await shoot('w2-07-empty');
 

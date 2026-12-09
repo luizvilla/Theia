@@ -41,7 +41,7 @@ from . import flash as flashing
 from . import testing
 from . import capture
 from .boards import Board, find_boards
-from .reading import DEFAULT_PERIOD_S, ReadingLoop
+from .reading import DEFAULT_PERIOD_S, CsvRecorder, ReadingLoop
 from .thingset import ThingSetError, find_thingset_port
 
 
@@ -62,6 +62,7 @@ class Bridge:
         self.lock = threading.RLock()     # one exchange on the link at a time: requests and the reading loop
         self.watched = None               # (paths, period_s) asked for by watch
         self.loop = None
+        self.recorder = None              # W2: the live bar's CSV, fed by the reading loop
 
     # Methods ------------------------------------------------------------
 
@@ -134,6 +135,20 @@ class Bridge:
         if self.loop is None:
             return {"running": False, "paths": self.watched[0] if self.watched else []}
         return {"running": self.loop.running, **self.loop.stats()}
+
+    def record(self, file, columns):
+        """W2: append every sample of the reading loop to a CSV (the live bar's ●), until stop_recording."""
+        self.stop_recording()
+        self.recorder = CsvRecorder(file, columns)
+        return {"file": self.recorder.file, "rows": 0, "running": True}
+
+    def stop_recording(self):
+        recorder, self.recorder = self.recorder, None
+        return {**recorder.close(), "running": False} if recorder else {"running": False}
+
+    def recording(self):
+        recorder = self.recorder
+        return {"file": recorder.file, "rows": recorder.rows, "running": True} if recorder else {"running": False}
 
     def identity(self, mission):
         mission = pathlib.Path(mission)
@@ -231,9 +246,15 @@ class Bridge:
             return
         paths, period = self.watched
         self.read_timeout = max(0.25, 2.5 * period)
-        self.loop = ReadingLoop(self._read_group, paths, lambda sample: self.emit({"event": "values", **sample}),
+        self.loop = ReadingLoop(self._read_group, paths, self._sample,
                                 period_s=period, errors=(ThingSetError, BridgeError, OSError, KeyError, ValueError))
         self.loop.start()
+
+    def _sample(self, sample):
+        self.emit({"event": "values", **sample})
+        recorder = self.recorder
+        if recorder is not None:
+            recorder.write(sample)
 
     def _stop_loop(self):
         if self.loop is not None:
@@ -256,7 +277,7 @@ class Bridge:
         method = request.get("method")
         params = request.get("params") or {}
         if method not in ("status", "connect", "disconnect", "get", "update", "identity", "tests", "design", "procedures",
-                          "flash", "watch", "unwatch", "watching"):
+                          "flash", "watch", "unwatch", "watching", "record", "stop_recording", "recording"):
             return {"id": request.get("id"), "error": f"unknown method {method!r}"}
         try:
             result = getattr(self, method)(**params)

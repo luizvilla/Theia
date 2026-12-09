@@ -6,7 +6,7 @@ import * as path from 'path';
 import * as readline from 'readline';
 import { BackendApplicationPath } from '@theia/core/lib/node/backend-application';
 import {
-    BoardClient, BoardInfo, BoardService, BoardStatus, LinkInfo, LiveSample, MissionIdentity, WatchCounts
+    BoardClient, BoardInfo, BoardService, BoardStatus, LinkInfo, LiveSample, MissionIdentity, RecordColumn, RecordingInfo, WatchCounts
 } from '../common/board-protocol.js';
 import { TestStates } from '../common/test-states.js';
 import { ProcedureInfo } from '../common/procedure-protocol.js';
@@ -57,6 +57,8 @@ export class BoardServiceImpl implements BoardService {
         this.watched = paths.length ? { paths, period_s: periodS } : undefined;
         return this.call(paths.length ? 'watch' : 'unwatch', this.watched ?? {}) as Promise<WatchCounts>;
     }
+    record(file: string, columns: RecordColumn[]): Promise<RecordingInfo> { return this.call('record', { file, columns }) as Promise<RecordingInfo>; }
+    stopRecording(): Promise<RecordingInfo> { return this.call('stop_recording') as Promise<RecordingInfo>; }
     identity(missionPath: string): Promise<MissionIdentity> { return this.call('identity', { mission: missionPath }) as Promise<MissionIdentity>; }
     design(missionPath: string, script: string, args: (string | number)[]): Promise<unknown> {
         return this.call('design', { mission: missionPath, script, args });

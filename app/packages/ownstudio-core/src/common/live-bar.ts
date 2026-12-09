@@ -127,8 +127,20 @@ export function sparkline(samples: readonly TimedValue[], width: number, height:
 }
 
 /** One row of the CSV the bar records: the time, then each value in the bar's order. */
+/** A value's CSV column: its name and unit, as a spreadsheet takes them (V_HIGH_V, TEMP1_degC). */
+export function csvColumns(probes: readonly CanvasProbe[]): string[] {
+    return probes.map(p => p.unit ? `${p.label}_${p.unit === '°C' ? 'degC' : p.unit === 'Ω' ? 'Ohm' : p.unit}` : p.label);
+}
+
 export function csvHeader(probes: readonly CanvasProbe[]): string {
-    return ['time_s', ...probes.map(p => p.unit ? `${p.label}_${p.unit === '°C' ? 'degC' : p.unit}` : p.label)].join(',');
+    return ['time_s', ...csvColumns(probes)].join(',');
+}
+
+/** Where ● files the bar's values: beside the captures, named by the time it started. */
+export function recordFileName(started: Date): string {
+    const two = (n: number) => String(n).padStart(2, '0');
+    return `ownstudio/records/live-${started.getFullYear()}-${two(started.getMonth() + 1)}-${two(started.getDate())}`
+        + `_${two(started.getHours())}-${two(started.getMinutes())}-${two(started.getSeconds())}.csv`;
 }
 
 export function csvRow(t: number, probes: readonly CanvasProbe[], values: ReadonlyMap<string, unknown>): string {

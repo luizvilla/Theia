@@ -80,3 +80,10 @@
 .ownstudio-live-gauge[data-gauge-near='true'] > div { background: var(--theia-errorForeground); }
 .ownstudio-live-gauge-none { font-size: 11px; color: var(--theia-descriptionForeground); margin-top: 2px; }
 .ownstudio-live-state { font: 600 17px 'JetBrains Mono', monospace; color: var(--ownstudio-monitor); letter-spacing: 0.04em; line-height: 1.9; }
+
+/* Round 4 (frame 32): ● records the bar to a CSV. */
+.ownstudio-live-record .codicon { color: #e0574a; font-size: 12px; }
+.ownstudio-live-record:disabled { opacity: 0.45; cursor: default; }
+.ownstudio-live-recording { background: #b13a32 !important; border-color: #b13a32; }
+.ownstudio-live-recording .codicon { color: #fff; }
+.ownstudio-live-rec { color: #e0574a; font: 600 10px 'JetBrains Mono', monospace; white-space: nowrap; }

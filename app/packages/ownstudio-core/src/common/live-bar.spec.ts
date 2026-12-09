@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
 import {
-    PORT_OBJECTS, SHOW_LABEL, addMonitor, csvHeader, gaugeFraction, levelY, liveLimit, portTags, showFromLabel, csvRow, hasMonitor, liveBarProbes, liveLabel, liveUnit, missingReason, removeMonitor, setShow, sparkline
+    PORT_OBJECTS, SHOW_LABEL, addMonitor, csvHeader, recordFileName, gaugeFraction, levelY, liveLimit, portTags, showFromLabel, csvRow, hasMonitor, liveBarProbes, liveLabel, liveUnit, missingReason, removeMonitor, setShow, sparkline
 } from './live-bar.js';
 import { Canvas } from './canvas-model.js';
 
@@ -91,4 +91,8 @@ test('the larger plot: zero to the limit, the limit line at the top', () => {
     const points = sparkline([{ t: 0, v: 0.5 }, { t: 100, v: 0.5 }], 100, 42, 10000, [0, 1]).split(' ');
     assert.equal(points[1], '100.0,21.0');
     assert.equal(levelY(1, 42, [0, 1]), 1);
+});
+
+test('a recording is filed beside the captures, named by when it started', () => {
+    assert.equal(recordFileName(new Date(2026, 11, 9, 7, 5, 3)), 'ownstudio/records/live-2026-12-09_07-05-03.csv');
 });

@@ -52,6 +52,10 @@ export interface LiveSample {
     missing?: string[];
 }
 
+/** W2: the live bar's CSV, written by the bridge from the reading loop's samples. */
+export interface RecordingInfo { running: boolean; file?: string; rows?: number }
+export interface RecordColumn { path: string; name: string }
+
 export interface WatchCounts {
     running: boolean;
     paths: string[];
@@ -82,6 +86,9 @@ export interface BoardService {
      * an empty list stops it.
      */
     watch(paths: string[], periodS: number): Promise<WatchCounts>;
+    /** W2: every sample from now on as a row of `file` (a file-system path), until stopRecording. */
+    record(file: string, columns: RecordColumn[]): Promise<RecordingInfo>;
+    stopRecording(): Promise<RecordingInfo>;
     /** missionPath and manifestPath are file-system paths. */
     identity(missionPath: string): Promise<MissionIdentity>;
     flash(manifestPath: string, serialNumber?: string): Promise<BoardInfo>;

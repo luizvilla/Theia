@@ -3,7 +3,7 @@ import { inject, injectable, postConstruct } from '@theia/core/shared/inversify'
 import { Emitter } from '@theia/core/lib/common';
 import { PreferenceService } from '@theia/core/lib/common/preferences';
 import {
-    BoardClient, BoardInfo, BoardService, FirmwareState, LinkInfo, LiveSample, MissionIdentity, WatchCounts, firmwareState
+    BoardClient, BoardInfo, BoardService, FirmwareState, LinkInfo, LiveSample, MissionIdentity, RecordColumn, RecordingInfo, WatchCounts, firmwareState
 } from '../common/board-protocol.js';
 import { MissionService } from './mission-service.js';
 import { SetupService } from '../common/setup-protocol.js';
@@ -204,6 +204,14 @@ export class BoardModel {
 
     watch(paths: string[], periodS: number): Promise<WatchCounts> {
         return this.service.watch(paths, periodS);
+    }
+
+    record(file: string, columns: RecordColumn[]): Promise<RecordingInfo> {
+        return this.service.record(file, columns);
+    }
+
+    stopRecording(): Promise<RecordingInfo> {
+        return this.service.stopRecording();
     }
 
     async write(group: string, values: Record<string, unknown>): Promise<void> {

@@ -16,7 +16,9 @@ previous value is not repeated in its place.
 """
 from __future__ import annotations
 
+import csv
 import math
+import os
 import re
 import threading
 import time
@@ -203,3 +205,50 @@ class TextStream:
             sample = self.feed(line.decode(errors="replace").rstrip("\r"))
             if sample:
                 out.append(sample)
+
+
+class CsvRecorder:
+    """W2, the live bar's ● (frame 32): every sample of the reading loop as one CSV row, appended and flushed at
+    once, so a crash or an unplugged board keeps what was read. The columns are fixed when recording starts:
+    `time_s` from the first sample, then one per value, empty where the tick had no reading (a failed read is
+    never filled in)."""
+
+    def __init__(self, file, columns):
+        self.columns = [(str(c["path"]), str(c["name"])) for c in columns]
+        if not self.columns:
+            raise ValueError("nothing to record: the live bar has no value")
+        self.file = str(file)
+        os.makedirs(os.path.dirname(self.file) or ".", exist_ok=True)
+        self.out = open(self.file, "w", newline="", encoding="utf-8")
+        self.writer = csv.writer(self.out, lineterminator="\n")
+        self.writer.writerow(["time_s"] + [name for _, name in self.columns])
+        self.out.flush()
+        self.rows = 0
+        self.t0 = None
+        self.lock = threading.Lock()
+
+    def write(self, sample):
+        with self.lock:
+            if self.out is None:
+                return
+            if self.t0 is None:
+                self.t0 = sample["t"]
+            values = sample.get("values", {})
+            self.writer.writerow([f"{sample['t'] - self.t0:.3f}"] + [_cell(values.get(path)) for path, _ in self.columns])
+            self.out.flush()
+            self.rows += 1
+
+    def close(self):
+        with self.lock:
+            if self.out is not None:
+                self.out.close()
+                self.out = None
+        return {"file": self.file, "rows": self.rows}
+
+
+def _cell(value):
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, (int, float)) and math.isfinite(value):
+        return value
+    return ""
