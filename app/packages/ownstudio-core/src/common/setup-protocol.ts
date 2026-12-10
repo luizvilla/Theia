@@ -7,6 +7,7 @@ import type { CodeRead } from './code-reading.js';
 export type StubResult = { ok: true; text: string; line: number } | { ok: false; reason: string };
 import type { SettingChange, SetupReading, WriteResult } from './setup-reading.js';
 import { DesignSheets } from './design-sheet.js';
+import type { SetupRequirements } from './requirement-badges.js';
 
 export const SETUP_SERVICE_PATH = '/services/ownstudio-setup';
 export const SetupService = Symbol('SetupService');
@@ -117,6 +118,8 @@ export interface SetupService {
     switchBranch(folder: string, branch: string): Promise<void>;
     /** The setup's design sheets; a setup made before them gets its board's, committed (plan U16). */
     designSheets(folder: string): Promise<DesignSheets>;
+    /** W7: ownstudio/requirements.yaml judged from the records (ownstudio_lab.requirements); file false without one. */
+    requirements(folder: string): Promise<SetupRequirements>;
     /** Runs ownstudio/design/<sheet>.py --json in the setup with these arguments; its JSON. */
     runDesignSheet(folder: string, sheet: string, args: (string | number)[]): Promise<unknown>;
 }

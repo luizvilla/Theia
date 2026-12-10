@@ -7,6 +7,7 @@ import { addCommand, removeCommand } from './code-writer.js';
 import { renameInSequence } from '../common/names.js';
 import type { StubResult } from '../common/setup-protocol.js';
 import type { CodeRead } from '../common/code-reading.js';
+import type { SetupRequirements } from '../common/requirement-badges.js';
 import { execFile, spawn } from 'child_process';
 import { createHash } from 'crypto';
 import * as fs from 'fs';
@@ -404,6 +405,10 @@ export class SetupServiceImpl implements SetupService {
 
     async switchBranch(folder: string, branch: string): Promise<void> {
         await this.run('ownstudio_lab.setups', ['switch', folder, branch]);
+    }
+
+    async requirements(folder: string): Promise<SetupRequirements> {
+        return await this.run('ownstudio_lab.requirements', [folder]) as SetupRequirements;
     }
 
     async designSheets(folder: string): Promise<DesignSheets> {

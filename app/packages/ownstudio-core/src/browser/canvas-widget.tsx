@@ -28,6 +28,8 @@ import {
 import { BOTTOM_SLOTS, CANVAS_TINT, SIMULATION_TINT, WORKBENCH_SLOTS, WorkbenchId } from '../common/window-layout.js';
 import { LabListModel } from './lab-list-model.js';
 import { FIDELITY_COLOUR, FidelityChip, fidelityChips } from '../common/simulation-checklist.js';
+import { RequirementsModel } from './requirements-model.js';
+import { blockBadges, requirementRows } from '../common/requirement-badges.js';
 import {
     Canvas, CanvasHistory, CanvasNode, CanvasProbe, CanvasWire, PartDef, addPart, connect, normaliseCanvas, partDef, removePart, removeWire, sameWire, withBenchSourceAndLoad,
     legRows,
@@ -148,6 +150,7 @@ const NODE_TYPES = { part: PartNode };
 export class CanvasWidget extends ReactWidget {
     @inject(SetupService) protected readonly setups: SetupService;
     @inject(CodeReadingModel) protected readonly code: CodeReadingModel;
+    @inject(RequirementsModel) protected readonly requirements: RequirementsModel;
     @inject(WorkspaceService) protected readonly workspace: WorkspaceService;
     @inject(InspectorWidget) protected readonly inspector: InspectorWidget;
     @inject(ApplicationShell) protected readonly shell: ApplicationShell;
@@ -257,6 +260,14 @@ export class CanvasWidget extends ReactWidget {
         });
         this.inspector.openCode = line => void this.openMain(line);
         this.code.onDidChange(state => this.followCode(state));
+        // W7 (frame 30): verdicts change with the records and the setup: the badges and the Inspector follow.
+        this.requirements.onDidChange(() => {
+            if (this.level === 'inside' && this.insideSelection) {
+                this.showInside(this.insideSelection);
+            }
+            this.update();
+        });
+        this.requirements.onReveal(block => this.revealBlock(block));
     }
 
     /**
@@ -1185,6 +1196,19 @@ export class CanvasWidget extends ReactWidget {
         this.update();
     };
 
+    /** W7: a requirement clicked in the Design panel: the inside view, its block selected. */
+    protected revealBlock(block: string): void {
+        if (!this.inside || !this.inside.blocks.some(b => b.id === block)) {
+            return;
+        }
+        if (this.level !== 'inside') {
+            this.level = 'inside';
+            this.selected = undefined;
+            this.syncNodes();
+        }
+        this.selectInside(block as InsideBlockId);
+    }
+
     protected closeInside = (): void => {
         this.level = 'setup';
         this.insideSelection = undefined;
@@ -1229,7 +1253,7 @@ export class CanvasWidget extends ReactWidget {
 
     /** V6: a field (or a list) for each setting the canvas may change, and "Use the board's default" under one the code sets. */
     protected settingEditors(rows: InspectorRow[]): InspectorEditor[] {
-        return rows.filter((r): r is { setting: SettingRow } => !Array.isArray(r) && !!r.setting.edit).map(({ setting }) => {
+        return rows.filter((r): r is { setting: SettingRow } => !Array.isArray(r) && 'setting' in r && !!r.setting.edit).map(({ setting }) => {
             const edit = setting.edit!;
             return {
                 field: setting.label, key: edit.key, choices: edit.choices,
@@ -1264,6 +1288,8 @@ export class CanvasWidget extends ReactWidget {
         // V10: with the Simulation checklist selected, the block's chip in words first (frame 22).
         const chip = this.chips()?.[id];
         const settings: InspectorRow[] = [...(chip?.rows ?? []), ...this.settingRows(id)];
+        // W7 (frame 30): the block's requirements first, each with its verdict and its record.
+        const required: InspectorRow[] = requirementRows(this.requirements.current, id).map(requirement => ({ requirement }));
         const editors = this.settingEditors(settings);
         if (this.stale && settings.length) {
             settings.push(['main.cpp', staleSentence(this.stale)]);
@@ -1274,12 +1300,12 @@ export class CanvasWidget extends ReactWidget {
             const { rows, back } = board ? this.valueRows(board) : { rows: [], back: [] };
             const at = block.details.findIndex(row => row[0] === 'Output filter');
             const details: InspectorRow[] = at < 0 ? [...block.details, ...rows] : [...block.details.slice(0, at), ...rows, ...block.details.slice(at)];
-            this.inspector.select(block.label, [...details, ...settings], [...back, ...this.actions({ id: 'output_filter', label: 'Output filter' })],
+            this.inspector.select(block.label, [...required, ...details, ...settings], [...back, ...this.actions({ id: 'output_filter', label: 'Output filter' })],
                 editors);
         } else if (id === 'controller') {
-            this.inspector.select(block.label, [...settings, ...block.details], this.actions(), editors);
+            this.inspector.select(block.label, [...required, ...settings, ...block.details], this.actions(), editors);
         } else {
-            this.inspector.select(block.label, [...block.details, ...settings], this.actions(), editors);
+            this.inspector.select(block.label, [...required, ...block.details, ...settings], this.actions(), editors);
         }
         return true;
     }
@@ -1300,6 +1326,8 @@ export class CanvasWidget extends ReactWidget {
         const path = (points: [number, number][]) => 'M' + points.map(([x, y]) => `${x} ${y}`).join(' L');
         const { power, control } = layout.sides;
         const chips = this.chips();
+        // W7 (frame 30): requirement badges, where no fidelity chip takes the place (the Simulation checklist's).
+        const badges = chips ? {} : blockBadges(this.requirements.current);
         return <div className={'ownstudio-canvas ownstudio-canvas-inside' + (this.stale ? ' ownstudio-code-stale' : '')} data-canvas-level='inside'
             data-selected-block={this.insideSelection ?? ''} data-code-stale={this.stale ? this.stale.line : undefined}>
             <div className='ownstudio-inside-breadcrumb'><button onClick={this.closeInside}>Setup</button><span>›</span>
@@ -1338,19 +1366,28 @@ export class CanvasWidget extends ReactWidget {
                 {layout.blocks.map(rect => {
                     const block = model.blocks.find(b => b.id === rect.id)!;
                     const chip = chips?.[rect.id];
-                    const chipWidth = chip ? chip.text.length * 7 + 16 : 0;
+                    const badge = badges[rect.id];
+                    const chipWidth = chip ? chip.text.length * 7 + 16 : badge ? badge.text.length * 7 + 16 : 0;
                     return <g key={rect.id} data-block={rect.id} role='button' data-fidelity={chip?.fidelity ?? ''} data-chip={chip?.text ?? ''}
                         className={'ownstudio-inside-block' + (this.insideSelection === rect.id ? ' selected' : '')}
                         onClick={() => this.selectInside(rect.id)}>
                         <rect x={rect.x} y={rect.y} width={rect.width} height={rect.height} rx='8' />
                         <text className='ownstudio-inside-block-label' x={rect.x + 14} y={rect.y + rect.height / 2 + 5}>{block.label}</text>
-                        {block.id === 'power' && !chip && <text className='ownstudio-inside-block-ports' x={rect.x + rect.width - 12}
+                        {block.id === 'power' && !chip && !badge && <text className='ownstudio-inside-block-ports' x={rect.x + rect.width - 12}
                             y={rect.y + rect.height / 2 + 4} textAnchor='end'>{model.ports.join(' · ')}</text>}
                         {chip && <g className='ownstudio-inside-chip'>
                             <rect x={rect.x + rect.width - 8 - chipWidth} y={rect.y + rect.height / 2 - 9} width={chipWidth} height={18} rx={9}
                                 style={{ fill: FIDELITY_COLOUR[chip.fidelity], stroke: 'none' }} />
                             <text x={rect.x + rect.width - 8 - chipWidth / 2} y={rect.y + rect.height / 2 + 4} textAnchor='middle'
                                 style={{ fill: '#16211f', font: "600 11px 'JetBrains Mono', monospace" }}>{chip.text}</text>
+                        </g>}
+                        {badge && <g className='ownstudio-inside-chip ownstudio-requirement-badge' data-requirement-badge={badge.text}
+                            data-requirement-state={badge.state} data-requirement-stale={badge.stale ? 'true' : undefined}>
+                            <title>{`${badge.count} requirement${badge.count > 1 ? 's' : ''}${badge.stale ? ', the setup changed since a record' : ''}`}</title>
+                            <rect x={rect.x + rect.width - 8 - chipWidth} y={rect.y + rect.height / 2 - 9} width={chipWidth} height={18} rx={9}
+                                style={{ fill: badge.colour, stroke: 'none' }} />
+                            <text x={rect.x + rect.width - 8 - chipWidth / 2} y={rect.y + rect.height / 2 + 4} textAnchor='middle'
+                                style={{ fill: '#16211f', font: "600 11px 'JetBrains Mono', monospace" }}>{badge.text}</text>
                         </g>}
                     </g>;
                 })}

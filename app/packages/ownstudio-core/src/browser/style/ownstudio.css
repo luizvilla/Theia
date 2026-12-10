@@ -664,3 +664,16 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-serial-chip-not-flashed, .ownstudio-serial-chip-not-published { border: 1px dashed currentColor; background: transparent; }
 .ownstudio-serial-chip-gone { opacity: 0.7; }
 .ownstudio-serial-chip-gone small { font-size: 10px; margin-left: 2px; }
+
+/* W7 (frame 30): requirements in the Design panel, the Inspector and on the inside view's blocks */
+.ownstudio-requirements { margin-bottom: 14px; }
+.ownstudio-requirement-item { cursor: pointer; }
+.ownstudio-requirement-item > span:last-child { display: flex; flex: 1; gap: 8px; min-width: 0; }
+.ownstudio-requirement-item.ownstudio-selected { background: var(--theia-list-activeSelectionBackground, rgba(108,138,255,0.25)); }
+.ownstudio-requirement-item.ownstudio-stale > span:last-child { opacity: 0.7; }
+.ownstudio-requirement-problem { color: #ef6b5b; font-size: 12px; margin: 4px 0; }
+.ownstudio-requirement-row b { white-space: nowrap; }
+.ownstudio-requirement-pass b { color: #5cc489; }
+.ownstudio-requirement-fail b { color: #ef6b5b; }
+.ownstudio-requirement-stale b, .ownstudio-requirement-none b, .ownstudio-requirement-measured b { color: #8ea29c; }
+.ownstudio-requirement-badge { pointer-events: none; }

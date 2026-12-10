@@ -6,6 +6,10 @@
 import { OPEN_SERIAL_LINK_COMMAND, SerialLinkModel } from './serial-link-widget.js';
 import { OPEN_CALIBRATION_COMMAND } from './calibration-widget.js';
 import { SettingRow } from '../common/setup-reading.js';
+import { RequirementRow, VERDICT_COLOUR, isStale, recordSentence, shortState } from '../common/requirement-badges.js';
+import { RequirementsModel } from './requirements-model.js';
+import { OpenerService, open } from '@theia/core/lib/browser/opener-service';
+import URI from '@theia/core/lib/common/uri';
 import * as React from '@theia/core/shared/react';
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
@@ -219,12 +223,23 @@ export class InspectorWidget extends WindowPanel {
         </React.Fragment>;
     }
 
+    /** W7 (frame 30): a requirement of the selected block, its value coloured by its verdict (grey when stale), its record under it. */
+    protected renderRequirement(r: RequirementRow): React.ReactNode {
+        return <React.Fragment key={`requirement-${r.id}`}>
+            <div className={`ownstudio-field ownstudio-requirement-row ownstudio-requirement-${r.stale ? 'stale' : r.state}`} data-requirement-row={r.id}
+                data-requirement-state={r.state} data-requirement-stale={r.stale ? 'true' : undefined}>
+                <span>{r.title}</span><b>{r.value}</b>
+            </div>
+            <p className='ownstudio-setting-note' data-requirement-record={r.id}>{r.sentence}</p>
+        </React.Fragment>;
+    }
+
     protected render(): React.ReactNode {
         return <div className='ownstudio-panel-body' data-inspector-selection={this.selection ?? ''}>
             {this.selection && <div className='ownstudio-panel-head'>{this.selection}</div>}
             {this.rows.map(row => {
                 if (!Array.isArray(row)) {
-                    return this.renderSetting(row.setting);
+                    return 'requirement' in row ? this.renderRequirement(row.requirement) : this.renderSetting(row.setting);
                 }
                 const [k, v, whatIf] = row;
                 const editor = this.editors.find(e => e.field === k);
@@ -251,23 +266,55 @@ export class InspectorWidget extends WindowPanel {
 
 export interface InspectorAction { label: string; run: () => void }
 /** A label and its value; a third text marks the value as a what-if (V3) and says what the board has. V5: a board setting with its origin. */
-export type InspectorRow = [string, string] | [string, string, string] | { setting: SettingRow };
+export type InspectorRow = [string, string] | [string, string, string] | { setting: SettingRow } | { requirement: RequirementRow };
 
 @injectable()
 export class DesignPanelWidget extends WindowPanel {
     protected readonly slot = WORKBENCH_SLOTS[0];
 
     @inject(DesignModel) protected readonly design: DesignModel;
+    @inject(RequirementsModel) protected readonly requirements: RequirementsModel;
+    @inject(OpenerService) protected readonly opener: OpenerService;
+    protected selectedRequirement: string | undefined;
 
     @postConstruct()
     protected override init(): void {
         super.init();
         this.design.onDidChange(() => this.update());
+        this.requirements.onDidChange(() => this.update());
         void this.design.ready();
+    }
+
+    /** W7 (frame 30): the setup's requirements, each coloured by its last record's verdict (grey when the setup changed since);
+     *  a click shows its block inside the board. Without ownstudio/requirements.yaml there is no list at all. */
+    protected renderRequirements(): React.ReactNode {
+        const { file, requirements, problems } = this.requirements.current;
+        if (!file) {
+            return undefined;
+        }
+        const openFile = () => this.requirements.folder && open(this.opener, new URI(`file://${this.requirements.folder}/ownstudio/requirements.yaml`));
+        return <div className='ownstudio-requirements' data-requirements={requirements.length}>
+            <div className='ownstudio-panel-head'>Requirements</div>
+            {requirements.map(r => {
+                const stale = isStale(r);
+                return <div key={r.id} role='button' tabIndex={0} data-requirement={r.id} data-requirement-state={r.state}
+                    data-requirement-stale={stale ? 'true' : undefined} title={`${r.statement ? r.statement + '\n' : ''}${recordSentence(r)}`}
+                    className={`ownstudio-part ownstudio-requirement-item${r.id === this.selectedRequirement ? ' ownstudio-selected' : ''}${stale ? ' ownstudio-stale' : ''}`}
+                    onClick={() => { this.selectedRequirement = r.id; this.update(); if (r.block) { this.requirements.reveal(r.block); } }}
+                    onKeyDown={e => e.key === 'Enter' && r.block && this.requirements.reveal(r.block)}>
+                    <span className='ownstudio-dot' style={{ background: stale ? VERDICT_COLOUR.stale : VERDICT_COLOUR[r.state] }} />
+                    <span>{r.title}<small>{shortState(r)}{stale ? ' · before the last change' : ''}</small></span>
+                </div>;
+            })}
+            {problems.map(problem => <p key={problem} className='ownstudio-requirement-problem' data-requirement-problem>{problem}</p>)}
+            <p className='ownstudio-muted'>From the setup's <a className='ownstudio-code-link' role='button' tabIndex={0} data-requirements-file
+                onClick={openFile}>requirements.yaml</a> (Core2's vocabulary, ADR 0020), judged from the records.</p>
+        </div>;
     }
 
     protected render(): React.ReactNode {
         return <div className='ownstudio-panel-body'>
+            {this.renderRequirements()}
             <div className='ownstudio-panel-head'>Design sheets</div>
             {this.design.sheets.map(sheet => <div key={sheet.id} role='button' tabIndex={0} data-sheet={sheet.id}
                 className={`ownstudio-part ownstudio-sheet-item${sheet.id === this.design.selected ? ' ownstudio-selected' : ''}`}

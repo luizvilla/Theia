@@ -59,6 +59,7 @@ import { DATA_OBJECTS_WIDGET_ID, DataObjectsWidget } from './data-objects-widget
 import { LabWidget } from './lab-widget.js';
 import { DesignWidget } from './design-widget.js';
 import { DesignModel } from './design-model.js';
+import { RequirementsModel } from './requirements-model.js';
 import { ClaudeCodeChatAgent } from '@theia/ai-claude-code/lib/browser/claude-code-chat-agent';
 import { CodexChatAgent } from '@theia/ai-codex/lib/browser/codex-chat-agent';
 import { dropCancelledInlayHints } from './inlay-hints-cancellation.js';
@@ -152,6 +153,7 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
 
     // W3 (#89, frame 28): a classic example's serial data link
     bind(SerialCaptureState).toSelf().inSingletonScope();
+    bind(RequirementsModel).toSelf().inSingletonScope();
     bind(NameCheck).toSelf().inSingletonScope();
     bind(FrontendApplicationContribution).toService(NameCheck);
     bind(SerialLinkModel).toSelf().inSingletonScope();
