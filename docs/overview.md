@@ -92,7 +92,7 @@ flowchart LR
     N91["✓ #91 W5 Instrument drivers"]:::done
     N95["🔨👤 #95 W9 Calibration metadata<br/>in Core (PR)"]:::open
     N92["🔨 #92 W6 Calibrate sensors"]:::wip
-    N93["🔨 #93 W7 Requirement badges"]:::open
+    N93["✓ #93 W7 Requirement badges"]:::done
     N94["✓ #94 W8 The run guard"]:::done
     N99["✓ #99 Interface and code<br/>in step?"]:::done
     N100["✓ #100 W11 The code reading"]:::done
