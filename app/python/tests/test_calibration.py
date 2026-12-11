@@ -300,3 +300,37 @@ class TheRunner(unittest.TestCase):
             self.assertEqual(status, 2)
             self.assertIn("one-time power token", events[-1]["error"])
             self.assertEqual(json.loads(path.read_text())["stored"], {})
+
+
+# W9: the buck example's sensors_objects.cpp (examples, ownstudio/buck-extras) publishes what the fake Twist does,
+# so what OwnStudio is tested against on the fake is what the board answers.
+import os as _os
+import pathlib as _pathlib
+import re as _re
+
+_EXAMPLES = _pathlib.Path(_os.environ.get("OWNSTUDIO_EXAMPLES") or _pathlib.Path.home() / "code" / "examples")
+_SENSORS_CPP = _EXAMPLES / "TWIST" / "DC_DC" / "buck_voltage_mode" / "sensors_objects.cpp"
+
+
+@unittest.skipUnless(_SENSORS_CPP.is_file(), f"the buck example's sensors_objects.cpp is not at {_SENSORS_CPP}")
+class SensorsFirmwareNamesTest(unittest.TestCase):
+    def setUp(self):
+        self.text = _SENSORS_CPP.read_text()
+        start = self.text.index("#define SENSOR_GROUP")
+        self.group = self.text[start:self.text.index("SENSOR_GROUP(0,")]
+
+    def test_every_sensor_the_fake_has(self):
+        from ownstudio_lab.fakes import TWIST_SENSORS
+        names = _re.findall(r'^SENSOR_GROUP\(\d+, "(\w+)"\)', self.text, _re.M)
+        self.assertEqual(sorted(names), sorted(TWIST_SENSORS))
+
+    def test_the_items_of_the_fake_node(self):
+        from ownstudio_lab.fakes import FakeSensors
+        items = set(_re.findall(r'THINGSET_ADD_ITEM_\w+\([^"]*"(\w+)"', self.group))
+        self.assertEqual(items, set(FakeSensors(path="").node("V1_LOW")))
+
+    def test_the_functions_and_the_open_loop(self):
+        fns = set(_re.findall(r'THINGSET_ADD_FN_\w+\([^"]*"(\w+)"', self.group))
+        self.assertEqual(fns, {"xStore", "xForget"})
+        self.assertRegex(self.text, r'THINGSET_ADD_ITEM_FLOAT\(ID_CONVERTER, \w+, "wDuty"')
+        self.assertRegex(self.text, r'THINGSET_ADD_FN_VOID\(ID_DEVICE, \w+, "xReset"')

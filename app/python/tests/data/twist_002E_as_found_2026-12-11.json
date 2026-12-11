@@ -1,0 +1,11 @@
+{
+  "board": "584350030047002E",
+  "read": "2026-12-11, supply off, ThingSet over /dev/ttyACM6, read only",
+  "note": "As found before W9: the firmware publishes no Sensors group, so the stored (factory) calibration cannot be read from it. Measurements with the supply off show the calibration's offsets at zero input.",
+  "Device": {"cManufacturer": "OwnTech Technologies", "cType": "TWIST", "cHardwareVersion": "v1.4.2", "cFirmwareVersion": "1.0.0"},
+  "Build": {"rCommit": "f24159ef93e9b47df3a5892321551b00d881780e", "rDirty": false, "rSourceHash": "f7e7fbaf0df6d0f1",
+            "setup": "/data/ownstudio/try/2026-12-01_130227/home/setups/twist-setup-1"},
+  "Converter": {"Mode": 0, "wVoltageRef_V": 12.0},
+  "Measurements": {"rV1Low_V": -10.9, "rV2Low_V": -11.96, "rVHigh_V": 0.22, "rI1Low_A": 1.63, "rI2Low_A": 1.94, "rIHigh_A": -1.42,
+                   "rTemp1_degC": 29.8, "rTemp2_degC": 31.0, "rDuty": 0.3}
+}
