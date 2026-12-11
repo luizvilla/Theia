@@ -1,0 +1,254 @@
+{
+ "board": "584350030047002E (Twist …002E), over ST-Link 002100323331510D34333834; the other ST-Link (001E00234D4B500D20373831) is on Spin …0041 and was only read (its chip ID)",
+ "date": "2026-12-11",
+ "core": "Core-staging feat/calibration-metadata f459d513",
+ "command": "tests/l0/target_metadata_nvs/run.py --run, upload pinned to the Twist's ST-Link",
+ "supply": "off",
+ "results": [
+  {
+   "id": "L0-NVS-01.0",
+   "verdict": "INFO",
+   "what": "NVS partition as found (backup in the campaign folder)",
+   "got": "sha256 7bf0b7a7043e3536, 560 B not erased, nvs_partition_before.bin\n"
+  },
+  {
+   "id": "L0-NVS-01",
+   "verdict": "PASS",
+   "what": "env NVS builds, flashes and answers over SWD",
+   "got": "magic 0x4e565331, boot 1\n"
+  },
+  {
+   "id": "L0-NVS-15.a",
+   "verdict": "PASS",
+   "what": "nvs_storage_store_data and setShieldVersion on the NVS as found, read back",
+   "got": "version in NVS 1, free 1728 B; nvs_storage_store_data 0, FLASH_SR 0x00000000 after it; setShieldVersion 0, getShieldVersion 0 (9, 9, 9)\n"
+  },
+  {
+   "id": "L0-NVS-15.b",
+   "verdict": "PASS",
+   "what": "nvs_storage_clear_all_stored_data, reset: the module goes on with an empty NVS",
+   "got": "clear 0; version in NVS 0, free 2024 B\n"
+  },
+  {
+   "id": "L0-NVS-16.a",
+   "verdict": "PASS",
+   "what": "nvs_storage_store_data(16 B) on an empty NVS",
+   "got": "0\n"
+  },
+  {
+   "id": "L0-NVS-16.b",
+   "verdict": "PASS",
+   "what": "nvs_storage_retrieve_data of that entry",
+   "got": "16, 0a0b0c0d0e0f10111213141516171819\n"
+  },
+  {
+   "id": "L0-NVS-16.c",
+   "verdict": "PASS",
+   "what": "retrieve with a buffer too small; retrieve after a 0-byte store (delete)",
+   "got": "-1 (store of 0 B: 0), -2\n"
+  },
+  {
+   "id": "L0-NVS-02.0",
+   "verdict": "INFO",
+   "what": "NVS after the clear of L0-NVS-15.b and the raw entry of L0-NVS-16",
+   "got": "current version 1, version in NVS 1, free 2008 B\n"
+  },
+  {
+   "id": "L0-NVS-03.a",
+   "verdict": "PASS",
+   "what": "wrong sizes, short buffers and slot 5 are refused",
+   "got": "all as documented\n"
+  },
+  {
+   "id": "L0-NVS-04.a",
+   "verdict": "PASS",
+   "what": "clearAllMetaData returns 0",
+   "got": "0\n"
+  },
+  {
+   "id": "L0-NVS-04.b",
+   "verdict": "PASS",
+   "what": "every getter after clearAllMetaData",
+   "got": "all -1, nothing written\n"
+  },
+  {
+   "id": "L0-NVS-05.a",
+   "verdict": "PASS",
+   "what": "every setter with a valid value",
+   "got": "all 0\n"
+  },
+  {
+   "id": "L0-NVS-05.b",
+   "verdict": "PASS",
+   "what": "every getter returns the bytes just written",
+   "got": "all equal (run tag F59007)\n"
+  },
+  {
+   "id": "L0-NVS-05.c",
+   "verdict": "PASS",
+   "what": "getSpinSerialNumber with a 20-byte buffer",
+   "got": "13, 'SPN-F59007-01'\n"
+  },
+  {
+   "id": "L0-NVS-05.d",
+   "verdict": "PASS",
+   "what": "setSpinSerialNumber over a stored value",
+   "got": "0, 13 'SPN-F59007-XY'\n"
+  },
+  {
+   "id": "L0-NVS-02.a",
+   "verdict": "PASS",
+   "what": "nvs_storage_get_current_version",
+   "got": "1\n"
+  },
+  {
+   "id": "L0-NVS-02.b",
+   "verdict": "PASS",
+   "what": "nvs_storage_get_version_in_nvs after a store",
+   "got": "1 (current 1)\n"
+  },
+  {
+   "id": "L0-NVS-02.c",
+   "verdict": "PASS",
+   "what": "nvs_storage_get_free_space",
+   "got": "1792 B\n"
+  },
+  {
+   "id": "L0-NVS-07.a",
+   "verdict": "PASS",
+   "what": "free space after writing the 11 metadata fields",
+   "got": "2008 -> 1792 B\n"
+  },
+  {
+   "id": "L0-NVS-06.0",
+   "verdict": "PASS",
+   "what": "enableAcquisition(pin 51, ADC_1), enableSensor(V_HIGH, ADC_1)",
+   "got": "0, 0\n"
+  },
+  {
+   "id": "L0-NVS-06.a",
+   "verdict": "PASS",
+   "what": "V_HIGH parameters before any retrieve",
+   "got": "type 0, gain 0.029964, offset 0\n"
+  },
+  {
+   "id": "L0-NVS-06.b",
+   "verdict": "INFO",
+   "what": "pin 51 parameters before any retrieve",
+   "got": "type 0, gain 0, offset 0\n"
+  },
+  {
+   "id": "L0-NVS-01",
+   "verdict": "FAIL",
+   "what": "module stopped",
+   "got": "TimeoutError: step SENS_SET_LINEAR(1044898402, 1045368315) not acknowledged in 10.0 s\n"
+  },
+  {
+   "id": "L0-NVS-13",
+   "verdict": "FAIL",
+   "what": "the CUT's NVS partition written back byte for byte",
+   "got": "unreadable\n"
+  },
+  {
+   "id": "L0-NVS-14",
+   "verdict": "INFO",
+   "what": "module duration (backup, 3 flashes of 2 firmwares, resets, write-back)",
+   "got": "146 s, 72 steps\n"
+  }
+ ],
+ "after": {
+  "memory": "written back by hand with run.py's write_partition: 4096 B equal to the backup (sha256 7bf0b7a7043e3536)",
+  "firmware": "the W9 firmware (examples 599d937 on f459d513) written into MCUboot slot 0 over the ST-Link, both slots erased first; runs as TWIST_V1_4_2 and survives !Device/xReset",
+  "sensors": {
+   "board": "584350030047002E",
+   "read": "2026-12-11 17:53",
+   "purpose": "after the L0-NVS run on the Twist and the W9 firmware written back into slot 0, then a restart",
+   "Sensors": {
+    "V1_LOW": {
+     "rGain": 0.044219,
+     "rOffset": -87.9264,
+     "rDefaultGain": 0.045,
+     "rDefaultOffset": -92.203,
+     "rOrigin": "user",
+     "rDate": "2026-12-11",
+     "rStatus": "in use",
+     "wGain": 0.044219,
+     "wOffset": -87.9264,
+     "wDate": "2026-12-11",
+     "xStore": [],
+     "xForget": []
+    },
+    "V2_LOW": {
+     "rGain": 0.045085,
+     "rOffset": -90.7219,
+     "rDefaultGain": 0.045,
+     "rDefaultOffset": -92.203,
+     "rOrigin": "unknown",
+     "rDate": "",
+     "rStatus": "in use, no metadata: probably the factory's",
+     "wGain": 0.045085,
+     "wOffset": -90.7219,
+     "wDate": "",
+     "xStore": [],
+     "xForget": []
+    },
+    "V_HIGH": {
+     "rGain": 0.02985,
+     "rOffset": 0.1637,
+     "rDefaultGain": 0.029964,
+     "rDefaultOffset": 0.0,
+     "rOrigin": "unknown",
+     "rDate": "",
+     "rStatus": "in use, no metadata: probably the factory's",
+     "wGain": 0.02985,
+     "wOffset": 0.1637,
+     "wDate": "",
+     "xStore": [],
+     "xForget": []
+    },
+    "I1_LOW": {
+     "rGain": 0.005295,
+     "rOffset": -10.7929,
+     "rDefaultGain": 0.005,
+     "rDefaultOffset": -10.0,
+     "rOrigin": "unknown",
+     "rDate": "",
+     "rStatus": "in use, no metadata: probably the factory's",
+     "wGain": 0.005295,
+     "wOffset": -10.7929,
+     "wDate": "",
+     "xStore": [],
+     "xForget": []
+    },
+    "I2_LOW": {
+     "rGain": 0.005097,
+     "rOffset": -10.2516,
+     "rDefaultGain": 0.005,
+     "rDefaultOffset": -10.0,
+     "rOrigin": "unknown",
+     "rDate": "",
+     "rStatus": "in use, no metadata: probably the factory's",
+     "wGain": 0.005097,
+     "wOffset": -10.2516,
+     "wDate": "",
+     "xStore": [],
+     "xForget": []
+    },
+    "I_HIGH": {
+     "rGain": 0.004986,
+     "rOffset": -10.1744,
+     "rDefaultGain": 0.005,
+     "rDefaultOffset": -10.0,
+     "rOrigin": "unknown",
+     "rDate": "",
+     "rStatus": "in use, no metadata: probably the factory's",
+     "wGain": 0.004986,
+     "wOffset": -10.1744,
+     "wDate": "",
+     "xStore": [],
+     "xForget": []
+    }
+   }
+  }
+ }
+}
