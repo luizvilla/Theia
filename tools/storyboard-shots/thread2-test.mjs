@@ -254,8 +254,9 @@ const half = main1.replace('shield.power.setDeadTime(ALL, 150, 150);', 'shield.p
 fs.writeFileSync(MAIN, half);
 await sleep(1500);
 await typeIn(`${INSPECTOR} [data-field-label="Dead time"] input`, '120');
-s = await until(settings, x => /not finished/.test(x._notes ?? ''));
-check(/setup_routine\(\) is not finished \(main\.cpp:\d+\)/.test(s._notes ?? '') && read() === half, 'refused, a half-written setup_routine(): the file untouched');
+// W11 (ADR 0037): a main.cpp that does not read is refused with the line of the statement holding the error.
+s = await until(settings, x => /Not written/.test(x._notes ?? ''));
+check(/Not written: main\.cpp has an error at line \d+\. Fix it, save, and try again\./.test(s._notes ?? '') && read() === half, 'refused, a half-written setup_routine(): the file untouched');
 await key('Escape');
 fs.writeFileSync(MAIN, main1);
 await outside();

@@ -129,6 +129,41 @@ class Methods(Fixture):
         self.assertEqual(link["port"], "/dev/a1")
         self.assertEqual(link["build"]["rSourceHash"], "53f91fdde3f983f4")
 
+    def _with_sensors(self):
+        node = {"rGain": 0.044219, "rOffset": -87.9264, "rDefaultGain": 0.045, "rDefaultOffset": -92.203,
+                "rOrigin": "user", "rDate": "2026-12-11", "rStatus": "in use", "wGain": 0.044219,
+                "wOffset": -87.9264, "wDate": "2026-12-11", "xStore": [], "xForget": []}
+        moved = dict(node, rGain=0.045, rOffset=-92.203, rOrigin="devicetree", rDate="",
+                     rStatus="made for another sensor: the devicetree's in use")
+        tree = FakeShellPort().tree
+        tree["Sensors"] = {"V1_LOW": node, "V2_LOW": moved}
+
+        def open_link(board):
+            port = FakeShellPort(tree=tree)
+            self.ports.append(port)
+            link = ThingSet(port, timeout=0.3)
+            link.start()
+            return board.ports["1.2"], link
+        self.bridge.open_link = open_link
+
+    def test_connect_reads_each_sensors_node(self):
+        # W9 (Q296): the board's calibration, read with the link, so after every upload too.
+        self._with_sensors()
+        sensors = self.call("connect", serial_number="A")["result"]["sensors"]
+        self.assertEqual(sorted(sensors), ["V1_LOW", "V2_LOW"])
+        self.assertEqual(sensors["V1_LOW"]["rOrigin"], "user")
+        self.assertEqual(sensors["V2_LOW"]["rStatus"], "made for another sensor: the devicetree's in use")
+        self.assertNotIn("xStore", sensors["V1_LOW"])      # the functions are not values
+
+    def test_a_firmware_without_a_sensors_group_says_none(self):
+        self.assertIsNone(self.call("connect", serial_number="A")["result"]["sensors"])
+
+    def test_an_upload_reads_the_sensors_again(self):
+        self._with_sensors()
+        self.bridge.flash_fn = lambda manifest, serial, mcumgr, log: self.boards[0]
+        self.call("flash", manifest="m.json", serial_number="A")
+        self.assertEqual(self.call("status")["result"]["link"]["sensors"]["V1_LOW"]["rDate"], "2026-12-11")
+
     def test_get_and_update(self):
         self.call("connect", serial_number="A")
         self.assertIsNone(self.call("update", group="Converter", values={"wVoltageRef_V": 10})["result"])

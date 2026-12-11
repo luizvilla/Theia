@@ -25,6 +25,8 @@ export interface LinkInfo {
     port: string;
     build: BuildIdentity | null;
     device: Record<string, string> | null;
+    /** W9 (Q296): each Sensors/<name>, read with the link, so after every upload; null when the firmware has none. */
+    sensors?: Record<string, SensorNode> | null;
 }
 
 export interface BoardStatus { boards: BoardInfo[]; link: LinkInfo | null; }

@@ -2,7 +2,7 @@
 // W6 (#92, frames 35-39): the calibration's sentences and the witness checks.
 import * as assert from 'assert';
 import { test } from 'node:test';
-import { CalibrationRow, SensorNode, originSentence, powerDialog, readBackCheck, restartCheck, witnessCheck } from './calibration.js';
+import { CalibrationRow, SensorNode, calibrationLine, originSentence, powerDialog, readBackCheck, restartCheck, witnessCheck } from './calibration.js';
 
 const row: CalibrationRow = { sensor: 'V1_LOW', label: 'V_LOW1', object: 'Measurements/rV1Low_V', port: 'LOW1', kind: 'voltage',
     meter: 'a voltmeter across LOW1', points: [3, 6, 9], witness: 7.5, load: '33 Ω on LOW1, 2.5 W at most' };
@@ -30,4 +30,23 @@ test('frame 39: read back, restarted, a new point within 0.05 V', () => {
     assert.strictEqual(restartCheck(0.0437, -89.1, node()).ok, false);      // still the devicetree's in use: not restarted
     assert.strictEqual(witnessCheck(7.5, { volts: 7.5, duty: 0.251, meter: 7.53, board: 7.52 }, true).found, '7.53 / 7.52 V · 0.01 V');
     assert.strictEqual(witnessCheck(7.5).found, '—');
+});
+
+test('W9: a calibration stored before the metadata, and one made for another sensor, are said as such', () => {
+    assert.strictEqual(originSentence(node({ rOrigin: 'unknown', rStatus: "in use, no metadata: probably the factory's" })),
+        "stored before calibration metadata: probably the factory's");
+    assert.strictEqual(originSentence(node({ rStatus: "made for another sensor: the devicetree's in use" })),
+        "made for another sensor: the devicetree's in use");
+    assert.strictEqual(originSentence(node({ rOrigin: 'factory', rDate: '' })), 'calibrated at the factory');
+});
+
+test('W9 (Q296): the Inspector line of a sensor from its Sensors node', () => {
+    assert.strictEqual(calibrationLine(node({ rGain: 0.044219, rOffset: -87.9264, rOrigin: 'user', rDate: '2026-12-11', rStatus: 'in use' })),
+        'gain 0.04422 · offset −87.93 · calibrated 11 Dec');
+    assert.strictEqual(calibrationLine(node()), 'gain 0.045 · offset −92.2 · Core defaults, never calibrated');
+    assert.strictEqual(calibrationLine(node({ rStatus: "made for another sensor: the devicetree's in use" })),
+        "gain 0.045 · offset −92.2 · made for another sensor: the devicetree's in use");
+    // A store waits for the restart: the status says so.
+    assert.strictEqual(calibrationLine(node({ rOrigin: 'unknown', rStatus: 'stored: in use after a restart' })),
+        "gain 0.045 · offset −92.2 · stored before calibration metadata: probably the factory's · stored: in use after a restart");
 });

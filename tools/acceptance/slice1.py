@@ -25,7 +25,7 @@ SHOTS = ROOT / "tools" / "storyboard-shots"
 HOME = pathlib.Path.home()
 PY = os.environ.get("OWNSTUDIO_PYTHON", str(ROOT / "app/python/.venv/bin/python"))
 TOOLS = {
-    "OWNSTUDIO_PYTHON": PY, "OWNSTUDIO_EXAMPLES": str(HOME / "code/examples"),
+    "OWNSTUDIO_PYTHON": PY, "OWNSTUDIO_EXAMPLES": os.environ.get("OWNSTUDIO_EXAMPLES", str(HOME / "code/examples")),
     "OWNSTUDIO_CORE_UPSTREAM": "/data/ownstudio/build/nav-home/.cache/core.git",
     "OWNSTUDIO_CONTROL_LIBRARY": "/data/ownstudio/build/cache/control_library-1ef8097",
     "OWNSTUDIO_MCUMGR": "/data/ownstudio/build/core-otf/owntech/third_party/mcumgr",

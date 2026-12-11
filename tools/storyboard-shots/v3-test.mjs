@@ -189,9 +189,10 @@ await app.doubleClickOn('.react-flow__node[data-id="board"]');
 check(await waitFor(`!!document.querySelector('.ownstudio-inside-view')`), 'double-clicking the Twist opens its inside');
 await app.clickOn('.ownstudio-inside-block[data-block="measurement"]');
 const sensors = await waitFor(`(() => { const t = document.querySelector('#ownstudio\\\\.inspector')?.textContent ?? ''; return /gain/.test(t) && t; })()`);
-const gains = (sensors || '').match(/gain -?[0-9.e-]+ · offset -?[0-9.e-]+/g) ?? [];
+const gains = (sensors || '').match(/gain [-−]?[0-9.e-]+ · offset [-−]?[0-9.e-]+/g) ?? [];
 check(gains.length >= 6, `the measurement block lists each sensor's gain and offset (${gains.length}: ${gains.slice(0, 2).join(' | ')})`);
-check(/devicetree's defaults; not calibrated/.test(sensors || ''), '  and says where they come from');
+// W9: the board's calibration once linked, else the devicetree's with the reason.
+check(/the board's, read after its last upload or link|the devicetree's defaults: /.test(sensors || ''), '  and says where they come from');
 await shot('v3-inside-measurement.png');
 await app.clickOn('.ownstudio-inside-block[data-block="power"]');
 const power = await waitFor(`(() => { const t = document.querySelector('#ownstudio\\\\.inspector')?.textContent ?? ''; return /Output filter/.test(t) && t; })()`);

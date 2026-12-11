@@ -2,6 +2,7 @@
 // The Twist's inside view as UI-ready data (plan U9). Geometry and connections
 // come from board.yaml; hardware values come from the setup Core's devicetree.
 import { BoardDefinition, InsideBlockDescription } from './setup-protocol.js';
+import { SensorNode, calibrationLine } from './calibration.js';
 import { eng } from './units.js';
 import { boardHardware } from './what-if.js';
 
@@ -33,7 +34,17 @@ function outputFilter(board: BoardDefinition): [string, string][] {
         ? [['Output filter', `L ${eng(hw.inductance_H, 'H')} · C ${eng(hw.capacitance_F, 'F')} (board.yaml)`]] : [];
 }
 
-function details(id: InsideBlockId, board: BoardDefinition): [string, string][] {
+/** W9 (Q296): the board's Sensors group, read after every upload or link; null when its firmware has none, undefined
+ *  when no board is linked. */
+export type BoardCalibration = Record<string, SensorNode> | null | undefined;
+
+function calibrationSource(calibration: BoardCalibration): string {
+    return calibration === undefined ? "the devicetree's defaults: no board linked"
+        : calibration === null ? "the devicetree's defaults: the board's firmware does not publish its calibration (no Sensors group)"
+            : "the board's, read after its last upload or link";
+}
+
+function details(id: InsideBlockId, board: BoardDefinition, calibration?: BoardCalibration): [string, string][] {
     const legs = board.legs.filter(leg => leg.enabled);
     const first = legs[0];
     const source = sourceName(board.overlay);
@@ -52,9 +63,13 @@ function details(id: InsideBlockId, board: BoardDefinition): [string, string][] 
             ['Sensors', String(board.sensors.filter(sensor => sensor.enabled).length)],
             ['ADCs', [...new Set(board.sensors.map(sensor => sensor.adc).filter(Boolean))].join(' · ')],
             ...board.sensors.filter(sensor => sensor.enabled && typeof sensor.gain === 'number')
-                .map(sensor => [sensor.name, `gain ${number(sensor.gain!)} · offset ${number(sensor.offset ?? 0)}`] as [string, string]),
-            // Q266: calibration belongs to the board; slice 3 stores it there. Until then every value is the devicetree's.
-            ['Calibration', 'the devicetree\'s defaults; not calibrated on this board yet'],
+                .map(sensor => {
+                    const devicetree = `gain ${number(sensor.gain!)} · offset ${number(sensor.offset ?? 0)}`;
+                    const node = calibration?.[sensor.name];
+                    // Q266, W9: the calibration belongs to the board; with a board linked, the board says which it uses.
+                    return [sensor.name, node ? calibrationLine(node) : calibration ? `${devicetree} · not published by the board` : devicetree] as [string, string];
+                }),
+            ['Calibration', calibrationSource(calibration)],
             ['Source', source],
         ];
         case 'feeder': return [
@@ -80,14 +95,14 @@ function details(id: InsideBlockId, board: BoardDefinition): [string, string][] 
 }
 
 /** Rejects unknown block references: a board description must draw one coherent five-block converter. */
-export function insideModel(board: BoardDefinition): InsideModel {
+export function insideModel(board: BoardDefinition, calibration?: BoardCalibration): InsideModel {
     const raw = board.description.inside;
     const blocks = INSIDE_BLOCKS.map(id => {
         const block = raw.blocks[id];
         if (!block) {
             throw new Error(`The board description has no ${id} block.`);
         }
-        return { id, ...block, details: details(id, board) };
+        return { id, ...block, details: details(id, board, calibration) };
     });
     const known = new Set<string>(INSIDE_BLOCKS);
     const signals = raw.signals.map(([from, to, label]) => {

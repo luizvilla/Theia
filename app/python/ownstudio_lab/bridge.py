@@ -9,7 +9,7 @@ The bridge holds at most one ThingSet link, to one board picked by its USB
 serial number. Methods:
 
 status                        boards connected, and the open link if any
-connect {serial_number}       open ThingSet on that board; read Build and Device
+connect {serial_number}       open ThingSet on that board; read Build, Device and each Sensors/<name> (W9)
 disconnect
 get {path}                    read a path
 update {group, values}        write {name: value} into a group
@@ -99,7 +99,8 @@ class Bridge:
             self.link = link
             build = self._try(lambda: link.get("Build"))
             self.linked = {"serial_number": serial_number, "product": board.product, "port": device,
-                           "build": build, "device": self._try(lambda: link.get("Device"))}
+                           "build": build, "device": self._try(lambda: link.get("Device")),
+                           "sensors": self._sensors(link)}
         self._start_loop()
         return self.linked
 
@@ -428,6 +429,21 @@ class Bridge:
         if self.link is None:
             raise BridgeError("not connected to a board")
         return self.link
+
+    @classmethod
+    def _sensors(cls, link):
+        """W9 (Q296): each Sensors/<name> as the board publishes it, read with the link, so after every upload
+        (flash links again). None when the firmware has no Sensors group. The functions (x...) are left out."""
+        names = cls._try(lambda: link.get("Sensors"))
+        if not isinstance(names, dict):
+            return None
+        sensors = {}
+        for name, node in names.items():
+            if not isinstance(node, dict):
+                node = cls._try(lambda name=name: link.get(f"Sensors/{name}"))
+            if isinstance(node, dict):
+                sensors[name] = {key: value for key, value in node.items() if not key.startswith("x")}
+        return sensors
 
     @staticmethod
     def _try(read):

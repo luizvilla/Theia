@@ -4,6 +4,7 @@ import { driverRows, emptyReading } from './setup-reading.js';
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { BoardDefinition } from './setup-protocol.js';
+import { SensorNode } from './calibration.js';
 import { INSIDE_VIEW, insideLayout, insideModel, Rect } from './inside-model.js';
 
 const board = (): BoardDefinition => ({
@@ -132,5 +133,31 @@ test('V3 (Q266): the measurement block lists each sensor\'s gain, offset and ori
         ['I_HIGH', 'gain 0.00533 · offset -10.5'],
     ]);
     assert.deepEqual(rows.find(row => row[0] === 'Calibration'),
-        ['Calibration', 'the devicetree\'s defaults; not calibrated on this board yet']);
+        ['Calibration', 'the devicetree\'s defaults: no board linked']);
+});
+
+test('W9 (Q296): with a board linked, each sensor says the calibration it uses, read after the upload', () => {
+    const b = board();
+    b.sensors = [
+        { name: 'V1_LOW', adc: 'ADC_1', enabled: true, gain: 0.045, offset: -92.203 },
+        { name: 'V2_LOW', adc: 'ADC_2', enabled: true, gain: 0.045, offset: -92.203 },
+        { name: 'V_HIGH', adc: 'ADC_1', enabled: true, gain: 0.029964, offset: 0 },
+    ];
+    const sensor = (over: Partial<SensorNode>): SensorNode => ({ rGain: 0.045, rOffset: -92.203, rDefaultGain: 0.045,
+        rDefaultOffset: -92.203, rOrigin: 'devicetree', rDate: '', rStatus: "none stored: the devicetree's in use",
+        wGain: 0.045, wOffset: -92.203, wDate: '', ...over });
+    const linked = {
+        V1_LOW: sensor({ rGain: 0.044219, rOffset: -87.9264, rOrigin: 'user', rDate: '2026-12-11', rStatus: 'in use' }),
+        V2_LOW: sensor({ rStatus: "made for another sensor: the devicetree's in use" }),
+    };
+    const rows = insideModel(b, linked).blocks.find(block => block.id === 'measurement')!.details;
+    assert.deepEqual(rows.filter(row => /_(LOW|HIGH)$/.test(row[0])), [
+        ['V1_LOW', 'gain 0.04422 · offset −87.93 · calibrated 11 Dec'],
+        ['V2_LOW', "gain 0.045 · offset −92.2 · made for another sensor: the devicetree's in use"],
+        ['V_HIGH', 'gain 0.03 · offset 0 · not published by the board'],
+    ]);
+    assert.deepEqual(rows.find(row => row[0] === 'Calibration'), ['Calibration', 'the board\'s, read after its last upload or link']);
+    const none = insideModel(b, null).blocks.find(block => block.id === 'measurement')!.details;
+    assert.deepEqual(none.find(row => row[0] === 'Calibration'),
+        ['Calibration', 'the devicetree\'s defaults: the board\'s firmware does not publish its calibration (no Sensors group)']);
 });

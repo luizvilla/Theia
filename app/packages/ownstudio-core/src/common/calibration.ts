@@ -16,7 +16,7 @@ export interface SensorNode {
     rOffset: number;
     rDefaultGain: number;
     rDefaultOffset: number;
-    /** devicetree | factory | user */
+    /** devicetree | factory | user | unknown (stored before calibration metadata, W9) */
     rOrigin: string;
     rDate: string;
     rStatus: string;
@@ -66,16 +66,30 @@ export function calibrationInfo(row: CalibrationRow): ProcedureInfo {
     };
 }
 
-/** "Core defaults, never calibrated" or "calibrated 09 Dec" (frames 35 and 39). */
+/** "Core defaults, never calibrated" or "calibrated 09 Dec" (frames 35 and 39). W9: a calibration stored before the
+ *  metadata existed has no origin ("unknown"); with the devicetree's in use for another reason (a calibration made for
+ *  another sensor, another Core version), the board's status says why. */
 export function originSentence(node: SensorNode | undefined): string {
     if (!node) {
         return 'not read from the board';
     }
     if (node.rOrigin === 'devicetree') {
-        return 'Core defaults, never calibrated';
+        return !node.rStatus || node.rStatus.startsWith('none stored') ? 'Core defaults, never calibrated' : node.rStatus;
+    }
+    if (node.rOrigin === 'unknown') {
+        return "stored before calibration metadata: probably the factory's";
     }
     const date = node.rDate ? ` ${shortDate(node.rDate)}` : '';
     return node.rOrigin === 'factory' ? `calibrated at the factory${date}` : `calibrated${date}`;
+}
+
+/** W9 (Q296): a sensor's line in the measurement block's Inspector: the calibration in use, where it comes from, and
+ *  the board's status when it adds something (a store waiting for the restart). */
+export function calibrationLine(node: SensorNode): string {
+    const origin = originSentence(node);
+    const status = node.rStatus && !node.rStatus.startsWith('in use') && node.rStatus !== origin
+        && !node.rStatus.startsWith('none stored') ? ` · ${node.rStatus}` : '';
+    return `gain ${number(node.rGain)} · offset ${number(node.rOffset)} · ${origin}${status}`;
 }
 
 export function shortDate(iso: string): string {

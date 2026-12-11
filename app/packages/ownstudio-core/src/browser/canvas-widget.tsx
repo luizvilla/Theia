@@ -34,7 +34,7 @@ import {
     Canvas, CanvasHistory, CanvasNode, CanvasProbe, CanvasWire, PartDef, addPart, connect, normaliseCanvas, partDef, removePart, removeWire, sameWire, withBenchSourceAndLoad,
     legRows,
 } from '../common/canvas-model.js';
-import { INSIDE_VIEW, InsideBlockId, InsideModel, insideLayout, insideModel } from '../common/inside-model.js';
+import { BoardCalibration, INSIDE_VIEW, InsideBlockId, InsideModel, insideLayout, insideModel } from '../common/inside-model.js';
 import { BoardDefinition, SetupService } from '../common/setup-protocol.js';
 import { CodeState, SAVE_FIRST, refusedWhileStale, staleSentence } from '../common/code-reading.js';
 import { CodeReadingModel } from './code-reading-model.js';
@@ -52,6 +52,7 @@ import { BuildService } from '../common/build-protocol.js';
 import { eng } from '../common/units.js';
 import { WhatIf, boardHardware, whatIfs } from '../common/what-if.js';
 import { DesignModel } from './design-model.js';
+import { BoardModel } from './board-model.js';
 import { TimelineModel } from './timeline-model.js';
 
 export const PART_MIME = 'application/ownstudio-part';
@@ -164,6 +165,7 @@ export class CanvasWidget extends ReactWidget {
     @inject(MonacoTextModelService) protected readonly textModels: MonacoTextModelService;
     @inject(EditorManager) protected readonly editors: EditorManager;
     @inject(BoardService) protected readonly boardService: BoardService;
+    @inject(BoardModel) protected readonly board: BoardModel;
 
     protected readonly slot = BOTTOM_SLOTS[0];
     protected workbench: WorkbenchId = 'code';
@@ -225,6 +227,8 @@ export class CanvasWidget extends ReactWidget {
         this.addClass('ownstudio-panel');
         this.node.tabIndex = 0;
         this.lists.onDidChange(() => this.tint());
+        // W9 (Q296): the board's calibration is read after every upload or link: the measurement block follows it.
+        this.board.onDidChange(() => this.calibrationChanged());
         // F15: React Flow listens for its keys on the whole document and takes Monaco's new input
         // element (Electron 44's EditContext) for something other than a text field, so it ate
         // every Space typed in the AI prompt. Its keys act only while the canvas has the focus.
@@ -532,7 +536,7 @@ export class CanvasWidget extends ReactWidget {
         }
         this.definition = definition;
         this.reading = reading;
-        this.inside = definition ? insideModel(definition) : undefined;
+        this.inside = definition ? insideModel(definition, this.boardCalibration()) : undefined;
         this.firmware = built ? `${built.identity.source_hash} ✓` : undefined;
         this.syncNodes();
         this.update();
@@ -1276,6 +1280,26 @@ export class CanvasWidget extends ReactWidget {
                 } : undefined,
             };
         });
+    }
+
+    /** W9: the linked board's Sensors group; undefined with no board linked. */
+    protected boardCalibration(): BoardCalibration {
+        const link = this.board.link;
+        return link ? (link.sensors ?? null) : undefined;
+    }
+
+    protected shownCalibration: string | undefined;
+
+    protected calibrationChanged(): void {
+        const key = JSON.stringify(this.boardCalibration() ?? String(this.boardCalibration()));
+        if (!this.definition || key === this.shownCalibration) {
+            return;
+        }
+        this.shownCalibration = key;
+        this.inside = insideModel(this.definition, this.boardCalibration());
+        if (this.level === 'inside' && this.insideSelection === 'measurement') {
+            this.showInside('measurement');
+        }
     }
 
     /** Fills the Inspector with a block of the inside view; false when there is no such block. */
