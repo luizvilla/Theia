@@ -1,0 +1,119 @@
+{
+ "board": "584350030047002E",
+ "read": "2026-12-11 after flashing the W9 test firmware (Core-staging f459d513 + examples 599d937), supply off, ThingSet read only; nothing written to the board's memory",
+ "purpose": "Backup of the calibration stored on the board before W9/W6 write anything: the factory's, stored before calibration metadata existed",
+ "Sensors": {
+  "V1_LOW": {
+   "rGain": 0.044219,
+   "rOffset": -87.9264,
+   "rDefaultGain": 0.045,
+   "rDefaultOffset": -92.203,
+   "rOrigin": "unknown",
+   "rDate": "",
+   "rStatus": "in use, no metadata: probably the factory's",
+   "wGain": 0.044219,
+   "wOffset": -87.9264,
+   "wDate": "",
+   "xStore": [],
+   "xForget": []
+  },
+  "V2_LOW": {
+   "rGain": 0.045085,
+   "rOffset": -90.7219,
+   "rDefaultGain": 0.045,
+   "rDefaultOffset": -92.203,
+   "rOrigin": "unknown",
+   "rDate": "",
+   "rStatus": "in use, no metadata: probably the factory's",
+   "wGain": 0.045085,
+   "wOffset": -90.7219,
+   "wDate": "",
+   "xStore": [],
+   "xForget": []
+  },
+  "V_HIGH": {
+   "rGain": 0.02985,
+   "rOffset": 0.1637,
+   "rDefaultGain": 0.029964,
+   "rDefaultOffset": 0.0,
+   "rOrigin": "unknown",
+   "rDate": "",
+   "rStatus": "in use, no metadata: probably the factory's",
+   "wGain": 0.02985,
+   "wOffset": 0.1637,
+   "wDate": "",
+   "xStore": [],
+   "xForget": []
+  },
+  "I1_LOW": {
+   "rGain": 0.005295,
+   "rOffset": -10.7929,
+   "rDefaultGain": 0.005,
+   "rDefaultOffset": -10.0,
+   "rOrigin": "unknown",
+   "rDate": "",
+   "rStatus": "in use, no metadata: probably the factory's",
+   "wGain": 0.005295,
+   "wOffset": -10.7929,
+   "wDate": "",
+   "xStore": [],
+   "xForget": []
+  },
+  "I2_LOW": {
+   "rGain": 0.005097,
+   "rOffset": -10.2516,
+   "rDefaultGain": 0.005,
+   "rDefaultOffset": -10.0,
+   "rOrigin": "unknown",
+   "rDate": "",
+   "rStatus": "in use, no metadata: probably the factory's",
+   "wGain": 0.005097,
+   "wOffset": -10.2516,
+   "wDate": "",
+   "xStore": [],
+   "xForget": []
+  },
+  "I_HIGH": {
+   "rGain": 0.004986,
+   "rOffset": -10.1744,
+   "rDefaultGain": 0.005,
+   "rDefaultOffset": -10.0,
+   "rOrigin": "unknown",
+   "rDate": "",
+   "rStatus": "in use, no metadata: probably the factory's",
+   "wGain": 0.004986,
+   "wOffset": -10.1744,
+   "wDate": "",
+   "xStore": [],
+   "xForget": []
+  }
+ },
+ "Converter": {
+  "Mode": 0,
+  "wVoltageRef_V": 12.0,
+  "wDuty": 0.0
+ },
+ "Build": {
+  "rCommit": "unknown",
+  "rDirty": true,
+  "rSourceHash": "unknown"
+ },
+ "Measurements": {
+  "rV1Low_V": -11.25,
+  "rV2Low_V": -12.18,
+  "rVHigh_V": 0.25,
+  "rI1Low_A": 1.65,
+  "rI2Low_A": 1.96,
+  "rIHigh_A": -1.38,
+  "rTemp1_degC": 30.3,
+  "rTemp2_degC": 31.6,
+  "rDuty": 0.3
+ },
+ "Device": {
+  "cManufacturer": "OwnTech Technologies",
+  "cType": "TWIST",
+  "cHardwareVersion": "v1.4.2",
+  "cFirmwareVersion": "1.0.0",
+  "xReset": []
+ }
+}
