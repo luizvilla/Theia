@@ -1,0 +1,323 @@
+{
+ "board": "5843500300320046 (Twist …0046), over ST-Link 002100323331510D34333834 (connected once under reset: its firmware blocked SWD)",
+ "date": "2026-12-11",
+ "core": "Core-staging feat/calibration-metadata f459d513",
+ "command": "tests/l0/target_metadata_nvs/run.py --run, upload pinned to that ST-Link",
+ "supply": "off (HIGH 0.37 V)",
+ "verdicts": {
+  "PASS": 46,
+  "FAIL": 0,
+  "INFO": 5,
+  "BLOCKED": 0
+ },
+ "results": [
+  {
+   "id": "L0-NVS-01.0",
+   "verdict": "INFO",
+   "what": "NVS partition as found (backup in the campaign folder)",
+   "got": "sha256 5428598181106c7f, 949 B not erased, nvs_partition_before.bin"
+  },
+  {
+   "id": "L0-NVS-01",
+   "verdict": "PASS",
+   "what": "env NVS builds, flashes and answers over SWD",
+   "got": "magic 0x4e565331, boot 1"
+  },
+  {
+   "id": "L0-NVS-15.a",
+   "verdict": "PASS",
+   "what": "nvs_storage_store_data and setShieldVersion on the NVS as found, read back",
+   "got": "version in NVS 1, free 1768 B; nvs_storage_store_data 0, FLASH_SR 0x00000000 after it; setShieldVersion 0, getShieldVersion 0 (9, 9, 9)"
+  },
+  {
+   "id": "L0-NVS-15.b",
+   "verdict": "PASS",
+   "what": "nvs_storage_clear_all_stored_data, reset: the module goes on with an empty NVS",
+   "got": "clear 0; version in NVS 0, free 2024 B"
+  },
+  {
+   "id": "L0-NVS-16.a",
+   "verdict": "PASS",
+   "what": "nvs_storage_store_data(16 B) on an empty NVS",
+   "got": "0"
+  },
+  {
+   "id": "L0-NVS-16.b",
+   "verdict": "PASS",
+   "what": "nvs_storage_retrieve_data of that entry",
+   "got": "16, 0a0b0c0d0e0f10111213141516171819"
+  },
+  {
+   "id": "L0-NVS-16.c",
+   "verdict": "PASS",
+   "what": "retrieve with a buffer too small; retrieve after a 0-byte store (delete)",
+   "got": "-1 (store of 0 B: 0), -2"
+  },
+  {
+   "id": "L0-NVS-02.0",
+   "verdict": "INFO",
+   "what": "NVS after the clear of L0-NVS-15.b and the raw entry of L0-NVS-16",
+   "got": "current version 1, version in NVS 1, free 2008 B"
+  },
+  {
+   "id": "L0-NVS-03.a",
+   "verdict": "PASS",
+   "what": "wrong sizes, short buffers and slot 5 are refused",
+   "got": "all as documented"
+  },
+  {
+   "id": "L0-NVS-04.a",
+   "verdict": "PASS",
+   "what": "clearAllMetaData returns 0",
+   "got": "0"
+  },
+  {
+   "id": "L0-NVS-04.b",
+   "verdict": "PASS",
+   "what": "every getter after clearAllMetaData",
+   "got": "all -1, nothing written"
+  },
+  {
+   "id": "L0-NVS-05.a",
+   "verdict": "PASS",
+   "what": "every setter with a valid value",
+   "got": "all 0"
+  },
+  {
+   "id": "L0-NVS-05.b",
+   "verdict": "PASS",
+   "what": "every getter returns the bytes just written",
+   "got": "all equal (run tag 1B0457)"
+  },
+  {
+   "id": "L0-NVS-05.c",
+   "verdict": "PASS",
+   "what": "getSpinSerialNumber with a 20-byte buffer",
+   "got": "13, 'SPN-1B0457-01'"
+  },
+  {
+   "id": "L0-NVS-05.d",
+   "verdict": "PASS",
+   "what": "setSpinSerialNumber over a stored value",
+   "got": "0, 13 'SPN-1B0457-XY'"
+  },
+  {
+   "id": "L0-NVS-02.a",
+   "verdict": "PASS",
+   "what": "nvs_storage_get_current_version",
+   "got": "1"
+  },
+  {
+   "id": "L0-NVS-02.b",
+   "verdict": "PASS",
+   "what": "nvs_storage_get_version_in_nvs after a store",
+   "got": "1 (current 1)"
+  },
+  {
+   "id": "L0-NVS-02.c",
+   "verdict": "PASS",
+   "what": "nvs_storage_get_free_space",
+   "got": "1792 B"
+  },
+  {
+   "id": "L0-NVS-07.a",
+   "verdict": "PASS",
+   "what": "free space after writing the 11 metadata fields",
+   "got": "2008 -> 1792 B"
+  },
+  {
+   "id": "L0-NVS-06.0",
+   "verdict": "PASS",
+   "what": "enableAcquisition(pin 51, ADC_1), enableSensor(V_HIGH, ADC_1)",
+   "got": "0, 0"
+  },
+  {
+   "id": "L0-NVS-06.a",
+   "verdict": "PASS",
+   "what": "V_HIGH parameters before any retrieve",
+   "got": "type 0, gain 0.029964, offset 0"
+  },
+  {
+   "id": "L0-NVS-06.b",
+   "verdict": "INFO",
+   "what": "pin 51 parameters before any retrieve",
+   "got": "type 0, gain 0, offset 0"
+  },
+  {
+   "id": "L0-NVS-06.c",
+   "verdict": "PASS",
+   "what": "storeConversionParametersInMemory, storeParametersInMemory",
+   "got": "0, 0"
+  },
+  {
+   "id": "L0-NVS-06.d",
+   "verdict": "PASS",
+   "what": "set (1, 0) in RAM, then retrieve: the stored parameters come back",
+   "got": "(1, 0) applied: True; retrieve 0, 0; pin type 0, gain 1.57484, offset -0.602142; V_HIGH type 0, gain 0.77842, offset 0.00636948"
+  },
+  {
+   "id": "L0-NVS-08.0",
+   "verdict": "PASS",
+   "what": "ST-Link reset",
+   "got": "boot count 3"
+  },
+  {
+   "id": "L0-NVS-08.a",
+   "verdict": "PASS",
+   "what": "every metaData getter after an ST-Link reset",
+   "got": "all equal (run tag 1B0457)"
+  },
+  {
+   "id": "L0-NVS-08.b",
+   "verdict": "PASS",
+   "what": "conversion parameters after an ST-Link reset",
+   "got": "before: pin type 0, gain 0, offset 0, V_HIGH type 0, gain 0.77842, offset 0.00636948; retrieve 0, 0; after: pin type 0, gain 1.57484, offset -0.602142, V_HIGH type 0, gain 0.77842, offset 0.00636948"
+  },
+  {
+   "id": "L0-NVS-08.c",
+   "verdict": "PASS",
+   "what": "nvs_storage_get_version_in_nvs after an ST-Link reset",
+   "got": "1 (current 1)"
+  },
+  {
+   "id": "L0-NVS-09.0",
+   "verdict": "PASS",
+   "what": "reflash: env SMOKE flashed and running, then env NVS again",
+   "got": "uploads 0, 0; SMOKE magic 0x534d4b31"
+  },
+  {
+   "id": "L0-NVS-09.a",
+   "verdict": "PASS",
+   "what": "every metaData getter after a reflash",
+   "got": "all equal (run tag 1B0457)"
+  },
+  {
+   "id": "L0-NVS-09.b",
+   "verdict": "PASS",
+   "what": "conversion parameters after a reflash",
+   "got": "before: pin type 0, gain 0, offset 0, V_HIGH type 0, gain 0.77842, offset 0.00636948; retrieve 0, 0; after: pin type 0, gain 1.57484, offset -0.602142, V_HIGH type 0, gain 0.77842, offset 0.00636948"
+  },
+  {
+   "id": "L0-NVS-09.c",
+   "verdict": "PASS",
+   "what": "nvs_storage_get_version_in_nvs after a reflash",
+   "got": "1 (current 1)"
+  },
+  {
+   "id": "L0-NVS-10.a",
+   "verdict": "PASS",
+   "what": "clearAllMetaData after the reflash",
+   "got": "0; all -1"
+  },
+  {
+   "id": "L0-NVS-10.b",
+   "verdict": "PASS",
+   "what": "conversion parameters after clearAllMetaData",
+   "got": "0, 0; pin type 0, gain 1.57484, offset -0.602142; V_HIGH type 0, gain 0.77842, offset 0.00636948"
+  },
+  {
+   "id": "L0-NVS-10.c",
+   "verdict": "PASS",
+   "what": "after a reset, the cleared fields stay cleared",
+   "got": "all -1"
+  },
+  {
+   "id": "L0-NVS-12.a",
+   "verdict": "PASS",
+   "what": "store/retrieveConversionParameters…(pin 3, no ADC channel)",
+   "got": "-2, -2"
+  },
+  {
+   "id": "L0-NVS-11.a",
+   "verdict": "PASS",
+   "what": "nvs_storage_clear_all_stored_data",
+   "got": "0"
+  },
+  {
+   "id": "L0-NVS-11.b",
+   "verdict": "PASS",
+   "what": "right after the clear, nothing is retrieved",
+   "got": "-4, -1"
+  },
+  {
+   "id": "L0-NVS-11.c",
+   "verdict": "INFO",
+   "what": "a store right after the clear, without a reset (nvs_storage.h says nothing)",
+   "got": "setSpinVersion -1, getSpinVersion -1 (238, 238, 238)"
+  },
+  {
+   "id": "L0-NVS-11.d",
+   "verdict": "PASS",
+   "what": "after a reset: NVS empty",
+   "got": "version in NVS 0, free 2024 B; getters all -1; retrieve -1"
+  },
+  {
+   "id": "L0-NVS-11.e",
+   "verdict": "PASS",
+   "what": "store again after the clear, reset, read back",
+   "got": "store 0, set 0; retrieve 0 pin type 0, gain 1.57484, offset -0.602142; get 0 (203, 218, 114)"
+  },
+  {
+   "id": "L0-NVS-17",
+   "verdict": "PASS",
+   "what": "storeParametersInMemory(V_HIGH, user, date); status, origin, date, devicetree defaults; the entry",
+   "got": "0; status 1, origin 2, date 1765685693; default gain 0x3cf57710, offset 0x00000000; key 32 B 01020000bd393e69565f48494748000000000000000000000000000000000000"
+  },
+  {
+   "id": "L0-NVS-18",
+   "verdict": "PASS",
+   "what": "after a reset, the stored calibration naming V_HIGH",
+   "got": "status 1, origin 2, date 1765685693; gain 0x3ce63b84, offset 0xbbfa740f"
+  },
+  {
+   "id": "L0-NVS-19",
+   "verdict": "PASS",
+   "what": "after a reset, parameters without metadata (as a factory calibration)",
+   "got": "status 2, origin 0, date 0; gain 0x3ce63b84, offset 0xbbfa740f"
+  },
+  {
+   "id": "L0-NVS-20.a",
+   "verdict": "PASS",
+   "what": "a metadata entry naming V1_LOW written on V_HIGH's channel",
+   "got": "0"
+  },
+  {
+   "id": "L0-NVS-20",
+   "verdict": "PASS",
+   "what": "after a reset, a calibration made for another sensor",
+   "got": "status 3, origin 0, date 0; gain 0x3cf57710, offset 0x00000000"
+  },
+  {
+   "id": "L0-NVS-20.b",
+   "verdict": "PASS",
+   "what": "the parameters it did not use are left in NVS",
+   "got": "32 B"
+  },
+  {
+   "id": "L0-NVS-21.a",
+   "verdict": "PASS",
+   "what": "forgetParametersInMemory(V_HIGH)",
+   "got": "0; parameters -2, metadata -2"
+  },
+  {
+   "id": "L0-NVS-21",
+   "verdict": "PASS",
+   "what": "after a reset, a forgotten calibration",
+   "got": "status 0, origin 0, date 0; gain 0x3cf57710, offset 0x00000000"
+  },
+  {
+   "id": "L0-NVS-13",
+   "verdict": "PASS",
+   "what": "the CUT's NVS partition written back byte for byte",
+   "got": "equal"
+  },
+  {
+   "id": "L0-NVS-14",
+   "verdict": "INFO",
+   "what": "module duration (backup, 3 flashes of 2 firmwares, resets, write-back)",
+   "got": "353 s, 209 steps"
+  }
+ ],
+ "after": "the whole flash (512 kB) written back from the backup taken before the run (MCUboot, both slots, NVS) and read back equal; the trial firmware (b0e9afc, sources f7e7fbaf0df6d0f1) runs, Mode 0",
+ "about_002E": "on …002E the same run stopped at L0-NVS-06's SENS_SET_LINEAR: the harness read nothing over SWD for the step's acknowledgement and for the final write-back, so the SWD link was lost (as …0046's firmware did before its connect under reset); the step itself only sets RAM and passes here"
+}
