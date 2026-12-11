@@ -1,0 +1,86 @@
+{
+ "board": "584350030047002E",
+ "date": "2026-12-11",
+ "supply": "off throughout (Luiz), Converter/Mode 0 throughout",
+ "steps": [
+  {
+   "step": "1. V1_LOW's factory values stored back with its name (xStore, wDate 2026-12-11), then !Device/xReset",
+   "V1_LOW_after_restart": {
+    "rGain": 0.044219,
+    "rOffset": -87.9264,
+    "rOrigin": "user",
+    "rDate": "2026-12-11",
+    "rStatus": "in use"
+   },
+   "note": "the re-stored values are the ones ThingSet shows (gain to 6 decimals, offset to 4)"
+  },
+  {
+   "step": "2. Test build (never committed): V1_LOW and V2_LOW swap channels, both on ADC1 (V2_LOW order 3)",
+   "read": {
+    "V1_LOW": {
+     "rGain": 0.045,
+     "rOffset": -92.203,
+     "rOrigin": "devicetree",
+     "rDate": "",
+     "rStatus": "none stored: the devicetree's in use"
+    },
+    "V2_LOW": {
+     "rGain": 0.045,
+     "rOffset": -92.203,
+     "rOrigin": "devicetree",
+     "rDate": "",
+     "rStatus": "made for another sensor: the devicetree's in use"
+    }
+   },
+   "note": "a first try gave V2_LOW order 1 on ADC1, taken by V1_LOW: V2_LOW was not enabled and its getters read 0 (a test overlay mistake, not Core's); moving V1_LOW to ADC2 was refused by the safety allocation (ADR 0009)"
+  },
+  {
+   "step": "3. The normal W9 firmware flashed again",
+   "read": {
+    "V1_LOW": {
+     "rGain": 0.044219,
+     "rOffset": -87.9264,
+     "rOrigin": "user",
+     "rDate": "2026-12-11",
+     "rStatus": "in use"
+    },
+    "V2_LOW": {
+     "rGain": 0.045085,
+     "rOffset": -90.7219,
+     "rOrigin": "unknown",
+     "rDate": "",
+     "rStatus": "in use, no metadata: probably the factory's"
+    },
+    "V_HIGH": {
+     "rGain": 0.02985,
+     "rOffset": 0.1637,
+     "rOrigin": "unknown",
+     "rDate": "",
+     "rStatus": "in use, no metadata: probably the factory's"
+    },
+    "I1_LOW": {
+     "rGain": 0.005295,
+     "rOffset": -10.7929,
+     "rOrigin": "unknown",
+     "rDate": "",
+     "rStatus": "in use, no metadata: probably the factory's"
+    },
+    "I2_LOW": {
+     "rGain": 0.005097,
+     "rOffset": -10.2516,
+     "rOrigin": "unknown",
+     "rDate": "",
+     "rStatus": "in use, no metadata: probably the factory's"
+    },
+    "I_HIGH": {
+     "rGain": 0.004986,
+     "rOffset": -10.1744,
+     "rOrigin": "unknown",
+     "rDate": "",
+     "rStatus": "in use, no metadata: probably the factory's"
+    }
+   },
+   "note": "every gain and offset equal to the backup (twist_002E_factory_calibration_2026-12-11.json)"
+  }
+ ]
+}
