@@ -8,6 +8,7 @@ import {
 import { MissionService } from './mission-service.js';
 import { SetupService } from '../common/setup-protocol.js';
 import { BuildService } from '../common/build-protocol.js';
+import { identityFile } from '../common/identity-files.js';
 
 export const POLL_MS = 2000;
 const RETRY_MS = 10000;
@@ -79,7 +80,7 @@ export class BoardModel {
         this.missions.onDidChange(() => { void this.refreshIdentity(); void this.loadChoice(); });
         this.missions.onDidChangeFiles(uris => {
             // W14: a saved source changes the identity too (the board runs older code: "not on the board yet").
-            if (uris.some(uri => /\/(firmware|bin|src)\/|data_objects\.yaml$/.test(uri.path.toString()))) {
+            if (uris.some(uri => identityFile(uri.path.toString(), this.missions.root?.path.toString()))) {
                 clearTimeout(this.identityTimer);
                 this.identityTimer = setTimeout(() => this.refreshIdentity(), 500);
             }
