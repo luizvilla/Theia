@@ -86,8 +86,18 @@ const blockBox = (text, palette = false) => page.evaluate(([sel, text, palette])
 
 /** A block from the palette, dropped after a block of the sequence (as W0's drags). */
 async function dropAfter(paletteText, targetText) {
-    const s = await blockBox(paletteText, true);
+    let s = await blockBox(paletteText, true);
     if (!s) throw new Error(`the palette has no "${paletteText}"`);
+    // In a 1280 × 720 window the palette's lower blocks are below its fold: wheel it until the block is in view
+    // (a drag that starts outside the window grabs nothing).
+    for (let i = 0; i < 12; i++) {
+        const bottom = await page.evaluate(sel => document.querySelector(`${sel} .blocklyFlyout`)?.getBoundingClientRect().bottom ?? innerHeight, SEQ);
+        if (s.y >= 0 && s.y + s.h <= Math.min(bottom, await page.evaluate(() => innerHeight)) - 8) break;
+        await page.mouse.move(s.x + 20, Math.max(20, Math.min(s.y, bottom - 40)));
+        await page.mouse.wheel(0, s.y + s.h > bottom ? 150 : -150);
+        await sleep(300);
+        s = await blockBox(paletteText, true);
+    }
     const grab = { x: Math.min(30, s.w / 2), y: s.h / 2 };
     await page.mouse.move(s.x + grab.x, s.y + grab.y);
     await page.mouse.down();

@@ -138,7 +138,9 @@ const records = path.join(setup, 'ownstudio/records');
 const allRecords = () => fs.existsSync(records) ? fs.readdirSync(records, { recursive: true }).filter(f => f.endsWith('record.json'))
     .map(f => path.join(records, f)) : [];
 const recordsOn = target => allRecords().filter(f => JSON.parse(fs.readFileSync(f, 'utf8')).target === target);
-const commits = () => execFileSync('git', ['-C', setup, 'log', '--format=%s']).toString().split('\n').filter(Boolean);
+// Only the commits made since the test started: a setup's own history may already hold Flash, Build or 47 Ω dots.
+const startedAt = execFileSync('git', ['-C', setup, 'rev-parse', 'HEAD']).toString().trim();
+const commits = () => execFileSync('git', ['-C', setup, 'log', '--format=%s', `${startedAt}..HEAD`]).toString().split('\n').filter(Boolean);
 // the menus, not the palette: the palette offers the last command used first
 async function menu(top, label) {
     await page.keyboard.press('Escape');
@@ -160,6 +162,7 @@ await openSequence();
 check('the sequence is accepted', (await tab()).problems.length === 0, JSON.stringify((await tab()).problems));
 await runOnBoard();
 await waitFor('the run started', running, 20000);
+const onBoard = recordsOn('board').length;      // the first run's record is the one after these
 await sleep(2000);
 
 // Upload: asked; Escape keeps it running
@@ -198,7 +201,7 @@ await menu('Board', 'Build');
 await waitFor('the build', () => commits().filter(c => /^Build/.test(c)).length > built, 60000);
 check('Build works during the run', commits().filter(c => /^Build/.test(c)).length > built && await running());
 
-// a simulation beside the board run: not refused (this setup has no simulator harness, so the
+// a simulation beside the board run: not refused (without a simulator harness the
 // simulator itself says it cannot run: the guard's part is only that it starts)
 await openSequence();
 await page.evaluate(sel => {
@@ -208,9 +211,12 @@ await page.evaluate(sel => {
 }, SEQ);
 await page.click(`${SEQ} .ownstudio-sequence-bar button:text-is("Run on the simulator")`);
 await waitFor('the simulation started', () => page.evaluate(() => window.w8SimulatorBusy), 10000);
-await waitFor('the simulation over', async () => !(await tab()).simulator?.disabled, 60000);
+await sleep(2000);
+const boardGoesOn = await running() && /On the board/.test((await tab()).run);   // read while both run: a real simulation may outlast it
+// a setup with a plant simulates for real: a few minutes when the machine is busy
+await waitFor('the simulation over', async () => !(await tab()).simulator?.disabled, 900000);
 t = await tab();
-check('a simulation starts beside the board run, which goes on', await page.evaluate(() => window.w8SimulatorBusy) && await running()
+check('a simulation starts beside the board run, which goes on', await page.evaluate(() => window.w8SimulatorBusy) && boardGoesOn
     && !/one run at a time/.test(t.simulator?.title ?? ''), t.run);
 
 // Closing asks; Escape keeps OwnStudio open
@@ -225,10 +231,10 @@ await sleep(2000);
 check('Escape keeps OwnStudio open, the run going', !(await dialog()) && await running());
 
 // the run ends by itself; its record lists the edit
-const onBoard = recordsOn('board').length;
-await waitFor('the first run done', async () => /passed|criterion failed|could not run/.test((await tab()).run), 300000);
-check('the first run ends by itself', /On the board: (passed|criterion failed)/.test((await tab()).run), (await tab()).run);
-await waitFor('the board record', () => recordsOn('board').length > onBoard, 10000);
+// (a real simulation may end after the board run, and the last run to end is the one shown: so the
+// board's end is read from the board button and the board's record, not from the run line)
+await waitFor("the first run done", async () => !(await tab()).board?.disabled && recordsOn("board").length > onBoard, 900000);
+check('the first run ends by itself', !(await tab()).board?.disabled && recordsOn('board').length > onBoard && !/On the board: cancelled/.test((await tab()).run), (await tab()).run);
 const newest = recordsOn('board').sort((x, y) => fs.statSync(y).mtimeMs - fs.statSync(x).mtimeMs)[0];
 const record = JSON.parse(fs.readFileSync(newest, 'utf8'));
 check('the record lists the canvas edit', (record.changed_during_run ?? []).some(n => /^\d\d:\d\d:\d\d canvas: Resistor 33 Ω → 47 Ω$/.test(n)), JSON.stringify(record.changed_during_run));
