@@ -21,6 +21,7 @@ import os
 import re
 import shutil
 import subprocess
+import time
 import sys
 from dataclasses import asdict, dataclass, replace
 
@@ -37,9 +38,20 @@ class SetupError(Exception):
     pass
 
 
+# W10: another git process of the app (the Source Control view's status, a read beside a move) may hold
+# .git/index.lock for a moment; a command that finds it held changed nothing, so it is tried again.
+INDEX_LOCK_WAIT_S = 3.0
+
+
 def git(repo, *args, check=True, env=None):
-    full_env = dict(os.environ, GIT_TERMINAL_PROMPT="0", **(env or {}))
-    out = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, env=full_env)
+    # Reads take no optional lock (GIT_OPTIONAL_LOCKS=0: status does not write the refreshed index back).
+    full_env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0", **(env or {}))
+    deadline = time.monotonic() + INDEX_LOCK_WAIT_S
+    while True:
+        out = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, env=full_env)
+        if out.returncode == 0 or "index.lock': File exists" not in out.stderr or time.monotonic() > deadline:
+            break
+        time.sleep(0.05)
     if check and out.returncode != 0:
         raise SetupError(f"git {' '.join(args)}: {out.stderr.strip() or out.stdout.strip()}")
     return out.stdout

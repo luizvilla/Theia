@@ -101,12 +101,16 @@ else {
 // 3. Restore, check every view, come back.
 const restoreOnce = async () => {
     const t = Date.now();
+    // a move's buttons stay disabled until its strip, preview and views are read again (a click on them is
+    // lost): a person waits for them too, so the wait counts in the move's time
+    await waitFor(`document.querySelector('[data-preview] [data-action="restore"]')?.disabled === false`, 5000);
     await app.clickOn('[data-preview] [data-action="restore"]');
     const ok = await waitFor(`/33 µH/.test(${boardL}) && document.querySelector('.ownstudio-timeline-body')?.dataset.head === '${before}'`, 5000);
     return { ok: !!ok, ms: Date.now() - t };
 };
 const backOnce = async () => {
     const t = Date.now();
+    await waitFor(`document.querySelector('.ownstudio-timeline-back')?.disabled === false`, 5000);
     await app.clickOn('.ownstudio-timeline-back');
     const ok = await waitFor(`/47 µH/.test(${boardL}) && document.querySelector('.ownstudio-timeline-body')?.dataset.head === '${latest}'`, 5000);
     return { ok: !!ok, ms: Date.now() - t };
@@ -125,13 +129,29 @@ if (kpInFile() !== '0.0005') failures.push(`after Back control.cpp has kp ${kpIn
 
 // 4. 200 moves, each within 2 s.
 const branchesBefore = branches();
+await app.evaluate(`(() => { window.w10Clicks = []; const ids = new WeakMap(); let next = 0;
+    const id = t => { if (!ids.has(t)) ids.set(t, ++next); return ids.get(t); };
+    const name = e => (e.target.dataset?.action ?? e.target.className?.toString?.() ?? e.target.tagName) + ' #' + id(e.target);
+    for (const type of ['mousedown', 'mouseup', 'click']) document.addEventListener(type, e => { window.w10Clicks.push(type + ' ' + name(e)); window.w10Clicks = window.w10Clicks.slice(-6); }, true); })()`);
 const times = [];
+const slowMoves = [];     // a move over 2 s or not landed: what the canvas and the strip showed, and whether it landed later
 let wrong = 0;
 for (let i = 0; i < cycles; i++) {
     for (const move of [restoreOnce, backOnce]) {
         const r = await move();
         times.push(r.ms);
         if (!r.ok) wrong++;
+        if (!r.ok || r.ms > 2000) {
+            const seen = async () => app.evaluate(`({ L: ${boardL}, head: document.querySelector('.ownstudio-timeline-body')?.dataset.head })`);
+            const at = await seen();
+            const target = move === restoreOnce ? { L: /33 µH/, head: before } : { L: /47 µH/, head: latest };
+            const later = r.ok ? undefined : await waitFor(`/${target.L.source}/.test(${boardL}) && document.querySelector('.ownstudio-timeline-body')?.dataset.head === '${target.head}'`, 15000);
+            const events = r.ok ? undefined : await app.evaluate('window.w10Clicks.slice(-3)');
+            const notes = r.ok ? undefined : await app.evaluate(`[...document.querySelectorAll('.theia-notification-message, .theia-notification-list-item')].map(n => n.textContent.trim().slice(0, 200))`);
+            slowMoves.push({ move: i * 2 + (move === restoreOnce ? 1 : 2), kind: move === restoreOnce ? 'restore' : 'back', ms: r.ms, ok: r.ok, events, notes, at,
+                gitHead: git('rev-parse', 'HEAD') === before ? 'before' : git('rev-parse', 'HEAD') === latest ? 'latest' : git('rev-parse', 'HEAD'),
+                stripHead: at.head === before ? 'before' : at.head === latest ? 'latest' : at.head, landedWithin15sMore: r.ok ? undefined : !!later });
+        }
     }
 }
 times.sort((a, b) => a - b);
@@ -157,7 +177,7 @@ if (exceptions.length) failures.push(`browser exceptions: ${exceptions.join(' | 
 
 console.log(JSON.stringify({
     startDots, first, firstBack, editorAfter, moves: times.length,
-    median: times[times.length >> 1], p95: times[Math.floor(times.length * 0.95)], slowest,
+    median: times[times.length >> 1], p95: times[Math.floor(times.length * 0.95)], slowest, slowMoves,
     branches: branches(), failures,
 }, null, 1));
 app.close();

@@ -150,6 +150,28 @@ class Setups(unittest.TestCase):
         self.assertEqual(self.ohm(), 10)
         self.assertEqual(su.all_commits(self.setup), before)
 
+    def test_a_restore_and_back_wait_for_another_git_process_to_let_go_of_the_index(self):
+        # W10: a git process of the app (the Source Control view's status, the strip) briefly holds
+        # .git/index.lock; a restore or Back to latest at that moment failed with "Another git process".
+        import threading
+        self.edit_canvas(33)
+        first = su.commit_event(self.setup, "canvas", "33 ohm")
+        self.edit_canvas(10)
+        su.commit_event(self.setup, "canvas", "10 ohm")
+        lock = os.path.join(self.setup, ".git", "index.lock")
+        for move in (lambda: su.restore(self.setup, first.commit), lambda: su.back_to_latest(self.setup)):
+            open(lock, "w").close()
+            threading.Timer(0.5, os.unlink, [lock]).start()
+            move()
+            self.assertFalse(os.path.exists(lock))
+        self.assertEqual(self.ohm(), 10)
+        self.assertEqual(su.current_branch(self.setup), "twist-buck")
+
+    def test_git_reads_take_no_optional_lock(self):
+        # W10: the app's own reads (status for the strip and the head) never hold the index lock.
+        env = su.git(self.setup, "-c", "alias.env=!env", "env").splitlines()
+        self.assertIn("GIT_OPTIONAL_LOCKS=0", env)
+
     def test_unsaved_work_is_committed_before_a_restore(self):
         first = su.timeline(self.setup)[0]
         self.edit_canvas(47)
