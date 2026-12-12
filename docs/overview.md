@@ -99,7 +99,7 @@ flowchart LR
     N101["✓ #101 W12 Serial commands<br/>both ways"]:::done
     N102["✓ #102 W13 Serial capture"]:::done
     N103["✓ #103 W14 Names across panels"]:::done
-    N96["🔨👤 #96 W10 Slice 3a acceptance"]:::blocked
+    N96["🔨👤 #96 W10 Slice 3a acceptance"]:::wip
   end
 
   subgraph S5["Slice 5 · timing on the Spin"]
