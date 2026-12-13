@@ -102,7 +102,7 @@ flowchart LR
   end
 
   subgraph S3B["Slice 3b · libraries, updates, sharing"]
-    N109["🔨 #109 L1 Pins and Libraries"]:::open
+    N109["🔨 #109 L1 Pins and Libraries"]:::wip
     N110["🔨 #110 L2 Updates"]:::blocked
     N111["🔨 #111 L3 Sign-in and Sharing"]:::blocked
     N112["🔨 #112 L4 People and<br/>the gallery"]:::blocked
