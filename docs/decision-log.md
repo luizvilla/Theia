@@ -733,3 +733,17 @@ From [Specify slice 3b: libraries, remotes, forks and pull requests](https://git
 | Q330 | **Share** pushes the setup's branch, with its timeline, to the person's fork of OwnTech's Core (made if missing); a colleague's **Open from GitHub…** clones that branch? | Yes | Yes. | SPEC §13 |
 
 Consequences: Pin joins the glossary; GitLab, SSH key upload and a new repository per setup join the map's Not yet specified.
+
+## Round 43 (2026-12-13): specifying slice 3b, second round
+
+Drawn in [frames 31 and 45–47](design/slice-3-storyboards.html). Luiz accepted all five in principle, and found the frames too verbose: how 3b is shown must become more visual, through a review of the frames (`review-frames.js`, a review file per pass) before the units are written.
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q331 | When an example loads, each library pinned to the commit its branch points to then, the branch name kept beside the pin; setups made before 3b not converted? | Yes | Yes, in principle. | SPEC §12 |
+| Q332 | A library's newer commits shown in Libraries…, never applied by themselves; Update moves its pin as one timeline dot, as for Core? | Yes | Yes, in principle. | SPEC §13 |
+| Q333 | Share warns that a fork of a public repository is public, and offers **Private instead**: a private repository with the same history, not a fork (Core updates still come from the `owntech` remote; only a pull request to Core from it is lost)? | Yes | Yes, in principle. | SPEC §13, frame 45 |
+| Q334 | **Done editing** commits in the library's clone and pins the setup to it; the clone stays in `libs/` until the commit is on a remote; Share offers to push it to the person's fork of the library, then `lib_deps` returns to a pinned URL? | Yes | Yes, in principle. | ADR 0038 |
+| Q335 | **Get jean's new dots** after Open from GitHub: fetch, fast-forward if nothing changed here, otherwise jean's dots on their own lane; part of job C? | Yes | Yes, in principle. | SPEC §13, frame 46 |
+
+Consequences: the frames of slice 3b are reviewed for their look before the units are written.
