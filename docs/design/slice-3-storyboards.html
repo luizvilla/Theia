@@ -542,6 +542,30 @@ add('47','Updates','Setup settings › Updates',win({bench:'code',rtab:'In',left
  canvas:outer(base)}),
  ['One line each, one button (Q328, Q332).','Look for updates becomes Update when there is one.','The commits, on hover.']);
 
+/* Q340: a colleague's new work, in Settings › Updates. */
+const dot=(x,y,c,ring='')=>`<circle cx="${x}" cy="${y}" r="6" fill="${c}" ${ring?`stroke="${ring}" stroke-width="2.5"`:''}/>`;
+const lbl=(x,y,t,c='#cfd8d4')=>`<text x="${x}" y="${y}" font-size="10" fill="${c}" text-anchor="middle" font-family="system-ui">${t}</text>`;
+const mine='#4aa3e0', jean='#d0a040';
+const tlA=`<svg viewBox="0 0 330 64" width="330" height="64">
+ <path d="M14 30H316" stroke="#556" stroke-width="2" fill="none"/>
+ ${dot(20,30,mine)}${dot(60,30,mine)}${dot(100,30,mine)}${lbl(60,52,'your dots')}
+ ${dot(160,30,jean)}${dot(210,30,jean)}${dot(260,30,jean,'#f4d03f')}${lbl(210,52,"jean's 3 dots, after yours",'#e8c370')}
+ ${lbl(260,14,'you are here','#f4d03f')}</svg>`;
+const tlB=`<svg viewBox="0 0 330 84" width="330" height="84">
+ <path d="M14 26H200" stroke="#556" stroke-width="2" fill="none"/><path d="M100 26C120 26 120 62 140 62H300" stroke="#8a7440" stroke-width="2" fill="none"/>
+ ${dot(20,26,mine)}${dot(60,26,mine)}${dot(100,26,mine)}${dot(150,26,mine)}${dot(196,26,mine,'#f4d03f')}${lbl(150,12,'your new dot: you stay here','#f4d03f')}
+ ${dot(170,62,jean)}${dot(220,62,jean)}${dot(270,62,jean)}${lbl(220,80,"jean's 3 dots, on their own lane",'#e8c370')}</svg>`;
+add('48','Updates','A colleague\'s new work (Q340)',win({bench:'code',rtab:'In',left:files,right:false,
+ centre:H()+settings('updates',`
+ ${srow(`OwnTech Core`,pbtn('Look for updates'),'up to date · checked 10 min ago')}
+ ${srow(`<span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:${jean};color:#1d1d1b;font-size:11px;text-align:center;line-height:18px;margin-right:6px">j</span>jean · twist-boost`,pbtn('Get them',true),'3 new dots · yesterday · “Boost at 48 V, PI retuned”')}
+ <div style="display:flex;gap:16px;margin-top:10px">
+  <div><div style="font-size:12px;opacity:.8"><b>After Get them</b>, if you changed nothing</div>${tlA.replace('width="330"','width="270"')}</div>
+  <div><div style="font-size:12px;opacity:.8">if you made dots meanwhile</div>${tlB.replace('width="330"','width="270"')}</div></div>
+ `),
+ canvas:outer(base)}),
+ ['You opened jean\'s setup from the gallery once: your copy, jean as a remote.','jean shares again: one line in Updates, never fetched into your work by itself.','Get them: jean\'s dots follow yours; if you worked meanwhile, they go on their own lane and nothing of yours moves.']);
+
 document.getElementById('frames').innerHTML=G.sort((a,b)=>parseFloat(a.num)-parseFloat(b.num)).map(f=>`<section class="frame"><div class="scroll">${f.html}</div><aside class="cap"><div class="num">${f.num}</div><h2>${f.title}</h2><div class="chips"><span class="chip s3">${f.unit}</span></div><ul>${f.notes.map(n=>`<li>${n}</li>`).join('')}</ul></aside></section>`).join('');
 })();
 </script>
