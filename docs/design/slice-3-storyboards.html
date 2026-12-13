@@ -225,11 +225,11 @@ function win(o){
    <div class="mb">${menus}<span class="board">${o.board||'● Twist 1.4.2 · 58435001004B001E'}</span></div>
    <div class="${bodyCls}" ${gridCols}>
      <div class="ib">${ibl}</div>${left}
-     <div class="mid" ${o.noBottom?'style="grid-template-rows:minmax(0,1fr)"':''}>
+     <div class="mid" ${o.noBottom?'style="grid-template-rows:minmax(0,1fr)"':o.lanes?`style="grid-template-rows:minmax(0,1fr) 210px ${22+(o.lanes.lanes.length-1)*28+20}px"`:''}>
        <div class="centre">${o.centre||''}</div>
        ${o.noBottom?'':`<div class="bottom" style="--cv:${T[o.tint||bench]||T.code}"><div class="btabs"><span class="btab ${o.term||o.buildlog?'':'on'}">Canvas</span><span class="btab ${o.term?'on':''}">Terminal</span><span class="btab ${o.buildlog?'on':''}">Build output</span><span class="tbtn" style="display:flex;gap:4px;align-items:center"><span class="ic" style="width:16px;height:16px">${I.term}</span>terminal</span></div>
        <div class="cv">${o.term?`<div class="code" style="padding:8px 12px">${o.term}</div>`:o.buildlog?`<div class="code" style="padding:8px 12px;font-size:10.5px;line-height:1.5">${o.buildlog}</div>`:(o.canvas||'')}<span class="cvlabel">${o.cvlabel||({design:'Design',code:'Code',lab:'Lab',sim:'Simulate'}[o.tint||bench]||'')}</span></div></div>
-       <div class="tl">${timeline(o.tl||{})}</div>`}
+       <div class="tl">${o.lanes?lanes({...o.lanes,bare:true}):timeline(o.tl||{})}</div>`}
      </div>${right}
      <div class="ib r">${ibr}</div>
    </div>
@@ -561,7 +561,7 @@ function ring(x,y,ev,o={}){
 function lanes(o){
   const n=Math.max(...o.lanes.map(l=>(l.from??-1)+1+l.ev.length));
   const W=24+n*DX+190, Hh=22+(o.lanes.length-1)*LANE+18;
-  let s=`<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" style="background:#101615;border-radius:6px;display:block">`;
+  let s=`<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" style="${o.bare?'height:'+Hh+'px;flex:none':'background:#101615;border-radius:6px;display:block'}">`;
   o.lanes.forEach((l,k)=>{const y=22+k*LANE, x0=24+((l.from??-1)+1)*DX;
     if(k===0)s+=`<path d="M24 ${y}H${24+(l.ev.length-1)*DX}" stroke="#3c4d49" stroke-width="2"/>`;
     else{const xf=24+l.from*DX;s+=`<path d="M${xf} 22 C${xf+14} 22 ${xf+8} ${y} ${xf+DX} ${y} H${x0+(l.ev.length-1)*DX}" stroke="#3c4d49" stroke-width="2" fill="none" ${l.ghost?'opacity=".35"':''}/>`}
@@ -595,6 +595,38 @@ add('49','Updates','After Get them: every case, in the timeline',`<div style="pa
  ${cs('6 · jean\'s setup cannot be reached','Deleted, made private, or no network: the line in Updates says so, with Try again. The timeline does not change.',`<div style="font-size:13px;padding:8px 12px;border:1px dashed #6a5a2a;border-radius:6px;max-width:560px">jean · twist-boost · <span style="color:#e8c370">cannot be reached: deleted, private, or offline</span> <span style="float:right;border:1px solid #666;border-radius:6px;padding:2px 10px">Try again</span></div>`)}
 </div>`,
  ['Get them only adds jean\'s dots; it never merges into your line (bringing jean\'s work into yours is a merge, SPEC §13).','Case 1 is the only one that moves you: nothing of yours is in the way.','Each case is a test of the build unit, on a fake GitHub (bare repositories on disk).']);
+
+/* Frames 50–55: what the person sees after Get them, one case per frame (the catalogue is frame 49). */
+const toast=(t,acts=[])=>`<div style="position:absolute;right:18px;bottom:14px;width:330px;background:#262c2a;border:1px solid #4a5551;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.45;box-shadow:0 4px 16px rgba(0,0,0,.5)">${t}${acts.length?`<div style="display:flex;gap:8px;margin-top:8px">${acts.map((x,i)=>pbtn(x,i===0)).join('')}</div>`:''}</div>`;
+const jav=`<span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:#d0a040;color:#1d1d1b;font-size:11px;text-align:center;line-height:18px;margin-right:6px">j</span>`;
+const upd=(sub,right=pbtn('Get them'),warn)=>H()+settings('updates',`
+ ${srow(`OwnTech Core`,pbtn('Look for updates'),'up to date · checked 10 min ago')}
+ ${srow(`${jav}jean · twist-boost`,right,warn?`<span style="color:#e8c370">${sub}</span>`:sub)}`);
+const after=(num,title,centre,ln,notes)=>add(num,'Updates',title,win({bench:'code',rtab:'In',left:files,right:false,centre:`<div style="position:relative;height:100%">${centre}</div>`,canvas:outer(base),lanes:ln}),notes);
+after('50','After Get them · 1: you had changed nothing',
+ upd('up to date · got 3 dots just now',pbtn('Look for updates'))+toast(`${jav}You are now on jean's last dot, <b>milestone “48 V”</b>. Your files are jean's.`,['Back to where I was']),
+ {lanes:[{ev:[...base5,...jeanDots],byFrom:5,here:7,label:'twist-boost · current'}]},
+ ['jean\'s three dots join your line, each with jean\'s badge (Q341).','You move to jean\'s last one (Q342); Back to where I was is one click.','Canvas and code now show jean\'s setup.']);
+after('51','After Get them · 2: you had made dots meanwhile',
+ upd('up to date · got 3 dots just now',pbtn('Look for updates'))+toast(`${jav}jean's 3 dots are on their own lane, below yours. You stay where you are.`,['Show jean\'s last','OK']),
+ {lanes:[{ev:[...base5,'design','sim'],here:6,label:'twist-boost · current'},{from:4,ev:jeanDots,by:true,label:'jean · twist-boost'}],fork:[0,4]},
+ ['The lane leaves from the last dot you share (dashed ring).','Nothing of yours moves; click a gold-badged dot to preview it.','Bringing jean\'s work into yours is a merge, later and on purpose (SPEC §13).']);
+after('52','After Get them · 3: jean had shared again',
+ upd('up to date · got 2 more dots just now',pbtn('Look for updates'))+toast(`${jav}2 more dots on jean's lane.`,['Show jean\'s last','OK']),
+ {lanes:[{ev:[...base5,'design','sim'],here:6,label:'twist-boost · current'},{from:4,ev:[...jeanDots,'design','build'],by:true,label:'jean · twist-boost'}],fork:[0,4]},
+ ['The same lane grows.','Your line and where you are do not change.']);
+after('53','After Get them · 4: you had unsaved changes',
+ upd('up to date · got 3 dots just now',pbtn('Look for updates'))+toast(`Your unsaved changes were kept first, as a dot. ${jav}jean's 3 dots are on their own lane.`,['Show jean\'s last','OK']),
+ {lanes:[{ev:[...base5,'kept'],here:5,label:'twist-boost · current'},{from:4,ev:jeanDots,by:true,label:'jean · twist-boost'}],fork:[0,4]},
+ ['The kept-work dot is yours, on your line, where you are.','Then as case 2.']);
+after('54','After Get them · 5: jean had rewritten their history',
+ upd('up to date · got 3 dots just now',pbtn('Look for updates'))+toast(`${jav}jean started again from <b>build · 12 Dec</b>. Their new dots are on their lane; the ones you had before are greyed.`,['Hide the old ones','OK']),
+ {lanes:[{ev:[...base5],here:4,label:'twist-boost · current'},{from:2,ev:['design','build','ms'],by:true,label:'jean · twist-boost'},{from:4,ev:jeanDots,by:true,ghost:true,label:'jean, before'}],fork:[0,2]},
+ ['Nothing is deleted: the old dots stay until you hide them.','Hide is the lane\'s own menu (Q283), nothing deleted either.']);
+after('55','After Get them · 6: jean cannot be reached',
+ upd('cannot be reached: deleted, made private, or no network',pbtn('Try again',true),true),
+ {lanes:[{ev:[...base5,'design','sim'],here:6,label:'twist-boost · current'}]},
+ ['No toast: the line in Updates says it, with Try again.','The timeline does not change.']);
 
 document.getElementById('frames').innerHTML=G.sort((a,b)=>parseFloat(a.num)-parseFloat(b.num)).map(f=>`<section class="frame"><div class="scroll">${f.html}</div><aside class="cap"><div class="num">${f.num}</div><h2>${f.title}</h2><div class="chips"><span class="chip s3">${f.unit}</span></div><ul>${f.notes.map(n=>`<li>${n}</li>`).join('')}</ul></aside></section>`).join('');
 })();

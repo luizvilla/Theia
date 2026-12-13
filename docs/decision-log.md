@@ -761,3 +761,12 @@ From Luiz's review ([review-luiz-2026-12-13.md](design/review-luiz-2026-12-13.md
 | Q340 | Opening a card: your copy, the author as a remote; their new dots one line in Settings › Updates with Get them (Q335's fetch)? | Yes | Yes; Luiz asked to see it in the timeline we agreed on, with every case after Get them, and tests for them. | frames 48, 49 |
 
 Consequences: Q330's address field and Q335's "Get jean's new dots" button are replaced by the gallery and the Updates line; the six cases of frame 49 are the build unit's tests.
+
+## Round 45 (2026-12-13): specifying slice 3b, a colleague's dots in the timeline
+
+Drawn in [frames 49–55](design/slice-3-storyboards.html): frame 49 is the catalogue of what can happen after Get them; frames 50–55 are what the person sees in each case, in the window, with the agreed timeline (A2, Q283).
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q341 | A dot made by someone else carries the author's initial on its ring (as the "7 merged" badge); hovering says "by jean"? | Yes | Yes. | frames 49–55 |
+| Q342 | When nothing changed here, Get them moves the person to the colleague's last dot (their files become the colleague's), Back to where I was one click away? | Yes | Yes. | frame 50 |
