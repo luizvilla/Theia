@@ -23,7 +23,7 @@ from .setups import CORE_REMOTE, SETUP_FILE, SetupError, git, slug
 
 OWNTECH = "owntech-foundation"
 CORE = "Core"
-OPENED = "ownstudio-opened.json"     # in .git: where a copy came from (L5)
+from .setups import OPENED_FROM as OPENED   # in .git: where a copy came from (L5)
 
 
 def _home():

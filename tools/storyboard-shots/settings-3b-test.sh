@@ -81,4 +81,38 @@ for login, name, what, visibility, invite in [("jean", "twist-boost", "Boost at 
         sharing.invite(setup, invite)
 EOF
 fi
+if [ "$unit" = l5 ]; then   # jean shared; luizvilla opened it from the gallery; jean shared 3 more dots since
+setup="$("$py" - "$work" "$root/boards" <<'EOF'
+import json, os, sys, urllib.request
+from ownstudio_lab import gallery, github as gh, setups as su, sharing, standin
+work = sys.argv[1]
+core = standin.bare_path(os.path.join(work, "github"), "owntech-foundation", "Core")
+api = os.environ["OWNSTUDIO_GITHUB_API"]
+def sign_in(login):
+    code = gh.start_sign_in()
+    urllib.request.urlopen(urllib.request.Request(api + "/_fake/approve", data=json.dumps({"user_code": code["user_code"], "login": login}).encode(),
+                                                  method="POST", headers={"Content-Type": "application/json"})).read()
+    gh.poll_sign_in(code["device_code"])
+os.environ["OWNSTUDIO_HOME"] = jean_home = os.path.join(work, "home-jean")
+su.update_mirror(core, os.path.join(jean_home, ".cache", "core.git"))
+jean = su.create_setup(os.path.join(jean_home, ".cache", "core.git"), os.path.join(jean_home, "setups", "twist-boost"), "twist", "twist-boost",
+                       upstream="https://github.com/owntech-foundation/Core.git", board_root=sys.argv[2])   # as the app makes it
+su.load_example(jean, os.path.join(work, "examples"), "TWIST/DC_DC/buck_voltage_mode")
+sign_in("jean")
+sharing.share(jean, "public", "Boost at 48 V, PI retuned")
+os.environ["OWNSTUDIO_HOME"] = home = os.path.join(work, "home")
+sign_in("luizvilla")
+gallery.follow("jean")
+copy = gallery.open_card("jean", "Core", su.current_branch(jean), os.path.join(home, ".cache", "core.git"),
+                         upstream="https://github.com/owntech-foundation/Core.git")["setup"]
+os.environ["OWNSTUDIO_HOME"] = jean_home
+for e, summary in (("build", "jean: built at 48 V"), ("run", "jean: ran the boost"), ("milestone", "milestone: 48 V")):
+    open(os.path.join(jean, "ownstudio", "notes.txt"), "a").write(summary + "\n")
+    su.commit_event(jean, e, summary)
+sharing.share(jean, "public", "Boost at 48 V, PI retuned")
+print(copy)
+EOF
+)"
+echo "setup: $setup (jean's share, opened)"
+fi
 "$root/tools/storyboard-shots/run.sh" "$port" "$setup" "$root/tools/storyboard-shots/settings-$unit-test.mjs" "$setup"

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 // Slice 3b L2 (frames 47, 48; Q328, Q332, Q346, Q350): the lines of Setup settings › Updates, without the window.
-import type { UpdatesStatus } from './setup-protocol.js';
+import type { ColleagueLine, GetThemResult, UpdatesStatus } from './setup-protocol.js';
+import { sharedAgo } from './gallery.js';
 
 /** The daily check (Q328): once a day at most, while a setup is open. */
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -65,3 +66,35 @@ export function librariesLine(status: UpdatesStatus | undefined): UpdatesLine {
 
 /** Q350: the gear's dot, while something new waits unseen. */
 export const hasNews = (status: UpdatesStatus | undefined): boolean => !!status && (!status.seen || !!status.conflicts && !status.resolving);
+
+/** L5 (frame 48, frames 50–55): the colleague's line in Updates. */
+export interface ColleagueRow { name: string; sub: string; action: 'get' | 'look' | 'retry'; tone?: 'warn' }
+
+export function colleagueLine(c: ColleagueLine, now: number, got?: { count: number; at: number }): ColleagueRow {
+    const name = `${c.login} · ${c.name || c.branch}`;
+    if (c.unreachable) { return { name, sub: 'cannot be reached: deleted, made private, or no network', action: 'retry', tone: 'warn' }; }
+    if (c.new > 0) {
+        const when = c.date ? sharedAgo(c.date, now) : '';
+        return { name, sub: [`${c.new} new dot${c.new === 1 ? '' : 's'}`, when, c.what ? `“${c.what}”` : ''].filter(Boolean).join(' · '), action: 'get' };
+    }
+    if (got && now - got.at < 10 * 60_000) {
+        return { name, sub: `up to date · got ${got.count} dot${got.count === 1 ? '' : 's'} just now`, action: 'look' };
+    }
+    return { name, sub: 'up to date', action: 'look' };
+}
+
+/** What the person is told after Get them (frames 50–54), and what they can do next. */
+export function getThemSaid(r: GetThemResult): { text: string; actions: string[] } {
+    const who = r.login;
+    const dots = `${r.got} dot${r.got === 1 ? '' : 's'}`;
+    switch (r.case) {
+        case 1: return r.moved
+            ? { text: `You are now on ${who}'s last dot, ${r.last.summary}. Your files are ${who}'s.`, actions: ['Back to where I was'] }
+            : { text: `Nothing new from ${who}.`, actions: [] };
+        case 2: return { text: `${who}'s ${dots} are on their own lane, below yours. You stay where you are.`, actions: [`Show ${who}'s last`] };
+        case 3: return { text: `${r.got} more dot${r.got === 1 ? '' : 's'} on ${who}'s lane.`, actions: [`Show ${who}'s last`] };
+        case 4: return { text: `Your unsaved changes were kept first, as a dot. ${who}'s ${dots} are on their own lane.`, actions: [`Show ${who}'s last`] };
+        case 5: return { text: `${who} started again from ${r.from?.summary || 'an older dot'}. Their new dots are on their lane; the ones you had before are greyed.`,
+            actions: ['Hide the old ones'] };
+    }
+}

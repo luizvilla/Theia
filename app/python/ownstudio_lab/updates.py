@@ -122,12 +122,15 @@ def check(repo):
         fetched, problems = None, [f"OwnTech Core could not be reached: {e}"]
     core = core_news(repo) if fetched is not False else None
     libs = library_news(repo)
-    before = (state.get("core") or {}).get("head"), sorted((l["name"], l["head"]) for l in state.get("libraries", []))
-    after = (core or {}).get("head"), sorted((l["name"], l["head"]) for l in libs)
-    news = bool((core and core["new"]) or libs)
+    from . import colleagues
+    colleague = colleagues.check(repo)        # L5: a colleague's new dots, for a setup opened from their share
+    before = ((state.get("core") or {}).get("head"), sorted((l["name"], l["head"]) for l in state.get("libraries", [])),
+              (state.get("colleague") or {}).get("head"))
+    after = (core or {}).get("head"), sorted((l["name"], l["head"]) for l in libs), (colleague or {}).get("head")
+    news = bool((core and core["new"]) or libs or (colleague and colleague["new"]))
     # Updates may have been marked seen while the fetch ran: read it again just before writing.
     seen_now = read_state(repo).get("seen", False)
-    state.update(checked=_now(), core=core, libraries=libs, problems=problems,
+    state.update(checked=_now(), core=core, libraries=libs, problems=problems, colleague=colleague,
                  seen=(seen_now and before == after and news) or not news)
     conflicts = state.get("conflicts")
     if conflicts and core and conflicts.get("head") != core["head"]:
@@ -148,8 +151,13 @@ def status(repo):
     for l in state.get("libraries", []):
         if pins.get(l["name"]) and pins[l["name"]] != l["head"]:
             libs.append(l)
-    news = bool((core and core.get("new")) or libs)
-    return {"checked": state.get("checked"), "core": core, "libraries": libs, "problems": state.get("problems", []),
+    colleague = state.get("colleague")
+    if colleague and colleague.get("head"):
+        # Get them may have taken them since the check.
+        from . import colleagues
+        colleague = {**colleague, "new": colleagues.waiting(repo, colleague["head"])}
+    news = bool((core and core.get("new")) or libs or (colleague and colleague.get("new")))
+    return {"checked": state.get("checked"), "core": core, "libraries": libs, "problems": state.get("problems", []), "colleague": colleague,
             "conflicts": state.get("conflicts"), "resolving": state.get("resolving"), "news": news,
             "seen": state.get("seen", False) or not news, "side": state.get("side")}
 

@@ -16,6 +16,8 @@ import { MessageLoop } from '@theia/core/shared/@lumino/messaging';
 import { Widget } from '@theia/core/shared/@lumino/widgets';
 import { TimelineModel } from './timeline-model.js';
 import { TimelineDot } from '../common/setup-protocol.js';
+import { avatarColour } from '../common/gallery.js';
+import { initial } from '../common/setup-settings.js';
 import { EVENT_STYLE, LaneRow, STRIP_HEIGHTS, ShownDot, laneRows, shownDots, shownTitle } from '../common/timeline.js';
 
 /** One event's width on the strip. */
@@ -136,7 +138,8 @@ export class TimelineWidget extends ReactWidget {
         if (head) { classes.push('ownstudio-timeline-head'); }
         if (has(this.model.selected)) { classes.push('ownstudio-timeline-selected'); }
         if (shown.forks.length) { classes.push('ownstudio-timeline-fork'); }
-        const title = shownTitle(shown, line ?? strip.dots);
+        const by = shown.last.by ?? undefined;     // Q341: a dot someone else made carries their initial
+        const title = shownTitle(shown, line ?? strip.dots) + (by ? `\nby ${by}` : '');
         return <button key={shown.last.commit} className={classes.join(' ')} data-commit={shown.last.commit} data-event={shown.last.event}
             data-count={shown.dots.length} data-forks={shown.forks.join(' ')} title={title} aria-label={title} onClick={() => this.pick(shown.last.commit)}>
             <svg viewBox='-15 -15 30 30' width='30' height='30' aria-hidden='true'>
@@ -146,6 +149,10 @@ export class TimelineWidget extends ReactWidget {
                 {!!shown.forks.length && <circle className='ownstudio-timeline-fork-ring' r='13.2' />}
                 <path className='ownstudio-timeline-icon' d={style.icon} stroke={style.colour} />
                 {shown.dots.length > 1 && <text className='ownstudio-timeline-count' x='14.5' y='-8' textAnchor='end'>{shown.dots.length}</text>}
+                {by && <g className='ownstudio-timeline-by' data-by={by}>
+                    <circle cx='-9.5' cy='8.5' r='5.5' fill={avatarColour(by)} />
+                    <text x='-9.5' y='11' textAnchor='middle'>{initial(by)}</text>
+                </g>}
             </svg>
         </button>;
     }
@@ -154,7 +161,10 @@ export class TimelineWidget extends ReactWidget {
     protected renderLane(row: LaneRow, index: number, line: TimelineDot[]): React.ReactNode {
         const fork = line.findIndex(d => d.commit === row.from);
         const before = line.slice(0, fork + 1);
-        return <div key={row.name} className='ownstudio-timeline-row ownstudio-timeline-lane' data-lane={row.name} data-from={row.from}
+        const lane = this.model.strip?.lanes?.find(l => l.name === row.name);
+        const name = lane?.by ? (lane.ghost ? `${lane.by}, before` : `${lane.by} · ${row.name.replace(/^by-[^/]+\//, '')}`) : row.name;
+        return <div key={row.name} className={'ownstudio-timeline-row ownstudio-timeline-lane' + (lane?.ghost ? ' ownstudio-timeline-ghost' : '')}
+            data-lane={row.name} data-from={row.from} data-by={lane?.by ?? ''} data-ghost={!!lane?.ghost}
             title={`${row.name}: right-click to switch to it, rename or hide it`}
             onContextMenu={e => { e.preventDefault(); this.moreOpen = undefined; this.menu = { lane: row.name, x: e.clientX, y: e.clientY }; this.update(); }}>
             <span className='ownstudio-timeline-indent' style={{ width: Math.max(0, row.column) * DOT_W }} />
@@ -162,7 +172,7 @@ export class TimelineWidget extends ReactWidget {
                 <path d={`M15 ${-5 - 28 * index}V14H${DOT_W}`} />
             </svg>
             {row.shown.map((dot, i) => this.renderDot(dot, i + 1, row.shown.length + 1, [...before, ...row.shown.flatMap(s => s.dots)]))}
-            <span className='ownstudio-timeline-branch ownstudio-timeline-lane-name'>{row.name}</span>
+            <span className='ownstudio-timeline-branch ownstudio-timeline-lane-name'>{name}</span>
         </div>;
     }
 

@@ -761,3 +761,8 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-library-form { flex-basis: 100%; display: flex; gap: 6px; margin-top: 8px; }
 .ownstudio-library-form .theia-input { flex: 1; }
 .ownstudio-settings-row[data-library] { flex-wrap: wrap; }
+
+/* Slice 3b L5: a colleague's dots carry their initial (Q341); their lane from before a rewrite is greyed (frame 54). */
+.ownstudio-timeline-by text { font-size: 7.5px; font-weight: 700; fill: #1d1d1b; pointer-events: none; }
+.ownstudio-timeline-ghost { opacity: 0.4; }
+[data-updates-line="colleague"] .ownstudio-avatar { margin-right: 10px; }

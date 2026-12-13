@@ -12,7 +12,7 @@ import { inject, injectable, postConstruct } from '@theia/core/shared/inversify'
 import { ApplicationShell, OpenerService, WidgetManager, codicon, open } from '@theia/core/lib/browser';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { Message } from '@theia/core/shared/@lumino/messaging';
-import { CommandContribution, CommandRegistry } from '@theia/core/lib/common';
+import { CommandContribution, CommandRegistry, MessageService } from '@theia/core/lib/common';
 import URI from '@theia/core/lib/common/uri';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
 import { LibraryRow, Person, SetupService, SharingStatus } from '../common/setup-protocol.js';
@@ -21,7 +21,8 @@ import { initial, libraryChip, libraryPinHover, proposalChip, settingsSections, 
 import { ClipboardService } from '@theia/core/lib/browser/clipboard-service';
 import { EditorManager } from '@theia/editor/lib/browser';
 import { GitHubSignIn } from './github-sign-in.js';
-import { coreLine, librariesLine, UpdatesLine } from '../common/updates.js';
+import { OPEN_TIMELINE_PREVIEW } from './timeline-widget.js';
+import { colleagueLine, coreLine, getThemSaid, librariesLine, UpdatesLine } from '../common/updates.js';
 import { TimelineModel } from './timeline-model.js';
 import { UpdatesModel } from './updates-model.js';
 
@@ -39,6 +40,7 @@ export class SetupSettingsWidget extends ReactWidget {
     @inject(GitHubSignIn) protected readonly signIn: GitHubSignIn;
     @inject(ClipboardService) protected readonly clipboard: ClipboardService;
     @inject(EditorManager) protected readonly editors: EditorManager;
+    @inject(MessageService) protected readonly messages: MessageService;
     protected sharing: SharingStatus | undefined;
     /** The choices on screen until Share (frame 57): who can see it, what it is. */
     protected visibility: 'public' | 'private' | undefined;
@@ -48,7 +50,9 @@ export class SetupSettingsWidget extends ReactWidget {
     protected inviteNames = '';
     protected shareSaid: { text: string; tone?: 'warn' } | undefined;
     /** What the last Update said (one dot, a lane on the side). */
-    protected updateSaid: { line: 'core' | 'libraries'; text: string; tone?: 'warn' } | undefined;
+    protected updateSaid: { line: 'core' | 'libraries' | 'colleague'; text: string; tone?: 'warn' } | undefined;
+    /** L5: what the last Get them took, for "got 3 dots just now". */
+    protected colleagueGot: { count: number; at: number } | undefined;
 
     /** Settings › People (frame 56): the list at once, the counts once the gallery was read. */
     protected peopleList: Person[] | undefined;
@@ -326,6 +330,55 @@ export class SetupSettingsWidget extends ReactWidget {
         }
     }
 
+    /** L5 (Q335, Q340–Q342): Get them; the timeline after it says the rest (frames 50–54). */
+    protected async getThem(): Promise<void> {
+        if (!this.folder || this.busy) { return; }
+        this.updateSaid = undefined;
+        this.busy = 'colleague';
+        this.update();
+        try {
+            const r = await this.setups.getThem(this.folder);
+            this.colleagueGot = { count: r.got, at: Date.now() };
+            await this.timeline.refresh();
+            const said = getThemSaid(r);
+            void this.messages.info(said.text, ...said.actions).then(async chosen => {
+                if (chosen === 'Back to where I was' && r.back) {
+                    await this.timeline.restore(r.back);
+                } else if (chosen?.startsWith('Show ')) {
+                    await this.timeline.select(r.last.commit);
+                    await this.commands.executeCommand(OPEN_TIMELINE_PREVIEW);
+                } else if (chosen === 'Hide the old ones' && r.before) {
+                    await this.timeline.hideLane(r.before, true);
+                }
+            });
+        } catch (error) {
+            this.updateSaid = { line: 'colleague', text: error instanceof Error ? error.message : String(error), tone: 'warn' };
+        } finally {
+            this.busy = undefined;
+            await this.updates.check();
+            this.update();
+        }
+    }
+
+    protected renderColleague(): React.ReactNode {
+        const c = this.updates.status?.colleague;
+        if (!c) { return undefined; }
+        const line = colleagueLine(c, Date.now(), this.colleagueGot);
+        const label = { get: 'Get them', look: 'Look for updates', retry: 'Try again' }[line.action];
+        return <div className='ownstudio-settings-row' data-updates-line='colleague' data-colleague={c.login}>
+            <span className='ownstudio-avatar' style={{ background: avatarColour(c.login) }}>{initial(c.login)}</span>
+            <div className='ownstudio-settings-row-text'>
+                <div className='ownstudio-settings-row-name'>{line.name}</div>
+                <div className={'ownstudio-settings-row-line' + (line.tone === 'warn' ? ' ownstudio-warn' : '')} data-updates-sub='colleague'>{line.sub}</div>
+                {this.updateSaid?.line === 'colleague' && <div className='ownstudio-settings-said' data-updates-said='colleague'>{this.updateSaid.text}</div>}
+            </div>
+            <button className={'theia-button' + (line.action === 'get' ? '' : ' secondary')} data-updates-action={`colleague:${line.action}`}
+                disabled={!!this.busy || (this.updates.checking && line.action !== 'get')}
+                onClick={() => line.action === 'get' ? void this.getThem() : void this.updates.check()}>
+                {this.busy === 'colleague' ? 'Getting…' : this.updates.checking && line.action !== 'get' ? 'Looking…' : label}</button>
+        </div>;
+    }
+
     protected renderUpdates(): React.ReactNode {
         if (!this.folder) {
             return <div className='ownstudio-muted'>Open a setup to see its updates.</div>;
@@ -364,7 +417,9 @@ export class SetupSettingsWidget extends ReactWidget {
                     const r = await this.setups.updateLibraries(this.folder!);
                     return `Updated: ${r.moved.join(', ')}. One dot on the timeline.`;
                 }))}
-            <div className='ownstudio-muted ownstudio-settings-note'>Never installed by itself. Each update is one dot on the timeline.</div>
+            {this.renderColleague()}
+            <div className='ownstudio-muted ownstudio-settings-note'>Never installed by itself. Each update is one dot on the timeline{
+                this.updates.status?.colleague ? '; Get them never changes your work' : ''}.</div>
         </>;
     }
 

@@ -107,7 +107,8 @@ def core(root):
            "# PlatformIO libraries: uncomment a line to enable an OwnTech Power API Library.\n" + CORE_LIB_DEPS)
     return make_repo(root, "owntech-foundation", "Core", {
         "platformio.ini": ini, "src/main.cpp": "void setup_routine() {}\n", "src/app.ini": "[env]\n",
-        "owntech/.gitignore": "lib\n", "zephyr/boards/README": "boards\n"})
+        "owntech/.gitignore": "lib\n", "zephyr/boards/README": "boards\n",
+        ".gitignore": ".pio\n.vscode/c_cpp_properties.json\n.vscode/launch.json\n"})     # as Core's own
 
 
 def example(examples_root, path="TWIST/DC_DC/buck_voltage_mode", code='#include "pid.h"\n#include "SpinAPI.h"\n\nvoid loop() {}\n'):

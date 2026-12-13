@@ -117,7 +117,7 @@ await save('l1-added');
 await app.clickOn('[data-library-more="control_library"]');
 await sleep(300);
 const actions = await app.evaluate(`[...document.querySelectorAll('[data-library-menu="control_library"] [data-library-action]')].map(e => e.textContent)`);
-check(JSON.stringify(actions) === '["Show its code"]', `⋯ of an offered library holds Show its code (${actions})`);
+check(JSON.stringify(actions) === '["Edit this library","Show its code"]', `⋯ of an offered library holds Edit this library (L6) and Show its code (${actions})`);
 await app.clickOn('[data-library-menu="control_library"] [data-library-action="show"]');
 await sleep(1500);
 const opened = process.env.OWNSTUDIO_OPEN_LOG && fs.existsSync(process.env.OWNSTUDIO_OPEN_LOG) ? fs.readFileSync(process.env.OWNSTUDIO_OPEN_LOG, 'utf8') : '';

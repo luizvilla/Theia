@@ -17,7 +17,7 @@ import { injectable } from '@theia/core/shared/inversify';
 import { dump, load } from 'js-yaml';
 import {
     BoardDefinition, DotPreview, ExampleLoaded, MoveResult, PlantSync, SetupHead, SetupService, SetupSummary, StartInfo, TimelineStrip, setupSlug,
-    ControlCheck, WiringShown, LibraryRow, UpdatesStatus, CoreUpdateResult, SignInCode, SharingStatus, Person, Gallery, GalleryCard, LibraryProposal,
+    ControlCheck, WiringShown, LibraryRow, UpdatesStatus, CoreUpdateResult, SignInCode, SharingStatus, Person, Gallery, GalleryCard, LibraryProposal, GetThemResult,
     FileWatching,
 } from '../common/setup-protocol.js';
 import { DesignSheets } from '../common/design-sheet.js';
@@ -497,6 +497,7 @@ export class SetupServiceImpl implements SetupService {
     proposals(folder: string): Promise<Record<string, LibraryProposal>> {
         return this.run('ownstudio_lab.sharing', ['proposals', folder]) as Promise<Record<string, LibraryProposal>>;
     }
+    getThem(folder: string): Promise<GetThemResult> { return this.run('ownstudio_lab.colleagues', ['get', folder]) as Promise<GetThemResult>; }
     async people(): Promise<Person[]> { return (await this.run('ownstudio_lab.gallery', ['people']) as { people: Person[] }).people; }
     async follow(login: string): Promise<Person[]> { return (await this.run('ownstudio_lab.gallery', ['follow', login]) as { people: Person[] }).people; }
     async unfollow(login: string): Promise<Person[]> { return (await this.run('ownstudio_lab.gallery', ['unfollow', login]) as { people: Person[] }).people; }

@@ -17,6 +17,7 @@ at the first edit made from there. Going back and forth makes no branches.
 Plain git through its command line: nothing here needs a git library.
 """
 import datetime
+import json
 import os
 import re
 import shutil
@@ -252,6 +253,7 @@ class Dot:
     summary: str
     date: str
     branch: str | None = None
+    by: str | None = None       # L5 (Q341): the GitHub name of the colleague who made it, when not the person's own
 
 
 def _identity_env(repo):
@@ -294,6 +296,37 @@ def commit_event(repo, event, summary, extra_trailers=None, exclude=()):
                date=git(repo, "log", "-1", "--format=%cI").strip(), branch=branch_made or current_branch(repo))
 
 
+OPENED_FROM = "ownstudio-opened.json"   # in .git: whose share this copy was opened from (L4), for L5's Get them
+
+
+def opened_from(repo):
+    """{owner, repo, branch, remote} of the share this setup was opened from (L4), or None."""
+    dot_git = os.path.join(repo, ".git")      # read on every timeline: no git process for an ordinary clone
+    try:
+        with open(os.path.join(dot_git if os.path.isdir(dot_git) else _git_dir(repo), OPENED_FROM), encoding="utf-8") as f:
+            return json.load(f)
+    except (FileNotFoundError, ValueError, SetupError):
+        return None
+
+
+def colleague_lane(login, branch, before=False):
+    """L5: the local branch holding a colleague's dots, drawn as their lane ("jean, before" once they rewrote)."""
+    return f"by-{slug(login)}{'-before' if before else ''}/{branch}"
+
+
+def _colleague_commits(repo):
+    """L5 (Q341): {commit: login} of the dots a colleague made: what their remote and their lanes hold, Core's left out."""
+    src = opened_from(repo)
+    if not src:
+        return {}
+    refs = [r for r in git(repo, "for-each-ref", "--format=%(refname)", f"refs/remotes/{src['remote']}/",
+                           f"refs/heads/by-{slug(src['owner'])}/", f"refs/heads/by-{slug(src['owner'])}-before/", check=False).split()]
+    if not refs:
+        return {}
+    out = git(repo, "rev-list", *refs, "--not", f"--remotes={CORE_REMOTE}", check=False).split()
+    return dict.fromkeys(out, src["owner"])
+
+
 def timeline(repo, ref="HEAD", limit=None):
     """The dots of ``ref``'s history, oldest first: commits that carry an OwnStudio event.
 
@@ -313,7 +346,8 @@ def timeline(repo, ref="HEAD", limit=None):
         dots.append(Dot(commit=commit, event=event.strip(), summary=summary, date=date))
     dots.reverse()
     first = next((i for i, d in enumerate(dots) if d.event), len(dots))
-    return [d if d.event else replace(d, event="code") for d in dots[first:]]
+    theirs = _colleague_commits(repo)
+    return [replace(d, event=d.event or "code", by=theirs.get(d.commit)) for d in dots[first:]]
 
 
 # --- restore (S7) ----------------------------------------------------------------
@@ -428,7 +462,11 @@ def lanes(repo, tip, line):
         for name in names:
             dots = [d for d in timeline(repo, f"refs/heads/{name}") if d.commit not in line]
             if dots:
-                out.append({"name": name, "from": base, "hidden": name in hidden, "dots": [asdict(d) for d in dots]})
+                lane = {"name": name, "from": base, "hidden": name in hidden, "dots": [asdict(d) for d in dots]}
+                src = opened_from(repo)
+                if src and name.startswith(f"by-{slug(src['owner'])}"):
+                    lane.update(by=src["owner"], ghost=name.startswith(f"by-{slug(src['owner'])}-before/"))
+                out.append(lane)
     out.sort(key=lambda lane: lane["dots"][-1]["date"], reverse=True)
     return out
 

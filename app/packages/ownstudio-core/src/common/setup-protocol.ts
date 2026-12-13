@@ -89,6 +89,8 @@ export interface SetupService {
     proposeLibrary(folder: string, name: string, title: string): Promise<LibraryProposal>;
     /** L6: the pull requests' states now. */
     proposals(folder: string): Promise<Record<string, LibraryProposal>>;
+    /** L5 (Q335, Q340–Q342): Get them, a colleague's new dots. */
+    getThem(folder: string): Promise<GetThemResult>;
     /** L4 (Q336): Settings › People; OwnTech first and fixed. */
     people(): Promise<Person[]>;
     follow(login: string): Promise<Person[]>;
@@ -181,9 +183,11 @@ export type WiringShown = { ok: true; template: string; title: string; from: str
     | { ok: false; reason: string; drawio: boolean };
 
 /** V13 (Q276, Q281): a branch that leaves the line being worked on, at the line's dot `from`. */
-export interface TimelineLane { name: string; from: string; hidden: boolean; dots: TimelineDot[] }
+/** L5: by, a colleague's lane (their dots, got by Get them); ghost, their dots from before they rewrote their history. */
+export interface TimelineLane { name: string; from: string; hidden: boolean; dots: TimelineDot[]; by?: string; ghost?: boolean }
 
-export interface TimelineDot { commit: string; event: string; summary: string; date: string }
+/** L5 (Q341): by, the colleague who made it, when not the person's own. */
+export interface TimelineDot { commit: string; event: string; summary: string; date: string; by?: string | null }
 export interface SetupHead { head: string; branch: string | null }
 export interface TimelineStrip extends SetupHead {
     restored_from: string | null;
@@ -225,9 +229,30 @@ export interface UpdatesStatus {
     resolving: { path: string; branch: string; files: string[]; head: string; versions: Record<string, { base: string; mine: string; core: string }> } | null;
     /** The last Core update merged on the side: its lane. */
     side: { head: string; branch: string; files: string[] } | null;
+    /** L5 (frame 48): a colleague's new dots, for a setup opened from their share. */
+    colleague?: ColleagueLine | null;
     news: boolean;
     /** False while something new waits unseen: the gear's dot (Q350). */
     seen: boolean;
+}
+
+export interface ColleagueLine {
+    login: string; branch: string; remote: string; name?: string; what?: string; date?: string; head?: string;
+    new: number; unreachable: boolean; rewritten?: boolean; problem?: string;
+}
+
+/** L5: what Get them did, case by case (frame 49). */
+export interface GetThemResult {
+    case: 1 | 2 | 3 | 4 | 5;
+    login: string;
+    got: number;
+    last: { commit: string; summary: string; event: string };
+    lane: string | null;
+    before: string | null;
+    kept: string | null;
+    moved: boolean;
+    back: string | null;
+    from?: { commit: string; summary: string; date: string };
 }
 
 export type CoreUpdateResult = { result: 'updated'; commit: string; branch: string } | { result: 'side'; branch: string; files: string[] }
