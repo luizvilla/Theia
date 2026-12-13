@@ -71,11 +71,10 @@ flowchart LR
   subgraph Spec["Specifications"]
     N28["✓ #28 Specify slice 2"]:::done
     N29["✓ #29 Specify slice 3a<br/>the Lab"]:::done
-    N85["👤 #85 Specify slice 3b<br/>libraries, remotes"]:::open
+    N85["✓ #85 Specify slice 3b<br/>libraries, sharing"]:::done
     N30["👤 #30 Specify slice 4"]:::open
     N104["👤 #104 Widgets for slow code:<br/>what modular brings"]:::open
     N97["✓ #97 Blockly for<br/>the firmware?"]:::done
-    F3B["slice 3b build units"]:::fog
     F4["slice 4 build units"]:::fog
   end
 
@@ -100,6 +99,17 @@ flowchart LR
     N102["✓ #102 W13 Serial capture"]:::done
     N103["✓ #103 W14 Names across panels"]:::done
     N96["🔨👤 #96 W10 Slice 3a acceptance"]:::wip
+  end
+
+  subgraph S3B["Slice 3b · libraries, updates, sharing"]
+    N109["🔨 #109 L1 Pins and Libraries"]:::open
+    N110["🔨 #110 L2 Updates"]:::blocked
+    N111["🔨 #111 L3 Sign-in and Sharing"]:::blocked
+    N112["🔨 #112 L4 People and<br/>the gallery"]:::blocked
+    N113["🔨 #113 L5 Get them"]:::blocked
+    N114["🔨 #114 L6 Edit a library,<br/>Propose to OwnTech"]:::blocked
+    N116["👤 #116 GitHub OAuth app<br/>(Luiz)"]:::open
+    N115["🔨👤 #115 L7 Slice 3b acceptance"]:::blocked
   end
 
   subgraph S5["Slice 5 · timing on the Spin"]
@@ -171,6 +181,15 @@ flowchart LR
   N101 --> N102
   N102 --> N103
   N103 --> N96
+  N109 --> N110
+  N109 --> N111
+  N110 --> N113
+  N111 --> N112
+  N111 --> N114
+  N112 --> N113
+  N113 --> N115
+  N114 --> N115
+  N116 --> N115
   N31 --> N32
   N32 --> N33_38
   N33_38 --> N98
@@ -190,7 +209,7 @@ flowchart LR
   S2_done -.-> N86
   N29 -.-> N86
   N29 -.-> N87
-  N85 -.-> F3B
+  N85 -.-> N109
   N30 -.-> F4
   N88 -.-> N31
   N97 -.-> N98

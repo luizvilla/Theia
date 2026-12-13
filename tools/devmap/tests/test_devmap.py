@@ -89,12 +89,12 @@ class Diagram(unittest.TestCase):
 
     def test_a_ticket_the_layout_does_not_place_still_shows(self):
         s = copy.deepcopy(SNAPSHOT)
-        s["tickets"].append({"number": 99, "title": "A brand new question about something", "state": "OPEN",
+        s["tickets"].append({"number": 9999, "title": "A brand new question about something", "state": "OPEN",
                              "updatedAt": s["now"], "labels": ["wayfinder:grilling"], "assignees": [], "blockedBy": [],
                              "lastComment": None, "lastCommit": None})
         d = devmap.render_diagram(s, LAYOUT)
         self.assertIn('subgraph New["New tickets', d)
-        self.assertIn('N99["#99 A brand new question about<br/>something"]:::open', d)
+        self.assertIn('N9999["#9999 A brand new question about<br/>something"]:::open', d)
 
     def test_reduce_transitive(self):
         edges = {("a", "b"), ("b", "c"), ("a", "c"), ("c", "d"), ("a", "d")}
