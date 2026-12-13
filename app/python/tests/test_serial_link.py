@@ -117,6 +117,30 @@ class TheMarks(unittest.TestCase):
         save_settings(setup, commands_)
         self.assertIsNone(SendGate(describe(setup)).check("p"))
 
+    def test_a_reader_never_finds_the_settings_empty_during_a_save(self):
+        """#108: W12's window test read serial.yaml in the middle of a save and found it empty."""
+        from unittest import mock
+        import yaml
+        from ownstudio_lab.serial_link import load_settings
+        setup = setup_from(BUCK, "TWIST/somebody/elses")
+        commands_ = describe(setup)["commands"]
+        for c in commands_:
+            c["kind"], c["marked_by"] = ("power" if c["send"] == "p" else "safe"), "person"
+        save_settings(setup, commands_)
+        before = load_settings(setup)
+        seen = []
+        real_dump = yaml.safe_dump
+
+        def dump_and_look(*args, **kwargs):
+            seen.append(load_settings(setup))        # another reader, while the file is written
+            return real_dump(*args, **kwargs)
+        next(c for c in commands_ if c["send"] == "u").update(kind="safe")
+        with mock.patch.object(yaml, "safe_dump", dump_and_look):
+            save_settings(setup, commands_)
+        self.assertEqual(seen, [before])
+        self.assertEqual([c["send"] for c in load_settings(setup)["commands"]], ["h", "i", "p", "u"])
+        self.assertEqual([f for f in os.listdir(os.path.join(setup, "ownstudio")) if f.endswith(".part")], [])   # nothing left beside it
+
     def test_a_character_the_list_does_not_know_is_unmarked(self):
         edited = BUCK.replace("case 'u':", "case 'x': mode = POWERMODE; break;\n    case 'u':")
         description = describe(setup_from(edited, "TWIST/DC_DC/buck_current_mode"))

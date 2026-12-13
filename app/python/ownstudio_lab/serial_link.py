@@ -148,10 +148,18 @@ def _write_settings(setup, out):
     import yaml
     path = os.path.join(setup, SETTINGS_FILE)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write("# The serial link's commands (W3): their order, and whether each switches the converter on.\n"
-                "# The commands themselves are the cases of main.cpp's communication task.\n")
-        yaml.safe_dump({"commands": out}, f, sort_keys=False, allow_unicode=True)
+    # Written beside it, then renamed over it (#108): the tab reads this file while it is saved, and an "w" open
+    # empties it first, so a reader found no commands (the person's marks gone for that moment).
+    part = f"{path}.{os.getpid()}.part"
+    try:
+        with open(part, "w", encoding="utf-8") as f:
+            f.write("# The serial link's commands (W3): their order, and whether each switches the converter on.\n"
+                    "# The commands themselves are the cases of main.cpp's communication task.\n")
+            yaml.safe_dump({"commands": out}, f, sort_keys=False, allow_unicode=True)
+        os.replace(part, path)
+    finally:
+        if os.path.exists(part):
+            os.remove(part)
 
 
 def describe(setup, listing=None, code=None):

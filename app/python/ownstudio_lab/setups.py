@@ -173,7 +173,7 @@ def design_sheets(repo, board_root=None):
 
 # What a setup never commits: raw records, and the hooks and backups Claude Code
 # writes into the folder it works in (plan U17).
-SETUP_IGNORES = ("ownstudio/records/", ".claude/hooks/", ".claude/settings.local.json", ".claude/.edit-baks/", "__pycache__/")
+SETUP_IGNORES = ("ownstudio/records/", ".claude/hooks/", ".claude/settings.local.json", ".claude/.edit-baks/", "__pycache__/", "ownstudio/*.part")
 
 
 def _copy_board_agents(dest, board_root, board, description):
