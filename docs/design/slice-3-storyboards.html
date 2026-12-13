@@ -352,16 +352,48 @@ add('30','Badges','Requirement badges on the inside view',win({bench:'design',rt
  canvas:inner({sel:'ctrl',chips:{ctrl:['1 ✗','#ef6b5b'],power:['1 ✓','#5cc489'],meas:['1 –','#8ea29c']}}),cvlabel:'Design · inside'}),
  ['Q144, moved here (Q282): badges on the inside view, a list in the inspector.','Each verdict names its record and target; a stale one (setup changed since) is grey.','Open: where requirements are written: a file, a Design sheet, or both.']);
 
-add('31','Libraries','Libraries and remotes',win({bench:'code',rtab:'In',left:files,right:false,
- centre:`<div class="h">Setup → Libraries…</div><table class="m" style="max-width:640px;margin-top:6px"><tr><th>Library</th><th>Pinned</th><th>Remotes</th><th></th></tr>
- <tr><td>☑ Core</td><td>4b1e2c0</td><td>owntech · luizvilla</td><td><span class="lk">2 new upstream</span></td></tr>
- <tr><td>☑ control_library</td><td>v1.2</td><td>owntech</td><td></td></tr>
- <tr><td>☑ scopemimicry</td><td>main · 91ac3d</td><td>owntech · jean</td><td><span class="lk">jean: 3 ahead</span></td></tr>
- <tr><td>☐ thingset-zephyr</td><td>—</td><td>owntech</td><td><span class="sub">recommended</span></td></tr></table>
- <div style="display:flex;gap:8px;margin-top:12px"><span class="btn">Add a remote…</span><span class="btn">Import a clone on disk…</span><span class="btn">New local library</span><span class="btn ai">Propose upstream…</span></div>
- <div class="warn" style="margin-top:12px;max-width:640px">Push: scopemimicry 91ac3d is on no remote. <span class="lk">Push it to your fork (luizvilla)</span></div>`,
+add('31','Libraries','Libraries, pinned (round 42)',win({bench:'code',rtab:'In',left:files,right:false,
+ centre:`<div class="h">Setup → Libraries…</div><table class="m" style="max-width:700px;margin-top:6px"><tr><th>Library</th><th>Pinned to</th><th>Newer</th><th></th></tr>
+ <tr><td>Core</td><td>4b1e2c0</td><td><span class="lk">2 new on owntech</span></td><td><span class="btn">Update…</span></td></tr>
+ <tr><td>☑ control_library</td><td>a1b2c3d · main</td><td class="sub">up to date</td><td><span class="btn">Edit this library</span></td></tr>
+ <tr><td>☑ scopemimicry</td><td>91ac3d2 · editing in libs/</td><td class="sub">your change, not pushed</td><td><span class="btn">Done editing</span></td></tr>
+ <tr><td>☐ thingset-zephyr</td><td>—</td><td></td><td><span class="sub">recommended</span></td></tr></table>
+ <div class="sub" style="margin-top:10px;max-width:700px">app.ini: <code>control_library = https://github.com/owntech-foundation/control_library.git#a1b2c3d</code> · <code>scope = symlink://libs/scopemimicry</code></div>
+ <div class="warn" style="margin-top:12px;max-width:700px">Share: scopemimicry 91ac3d2 is on no remote. <span class="lk">Push it to your fork (luizvilla)</span></div>`,
  canvas:outer(base)}),
- ['Libraries become submodules in libs/, lib_deps kept in step (SPEC §12); each timeline dot pins them.','Remotes per library: fetch, see branches, cherry-pick, propose upstream as a fork and pull request.','The heaviest part of the slice, and the one students touch least. Open: split it into its own slice?']);
+ ['Q327: each library stays a lib_deps line, pinned to a commit; every timeline dot builds the same code (ADR 0038).','Edit this library: a clone in libs/ at the pin; Done editing pins your commit. Only then remotes, forks and pull requests.','Q328: Core\'s new commits shown, never applied by themselves; Update… is one timeline dot.']);
+
+add('45','Share','Share a setup on GitHub (Q330)',win({bench:'code',rtab:'In',left:files,right:false,
+ centre:`<div class="h">Share this setup</div><div style="max-width:620px;margin-top:6px;line-height:1.7">
+ Signed in to GitHub as <b>luizvilla</b> <span class="sub">(in the browser, Q329)</span><br>
+ Pushes the branch <b>twist-buck</b> and its timeline (41 dots) to <b>github.com/luizvilla/core</b>, your fork of owntech-foundation/core.<br>
+ Included: the canvas, the firmware, the reports. Not included: the records (raw captures).</div>
+ <div class="warn" style="margin-top:10px;max-width:620px">Your fork is public: anyone can read this setup. A fork of a public repository cannot be private on GitHub.</div>
+ <div style="display:flex;gap:8px;margin-top:12px"><span class="btn">Share</span><span class="btn">Cancel</span></div>
+ <div class="sub" style="margin-top:10px">Then: a link to copy, <span class="lk">github.com/luizvilla/core/tree/twist-buck</span></div>`,
+ canvas:outer(base)}),
+ ['The fork is made on the first Share.','Open: public only (a fork), or also a private repository for a student\'s work?','Open: what a colleague sees: the link, or a list of the people you share with?']);
+
+add('46','Open','Open a colleague\'s setup (Q330)',win({bench:'code',rtab:'In',left:files,right:false,
+ centre:`<div class="h">File → Open from GitHub…</div><div style="max-width:620px;margin-top:6px">
+ <div style="border:1px solid #555;padding:4px 8px;border-radius:4px">github.com/jean/core/tree/twist-boost</div>
+ <table class="m" style="margin-top:10px"><tr><th>Setup</th><th>Board</th><th>Last dot</th></tr>
+ <tr><td>☉ twist-boost</td><td>Twist 1.4</td><td>run passed · 2 days ago</td></tr>
+ <tr><td>○ twist-buck-mppt</td><td>Twist 1.4</td><td>build · last week</td></tr></table>
+ <div style="margin-top:10px">Opens as a new setup <b>twist-boost (jean)</b> in ~/OwnStudio, with its timeline; jean's fork becomes the remote <b>jean</b>.</div></div>
+ <div style="display:flex;gap:8px;margin-top:12px"><span class="btn">Open</span><span class="btn">Cancel</span></div>`,
+ canvas:outer(base)}),
+ ['A link or the fork\'s address; the fork\'s branches that are setups are listed.','The libraries build at jean\'s pins; a library jean edited comes from jean\'s fork.','Open: later, bring jean\'s new dots into your copy (fetch, fast-forward only).']);
+
+add('47','Update','A Core update, applied by the person (Q328)',win({bench:'code',rtab:'In',left:files,right:false,
+ centre:`<div class="h">Update Core</div><div style="max-width:640px;margin-top:6px;line-height:1.7">
+ 2 new commits on owntech's Core since your pin 4b1e2c0:<br>
+ <span class="sub">7f3e1a2 · Sensors: return codes from NVS (#145)<br>a2970c8 · Data API: calibration metadata (#158)</span></div>
+ <div style="display:flex;gap:8px;margin-top:10px"><span class="btn">Update</span><span class="btn">Not now</span></div>
+ <div style="margin-top:14px">After: one dot on the timeline, <b>Core updated to 7f3e1a2</b>; Restore the dot before to go back.</div>
+ <div class="warn" style="margin-top:10px;max-width:640px">Your setup changed one of Core's files (zephyr/boards/…/twist.overlay). The update is merged on the side, on the branch <b>twist-buck · core 7f3e1a2</b>; your branch stays as it is. <span class="lk">Compare</span> · <span class="lk">Switch to it</span></div>`,
+ canvas:outer(base)}),
+ ['Looked for when Libraries… opens and once a day; never applied by itself.','A setup that did not touch Core fast-forwards; one that did gets the merge on its own branch (SPEC §13).','Open: does the canvas say anything when Core is behind, or only the Libraries dialog?']);
 
 /* ---------- Q288 B (the live strip) and Q291 (calibration), drawn 2026-12-08 for Luiz to check. ---------- */
 const spark=(f,c='#4aa3e0')=>{let d='';for(let i=0;i<=40;i++){d+=(i?'L':'M')+(i*1.9).toFixed(1)+' '+(9-f(i)*7).toFixed(1)}return `<svg viewBox="0 0 76 18" width="76" height="18"><path d="${d}" stroke="${c}" stroke-width="1.3" fill="none"/></svg>`};
