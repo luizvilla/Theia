@@ -770,3 +770,14 @@ Drawn in [frames 49–55](design/slice-3-storyboards.html): frame 49 is the cata
 |---|---|---|---|---|
 | Q341 | A dot made by someone else carries the author's initial on its ring (as the "7 merged" badge); hovering says "by jean"? | Yes | Yes. | frames 49–55 |
 | Q342 | When nothing changed here, Get them moves the person to the colleague's last dot (their files become the colleague's), Back to where I was one click away? | Yes | Yes. | frame 50 |
+
+## Round 46 (2026-12-13): specifying slice 3b, proposing upstream, scope, units
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q343 | Propose to OwnTech… in an edited library's ⋯ menu: one line filled from the commit messages, pushed to the fork, the pull request opened through GitHub's API, its state a chip on the row; no GitHub pull-request extension in 3b? | Yes | Yes; it can be improved later. | L6 |
+| Q344 | Cherry-pick from colleagues' library forks, import a clone on disk, a new library from a template, several remotes per library: out of 3b, to Not yet specified? | Yes | Yes. | map |
+| Q345 | Libraries listed from a list in the board description? | Yes | Luiz asked what the board description is and how libraries are linked today; asked again in round 47. | |
+| Q346 | A Core update that merges cleanly appears as a new lane ("core 7f3e") to switch to; one that conflicts changes nothing, the Updates line says "Conflicts in 2 files" with Resolve… (three-way merge editor on a separate copy, Abort always)? | Yes | Yes. | L2 |
+| Q347 | Units L1 pins and Libraries, L2 Updates, L3 sign-in and Share, L4 People, gallery, Open, L5 Get them (frame 49's six cases), L6 Edit a library and Propose to OwnTech; automated tests on a stand-in GitHub (bare repositories and a fake API), one manual pass on GitHub at acceptance? | Yes | Yes. | plan |
+| Q348 | OwnTech registers a GitHub OAuth app "OwnStudio" under owntech-foundation (device flow, as `gh`), created by Luiz before L3's acceptance, from a checklist? | Yes | Yes. | L3 |
