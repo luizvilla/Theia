@@ -44,6 +44,8 @@ class Entry:
     branch: str | None  # the "; branch x" comment OwnStudio writes beside a pin
     enabled: bool       # False for a commented line (Core's offered-but-off)
     git: bool           # a git URL (pinnable), not a PlatformIO registry name
+    origin: str | None = None   # L6: an edited library (symlink://libs/<name>): where its clone came from
+    at: str | None = None       # L6: the clone's commit the setup is pinned to ("; edited from <origin> at <sha>")
 
     @property
     def pin(self):
@@ -54,7 +56,14 @@ class Entry:
         text = f"{self.name} = {spec}" if self.git or self.name != self.url else spec
         if self.branch:
             text += f"  ; branch {self.branch}"
+        if self.origin:
+            text += f"  ; edited from {self.origin} at {self.at}"
         return "    " + text
+
+    @property
+    def clone(self):
+        """L6: the clone's path in the setup (libs/<name>) for an edited library, else None."""
+        return self.url[len("symlink://"):] if self.url.startswith("symlink://") else None
 
 
 @dataclass
@@ -71,13 +80,19 @@ class Library:
     status: str = ""           # pinned | not pinned | recommended | off
     used_by: dict | None = None  # {"file", "line"} when the code includes it (Q351)
     web: str | None = None     # the library at its pin, on GitHub
+    edited: dict | None = None   # L6: {"at", "origin", "unpublished", "dirty"} while edited in libs/<name>
+    proposal: dict | None = None  # L6: {"number", "url", "state", "merged"} of its pull request (Q343)
+    fork: str | None = None       # L6: the person's fork it is pinned to, after Share
 
 
 # --- reading and writing lib_deps --------------------------------------------------
 
 def _parse_spec(text):
     """'name = url#ref ; branch b' or 'url#ref' or a registry name, to an Entry (enabled)."""
-    branch = None
+    branch = origin = at = None
+    m = re.search(r"\s;\s*edited from\s+(\S+)\s+at\s+([0-9a-f]{40})\s*$", text)
+    if m:
+        origin, at, text = m.group(1), m.group(2), text[:m.start()]
     m = re.search(r"\s;\s*branch\s+(\S+)\s*$", text)
     if m:
         branch, text = m.group(1), text[:m.start()]
@@ -93,7 +108,7 @@ def _parse_spec(text):
         text = text.rstrip("/")
     if not name:
         name = re.sub(r"\.git$", "", text.rstrip("/").split("/")[-1]) if is_git else text
-    return Entry(name=name, url=text, ref=ref or None, branch=branch, enabled=True, git=is_git)
+    return Entry(name=name, url=text, ref=ref or None, branch=branch, enabled=True, git=is_git, origin=origin, at=at)
 
 
 def _commented_entry(raw):
@@ -311,7 +326,8 @@ def pin_all(repo):
 def headers_of(repo, entry, cache=None, fetch=False):
     """Header file names the library holds at its pin: PlatformIO's clone first, else the cache."""
     names = set()
-    for env_dir in _lib_dirs(repo, entry.name):
+    dirs = [os.path.join(repo, entry.clone)] if entry.clone else _lib_dirs(repo, entry.name)
+    for env_dir in dirs:
         for root, _dirs, files in os.walk(env_dir):
             if "/.git" in root:
                 continue
@@ -387,6 +403,18 @@ def sync(repo):
     import shutil
     dropped = []
     for e in in_use(repo):
+        if e.clone:
+            # L6: PlatformIO's own copy goes (the build links the clone); a restored dot puts the clone back at
+            # the commit that dot names, when the clone holds no unsaved change.
+            for d in _lib_dirs(repo, e.name):
+                if not os.path.islink(d):
+                    shutil.rmtree(d)
+                    dropped.append(e.name)
+            path = os.path.join(repo, e.clone)
+            if e.at and os.path.isdir(os.path.join(path, ".git")) and not git(path, "status", "--porcelain", check=False).strip() \
+                    and git(path, "rev-parse", "HEAD", check=False).strip() != e.at:
+                git(path, "checkout", "--quiet", e.at, check=False)
+            continue
         if not e.pin:
             continue
         for d in _lib_dirs(repo, e.name):
@@ -400,7 +428,7 @@ def sync(repo):
 # --- Settings › Libraries -------------------------------------------------------------
 
 def _library_json(repo, entry, cache, fetch):
-    for d in _lib_dirs(repo, entry.name):
+    for d in ([os.path.join(repo, entry.clone)] if entry.clone else []) + _lib_dirs(repo, entry.name):
         p = os.path.join(d, "library.json")
         if os.path.isfile(p):
             try:
@@ -456,6 +484,18 @@ def libraries(repo, cache=None, fetch=False):
         if use:
             row.status = "pinned" if use.pin or not use.git else "not pinned"
             row.used_by = used_by(repo, use, cache, fetch, code)
+            mine_state = edit_state(repo).get(e.name, {})
+            if use.clone:
+                path = os.path.join(repo, use.clone)
+                head = git(path, "rev-parse", "HEAD", check=False).strip() if os.path.isdir(path) else ""
+                on_remote = git(path, "branch", "-r", "--contains", use.at, check=False).strip() if head and use.at else ""
+                row.status, row.pin, row.url = "edited", use.at, use.origin
+                row.edited = {"at": use.at, "origin": use.origin, "unpublished": not on_remote,
+                              "dirty": bool(head) and (head != use.at or bool(git(path, "status", "--porcelain", check=False).strip()))}
+                row.web = _web(Entry(name=e.name, url=use.origin, ref=None, branch=None, enabled=True, git=True))
+            elif mine_state.get("fork") and use.url == mine_state["fork"]:
+                row.fork = use.url
+            row.proposal = mine_state.get("proposal")
         else:
             row.status = "recommended" if row.recommended else "off"
         rows.append(row)
@@ -523,6 +563,114 @@ def add_library(repo, address):
     return {"name": name, "commit": dot.commit, "pin": sha, "branch": branch}
 
 
+# --- L6: Edit this library, Done editing, Propose to OwnTech… (Q334, Q343) ----------------------------------------
+
+EDIT_STATE = "ownstudio-libraries.json"     # in .git: per library, where an edit came from and its pull request
+
+
+def edit_state(repo):
+    try:
+        with open(os.path.join(repo, ".git", EDIT_STATE), encoding="utf-8") as f:
+            return json.load(f)
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def write_edit_state(repo, state):
+    with open(os.path.join(repo, ".git", EDIT_STATE), "w", encoding="utf-8") as f:
+        json.dump(state, f, indent=1)
+
+
+def _exclude_libs(repo):
+    """The clones in libs/ have their own history: the setup's git never takes them in."""
+    path = os.path.join(repo, ".git", "info", "exclude")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    text = open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
+    if "/libs/" not in text.split("\n"):
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(("" if not text or text.endswith("\n") else "\n") + "/libs/\n")
+
+
+def _first_header(path):
+    for root, dirs, files in sorted(os.walk(path)):
+        dirs[:] = sorted(d for d in dirs if d != ".git")
+        for f in sorted(files):
+            if f.endswith((".h", ".hpp")):
+                return os.path.join(root, f)
+    return None
+
+
+def edit_library(repo, name):
+    """Clones the library into libs/<name> at its pin, on a branch ownstudio/<setup branch>; lib_deps points there; one dot."""
+    from .setups import current_branch, slug
+    entries = _materialise(repo)
+    e = next((x for x in entries if x.name == name), None)
+    if e is None:
+        raise SetupError(f"{name} is not used: switch it on first")
+    if e.clone:
+        raise SetupError(f"{name} is already being edited, in {e.clone}")
+    if not e.git:
+        raise SetupError(f"{name} is not a git library: OwnStudio edits only those")
+    if not e.pin:
+        pin_entries([e])
+        if not e.pin:
+            raise SetupError(f"{name} cannot be reached: its code cannot be fetched now")
+    rel = os.path.join("libs", name)
+    path = os.path.join(repo, rel)
+    if os.path.exists(path):
+        raise SetupError(f"{rel} exists already")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    remote_git("clone", "--quiet", "--no-checkout", e.url, path, timeout=300)
+    git(path, "checkout", "--quiet", "-B", f"ownstudio/{slug(current_branch(repo) or 'setup')}", e.pin)
+    _exclude_libs(repo)
+    origin, base = e.url, e.pin
+    e.url, e.ref, e.branch, e.git, e.origin, e.at = f"symlink://{rel}", None, None, False, origin, base
+    write_entries(repo, entries)
+    state = edit_state(repo)
+    state[name] = {"origin": origin, "base": base}
+    write_edit_state(repo, state)
+    dot = commit_event(repo, "library", f"library {name}: editing", {"OwnStudio-Library": f"{name} {base[:7]}"})
+    header = _first_header(path)
+    return {"path": path, "open": header, "commit": dot.commit}
+
+
+def done_editing(repo, name, message=""):
+    """Q334: commits the clone's changes (one line), pins the setup to the clone's commit; one dot."""
+    from .setups import _identity_env
+    entries = _materialise(repo)
+    e = next((x for x in entries if x.name == name and x.clone), None)
+    if e is None:
+        raise SetupError(f"{name} is not being edited")
+    path = os.path.join(repo, e.clone)
+    if git(path, "status", "--porcelain").strip():
+        message = " ".join(str(message or "").split())
+        if not message:
+            raise SetupError("say in one line what you changed: it is the library's commit message")
+        git(path, "add", "-A")
+        git(path, "commit", "--quiet", "-m", message, env=_identity_env(path))
+    head = git(path, "rev-parse", "HEAD").strip()
+    if head == e.at:
+        raise SetupError(f"nothing changed in {name} since it was pinned")
+    e.at = head
+    write_entries(repo, entries)
+    dot = commit_event(repo, "library", f"library {name}: edited, at {head[:7]}", {"OwnStudio-Library": f"{name} {head[:7]}"})
+    return {"commit": head, "dot": dot.commit}
+
+
+def proposal_title(repo, name):
+    """Q343: the one line a pull request starts with, from the library's commit messages since the pin it was edited from."""
+    st = edit_state(repo).get(name, {})
+    subjects = st.get("subjects")
+    if subjects is None:
+        e = next((x for x in in_use(repo) if x.name == name and x.clone), None)
+        if e is None or not st.get("base"):
+            return ""
+        subjects = git(os.path.join(repo, e.clone), "log", "--reverse", "--format=%s", f"{st['base']}..HEAD", check=False).split("\n")
+    subjects = [x.strip() for x in subjects if x.strip()]
+    line = "; ".join(subjects)
+    return line if len(line) <= 72 else line[:71].rstrip() + "…"
+
+
 def main(argv):
     """python -m ownstudio_lab.libraries <command> <setup> ... ; prints JSON.
 
@@ -531,6 +679,9 @@ def main(argv):
     set <setup> <name> on|off   a switch, one dot
     add <setup> <address>       add a library by its GitHub address, one dot
     sync <setup>                before a build: drop PlatformIO copies not at their pin
+    edit <setup> <name>         Edit this library: a clone in libs/<name>, one dot
+    done <setup> <name> [line]  Done editing: the clone's commit pinned, one dot
+    title <setup> <name>        the pull request's line, from the commit messages
     built <setup> <name>        the commit PlatformIO holds, per environment
     """
     if len(argv) < 3:
@@ -550,6 +701,12 @@ def main(argv):
             out = {"dropped": sync(args[0])}
         elif cmd == "built":
             out = built_commit(args[0], args[1])
+        elif cmd == "edit":
+            out = edit_library(args[0], args[1])
+        elif cmd == "done":
+            out = done_editing(args[0], args[1], " ".join(args[2:]))
+        elif cmd == "title":
+            out = {"title": proposal_title(args[0], args[1])}
         else:
             print(main.__doc__, file=sys.stderr)
             return 2

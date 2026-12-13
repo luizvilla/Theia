@@ -12,8 +12,10 @@ export const settingsSections: { id: SettingsSection; label: string; icon: strin
 ];
 
 /** The chip of a row (frame 31): only what the person should notice; a pinned library shows its pin on hover. */
-export function libraryChip(row: LibraryRow): { kind: 'recommended' | 'unpinned'; text: string } | undefined {
+export function libraryChip(row: LibraryRow): { kind: 'recommended' | 'unpinned' | 'edited'; text: string } | undefined {
     if (!row.enabled && row.recommended) { return { kind: 'recommended', text: 'recommended' }; }
+    if (row.edited) { return { kind: 'edited', text: 'your change ✎' }; }
+    if (row.fork) { return { kind: 'edited', text: 'your change, on your fork' }; }
     if (row.enabled && row.status === 'not pinned') { return { kind: 'unpinned', text: 'not pinned' }; }
     return undefined;
 }
@@ -25,8 +27,19 @@ export function libraryPinHover(row: LibraryRow): string {
             ? 'Not pinned: it could not be reached when it was added. The next build takes its newest code.'
             : 'Taken as written in src/app.ini';
     }
+    if (row.edited) {
+        return `Kept at the version you built with: ${row.pin.slice(0, 7)} · edited here, ${row.edited.unpublished ? 'not shared yet' : 'as it was pinned'}`
+            + (row.edited.dirty ? '\nChanges not kept yet: Done editing keeps them.' : '') + `\nIn libs/${row.name}, from ${row.edited.origin}.`;
+    }
     return `Kept at the version you built with: ${row.pin.slice(0, 7)}` + (row.branch ? `, from ${row.branch}` : '')
-        + '\nWritten in src/app.ini; every timeline dot keeps it.';
+        + (row.fork ? `, on your fork` : '') + '\nWritten in src/app.ini; every timeline dot keeps it.';
+}
+
+/** Q343: the pull request's chip: proposed, merged, or closed without it. */
+export function proposalChip(p: LibraryRow['proposal']): { text: string; tone: 'open' | 'merged' | 'closed' } | undefined {
+    if (!p) { return undefined; }
+    if (p.merged) { return { text: `merged by OwnTech · #${p.number}`, tone: 'merged' }; }
+    return p.state === 'open' ? { text: `proposed · #${p.number}`, tone: 'open' } : { text: `not taken · #${p.number}`, tone: 'closed' };
 }
 
 /** ⓘ beside "Who can see it" (frame 45): what is shared, on hover. */

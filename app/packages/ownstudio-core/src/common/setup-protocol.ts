@@ -79,6 +79,16 @@ export interface SetupService {
     invited(folder: string): Promise<{ login: string; accepted: boolean }[]>;
     /** L3 (Q334): an edited library's commit to the person's fork of it; lib_deps back to a pinned URL. */
     publishLibrary(folder: string, name: string): Promise<{ name: string; url: string; commit: string }>;
+    /** L6 (Q334): Edit this library: a clone in libs/<name>; returns the file to open. */
+    editLibrary(folder: string, name: string): Promise<{ path: string; open: string | null }>;
+    /** L6 (Q334): Done editing: the clone's changes committed with one line, the setup pinned to that commit. */
+    doneEditing(folder: string, name: string, line: string): Promise<{ commit: string }>;
+    /** L6 (Q343): the pull request's one line, from the commit messages. */
+    proposalTitle(folder: string, name: string): Promise<string>;
+    /** L6 (Q343): Propose to OwnTech…: the commit on the person's fork, then a pull request. */
+    proposeLibrary(folder: string, name: string, title: string): Promise<LibraryProposal>;
+    /** L6: the pull requests' states now. */
+    proposals(folder: string): Promise<Record<string, LibraryProposal>>;
     /** L4 (Q336): Settings › People; OwnTech first and fixed. */
     people(): Promise<Person[]>;
     follow(login: string): Promise<Person[]>;
@@ -274,12 +284,20 @@ export interface LibraryRow {
     offered: boolean;
     pin: string | null;
     branch: string | null;
-    status: 'pinned' | 'not pinned' | 'recommended' | 'off';
+    status: 'pinned' | 'not pinned' | 'recommended' | 'off' | 'edited';
     /** Q351: where the code includes it; such a library cannot be switched off. */
     used_by: { file: string; line: number } | null;
     /** The library at its pin, on GitHub. */
     web: string | null;
+    /** L6 (Q334): while edited in libs/<name>: the commit pinned, where it came from, whether a remote has it, unsaved changes. */
+    edited?: { at: string; origin: string; unpublished: boolean; dirty: boolean } | null;
+    /** L6 (Q343): its pull request. */
+    proposal?: LibraryProposal | null;
+    /** L6: the person's fork it is pinned to, after Share. */
+    fork?: string | null;
 }
+
+export interface LibraryProposal { number: number; url: string; state: 'open' | 'closed'; merged: boolean }
 
 export interface BoardLeg {
     name: string;

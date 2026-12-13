@@ -171,21 +171,11 @@ class Sharing(unittest.TestCase):
     # --- Q334: an edited library on no remote --------------------------------------------------------
 
     def edit_library(self):
-        """What L6's Edit this library leaves: a clone in libs/, lib_deps pointing at it, a commit of the person's."""
-        path = os.path.join(self.setup, "libs", "control_library")
-        lib.remote_git("clone", "--quiet", "https://github.com/owntech-foundation/control_library.git", path)
-        with open(os.path.join(path, "src", "pid.h"), "w") as f:
+        """L6's Edit this library, a change of the person's, Done editing."""
+        out = lib.edit_library(self.setup, "control_library")
+        with open(os.path.join(out["path"], "src", "pid.h"), "w") as f:
             f.write("// my faster PI\n")
-        subprocess.run(["git", "-C", path, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "my faster PI"], check=True)
-        with open(os.path.join(self.setup, ".gitignore"), "a") as f:
-            f.write("libs/\n")
-        entries = lib._materialise(self.setup)
-        for e in entries:
-            if e.name == "control_library":
-                e.url, e.ref, e.branch, e.git = "symlink://libs/control_library", None, None, False
-        lib.write_entries(self.setup, entries)
-        su.commit_event(self.setup, "library", "library control_library: editing")
-        return subprocess.run(["git", "-C", path, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        return lib.done_editing(self.setup, "control_library", "my faster PI")["commit"]
 
     def test_an_edited_librarys_commit_on_no_remote_is_offered_to_the_persons_fork_first(self):
         sign_in(self.base)

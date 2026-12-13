@@ -131,8 +131,15 @@ def publish_library(repo, name):
     entries = lib._materialise(repo)
     for x in entries:
         if x.name == name:
-            x.url, x.ref, x.branch, x.git = url, head, branch, True
+            x.url, x.ref, x.branch, x.git, x.origin, x.at = url, head, branch, True, None, None
     lib.write_entries(repo, entries)
+    # What Propose to OwnTech… needs once the clone is gone (L6): the fork, the branch, the commit messages.
+    state = lib.edit_state(repo)
+    st = state.setdefault(name, {"origin": origin})
+    base = st.get("base")
+    subjects = git(path, "log", "--reverse", "--format=%s", f"{base}..{head}", check=False).split("\n") if base else []
+    st.update(fork=url, branch=branch, head=head, subjects=[x for x in subjects if x.strip()], upstream=f"{owner}/{rname}")
+    lib.write_edit_state(repo, state)
     rel = os.path.relpath(path, repo)
     shutil.rmtree(path)
     tracked = git(repo, "ls-files", "--", rel).strip()
@@ -140,6 +147,54 @@ def publish_library(repo, name):
         git(repo, "rm", "-r", "--quiet", "--cached", "--", rel)
     dot = commit_event(repo, "library", f"library {name}: shared to your fork", {"OwnStudio-Library": f"{name} {head[:7]}"})
     return {"name": name, "url": url, "commit": head, "branch": branch, "dot": dot.commit}
+
+
+def propose_library(repo, name, title=""):
+    """Q343: Propose to OwnTech…: the library's commit on the person's fork (pushed first if no remote has it),
+    then a pull request through GitHub's API, from that branch to the library's default branch. No dot: the setup
+    does not change. The pull request's state is kept for the row's chip."""
+    acct = gh.account()
+    if not acct:
+        raise SetupError("sign in to GitHub first")
+    title = " ".join(str(title or "").split()) or lib.proposal_title(repo, name)
+    if not title:
+        raise SetupError("say in one line what the change does: it is the pull request's title")
+    edited = next((e for e, _ in _edited(repo) if e.name == name), None)
+    if edited is not None:
+        publish_library(repo, name)
+    st = lib.edit_state(repo).get(name) or {}
+    if not st.get("fork") or not st.get("branch"):
+        raise SetupError(f"{name} has no change of yours to propose: Edit this library first")
+    if (st.get("proposal") or {}).get("state") == "open":
+        raise SetupError(f"{name} is already proposed: pull request #{st['proposal']['number']}")
+    owner, rname = st["upstream"].split("/")
+    upstream = gh.api_get(f"/repos/{owner}/{rname}") or {}
+    body = "Proposed from OwnStudio.\n\n" + "\n".join(f"- {x}" for x in st.get("subjects") or [])
+    _, pr = gh.api("POST", f"/repos/{owner}/{rname}/pulls",
+                   {"title": title, "head": f"{acct['login']}:{st['branch']}", "base": upstream.get("default_branch") or "main", "body": body})
+    state = lib.edit_state(repo)
+    state[name]["proposal"] = {"number": pr["number"], "url": pr["html_url"], "state": pr["state"], "merged": bool(pr.get("merged"))}
+    lib.write_edit_state(repo, state)
+    return state[name]["proposal"]
+
+
+def proposals(repo):
+    """Asks GitHub where each open pull request is now (the row's chip: open, merged, closed)."""
+    state = lib.edit_state(repo)
+    changed = False
+    for name, st in state.items():
+        p = st.get("proposal")
+        if not p or p.get("state") != "open":
+            continue
+        owner, rname = st["upstream"].split("/")
+        got = gh.api_get(f"/repos/{owner}/{rname}/pulls/{p['number']}")
+        if got:
+            new = {**p, "state": got["state"], "merged": bool(got.get("merged"))}
+            if new != p:
+                st["proposal"], changed = new, True
+    if changed:
+        lib.write_edit_state(repo, state)
+    return {n: st["proposal"] for n, st in state.items() if st.get("proposal")}
 
 
 # --- Share ------------------------------------------------------------------------------------
@@ -251,6 +306,8 @@ def main(argv):
     invite <setup> <name> [name ...]
     invited <setup>
     publish-library <setup> <name>      push an edited library to the person's fork of it
+    propose <setup> <name> [title]      Propose to OwnTech…: a pull request from the fork
+    proposals <setup>                   the pull requests' states now
     """
     if len(argv) < 3:
         print(main.__doc__, file=sys.stderr)
@@ -259,7 +316,8 @@ def main(argv):
     try:
         out = {"status": lambda: status(args[0]), "share": lambda: share(args[0], args[1], args[2]),
                "invite": lambda: invite(args[0], args[1:]), "invited": lambda: invited(args[0]),
-               "publish-library": lambda: publish_library(args[0], args[1])}[cmd]()
+               "publish-library": lambda: publish_library(args[0], args[1]),
+               "propose": lambda: propose_library(args[0], args[1], " ".join(args[2:])), "proposals": lambda: proposals(args[0])}[cmd]()
     except KeyError:
         print(main.__doc__, file=sys.stderr)
         return 2

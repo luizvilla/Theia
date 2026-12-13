@@ -751,3 +751,13 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-people-follow { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
 .ownstudio-people-follow .theia-input { flex: 1; }
 [data-people-row] .ownstudio-avatar { margin-right: 10px; color: #1d1d1b; }
+
+/* Slice 3b L6: an edited library (frame 31) and its pull request (Q343). */
+.ownstudio-chip-edited { background: #5a4a1e; color: #ffd98a; }
+.ownstudio-chip-proposal-open, .ownstudio-chip-proposal-merged, .ownstudio-chip-proposal-closed { cursor: pointer; margin-right: 6px; }
+.ownstudio-chip-proposal-open { background: #1e3a4f; color: #9fd0f5; }
+.ownstudio-chip-proposal-merged { background: #23412f; color: #8fe0ae; }
+.ownstudio-chip-proposal-closed { background: #3a3f3d; color: #aab4b0; }
+.ownstudio-library-form { flex-basis: 100%; display: flex; gap: 6px; margin-top: 8px; }
+.ownstudio-library-form .theia-input { flex: 1; }
+.ownstudio-settings-row[data-library] { flex-wrap: wrap; }

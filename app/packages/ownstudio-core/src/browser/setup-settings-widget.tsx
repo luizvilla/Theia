@@ -17,8 +17,9 @@ import URI from '@theia/core/lib/common/uri';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
 import { LibraryRow, Person, SetupService, SharingStatus } from '../common/setup-protocol.js';
 import { avatarColour, peopleLine, personLabel } from '../common/gallery.js';
-import { initial, libraryChip, libraryPinHover, settingsSections, SettingsSection, SHARED_WHAT } from '../common/setup-settings.js';
+import { initial, libraryChip, libraryPinHover, proposalChip, settingsSections, SettingsSection, SHARED_WHAT } from '../common/setup-settings.js';
 import { ClipboardService } from '@theia/core/lib/browser/clipboard-service';
+import { EditorManager } from '@theia/editor/lib/browser';
 import { GitHubSignIn } from './github-sign-in.js';
 import { coreLine, librariesLine, UpdatesLine } from '../common/updates.js';
 import { TimelineModel } from './timeline-model.js';
@@ -37,6 +38,7 @@ export class SetupSettingsWidget extends ReactWidget {
     @inject(CommandRegistry) protected readonly commands: CommandRegistry;
     @inject(GitHubSignIn) protected readonly signIn: GitHubSignIn;
     @inject(ClipboardService) protected readonly clipboard: ClipboardService;
+    @inject(EditorManager) protected readonly editors: EditorManager;
     protected sharing: SharingStatus | undefined;
     /** The choices on screen until Share (frame 57): who can see it, what it is. */
     protected visibility: 'public' | 'private' | undefined;
@@ -57,7 +59,7 @@ export class SetupSettingsWidget extends ReactWidget {
     protected folder: string | undefined;
     protected rows: LibraryRow[] | undefined;
     /** What a row's last action said: a refusal (Q351) or a failure. */
-    protected said: { name: string; text: string; file?: string; line?: number } | undefined;
+    protected said: { name: string; text: string; file?: string; line?: number; ok?: boolean } | undefined;
     protected busy: string | undefined;
     protected menu: string | undefined;
     protected adding = false;
@@ -136,6 +138,14 @@ export class SetupSettingsWidget extends ReactWidget {
             }
             this.update();
         }
+        // Q343: a pull request still open is asked about when Settings opens; its chip follows.
+        if (fetch && this.rows?.some(r => r.proposal?.state === 'open')) {
+            try {
+                await this.setups.proposals(this.folder);
+                const rows = await this.setups.libraries(this.folder, false);
+                if (asked === this.asked) { this.rows = rows; this.update(); }
+            } catch { /* offline: the chip says what was known */ }
+        }
     }
 
     protected async toggle(row: LibraryRow): Promise<void> {
@@ -164,6 +174,64 @@ export class SetupSettingsWidget extends ReactWidget {
         }
         await this.timeline.refresh();
         await this.reload(false);
+    }
+
+    /** L6: the one-line form open under a row: Done editing's line, or Propose's title. */
+    protected form: { name: string; kind: 'done' | 'propose'; text: string } | undefined;
+
+    protected async editLibrary(row: LibraryRow): Promise<void> {
+        if (!this.folder || this.busy) { return; }
+        this.said = undefined;
+        let opened: string | null = null;
+        await this.act(row.name, async () => {
+            opened = (await this.setups.editLibrary(this.folder!, row.name)).open;
+            this.said = { name: row.name, text: `A copy to change, in libs/${row.name}. When it does what you want, ⋯ › Done editing.`, ok: true };
+        });
+        if (opened) { void open(this.opener, new URI(`file://${opened}`)); }
+    }
+
+    protected async openForm(row: LibraryRow, kind: 'done' | 'propose'): Promise<void> {
+        this.menu = undefined;
+        this.said = undefined;
+        this.form = { name: row.name, kind, text: '' };
+        this.update();
+        if (kind === 'propose' && this.folder) {
+            const title = await this.setups.proposalTitle(this.folder, row.name).catch(() => '');
+            if (this.form?.name === row.name && this.form.kind === 'propose' && !this.form.text) { this.form.text = title; this.update(); }
+        }
+    }
+
+    protected async submitForm(): Promise<void> {
+        const form = this.form;
+        if (!form || !this.folder) { return; }
+        const text = form.text.trim();
+        if (form.kind === 'done') {
+            await this.act(form.name, async () => {
+                const out = await this.setups.doneEditing(this.folder!, form.name, text);
+                this.form = undefined;
+                this.said = { name: form.name, text: `Kept: the setup builds ${form.name} at ${out.commit.slice(0, 7)}. Share pushes it to your fork.`, ok: true };
+            });
+            return;
+        }
+        this.busy = form.name;
+        this.update();
+        try {
+            if (!await this.signIn.ensure('to propose your change')) { return; }
+            const pr = await this.setups.proposeLibrary(this.folder, form.name, text);
+            this.form = undefined;
+            this.said = { name: form.name, text: `Proposed to OwnTech: pull request #${pr.number}.`, ok: true };
+            // The copy in libs/ is gone (the setup uses the fork now): its editors close.
+            const gone = `${this.folder}/libs/${form.name}/`;
+            for (const editor of this.editors.all) {
+                if (editor.editor.uri.path.fsPath().startsWith(gone)) { editor.close(); }
+            }
+        } catch (error) {
+            this.said = { name: form.name, text: error instanceof Error ? error.message : String(error) };
+        } finally {
+            this.busy = undefined;
+        }
+        await this.timeline.refresh();
+        await this.reload();
     }
 
     protected async add(): Promise<void> {
@@ -529,6 +597,7 @@ export class SetupSettingsWidget extends ReactWidget {
             return <div className='ownstudio-muted'>Reading the libraries…</div>;
         }
         return <>
+            {this.signIn.render()}
             {this.rows.map(row => this.renderRow(row))}
             {this.said && !this.said.name && <div className='ownstudio-settings-said' data-library-said>{this.said.text}</div>}
             <div className='ownstudio-settings-add'>
@@ -551,18 +620,24 @@ export class SetupSettingsWidget extends ReactWidget {
         const chip = libraryChip(row);
         const locked = row.enabled && !!row.used_by;
         const said = this.said?.name === row.name ? this.said : undefined;
+        const proposal = proposalChip(row.proposal);
+        const form = this.form?.name === row.name ? this.form : undefined;
+        const canEdit = row.enabled && !row.edited && !!row.pin && row.url.startsWith('https://');
+        const canPropose = (!!row.edited && row.edited.unpublished) || (!!row.fork && row.proposal?.state !== 'open');
         return <div key={row.name} className='ownstudio-settings-row' data-library={row.name} data-enabled={row.enabled}>
             <div className='ownstudio-settings-row-text'>
                 <div className='ownstudio-settings-row-name'>{row.name}
                     {row.enabled && <span className={codicon('info') + ' ownstudio-settings-info'} data-library-pin title={libraryPinHover(row)} />}
                 </div>
                 <div className='ownstudio-settings-row-line'>{row.line || ' '}</div>
-                {said && <div className='ownstudio-settings-said' data-library-said>
+                {said && <div className={'ownstudio-settings-said' + (said.ok ? ' ownstudio-ok' : '')} data-library-said>
                     {said.file
                         ? <a href='#' onClick={e => { e.preventDefault(); this.openAt(said.file!, said.line!); }}>{said.text}</a>
                         : said.text}
                 </div>}
             </div>
+            {proposal && <span className={`ownstudio-chip ownstudio-chip-proposal-${proposal.tone}`} data-library-proposal={proposal.tone}
+                title='Open the pull request on GitHub' onClick={() => void open(this.opener, new URI(row.proposal!.url))}>{proposal.text}</span>}
             {chip && <span className={`ownstudio-chip ownstudio-chip-${chip.kind}`} data-library-chip={chip.kind}>{chip.text}</span>}
             <button className={'ownstudio-toggle' + (row.enabled ? ' ownstudio-on' : '') + (locked ? ' ownstudio-locked' : '')}
                 role='switch' aria-checked={row.enabled} data-library-switch={row.name} disabled={!!this.busy}
@@ -572,11 +647,22 @@ export class SetupSettingsWidget extends ReactWidget {
                 <span className={codicon('ellipsis') + ' ownstudio-settings-more'} data-library-more={row.name}
                     onClick={() => { this.menu = this.menu === row.name ? undefined : row.name; this.update(); }} />
                 {this.menu === row.name && <div className='ownstudio-settings-menu'>
+                    {canEdit && <div data-library-action='edit' onClick={() => void this.editLibrary(row)}>Edit this library</div>}
+                    {row.edited && <div data-library-action='done' onClick={() => void this.openForm(row, 'done')}>Done editing…</div>}
+                    {canPropose && <div data-library-action='propose' onClick={() => void this.openForm(row, 'propose')}>Propose to OwnTech…</div>}
                     {row.web && <div data-library-action='show' onClick={() => { this.menu = undefined; void open(this.opener, new URI(row.web!)); this.update(); }}>Show its code</div>}
                     {row.enabled && !row.offered && <div data-library-action='remove' onClick={() => void this.toggle(row)}>Remove</div>}
-                    {!row.web && !(row.enabled && !row.offered) && <div className='ownstudio-muted'>Nothing to do here</div>}
+                    {!row.web && !canEdit && !row.edited && !(row.enabled && !row.offered) && <div className='ownstudio-muted'>Nothing to do here</div>}
                 </div>}
             </span>
+            {form && <form className='ownstudio-library-form' data-library-form={form.kind} onSubmit={e => { e.preventDefault(); void this.submitForm(); }}>
+                <input className='theia-input' autoFocus data-library-form-text value={form.text}
+                    placeholder={form.kind === 'done' ? 'What did you change? One line, e.g. Filters: faster PI anti-windup' : 'The pull request, in one line'}
+                    onChange={e => { this.form = { ...form, text: e.currentTarget.value }; this.update(); }} />
+                <button type='submit' className='theia-button' data-library-form-confirm disabled={!!this.busy}>
+                    {form.kind === 'done' ? 'Keep it' : this.busy === row.name ? 'Proposing…' : 'Open the pull request'}</button>
+                <button type='button' className='theia-button secondary' onClick={() => { this.form = undefined; this.update(); }}>Cancel</button>
+            </form>}
         </div>;
     }
 }
