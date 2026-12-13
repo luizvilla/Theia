@@ -200,7 +200,7 @@ Each board ships its draw.io wiring diagrams as templates, one per topology: for
 - **Examples** are read from the OwnTech examples repository's index (38 today), filtered by the board on the canvas. The board is inferred from the group name and `app.ini` until a `board` field is added upstream through Luiz's fork (Q128). Loading an example puts its files into the setup on a new branch named after it (§13).
 - **Only supported examples are listed** (Q286): those that work from canvas to capture in the current slice, named in the board description. The others are added as their support arrives (§19): the classic serial examples in slice 3, the other topologies in slice 6.
 - **The board's defaults serve every supported example** (plant, capture procedure). An example may ship extras in an `ownstudio/` folder: only the buck example, for now.
-- **Libraries** are chosen in Setup → Libraries…, a checkbox list of every OwnTech library with the board's recommended set checked. Each is a git submodule in the setup's `libs/` (§13), and `lib_deps` in `app.ini` is kept in step so the VS Code build still works.
+- **Libraries** are chosen in Setup → Libraries…, a checkbox list of every OwnTech library with the board's recommended set checked. Each stays a PlatformIO `lib_deps` entry in `app.ini`, **pinned** by OwnStudio to an exact commit (`…control_library.git#a1b2c3d`), so the VS Code build keeps working and every timeline dot builds the same library code (Q327). **Edit this library** makes it a clone in the setup's `libs/` (`symlink://libs/<name>`) that the person changes; only then does the setup hold the library's code.
 
 **A setup is a clone of OwnTech Core** (confirmed by Luiz after slice 0): OwnTech projects already are Core checkouts with the application in `src/`, and "pulling updates from other cores" is git with several remotes (Core4 has OwnTech's, Luiz's and Jean's). OwnStudio adds its files beside Core's, so the devicetree is read from the setup's own Core and the VS Code flow keeps working in the same folder. A setup on disk:
 
@@ -209,7 +209,7 @@ Each board ships its draw.io wiring diagrams as templates, one per topology: for
 ├── platformio.ini  zephyr/  owntech/   Core itself (zephyr/boards/... holds the devicetree)
 ├── src/                           firmware: main.cpp (setup function), control.cpp,
 │                                  data_objects.yaml, app.ini, app.conf, app.overlay
-├── libs/                          submodules: control_library, scopemimicry, …
+├── libs/                          only libraries opened with Edit this library (clones)
 └── ownstudio/
     ├── setup.yaml                 canvas: parts, wires, values, probes; board and version
     ├── plant/twist_buck.pulsim    the plant, from the board
@@ -219,19 +219,21 @@ Each board ships its draw.io wiring diagrams as templates, one per topology: for
     └── origin.yaml                the example's origin (repository, commit)
 ```
 
-Remotes: `owntech` (OwnTech's Core), the user's fork, colleagues' cores, added from History → Remotes.
+Remotes: `owntech` (OwnTech's Core), the user's fork on GitHub (where **Share** pushes, Q330), colleagues' cores, added from History → Remotes.
 
 ## 13. Setups and git
 
-([ADR 0030](docs/adr/0030-setups-are-git-repos.md))
+([ADR 0030](docs/adr/0030-setups-are-git-repos.md), libraries: [ADR 0038](docs/adr/0038-libraries-pinned-in-lib-deps.md))
 
 - **Timeline.** A strip under the canvas shows the setup's commits as dots, with icons for what happened: example loaded, build, flash, run (pass or fail), simulation, setup change, design change (a value or gains chosen on a Design sheet), and named **milestones**. OwnStudio commits automatically at those moments. A click previews that state (canvas, code diff, records); "Restore here" returns to it; editing from an old dot starts a branch. Each event is an icon in a ring of the line's colour, with its text on hover; a solid yellow ring marks where you are, a dashed yellow ring where a branch leaves (Q283, [storyboard](docs/design/branch-lanes-storyboard.html)). Lanes (slice 2, Q281) are drawn only where the history forks: the current one on top, three visible, the rest behind "more lanes"; a lane can be renamed or hidden, which deletes nothing.
 - **Source Control** (slice 2, Q262): git's view, from an icon near Git Graph, shows the changes since the last event, discards them, or commits them with the user's own message. Choosing what to publish comes with remotes in slice 3.
-- **Libraries as submodules**, managed by OwnStudio, so each dot pins the library commits too. A library can have several remotes (upstream, your fork, colleagues' forks): fetch them, see their branches, cherry-pick, import a clone already on disk as a remote, propose upstream as a fork and pull request (the AI can prepare it), create a local library from a template.
+- **Libraries pinned** (Q327): each dot carries `app.ini` and so the library commits. A library opened with Edit this library can have several remotes (upstream, your fork, colleagues' forks): fetch them, see their branches, cherry-pick, import a clone already on disk as a remote, propose upstream as a fork and pull request (the AI can prepare it), create a local library from a template.
 - **Examples load as branches;** the previous work stays one click away. No `old/` folder.
 - **Records stay out of git;** reports go in. Reproduce from the commit, share the report (Q123).
 - **Merge rules:** the tree is always clean; pull only fast-forwards and diverged work lands on its own branch; merges are tried in a separate worktree and open a three-way merge editor on conflict, with Abort always available; library conflicts are a choice between two commits, and `setup.yaml` is merged key by key.
-- **Sign-in:** GitHub or GitLab in the browser; HTTPS with the token; "Use SSH instead" generates a key and uploads it through the API; existing keys and settings are used as they are. Push checks that every pinned library commit is on a remote and offers to push it to the user's fork.
+- **Core updates** (Q328): new commits on OwnTech's Core are looked for when Libraries… opens and once a day, and shown ("2 new upstream"); they are never applied by themselves. **Update** brings them in as one timeline dot; a diverged setup is merged on the side, on its own branch, by the merge rules above.
+- **Sign-in** (Q329): GitHub in the browser, HTTPS with the token; existing SSH keys and git settings are used as they are. GitLab and "Use SSH instead" (a key generated and uploaded through the API) come later.
+- **Share** (Q330): the setup's branch, with its timeline, is pushed to the person's fork of OwnTech's Core (made if missing); **Open from GitHub…** clones a colleague's. Push checks that every pinned library commit is on a remote and offers to push an edited library to the person's fork.
 - The full git view (diffs, branches, merge editor, pull requests) comes from VS Code's git extension and GitHub's pull-request extension, through the plugin system.
 
 ## 14. Safety
@@ -347,9 +349,10 @@ The 1.0 interface gets no more fixes (Q112); what it lacked (progress, language 
 | [0027](docs/adr/0027-setup-round-trip.md) | Canvas and code round-trip on save |
 | [0028](docs/adr/0028-simulation-follows-core2.md) | Simulation follows Core2; PulsimGui as editor |
 | [0029](docs/adr/0029-test-sequences-in-blockly.md) | Test sequences in Blockly, generating Python |
-| [0030](docs/adr/0030-setups-are-git-repos.md) | Setups are git repos; timeline; libraries as submodules |
+| [0030](docs/adr/0030-setups-are-git-repos.md) | Setups are git repos; timeline; libraries as submodules (libraries replaced by 0038) |
 | [0031](docs/adr/0031-ai-agents-and-takeover.md) | The user's own AI agent; AI takeover token |
 | [0032](docs/adr/0032-boards-from-the-devicetree.md) | Boards from the devicetree; custom boards |
 | [0033](docs/adr/0033-averaged-simulator-for-fast-evaluation.md) | Averaged simulator for fast evaluation (deferred) |
 | [0034](docs/adr/0034-timing-check-and-load-gauge.md) | Load gauge and Timing check over USB and ThingSet (slice 5) |
 | [0035](docs/adr/0035-st-link-probe-support.md) | ST-Link probe support for developers (deferred) |
+| [0038](docs/adr/0038-libraries-pinned-in-lib-deps.md) | Libraries stay PlatformIO lib_deps, pinned to a commit; a clone only on Edit this library |

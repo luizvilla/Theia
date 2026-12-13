@@ -24,6 +24,10 @@ _Avoid_: mission (SPEC 1.0), lesson, course
 A body of code a setup's firmware builds against, such as the control library or ScopeMimicry, tracked with its own history and remotes.
 _Avoid_: dependency (unqualified), package, module
 
+**Pin**:
+The exact commit of a library a setup builds against, kept with the setup so that every point of its timeline builds the same code again.
+_Avoid_: version (unqualified), lock
+
 **Timeline**:
 The history of a setup shown as a row of dots, one per saved state, from which any earlier state can be previewed or restored, and from which a branch can start.
 _Avoid_: undo history, checkpoints, versions (unqualified)

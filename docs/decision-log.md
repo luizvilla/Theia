@@ -719,3 +719,17 @@ From [The interface following the code, and the code following the interface](ht
 | Q325 | A capture tile on the live bar now (frame 44 A); widgets as in modular (B) a grilling ticket in slice 4? | Yes | Yes, and the ticket should go through what from modular is brought into OwnStudio, widget by widget. | W13, [Widgets for slow code](https://github.com/luizvilla/Theia/issues/104) |
 
 Consequences: Code reading and Stub join the glossary; W10 waits for W11–W14; triggers written from the interface and source files other than `main.cpp` join the map's Not yet specified.
+
+## Round 42 (2026-12-13): specifying slice 3b, first round
+
+From [Specify slice 3b: libraries, remotes, forks and pull requests](https://github.com/luizvilla/Theia/issues/85). Found before the round: no setup holds a library as a submodule today. An example's `app.ini` lists its libraries as PlatformIO `lib_deps` git URLs (`control_library`, `scopemimicry`, sometimes a branch such as `#power_tuesday`), never a commit; PlatformIO clones them into `.pio/`. So a timeline dot does not say which library code was built, and restoring it may build other code.
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q326 | 3b's jobs in this order: A pin library versions, B bring OwnTech's Core updates in, C share a setup on GitHub, D fix a library and propose it upstream? | Yes | Yes. | slice 3b units |
+| Q327 | Libraries stay PlatformIO `lib_deps`, OwnStudio writing the exact commit into each URL (`…#a1b2c3d`); a library becomes a clone in `libs/` (`symlink://libs/<name>`) only on **Edit this library**? | Yes | Yes. SPEC §12–13 changed: no submodule by default. | SPEC §12, §13 |
+| Q328 | Core updates checked when Libraries… opens and once a day, never applied by themselves; **Update** is one timeline dot; a diverged setup merges on the side, on its own branch (SPEC §13's merge rules)? | Yes | Yes. | SPEC §13 |
+| Q329 | GitHub only in 3b, signed in through the browser, HTTPS with the token; GitLab and "Use SSH instead" later? | Yes | Yes. Existing SSH keys still work through plain git. | SPEC §13 |
+| Q330 | **Share** pushes the setup's branch, with its timeline, to the person's fork of OwnTech's Core (made if missing); a colleague's **Open from GitHub…** clones that branch? | Yes | Yes. | SPEC §13 |
+
+Consequences: Pin joins the glossary; GitLab, SSH key upload and a new repository per setup join the map's Not yet specified.

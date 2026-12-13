@@ -1,5 +1,7 @@
 # Setups are git repositories, shown as a timeline, with libraries as submodules
 
+> Libraries part replaced by [ADR 0038](0038-libraries-pinned-in-lib-deps.md) (2026-12-13): libraries stay `lib_deps`, pinned to a commit; a clone only when the person edits one.
+
 Each setup is a git repository in the user's `~/OwnStudio/` folder (like Arduino's sketchbook). Its history is shown as a **timeline** strip under the canvas, as Fusion 360 shows its history: OwnStudio commits automatically at meaningful moments (example loaded, build, flash, run, simulation, setup change), the user can add named milestones, a click on a dot previews that state, "Restore here" returns to it, and editing from an old dot starts a branch. Branches are supported from the start; lanes in the interface come later.
 
 Libraries are git **submodules** in the setup's `libs/` folder, managed by OwnStudio, so every timeline dot also pins the library commits. A library may have several remotes (upstream, the user's fork, colleagues' forks); OwnStudio fetches them, shows their branches, cherry-picks, imports a clone already on disk as one more remote, and proposes changes upstream as a fork and pull request. New local libraries start from a template. Libraries are chosen in a checkbox dialog (Setup → Libraries), and `lib_deps` is kept in step so the VS Code build still works.
