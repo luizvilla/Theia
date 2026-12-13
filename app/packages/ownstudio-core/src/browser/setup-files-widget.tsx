@@ -15,6 +15,7 @@ import { Widget } from '@theia/core/shared/@lumino/widgets';
 import { GROUPED_FOLDERS, appOrder, codeOrder, fileGroup } from '../common/file-groups.js';
 import { LibraryRow, SetupService } from '../common/setup-protocol.js';
 import { SETUP_SETTINGS_COMMAND } from './setup-settings-widget.js';
+import { UpdatesModel } from './updates-model.js';
 
 export const SETUP_FILES_ID = 'ownstudio.setupFiles';
 export const SHOW_ALL_FILES = { id: 'ownstudio.files.showAll', label: 'Show all files' };
@@ -34,6 +35,7 @@ export class SetupFilesWidget extends ReactWidget {
     @inject(EditorManager) protected readonly editors: EditorManager;
     @inject(CommandRegistry) protected readonly commands: CommandRegistry;
     @inject(SetupService) protected readonly setups: SetupService;
+    @inject(UpdatesModel) protected readonly updates: UpdatesModel;
 
     protected folder: URI | undefined;
     protected code: URI[] = [];
@@ -56,6 +58,7 @@ export class SetupFilesWidget extends ReactWidget {
         this.toDispose.push(this.workspace.onWorkspaceChanged(() => this.refresh()));
         this.toDispose.push(this.files.onDidFilesChange(() => this.schedule()));
         this.toDispose.push(this.editors.onCurrentEditorChanged(() => this.update()));
+        this.toDispose.push(this.updates.onDidChange(() => this.update()));
         void this.refresh();
     }
 
@@ -97,13 +100,16 @@ export class SetupFilesWidget extends ReactWidget {
     /** L1 (frame 31): LIBRARIES, with the gear beside it that opens Setup settings › Libraries. */
     protected renderLibraries(libraries: LibraryRow[]): React.ReactNode {
         const closed = this.collapsed.has('libraries');
-        const settings = () => void this.commands.executeCommand(SETUP_SETTINGS_COMMAND.id, 'libraries');
+        const news = this.updates.news;
+        // Q350: something new is a dot on the gear, never a pop-up; the gear then opens Updates.
+        const settings = () => void this.commands.executeCommand(SETUP_SETTINGS_COMMAND.id, news ? 'updates' : 'libraries');
         return <div className='ownstudio-file-group' data-file-group='libraries'>
             <div className='ownstudio-file-group-head' title='The libraries the setup uses, each kept at one version (src/app.ini)' onClick={() => {
                 closed ? this.collapsed.delete('libraries') : this.collapsed.add('libraries'); this.update();
             }}>
                 <span className={codicon(closed ? 'chevron-right' : 'chevron-down')} />Libraries<small>{libraries.length}</small>
-                <span className={codicon('settings-gear') + ' ownstudio-file-group-gear'} data-libraries-gear title='Setup settings › Libraries'
+                <span className={codicon('settings-gear') + ' ownstudio-file-group-gear' + (news ? ' ownstudio-has-news' : '')} data-libraries-gear
+                    data-news={news} title={news ? 'Setup settings: something new in Updates' : 'Setup settings › Libraries'}
                     onClick={e => { e.stopPropagation(); settings(); }} />
             </div>
             {!closed && libraries.map(l => <div key={l.name} className='ownstudio-file ownstudio-library' data-library-file={l.name}

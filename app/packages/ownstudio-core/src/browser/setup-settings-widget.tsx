@@ -3,16 +3,21 @@
 // (Libraries, Updates, Sharing, People), each a few rows with a switch or one button, the details on hover.
 // L1 fills Libraries: Core's offered libraries with their line from library.json, a switch each (one timeline
 // dot), the pin on hover (ⓘ), Show its code in ⋯, and Add a library by its GitHub address (ADR 0038, Q345, Q351).
+// L2 fills Updates (frame 47): OwnTech Core and the libraries, one line each with one button, the commits on hover;
+// never applied by themselves; a Core update that conflicts opens Theia's three-way merge editor on a separate copy.
 import * as React from '@theia/core/shared/react';
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
 import { ApplicationShell, OpenerService, WidgetManager, codicon, open } from '@theia/core/lib/browser';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
+import { Message } from '@theia/core/shared/@lumino/messaging';
 import { CommandContribution, CommandRegistry } from '@theia/core/lib/common';
 import URI from '@theia/core/lib/common/uri';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
 import { LibraryRow, SetupService } from '../common/setup-protocol.js';
 import { libraryChip, libraryPinHover, settingsSections, SettingsSection } from '../common/setup-settings.js';
+import { coreLine, librariesLine, UpdatesLine } from '../common/updates.js';
 import { TimelineModel } from './timeline-model.js';
+import { UpdatesModel } from './updates-model.js';
 
 export const SETUP_SETTINGS_WIDGET_ID = 'ownstudio.setupSettings';
 export const SETUP_SETTINGS_COMMAND = { id: 'ownstudio.setup.settings', label: 'Settings…', category: 'Setup' };
@@ -23,6 +28,10 @@ export class SetupSettingsWidget extends ReactWidget {
     @inject(WorkspaceService) protected readonly workspace: WorkspaceService;
     @inject(OpenerService) protected readonly opener: OpenerService;
     @inject(TimelineModel) protected readonly timeline: TimelineModel;
+    @inject(UpdatesModel) protected readonly updates: UpdatesModel;
+    @inject(CommandRegistry) protected readonly commands: CommandRegistry;
+    /** What the last Update said (one dot, a lane on the side). */
+    protected updateSaid: { line: 'core' | 'libraries'; text: string; tone?: 'warn' } | undefined;
 
     section: SettingsSection = 'libraries';
     protected folder: string | undefined;
@@ -48,6 +57,7 @@ export class SetupSettingsWidget extends ReactWidget {
         this.node.tabIndex = 0;
         this.toDispose.push(this.workspace.onWorkspaceChanged(() => void this.reload()));
         this.toDispose.push(this.timeline.onDidChange(() => void this.reload(false)));
+        this.toDispose.push(this.updates.onDidChange(() => this.update()));
         const close = (e: MouseEvent) => {
             if (this.menu && !(e.target as HTMLElement).closest?.('[data-library-menu]')) { this.menu = undefined; this.update(); }
         };
@@ -59,8 +69,25 @@ export class SetupSettingsWidget extends ReactWidget {
         this.node.focus();
     }
 
+    protected override onAfterShow(msg: Message): void {
+        super.onAfterShow(msg);
+        this.updates.viewing = this.section === 'updates';
+    }
+
+    protected override onAfterHide(msg: Message): void {
+        super.onAfterHide(msg);
+        this.updates.viewing = false;
+    }
+
+    override dispose(): void {
+        this.updates.viewing = false;
+        super.dispose();
+    }
+
     showSection(section: SettingsSection): void {
         this.section = section;
+        this.updates.viewing = section === 'updates' && this.isVisible;
+        if (section === 'updates') { void this.updates.seen(); }
         this.update();
     }
 
@@ -147,12 +174,106 @@ export class SetupSettingsWidget extends ReactWidget {
                     className={'ownstudio-settings-section' + (s.id === this.section ? ' ownstudio-selected' : '')}
                     onClick={() => this.showSection(s.id)}>
                     <span className={codicon(s.icon)} />{s.label}
+                    {s.id === 'updates' && this.updates.news && <span className='ownstudio-news-dot' data-updates-dot title='Something new' />}
                 </div>)}
             </div>
             <div className='ownstudio-settings-body' data-settings-body={this.section}>
-                {this.section === 'libraries' ? this.renderLibraries() : this.renderLater()}
+                {this.section === 'libraries' ? this.renderLibraries() : this.section === 'updates' ? this.renderUpdates() : this.renderLater()}
             </div>
         </div>;
+    }
+
+    protected async updateAction(line: 'core' | 'libraries', action: () => Promise<string | undefined>): Promise<void> {
+        if (!this.folder || this.busy) { return; }
+        this.busy = line;
+        this.updateSaid = undefined;
+        this.update();
+        try {
+            const text = await action();
+            if (text) { this.updateSaid = { line, text }; }
+        } catch (error) {
+            this.updateSaid = { line, text: error instanceof Error ? error.message : String(error), tone: 'warn' };
+        } finally {
+            this.busy = undefined;
+        }
+        await this.updates.read();
+        await this.timeline.refresh();
+        await this.reload(false);
+    }
+
+    protected coreAction(action: UpdatesLine['action']): Promise<void> {
+        const folder = this.folder!;
+        switch (action) {
+            case 'look': return this.updateAction('core', async () => { await this.updates.check(); return undefined; });
+            case 'update': return this.updateAction('core', async () => {
+                const r = await this.setups.applyCoreUpdate(folder);
+                return r.result === 'updated' ? 'Updated: one dot on the timeline.'
+                    : r.result === 'side' ? `Your changes touch the same files, so it was merged on the side: lane ${r.branch} on the timeline, to switch to when you want.`
+                        : undefined;
+            });
+            case 'resolve': return this.updateAction('core', async () => {
+                const r = await this.setups.resolveCoreUpdate(folder);
+                await this.openMergeEditors(r);
+                return 'A separate copy holds the merge: resolve each file in the merge editor, save it, then Finish merge. Your setup is untouched meanwhile.';
+            });
+            case 'finish': return this.updateAction('core', async () => {
+                const r = await this.setups.finishCoreUpdate(folder);
+                return `Merged on the side: lane ${r.branch} on the timeline, to switch to when you want.`;
+            });
+        }
+    }
+
+    protected async openMergeEditors(r: { path: string; versions: Record<string, { base: string; mine: string; core: string }> }): Promise<void> {
+        for (const [file, v] of Object.entries(r.versions)) {
+            await this.commands.executeCommand('_open.mergeEditor', {
+                base: `file://${v.base}`,
+                input1: { uri: `file://${v.mine}`, title: 'Yours', description: file },
+                input2: { uri: `file://${v.core}`, title: 'OwnTech Core', description: file },
+                output: `file://${r.path}/${file}`,
+            });
+        }
+    }
+
+    protected renderUpdates(): React.ReactNode {
+        if (!this.folder) {
+            return <div className='ownstudio-muted'>Open a setup to see its updates.</div>;
+        }
+        const status = this.updates.status;
+        const now = Date.now();
+        const core = coreLine(status, now);
+        const libs = librariesLine(status);
+        const label = (a: UpdatesLine['action']) => ({ look: 'Look for updates', update: 'Update', resolve: 'Resolve…', finish: 'Finish merge' })[a];
+        const checking = this.updates.checking;
+        const row = (id: 'core' | 'libraries', name: string, line: UpdatesLine, act: () => void, extra?: React.ReactNode) =>
+            <div className='ownstudio-settings-row' data-updates-line={id}>
+                <div className='ownstudio-settings-row-text'>
+                    <div className='ownstudio-settings-row-name'>{name}
+                        {line.hover && <span className={codicon('info') + ' ownstudio-settings-info'} data-updates-hover={id} title={line.hover} />}
+                    </div>
+                    <div className={'ownstudio-settings-row-line' + (line.tone === 'warn' ? ' ownstudio-warn' : '')} data-updates-sub={id}>{line.sub}</div>
+                    {this.updateSaid?.line === id && <div className={'ownstudio-settings-said' + (this.updateSaid.tone ? '' : ' ownstudio-ok')} data-updates-said={id}>{this.updateSaid.text}</div>}
+                </div>
+                {extra}
+                <button className={'theia-button' + (line.action === 'look' ? ' secondary' : '')} data-updates-action={`${id}:${line.action}`}
+                    disabled={!!this.busy || (checking && line.action === 'look')} onClick={act}>
+                    {this.busy === id ? 'Working…' : checking && line.action === 'look' ? 'Looking…' : label(line.action)}</button>
+            </div>;
+        return <>
+            {row('core', 'OwnTech Core', core, () => void this.coreAction(core.action),
+                core.action === 'finish' ? <>
+                    <button className='theia-button secondary' data-updates-action='core:files' disabled={!!this.busy}
+                        onClick={() => status?.resolving && void this.openMergeEditors(status.resolving)}>Show the files</button>
+                    <button className='theia-button secondary' data-updates-action='core:abort' disabled={!!this.busy}
+                        onClick={() => void this.updateAction('core', async () => { await this.setups.abortCoreUpdate(this.folder!); return 'Aborted: the separate copy is gone, your setup is as it was.'; })}>Abort</button>
+                </> : undefined)}
+            {row('libraries', 'Libraries', libs, () => libs.action === 'look'
+                ? void this.updateAction('libraries', async () => { await this.updates.check(); return undefined; })
+                : void this.updateAction('libraries', async () => {
+                    const r = await this.setups.updateLibraries(this.folder!);
+                    return `Updated: ${r.moved.join(', ')}. One dot on the timeline.`;
+                }))}
+            <div className='ownstudio-muted ownstudio-settings-note'>Never installed by itself. Each update is one dot on the timeline.</div>
+        </>;
     }
 
     protected renderLater(): React.ReactNode {
@@ -227,7 +348,10 @@ export class SetupSettingsContribution implements CommandContribution {
     @inject(WidgetManager) protected readonly widgets: WidgetManager;
     @inject(ApplicationShell) protected readonly shell: ApplicationShell;
 
+    @inject(UpdatesModel) protected readonly updates: UpdatesModel;
+
     async open(section: SettingsSection = 'libraries'): Promise<SetupSettingsWidget> {
+        void this.updates.check();          // Q328: looked for when Setup settings opens
         const widget = await this.widgets.getOrCreateWidget<SetupSettingsWidget>(SETUP_SETTINGS_WIDGET_ID);
         if (!widget.isAttached) {
             await this.shell.addWidget(widget, { area: 'main' });

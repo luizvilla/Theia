@@ -713,3 +713,9 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-settings-add input { flex: 1; min-width: 260px; }
 .ownstudio-file-group-gear { margin-left: 6px; opacity: 0.7; cursor: pointer; }
 .ownstudio-file-group-gear:hover { opacity: 1; }
+.ownstudio-news-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e0a526; margin-left: 6px; vertical-align: 2px; }
+.ownstudio-file-group-gear.ownstudio-has-news { position: relative; }
+.ownstudio-file-group-gear.ownstudio-has-news::after { content: ''; position: absolute; top: -2px; right: -3px; width: 6px; height: 6px; border-radius: 50%; background: #e0a526; }
+.ownstudio-settings-row-line.ownstudio-warn { color: var(--theia-editorWarning-foreground, #e0a526); opacity: 1; }
+.ownstudio-settings-said.ownstudio-ok { color: var(--theia-descriptionForeground); }
+.ownstudio-settings-note { font-size: 12px; margin-top: 14px; }

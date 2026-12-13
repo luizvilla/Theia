@@ -28,10 +28,11 @@ from dataclasses import asdict, dataclass, replace
 import yaml
 
 EVENT_TRAILER = "OwnStudio-Event"
+CORE_REMOTE = "core"                            # OwnTech's Core, as a setup's remote (L2)
 SETUP_FILE = "ownstudio/setup.yaml"
 RESTORED_FROM = "ownstudio-restored-from"      # in .git: the branch a restore left
 EVENTS = ("create", "example", "canvas", "code", "design", "build", "flash", "run", "simulate", "milestone", "save",
-          "restore", "library")
+          "restore", "library", "update")
 
 
 class SetupError(Exception):
@@ -301,7 +302,8 @@ def timeline(repo, ref="HEAD", limit=None):
     With ``limit``, an untrailered commit is only a dot when an event dot is older than it within the limit."""
     sep, end = "\x1f", "\x1e"
     fmt = sep.join(["%H", "%s", f"%(trailers:key={EVENT_TRAILER},valueonly,separator=%x2C)", "%cI"]) + end
-    args = ["log", f"--format={fmt}", ref] + ([f"-n{limit}"] if limit else [])
+    # L2: Core's own commits, merged in by a Core update, are not the setup's dots (the update dot stands for them).
+    args = ["log", f"--format={fmt}", ref, "--not", f"--remotes={CORE_REMOTE}"] + ([f"-n{limit}"] if limit else [])
     dots = []
     for entry in git(repo, *args).split(end):
         entry = entry.strip("\n")

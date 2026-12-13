@@ -17,7 +17,7 @@ import { injectable } from '@theia/core/shared/inversify';
 import { dump, load } from 'js-yaml';
 import {
     BoardDefinition, DotPreview, ExampleLoaded, MoveResult, PlantSync, SetupHead, SetupService, SetupSummary, StartInfo, TimelineStrip, setupSlug,
-    ControlCheck, WiringShown, LibraryRow,
+    ControlCheck, WiringShown, LibraryRow, UpdatesStatus, CoreUpdateResult,
     FileWatching,
 } from '../common/setup-protocol.js';
 import { DesignSheets } from '../common/design-sheet.js';
@@ -452,6 +452,18 @@ export class SetupServiceImpl implements SetupService {
     async addLibrary(folder: string, address: string): Promise<{ name: string; commit: string; pin: string; branch: string | null }> {
         return await this.run('ownstudio_lab.libraries', ['add', folder, address]) as { name: string; commit: string; pin: string; branch: string | null };
     }
+
+    protected updates<T>(command: string, folder: string): Promise<T> {
+        return this.run('ownstudio_lab.updates', [command, folder]) as Promise<T>;
+    }
+    updatesStatus(folder: string): Promise<UpdatesStatus> { return this.updates('status', folder); }
+    checkUpdates(folder: string): Promise<UpdatesStatus> { return this.updates('check', folder); }
+    updatesSeen(folder: string): Promise<UpdatesStatus> { return this.updates('seen', folder); }
+    applyCoreUpdate(folder: string): Promise<CoreUpdateResult> { return this.updates('core', folder); }
+    updateLibraries(folder: string): Promise<{ commit: string; moved: string[] }> { return this.updates('libraries', folder); }
+    resolveCoreUpdate(folder: string): Promise<NonNullable<UpdatesStatus['resolving']>> { return this.updates('resolve', folder); }
+    finishCoreUpdate(folder: string): Promise<{ branch: string; commit: string }> { return this.updates('finish', folder); }
+    abortCoreUpdate(folder: string): Promise<UpdatesStatus> { return this.updates('abort', folder); }
 
     async loadExample(folder: string, example: string): Promise<ExampleLoaded> {
         return await this.run('ownstudio_lab.setups', ['example', folder, this.examples, example]) as ExampleLoaded;

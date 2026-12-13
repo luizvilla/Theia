@@ -51,6 +51,20 @@ export interface SetupService {
     setLibrary(folder: string, name: string, on: boolean): Promise<{ commit: string }>;
     /** L1: Add a library by its GitHub address, pinned to its default branch, one dot. */
     addLibrary(folder: string, address: string): Promise<{ name: string; commit: string; pin: string; branch: string | null }>;
+    /** L2: Settings › Updates as last found (no fetch). */
+    updatesStatus(folder: string): Promise<UpdatesStatus>;
+    /** L2 (Q328): looks for new commits of Core and of the libraries; applies nothing. */
+    checkUpdates(folder: string): Promise<UpdatesStatus>;
+    /** L2 (Q350): the gear's dot goes once Updates was seen. */
+    updatesSeen(folder: string): Promise<UpdatesStatus>;
+    /** L2 (Q346): Core's update as one dot, on the side as a lane, or conflicts waiting. */
+    applyCoreUpdate(folder: string): Promise<CoreUpdateResult>;
+    /** L2 (Q332): each library with an update moves its pin; one dot. */
+    updateLibraries(folder: string): Promise<{ commit: string; moved: string[] }>;
+    /** L2: Resolve…, the merge on a separate copy; Finish commits it on its lane; Abort drops the copy. */
+    resolveCoreUpdate(folder: string): Promise<NonNullable<UpdatesStatus['resolving']>>;
+    finishCoreUpdate(folder: string): Promise<{ branch: string; commit: string }>;
+    abortCoreUpdate(folder: string): Promise<UpdatesStatus>;
     /** The canvas section of ownstudio/setup.yaml (plan U8). */
     readCanvas(folder: string): Promise<unknown>;
     /** Writes the canvas section, leaving the rest of setup.yaml as it is. */
@@ -166,6 +180,26 @@ export interface ExampleLoaded {
     /** L1 (Q331): the libraries pinned in the example's dot; those that could not be reached stay unpinned. */
     libraries?: { pinned: string[]; unreached: Record<string, string> };
 }
+
+/** L2: what Setup settings › Updates shows (ownstudio_lab.updates.status). */
+export interface UpdatesStatus {
+    checked: string | null;
+    core: { branch: string | null; head: string | null; new: number; commits: string[] } | null;
+    libraries: { name: string; pin: string; branch: string; head: string; new: number | null; commits: string[] }[];
+    problems: string[];
+    /** A Core update that conflicts with the setup's changes, waiting (Q346). */
+    conflicts: { head: string; files: string[]; branch: string } | null;
+    /** A merge being resolved on a separate copy. */
+    resolving: { path: string; branch: string; files: string[]; head: string; versions: Record<string, { base: string; mine: string; core: string }> } | null;
+    /** The last Core update merged on the side: its lane. */
+    side: { head: string; branch: string; files: string[] } | null;
+    news: boolean;
+    /** False while something new waits unseen: the gear's dot (Q350). */
+    seen: boolean;
+}
+
+export type CoreUpdateResult = { result: 'updated'; commit: string; branch: string } | { result: 'side'; branch: string; files: string[] }
+    | { result: 'conflicts'; files: string[] };
 
 /** L1: a row of Setup settings › Libraries (ownstudio_lab.libraries.Library). */
 export interface LibraryRow {

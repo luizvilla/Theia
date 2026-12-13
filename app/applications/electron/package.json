@@ -43,7 +43,8 @@
             "publish": false,
             "sync": false
           },
-          "git.enableStatusBarSync": false
+          "git.enableStatusBarSync": false,
+          "git.openRepositoryInParentFolders": "never"
         }
       }
     }

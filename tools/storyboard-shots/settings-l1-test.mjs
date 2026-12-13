@@ -4,7 +4,7 @@
 // a library main.cpp includes refuses to switch off, with its line, which opens main.cpp there; a switch off and
 // on is one timeline dot each, written only in src/app.ini; Add a library by its GitHub address; Show its code
 // opens the library at its pin; the gear beside LIBRARIES in the file list opens it again; Core's platformio.ini
-// never written. Run through settings-l1-test.sh, which makes the stand-in and the setup.
+// never written. Run through `settings-3b-test.sh l1`, which makes the stand-in and the setup.
 //   tools/storyboard-shots/run.sh <port> <setup> tools/storyboard-shots/settings-l1-test.mjs <setup>
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
