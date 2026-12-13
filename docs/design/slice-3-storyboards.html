@@ -542,29 +542,59 @@ add('47','Updates','Setup settings › Updates',win({bench:'code',rtab:'In',left
  canvas:outer(base)}),
  ['One line each, one button (Q328, Q332).','Look for updates becomes Update when there is one.','The commits, on hover.']);
 
-/* Q340: a colleague's new work, in Settings › Updates. */
-const dot=(x,y,c,ring='')=>`<circle cx="${x}" cy="${y}" r="6" fill="${c}" ${ring?`stroke="${ring}" stroke-width="2.5"`:''}/>`;
-const lbl=(x,y,t,c='#cfd8d4')=>`<text x="${x}" y="${y}" font-size="10" fill="${c}" text-anchor="middle" font-family="system-ui">${t}</text>`;
-const mine='#4aa3e0', jean='#d0a040';
-const tlA=`<svg viewBox="0 0 330 64" width="330" height="64">
- <path d="M14 30H316" stroke="#556" stroke-width="2" fill="none"/>
- ${dot(20,30,mine)}${dot(60,30,mine)}${dot(100,30,mine)}${lbl(60,52,'your dots')}
- ${dot(160,30,jean)}${dot(210,30,jean)}${dot(260,30,jean,'#f4d03f')}${lbl(210,52,"jean's 3 dots, after yours",'#e8c370')}
- ${lbl(260,14,'you are here','#f4d03f')}</svg>`;
-const tlB=`<svg viewBox="0 0 330 84" width="330" height="84">
- <path d="M14 26H200" stroke="#556" stroke-width="2" fill="none"/><path d="M100 26C120 26 120 62 140 62H300" stroke="#8a7440" stroke-width="2" fill="none"/>
- ${dot(20,26,mine)}${dot(60,26,mine)}${dot(100,26,mine)}${dot(150,26,mine)}${dot(196,26,mine,'#f4d03f')}${lbl(150,12,'your new dot: you stay here','#f4d03f')}
- ${dot(170,62,jean)}${dot(220,62,jean)}${dot(270,62,jean)}${lbl(220,80,"jean's 3 dots, on their own lane",'#e8c370')}</svg>`;
+/* Q340, Q341–Q342: a colleague's new work, drawn in the agreed timeline (A2, Q283: icons in rings, solid yellow where you are,
+   dashed yellow where a branch leaves, a lane only where the history forks, the current one on top). */
+const IC={new:['M0 -5L1.5 -1.5L5 -1.5L2.3 1L3.2 5L0 2.6L-3.2 5L-2.3 1L-5 -1.5L-1.5 -1.5Z','#f0dc55'],canvas:['M-5 -4H-1V0H-5ZM1 0H5V4H1ZM-1 -2H3V0','#8ea29c'],
+ example:['M-4 -5H3L4 -4V5H-4ZM-2 -2H2M-2 1H2','#f0dc55'],build:['M-5 0L-1.5 4L5 -4','#6bb3e3'],upload:['M0 -5V2M-3 -2L0 -5L3 -2M-5 5H5','#6bb3e3'],
+ capture:['M-6 1H-3L-1 -5L1 5L3 1H6','#e0a526'],sim:['M-6 0C-4 -7 -2 -7 0 0S4 7 6 0','#5cc489'],design:['M-5 -3H5M-5 3H5M-1 -5V-1M2 1V5','#b49cf0'],
+ kept:['M-4 -4H4V4H-4ZM-2 -4V-1H2V-4','#8ea29c'],ms:['M0 -5L5 0L0 5L-5 0Z','#f0dc55'],run:['M-5 0L-1.5 4L5 -4','#5cc489']};
+const DX=30, LANE=28;
+function ring(x,y,ev,o={}){
+  const [d,c]=IC[ev]||IC.canvas;
+  let g=`<circle cx="${x}" cy="${y}" r="10" fill="#141b1a" stroke="${o.here?'#f0dc55':'#5d716b'}" stroke-width="${o.here?2.4:2}"/><path transform="translate(${x} ${y})" d="${d}" fill="none" stroke="${c}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`;
+  if(o.fork)g+=`<circle cx="${x}" cy="${y}" r="13.5" fill="none" stroke="#f0dc55" stroke-width="1.2" stroke-dasharray="3 2.5"/>`;
+  if(o.by)g+=`<circle cx="${x+8}" cy="${y-8}" r="5.5" fill="#d0a040"/><text x="${x+8}" y="${y-5.6}" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1d1d1b" font-family="system-ui">${o.by}</text>`;
+  if(o.ghost)g=`<g opacity=".35">${g}</g>`;
+  return g;
+}
+/* lanes({lanes:[{from:i, ev:['build',…], by:'j'|undefined, label, here:k, ghost}], fork:[lane,i]}) : lane 0 on top, from = index on lane 0 it leaves */
+function lanes(o){
+  const n=Math.max(...o.lanes.map(l=>(l.from??-1)+1+l.ev.length));
+  const W=24+n*DX+190, Hh=22+(o.lanes.length-1)*LANE+18;
+  let s=`<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" style="background:#101615;border-radius:6px;display:block">`;
+  o.lanes.forEach((l,k)=>{const y=22+k*LANE, x0=24+((l.from??-1)+1)*DX;
+    if(k===0)s+=`<path d="M24 ${y}H${24+(l.ev.length-1)*DX}" stroke="#3c4d49" stroke-width="2"/>`;
+    else{const xf=24+l.from*DX;s+=`<path d="M${xf} 22 C${xf+14} 22 ${xf+8} ${y} ${xf+DX} ${y} H${x0+(l.ev.length-1)*DX}" stroke="#3c4d49" stroke-width="2" fill="none" ${l.ghost?'opacity=".35"':''}/>`}
+    l.ev.forEach((e,i)=>{const x=x0+i*DX; s+=ring(x,y,e,{here:l.here===i,fork:(o.fork&&o.fork[0]===k&&o.fork[1]===i),by:(l.byFrom!==undefined&&i>=l.byFrom)||l.by===true?'j':'',ghost:l.ghost})});
+    s+=`<text x="${x0+(l.ev.length-1)*DX+18}" y="${y+3}" font-size="10" fill="${k===0?'#cfd8d4':'#8ea29c'}" font-family="JetBrains Mono">${l.label||''}</text>`;
+  });
+  return s+'</svg>';
+}
+const jeanDots=['build','run','ms'];
+const base5=['example','canvas','build','upload','capture'];
+
 add('48','Updates','A colleague\'s new work (Q340)',win({bench:'code',rtab:'In',left:files,right:false,
  centre:H()+settings('updates',`
  ${srow(`OwnTech Core`,pbtn('Look for updates'),'up to date · checked 10 min ago')}
- ${srow(`<span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:${jean};color:#1d1d1b;font-size:11px;text-align:center;line-height:18px;margin-right:6px">j</span>jean · twist-boost`,pbtn('Get them',true),'3 new dots · yesterday · “Boost at 48 V, PI retuned”')}
- <div style="display:flex;gap:16px;margin-top:10px">
-  <div><div style="font-size:12px;opacity:.8"><b>After Get them</b>, if you changed nothing</div>${tlA.replace('width="330"','width="270"')}</div>
-  <div><div style="font-size:12px;opacity:.8">if you made dots meanwhile</div>${tlB.replace('width="330"','width="270"')}</div></div>
- `),
+ ${srow(`Libraries`,pbtn('Look for updates'),'up to date')}
+ ${srow(`<span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:#d0a040;color:#1d1d1b;font-size:11px;text-align:center;line-height:18px;margin-right:6px">j</span>jean · twist-boost`,pbtn('Get them',true),'3 new dots · yesterday · “Boost at 48 V, PI retuned”')}
+ <div style="font-size:12px;opacity:.55;margin-top:12px">Get them never changes your work: frame 49 shows the timeline after it.</div>`),
  canvas:outer(base)}),
- ['You opened jean\'s setup from the gallery once: your copy, jean as a remote.','jean shares again: one line in Updates, never fetched into your work by itself.','Get them: jean\'s dots follow yours; if you worked meanwhile, they go on their own lane and nothing of yours moves.']);
+ ['You opened jean\'s setup from the gallery once: your copy, jean as a remote.','jean shares again: one line in Updates, never fetched into your work by itself.','Get them: the timeline after it, case by case, in frame 49.']);
+
+const cs=(t,sub,svg)=>`<div style="margin:0 0 14px"><div style="font-size:14px;margin-bottom:2px"><b>${t}</b></div><div style="font-size:12px;opacity:.65;margin-bottom:6px">${sub}</div>${svg}</div>`;
+add('49','Updates','After Get them: every case, in the timeline',`<div style="padding:16px 20px;background:#1a201e;color:#e2ebe8;font-family:Inter,system-ui;min-width:760px">
+ <div style="display:flex;gap:16px;align-items:center;font-size:12px;margin-bottom:14px;opacity:.85"><span>${ring(12,12,'build',{here:true}).replace(/^/,'<svg width="26" height="26" viewBox="0 0 26 26" style="vertical-align:middle">')+'</svg>'} where you are</span>
+ <span><svg width="30" height="30" viewBox="-15 -15 30 30" style="vertical-align:middle">${ring(0,0,'capture',{fork:true})}</svg> a branch leaves here</span>
+ <span><svg width="30" height="30" viewBox="-15 -15 30 30" style="vertical-align:middle">${ring(0,0,'build',{by:'j'})}</svg> a dot jean made</span></div>
+ ${cs('1 · You changed nothing since','jean\'s dots join your line, and you move to jean\'s last one: your files become jean\'s. Nothing of yours is lost.',lanes({lanes:[{ev:[...base5,...jeanDots],byFrom:5,here:7,label:'twist-boost · current'}]}))}
+ ${cs('2 · You made dots of your own meanwhile','You stay where you are. jean\'s dots go on their own lane, from the last dot you share.',lanes({lanes:[{ev:[...base5,'design','sim'],here:6,label:'twist-boost · current'},{from:4,ev:jeanDots,by:true,label:'jean · twist-boost'}],fork:[0,4]}))}
+ ${cs('3 · jean shares again later','The same lane grows. Your line does not move.',lanes({lanes:[{ev:[...base5,'design','sim'],here:6,label:'twist-boost · current'},{from:4,ev:[...jeanDots,'design','build'],by:true,label:'jean · twist-boost'}],fork:[0,4]}))}
+ ${cs('4 · You had unsaved changes','They are kept first as a "kept work" dot on your line; then as case 2.',lanes({lanes:[{ev:[...base5,'kept'],here:5,label:'twist-boost · current'},{from:4,ev:jeanDots,by:true,label:'jean · twist-boost'}],fork:[0,4]}))}
+ ${cs('5 · jean rewrote their history','jean\'s new dots no longer continue the ones you got. They go on a lane from the last dot you both still have; the dots you got before stay, greyed, until you hide them.',lanes({lanes:[{ev:[...base5],here:4,label:'twist-boost · current'},{from:2,ev:['design','build','ms'],by:true,label:'jean · twist-boost'},{from:4,ev:jeanDots,by:true,ghost:true,label:'jean, before'}],fork:[0,2]}))}
+ ${cs('6 · jean\'s setup cannot be reached','Deleted, made private, or no network: the line in Updates says so, with Try again. The timeline does not change.',`<div style="font-size:13px;padding:8px 12px;border:1px dashed #6a5a2a;border-radius:6px;max-width:560px">jean · twist-boost · <span style="color:#e8c370">cannot be reached: deleted, private, or offline</span> <span style="float:right;border:1px solid #666;border-radius:6px;padding:2px 10px">Try again</span></div>`)}
+</div>`,
+ ['Get them only adds jean\'s dots; it never merges into your line (bringing jean\'s work into yours is a merge, SPEC §13).','Case 1 is the only one that moves you: nothing of yours is in the way.','Each case is a test of the build unit, on a fake GitHub (bare repositories on disk).']);
 
 document.getElementById('frames').innerHTML=G.sort((a,b)=>parseFloat(a.num)-parseFloat(b.num)).map(f=>`<section class="frame"><div class="scroll">${f.html}</div><aside class="cap"><div class="num">${f.num}</div><h2>${f.title}</h2><div class="chips"><span class="chip s3">${f.unit}</span></div><ul>${f.notes.map(n=>`<li>${n}</li>`).join('')}</ul></aside></section>`).join('');
 })();

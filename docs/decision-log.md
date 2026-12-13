@@ -747,3 +747,17 @@ Drawn in [frames 31 and 45–47](design/slice-3-storyboards.html). Luiz accepted
 | Q335 | **Get jean's new dots** after Open from GitHub: fetch, fast-forward if nothing changed here, otherwise jean's dots on their own lane; part of job C? | Yes | Yes, in principle. | SPEC §13, frame 46 |
 
 Consequences: the frames of slice 3b are reviewed for their look before the units are written.
+
+## Round 44 (2026-12-13): specifying slice 3b, third round, after Luiz's review of the frames
+
+From Luiz's review ([review-luiz-2026-12-13.md](design/review-luiz-2026-12-13.md), each comment answered): slice 3b lives in one **Setup settings** window (Libraries, Updates, Sharing, People), a few switches and buttons, the details on hover; Open from GitHub is a gallery. Drawn in [frames 31, 45–49](design/slice-3-storyboards.html); frames 48–49 in the agreed timeline (A2, Q283), at Luiz's request, with every case after Get them, each to become a test of the build unit.
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q336 | Settings › People: OwnTech by default and fixed, others added once by GitHub name; the gallery finds their shared setups (branches of their Core fork holding an OwnStudio setup)? | Yes | Yes. | frame 46 |
+| Q337 | Share asks one line, "What is it?", filled from the last milestone; kept in the setup; the card's comment? | Yes | Yes. | frames 45, 46 |
+| Q338 | Private: Invite… by GitHub name; the invited see it in their gallery, nobody else? | Yes | Yes. | frame 45 |
+| Q339 | A card's picture drawn from `ownstudio/setup.yaml` when the gallery opens; no image file in the setup? | Yes | Yes. | frame 46 |
+| Q340 | Opening a card: your copy, the author as a remote; their new dots one line in Settings › Updates with Get them (Q335's fetch)? | Yes | Yes; Luiz asked to see it in the timeline we agreed on, with every case after Get them, and tests for them. | frames 48, 49 |
+
+Consequences: Q330's address field and Q335's "Get jean's new dots" button are replaced by the gallery and the Updates line; the six cases of frame 49 are the build unit's tests.
