@@ -75,4 +75,12 @@ export interface BuildService {
      * (Ctrl+click, completion, hover). Started in the background; a no-op while it is fresh.
      */
     refreshCodeTools(folder: string): Promise<'fresh' | 'started' | 'running'>;
+    /**
+     * #107: repairs the Zephyr module the last failed build found damaged (its folder moved aside, its line
+     * removed from PlatformIO's state.json); returns what was done, empty when there was nothing to repair.
+     */
+    repairModules(folder: string): Promise<string[]>;
 }
+
+/** #107: a failed build whose error starts with this found a module of PlatformIO's store damaged; Repair mends it. */
+export const DAMAGED_MODULES = 'PlatformIO\'s Zephyr modules are damaged: an install was interrupted';

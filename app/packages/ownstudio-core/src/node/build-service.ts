@@ -6,8 +6,9 @@ import * as path from 'path';
 import { promisify } from 'util';
 import { injectable } from '@theia/core/shared/inversify';
 import {
-    ansi, BuildClient, BuildIdentity, BuildPhase, BuildResult, BuildService, SerialCommand, onlyColours, stripAnsi
+    ansi, BuildClient, BuildIdentity, BuildPhase, BuildResult, BuildService, DAMAGED_MODULES, SerialCommand, onlyColours, stripAnsi
 } from '../common/build-protocol.js';
+import { COMPILING, DamagedModule, damagedModule, INSTALLING, repairModule } from './zephyr-modules.js';
 
 const exec = promisify(execFile);
 /** F5: the inputs that change compile flags; editing code does not. */
@@ -155,6 +156,14 @@ export class BuildServiceImpl implements BuildService {
         const generated = await this.snapshotGeneratedCoreFiles(folder);
         try {
             await this.run('build', this.pio, ['run'], folder, this.buildEnv(header));
+        } catch (error) {
+            // #107: a module of PlatformIO's store left half installed fails every build: say so, and offer Repair.
+            const damaged = damagedModule((error as { lines?: string[] }).lines ?? []);
+            if (damaged) {
+                this.damaged = damaged;
+                throw new Error(`${DAMAGED_MODULES} (${damaged.module}). Repair moves it aside, and the next build installs it again.`);
+            }
+            throw error;
         } finally {
             await this.restoreGeneratedCoreFiles(folder, generated);
         }
@@ -185,7 +194,31 @@ export class BuildServiceImpl implements BuildService {
         };
     }
 
-    protected codeTools: { folder: string; child: ChildProcess; closed: Promise<void> } | undefined;
+    /** #107: the module the last failed build found damaged, for Repair. */
+    protected damaged: DamagedModule | undefined;
+
+    async repairModules(folder: string): Promise<string[]> {
+        this.validate(folder);
+        const damaged = this.damaged;
+        if (!damaged) {
+            return [];
+        }
+        await this.stopCodeTools();     // nothing installs into the store while it is repaired
+        const done = await repairModule(damaged);
+        this.damaged = undefined;
+        for (const line of done) {
+            this.emit('build', `Repair: ${line}`);
+        }
+        return done;
+    }
+
+    /**
+     * #107: `installing` while PlatformIO installs packages or Zephyr modules into its shared store: a build
+     * waits for that to end (a kill then left a module half cloned), then stops the index.
+     */
+    protected codeTools: {
+        folder: string; child: ChildProcess; closed: Promise<void>; installing: boolean; installed: Promise<void>;
+    } | undefined;
 
     async refreshCodeTools(folder: string): Promise<'fresh' | 'started' | 'running'> {
         this.validate(folder);
@@ -206,13 +239,37 @@ export class BuildServiceImpl implements BuildService {
         const generated = await this.snapshotGeneratedCoreFiles(folder);
         const started = Date.now();
         this.emit('index', 'Code tools: indexing the build for Ctrl+click, completion and hover (about 2 min, in the background)…');
+        // #107: in its own process group, so that stopping it stops what it started (git, cmake) too.
         const child = spawn(this.pio, ['run', '--target', 'compiledb'], {
-            cwd: folder, env: { ...process.env, ...this.buildEnv(header) }, stdio: 'ignore',
+            cwd: folder, env: { ...process.env, ...this.buildEnv(header) }, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
         });
         let closed!: () => void;
-        this.codeTools = { folder, child, closed: new Promise<void>(resolve => { closed = resolve; }) };
+        let installed!: () => void;
+        const tools = {
+            folder, child, closed: new Promise<void>(resolve => { closed = resolve; }),
+            installing: false, installed: new Promise<void>(resolve => { installed = resolve; }),
+        };
+        this.codeTools = tools;
+        let tail = '';
+        const read = (chunk: Buffer): void => {
+            tail += chunk.toString();
+            const lines = tail.split(/[\r\n]+/);
+            tail = lines.pop() ?? '';
+            for (const line of lines.map(l => stripAnsi(l))) {
+                if (COMPILING.test(line)) {
+                    tools.installing = false;
+                    installed();
+                } else if (INSTALLING.test(line)) {
+                    tools.installing = true;
+                }
+            }
+        };
+        child.stdout?.on('data', read);
+        child.stderr?.on('data', read);
         child.on('error', () => undefined);
         child.on('close', async code => {
+            tools.installing = false;
+            installed();
             if (this.codeTools?.child === child) {
                 this.codeTools = undefined;
             }
@@ -230,10 +287,21 @@ export class BuildServiceImpl implements BuildService {
     /** Stops a running index and waits until it has put Core's generated files back. */
     protected async stopCodeTools(): Promise<void> {
         const running = this.codeTools;
-        if (running) {
-            running.child.kill();
-            await running.closed;
+        if (!running) {
+            return;
         }
+        if (running.installing) {
+            // #107: a kill now would leave a package or module of PlatformIO's shared store half installed.
+            this.emit('build', 'Waiting for PlatformIO to finish installing (the code index started it)…');
+            await Promise.race([running.installed, running.closed]);
+        }
+        try {
+            process.kill(-running.child.pid!, 'SIGTERM');       // the index and everything it started
+        } catch {
+            // already gone
+        }
+        running.child.kill();       // marks it as stopped for the build (its closing message)
+        await running.closed;
     }
 
     async clean(folder: string): Promise<void> {
@@ -305,6 +373,7 @@ export class BuildServiceImpl implements BuildService {
             const colour = command === this.pio ? { PLATFORMIO_FORCE_ANSI: 'true' } : {};
             const child = spawn(command, args, { cwd, env: { ...process.env, ...colour, ...extraEnv }, stdio: ['ignore', 'pipe', 'pipe'] });
             let tail = '';
+            const recent: string[] = [];
             const read = (chunk: Buffer): void => {
                 tail += chunk.toString();
                 const lines = tail.split(/[\r\n]+/);
@@ -312,6 +381,8 @@ export class BuildServiceImpl implements BuildService {
                 for (const raw of lines) {
                     const line = onlyColours(raw);
                     if (!line) { continue; }
+                    recent.push(stripAnsi(line));
+                    recent.splice(0, recent.length - 200);
                     const progress = phase === 'flash' ? byteProgress(stripAnsi(line)) : undefined;
                     const shown = progress ? `Uploading ${progress.current} / ${progress.total} bytes` : line;
                     this.emit(phase, shown, progress?.current, progress?.total);
@@ -323,11 +394,13 @@ export class BuildServiceImpl implements BuildService {
             child.on('close', code => {
                 if (tail.trim()) {
                     const line = onlyColours(tail.trim());
+                    recent.push(stripAnsi(line));
                     const progress = phase === 'flash' ? byteProgress(stripAnsi(line)) : undefined;
                     const shown = progress ? `Uploading ${progress.current} / ${progress.total} bytes` : line;
                     this.emit(phase, shown, progress?.current, progress?.total);
                 }
-                code === 0 ? resolve() : reject(new Error(`${command} stopped with exit code ${code}.`));
+                // #107: the last lines go with the error, for what a build's failure says
+                code === 0 ? resolve() : reject(Object.assign(new Error(`${command} stopped with exit code ${code}.`), { lines: recent }));
             });
         });
     }

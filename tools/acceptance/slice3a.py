@@ -77,6 +77,17 @@ def slice3a_stages(run, trial):
         subprocess.run(["git", "-C", str(folder), "-c", "user.name=acceptance", "-c", "user.email=acceptance@ownstudio",
                         "commit", "-qam", "a probe the firmware does not publish"], check=True)
 
+    def repair_107():
+        """#107: a build on a fake module store with a half-installed module, then Repair (PlatformIO's own store untouched)."""
+        folder = trial_copy("repair-107")
+        shots = run.shots / "repair-107"
+        shots.mkdir(parents=True, exist_ok=True)
+        store = shots / "fake-store" / "_pio"
+        prepare("repair-107-test.mjs", store)
+        return run.app("repair-107", "#107 a damaged PlatformIO module: the sentence, Repair, the build again", "repair-107-test.mjs",
+                       folder, folder, store, shots, env={**FAKE, "OWNSTUDIO_PIO": str(SHOTS / "damaged-store-pio.mjs"),
+                                                          "OWNSTUDIO_TEST_PIO_STORE": str(store)})
+
     def nav_copy(stage):
         """The navigation test's own setup (tools/storyboard-shots/README.md): a buck setup made from Core."""
         return run.copy(stage, of=pathlib.Path(os.environ.get("OWNSTUDIO_NAV_SETUP", "/data/ownstudio/build/nav-home/setups/twist-buck")))
@@ -104,6 +115,7 @@ def slice3a_stages(run, trial):
         ("w13", unit("w13", "W13 a serial capture and its tile", "serial-capture-w13-test.mjs",
                      before=prepared("serial-capture-w13-test.mjs", True))),
         ("w14", unit("w14", "W14 names across panels", "names-w14-test.mjs", before=prepared("names-w14-test.mjs"))),
+        ("repair-107", repair_107),
         ("navigation", lambda: run.app("navigation", "navigation: every workbench, tab and level, then 500 clicks", "navigation-test.mjs",
                                        nav_copy("navigation"), "src/main.cpp", "500", timeout=1800)),
     ]

@@ -154,3 +154,70 @@ test('#58: the identity script puts the header into the files that carry the ide
     assert.match(IDENTITY_SCRIPT, /"main\.cpp"/);
     for (const macro of ['BUILD_SOURCE_HASH', 'BUILD_COMMIT', 'BUILD_DIRTY']) { assert.ok(IDENTITY_SCRIPT.includes(macro)); }
 });
+
+test('#107: a build waits while the code index installs into PlatformIO\'s store, then stops it with all it started', async () => {
+    const { folder, python } = fixture();
+    // The index: installs for 1.5 s (a child like git's clone beside it), then compiles for long.
+    // The build: notes whether the install was over when it started.
+    const pio = executable(folder, 'installing-pio.cjs', `
+const fs = require('fs'), { spawn } = require('child_process');
+if (process.argv.includes('compiledb')) {
+  const clone = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
+  fs.mkdirSync('.pio', { recursive: true }); fs.writeFileSync('.pio/clone-pid', String(clone.pid));
+  console.log('Installing \`thingset-zephyr-sdk\` project');
+  console.log("Cloning into '/somewhere/_pio/thingset-zephyr-sdk'...");
+  setTimeout(() => { fs.writeFileSync('.pio/installed', 'yes'); console.log('Building compilation database compile_commands.json'); }, 1500);
+  setTimeout(() => {}, 60000);
+} else {
+  fs.mkdirSync('.pio/build/USB', { recursive: true });
+  fs.writeFileSync('.pio/build-saw', fs.existsSync('.pio/installed') ? 'installed' : 'half installed');
+  fs.writeFileSync('.pio/build/USB/firmware.mcuboot.bin', Buffer.alloc(64, 7));
+}
+`);
+    const service = new TestBuildService(pio, python);
+    const events: BuildEvent[] = [];
+    service.setClient({ onBuildEvent: (e: BuildEvent) => events.push(e) } as BuildClient);
+    assert.equal(await service.refreshCodeTools(folder), 'started');
+    await new Promise(r => setTimeout(r, 400));
+    await service.build(folder);
+    assert.equal(fs.readFileSync(path.join(folder, '.pio', 'build-saw'), 'utf8'), 'installed');
+    assert.ok(events.some(e => /Waiting for PlatformIO to finish installing/.test(e.text)));
+    const clone = Number(fs.readFileSync(path.join(folder, '.pio', 'clone-pid'), 'utf8'));
+    await new Promise(r => setTimeout(r, 300));
+    assert.throws(() => process.kill(clone, 0), 'the index\'s own child is stopped with it');
+    // the build started the index again after it: stopped here, as the next build would
+    await (service as unknown as { stopCodeTools(): Promise<void> }).stopCodeTools();
+});
+
+test('#107: a build failing on a half-installed module says so; Repair mends the store', async () => {
+    const { folder, python } = fixture();
+    const store = path.join(folder, 'pio-home', 'packages', 'framework-zephyr@3.40000.0', '_pio');
+    fs.mkdirSync(path.join(store, 'thingset-zephyr-sdk'), { recursive: true });
+    fs.writeFileSync(path.join(store, 'state.json'), JSON.stringify({ 'thingset-zephyr-sdk': 'e574', 'hal_stm32': '2e58' }));
+    const pio = executable(folder, 'damaged-pio.cjs', `
+console.log('Installing \`thingset-zephyr-sdk\` project');
+console.log("error: could not lock config file ${store}/thingset-zephyr-sdk/.git/config: No such file or directory");
+console.log('Failed to install the \`thingset-zephyr-sdk\` project!');
+process.exit(1);
+`);
+    class NoIndex extends TestBuildService { override async refreshCodeTools(): Promise<'fresh'> { return 'fresh'; } }
+    const service = new NoIndex(pio, python);
+    service.setClient({ onBuildEvent: () => undefined } as BuildClient);
+    const { DAMAGED_MODULES } = await import('../common/build-protocol.js');
+    await assert.rejects(service.build(folder), (error: Error) => error.message.startsWith(DAMAGED_MODULES) && /thingset-zephyr-sdk/.test(error.message));
+    const done = await service.repairModules(folder);
+    assert.equal(done.length, 2);
+    assert.ok(!fs.existsSync(path.join(store, 'thingset-zephyr-sdk')));
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(store, 'state.json'), 'utf8')), { 'hal_stm32': '2e58' });
+    assert.deepEqual(await service.repairModules(folder), [], 'nothing left to repair');
+});
+
+test('#107: an ordinary build failure stays as it was, with nothing to repair', async () => {
+    const { folder, python } = fixture();
+    const pio = executable(folder, 'failing-pio.cjs', `console.log("src/main.cpp:1:1: error: expected ';'"); process.exit(1);`);
+    class NoIndex extends TestBuildService { override async refreshCodeTools(): Promise<'fresh'> { return 'fresh'; } }
+    const service = new NoIndex(pio, python);
+    service.setClient({ onBuildEvent: () => undefined } as BuildClient);
+    await assert.rejects(service.build(folder), /stopped with exit code 1/);
+    assert.deepEqual(await service.repairModules(folder), []);
+});

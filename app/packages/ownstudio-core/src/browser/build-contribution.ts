@@ -9,7 +9,7 @@ import { TabBarToolbarContribution, TabBarToolbarRegistry } from '@theia/core/li
 import { WorkspaceService } from '@theia/workspace/lib/browser';
 import { OutputChannel, OutputChannelManager, OutputChannelSeverity } from '@theia/output/lib/browser/output-channel';
 import { TerminalService } from '@theia/terminal/lib/browser/base/terminal-service';
-import { BuildClient, BuildEvent, BuildResult, BuildService, stripAnsi } from '../common/build-protocol.js';
+import { BuildClient, BuildEvent, BuildResult, BuildService, DAMAGED_MODULES, stripAnsi } from '../common/build-protocol.js';
 import { uploadTarget } from '../common/board-protocol.js';
 import { SetupService } from '../common/setup-protocol.js';
 import { BOTTOM_SLOTS } from '../common/window-layout.js';
@@ -142,7 +142,19 @@ export class BuildContribution implements CommandContribution, KeybindingContrib
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             this.output.appendLine(`Error: ${message}`, OutputChannelSeverity.Error);     // F10: red
-            this.messages.error(`${label} failed: ${message}`);
+            if (message.startsWith(DAMAGED_MODULES)) {
+                // #107: PlatformIO's store mended in one click, then the build again
+                const repair = 'Repair';
+                void this.messages.error(`${label} failed: ${message}`, repair).then(chosen => chosen !== repair ? undefined
+                    : this.perform('Repairing PlatformIO\'s modules, then building', false, async again => {
+                        if (!(await this.builds.repairModules(again)).length) {
+                            throw new Error('Nothing was left to repair: build again.');
+                        }
+                        await this.build(again);
+                    }));
+            } else {
+                this.messages.error(`${label} failed: ${message}`);
+            }
         } finally {
             this.progress?.cancel();
             this.progress = undefined;
