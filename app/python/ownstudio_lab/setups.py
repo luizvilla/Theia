@@ -612,7 +612,7 @@ def main(argv):
     """python -m ownstudio_lab.setups <command> ... ; prints JSON.
 
     mirror <upstream> <mirror>
-    create <mirror> <dest> <board> [name] [boards root]
+    create <mirror> <dest> <board> [name] [boards root] [Core's URL, the core remote]
     event <setup> <event> <summary>
     timeline <setup> [ref]
     restore <setup> <commit> [preview commit]
@@ -639,7 +639,8 @@ def main(argv):
         elif cmd == "create":
             out = {"setup": create_setup(args[0], args[1], args[2],
                                           name=args[3] if len(args) > 3 else None,
-                                          board_root=args[4] if len(args) > 4 else None)}
+                                          board_root=args[4] if len(args) > 4 else None,
+                                          upstream=args[5] if len(args) > 5 else None)}
         elif cmd == "event":
             out = asdict(commit_event(args[0], args[1], args[2], exclude=args[3:]))
         elif cmd == "timeline":

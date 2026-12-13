@@ -15,7 +15,8 @@ import { Message } from '@theia/core/shared/@lumino/messaging';
 import { CommandContribution, CommandRegistry } from '@theia/core/lib/common';
 import URI from '@theia/core/lib/common/uri';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
-import { LibraryRow, SetupService, SharingStatus } from '../common/setup-protocol.js';
+import { LibraryRow, Person, SetupService, SharingStatus } from '../common/setup-protocol.js';
+import { avatarColour, peopleLine, personLabel } from '../common/gallery.js';
 import { initial, libraryChip, libraryPinHover, settingsSections, SettingsSection, SHARED_WHAT } from '../common/setup-settings.js';
 import { ClipboardService } from '@theia/core/lib/browser/clipboard-service';
 import { GitHubSignIn } from './github-sign-in.js';
@@ -46,6 +47,11 @@ export class SetupSettingsWidget extends ReactWidget {
     protected shareSaid: { text: string; tone?: 'warn' } | undefined;
     /** What the last Update said (one dot, a lane on the side). */
     protected updateSaid: { line: 'core' | 'libraries'; text: string; tone?: 'warn' } | undefined;
+
+    /** Settings › People (frame 56): the list at once, the counts once the gallery was read. */
+    protected peopleList: Person[] | undefined;
+    protected followName = '';
+    protected peopleSaid: { text: string; tone?: 'warn' } | undefined;
 
     section: SettingsSection = 'libraries';
     protected folder: string | undefined;
@@ -104,6 +110,7 @@ export class SetupSettingsWidget extends ReactWidget {
         this.updates.viewing = section === 'updates' && this.isVisible;
         if (section === 'updates') { void this.updates.seen(); }
         if (section === 'sharing') { void this.readSharing(); }
+        if (section === 'people') { void this.readPeople(); }
         this.update();
     }
 
@@ -195,7 +202,7 @@ export class SetupSettingsWidget extends ReactWidget {
             </div>
             <div className='ownstudio-settings-body' data-settings-body={this.section}>
                 {this.section === 'libraries' ? this.renderLibraries() : this.section === 'updates' ? this.renderUpdates()
-                    : this.section === 'sharing' ? this.renderSharing() : this.renderLater()}
+                    : this.section === 'sharing' ? this.renderSharing() : this.section === 'people' ? this.renderPeople() : this.renderLater()}
             </div>
         </div>;
     }
@@ -423,6 +430,87 @@ export class SetupSettingsWidget extends ReactWidget {
             </div>}
             {login && <div className='ownstudio-muted ownstudio-settings-note'>
                 <a href='#' data-sign-out onClick={e => { e.preventDefault(); void this.signIn.signOut().then(() => this.readSharing()); }}>Sign out of GitHub</a></div>}
+        </>;
+    }
+
+    protected async readPeople(counts = true): Promise<void> {
+        try {
+            const list = await this.setups.people();
+            const known = new Map((this.peopleList ?? []).map(p => [p.login.toLowerCase(), p.shared]));
+            this.peopleList = list.map(p => ({ ...p, shared: known.get(p.login.toLowerCase()) }));
+            this.update();
+            if (counts) {
+                const g = await this.setups.gallery();
+                this.peopleList = g.people;
+                this.update();
+            }
+        } catch (error) {
+            this.peopleSaid = { text: error instanceof Error ? error.message : String(error), tone: 'warn' };
+            this.update();
+        }
+    }
+
+    protected async follow(): Promise<void> {
+        const name = this.followName.trim();
+        if (!name || this.busy) { return; }
+        this.busy = 'follow';
+        this.peopleSaid = undefined;
+        this.update();
+        try {
+            if (!await this.signIn.ensure('to follow someone')) { return; }      // Q349: asked here the first time
+            await this.setups.follow(name);
+            this.followName = '';
+            this.peopleSaid = { text: `Following ${name}: their shared setups are in File → Open from GitHub…` };
+        } catch (error) {
+            this.peopleSaid = { text: error instanceof Error ? error.message : String(error), tone: 'warn' };
+        } finally {
+            this.busy = undefined;
+            await this.readPeople();
+        }
+    }
+
+    protected async stopFollowing(login: string): Promise<void> {
+        this.menu = undefined;
+        try {
+            this.peopleList = (await this.setups.unfollow(login)).map(p => ({ ...p, shared: this.peopleList?.find(q => q.login === p.login)?.shared }));
+            this.peopleSaid = { text: `No longer following ${login}.` };
+        } catch (error) {
+            this.peopleSaid = { text: error instanceof Error ? error.message : String(error), tone: 'warn' };
+        }
+        this.update();
+    }
+
+    protected renderPeople(): React.ReactNode {
+        const list = this.peopleList;
+        if (!list) {
+            return <div className='ownstudio-muted'>Reading…</div>;
+        }
+        return <>
+            {this.signIn.render()}
+            {list.map(p => <div key={p.login} className='ownstudio-settings-row' data-people-row={p.login}>
+                <span className='ownstudio-avatar' style={{ background: avatarColour(p.login) }}>{p.fixed ? 'O' : initial(p.login)}</span>
+                <div className='ownstudio-settings-row-text'>
+                    <div className='ownstudio-settings-row-name'>{personLabel(p.login)}</div>
+                    <div className='ownstudio-settings-row-line' data-people-shared={p.shared ?? ''}>{peopleLine(p)}</div>
+                </div>
+                {p.fixed
+                    ? <span className='ownstudio-chip' data-people-fixed>always followed</span>
+                    : <span className='ownstudio-settings-menu-anchor' data-library-menu={`people:${p.login}`}>
+                        <span className={codicon('ellipsis') + ' ownstudio-settings-more'} data-people-menu={p.login}
+                            onClick={() => { this.menu = this.menu === `people:${p.login}` ? undefined : `people:${p.login}`; this.update(); }} />
+                        {this.menu === `people:${p.login}` && <div className='ownstudio-settings-menu'>
+                            <div data-people-stop={p.login} onClick={() => void this.stopFollowing(p.login)}>Stop following</div>
+                        </div>}
+                    </span>}
+            </div>)}
+            <form className='ownstudio-people-follow' onSubmit={e => { e.preventDefault(); void this.follow(); }}>
+                <input className='theia-input' data-people-name placeholder='GitHub name' value={this.followName}
+                    onChange={e => { this.followName = e.currentTarget.value; this.update(); }} />
+                <button type='submit' className='theia-button' data-people-follow disabled={!!this.busy || !this.followName.trim()}>
+                    {this.busy === 'follow' ? 'Following…' : 'Follow'}</button>
+            </form>
+            {this.peopleSaid && <div className={'ownstudio-settings-said' + (this.peopleSaid.tone ? '' : ' ownstudio-ok')} data-people-said>{this.peopleSaid.text}</div>}
+            <div className='ownstudio-muted ownstudio-settings-note'>Their shared setups are in File → Open from GitHub…, OwnTech's examples among them.</div>
         </>;
     }
 

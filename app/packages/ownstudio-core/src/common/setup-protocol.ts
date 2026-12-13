@@ -79,6 +79,14 @@ export interface SetupService {
     invited(folder: string): Promise<{ login: string; accepted: boolean }[]>;
     /** L3 (Q334): an edited library's commit to the person's fork of it; lib_deps back to a pinned URL. */
     publishLibrary(folder: string, name: string): Promise<{ name: string; url: string; commit: string }>;
+    /** L4 (Q336): Settings › People; OwnTech first and fixed. */
+    people(): Promise<Person[]>;
+    follow(login: string): Promise<Person[]>;
+    unfollow(login: string): Promise<Person[]>;
+    /** L4 (Q339): the gallery of File → Open from GitHub…, newest first. */
+    gallery(): Promise<Gallery>;
+    /** L4 (Q340): the person's copy of a card's setup, the author as a remote; returns its folder. */
+    openCard(card: GalleryCard): Promise<{ setup: string; branch: string; remote: string }>;
     /** The canvas section of ownstudio/setup.yaml (plan U8). */
     readCanvas(folder: string): Promise<unknown>;
     /** Writes the canvas section, leaving the rest of setup.yaml as it is. */
@@ -231,6 +239,27 @@ export interface SharingStatus {
     /** Q334: edited libraries whose commit no remote holds. */
     unpublished: { name: string; commit: string; origin: string }[];
 }
+
+/** L4: someone followed in Setup settings › People. */
+export interface Person { login: string; fixed: boolean; shared?: number }
+
+/** L4: a card of the gallery, drawn from the shared branch's ownstudio/setup.yaml. */
+export interface GalleryCard {
+    owner: string;
+    repo: string;
+    /** Empty for an invitation not accepted yet (its branches cannot be read before). */
+    branch: string;
+    name: string;
+    board: string;
+    /** "What is it?", written when sharing. */
+    what: string;
+    canvas: { nodes?: { id: string; part: string }[]; wires?: unknown[] } | null;
+    date: string;
+    private: boolean;
+    invitation: string | null;
+}
+
+export interface Gallery { cards: GalleryCard[]; people: Person[]; unreachable: string[] }
 
 /** L1: a row of Setup settings › Libraries (ownstudio_lab.libraries.Library). */
 export interface LibraryRow {

@@ -219,7 +219,7 @@ class Handler(BaseHTTPRequestHandler):
                 for u in meta.get("invited", []):
                     if u.lower() == me.lower():
                         owner, name = key.split("/")
-                        out.append({"id": f"{key}:{u}", "repository": {"full_name": key, "owner": {"login": owner}, "name": name}})
+                        out.append({"id": f"{key}:{u}", "inviter": {"login": owner}, "repository": f.repo_json(state, owner, name)})
             return 200, out
         m = re.match(r"^/user/repository_invitations/(.+)$", path)
         if m and method == "PATCH":
@@ -230,6 +230,22 @@ class Handler(BaseHTTPRequestHandler):
             meta["invited"].remove(user)
             meta.setdefault("collaborators", []).append(user)
             return 204, {}
+        m = re.match(r"^/users/([^/]+)$", path)
+        if m and method == "GET":
+            user = m.group(1)
+            known = {o.lower() for o in os.listdir(f.root) if os.path.isdir(os.path.join(f.root, o))} | {u.lower() for u in state.get("tokens", {}).values()}
+            return (200, {"login": user}) if user.lower() in known else (404, {"message": "Not Found"})
+        m = re.match(r"^/repos/([^/]+)/([^/]+)/commits/([0-9a-f]{7,40})$", path)
+        if m and method == "GET":
+            owner, name, sha = m.groups()
+            if not f.exists(owner, name) or not f.can_see(state, me, owner, name):
+                return 404, {"message": "Not Found"}
+            out = subprocess.run(["git", "-C", standin.bare_path(f.root, owner, name), "show", "-s", "--format=%cI%x00%an%x00%s", sha],
+                                 capture_output=True, text=True)
+            if out.returncode != 0:
+                return 404, {"message": "Not Found"}
+            date, author, subject = out.stdout.strip().split("\0")
+            return 200, {"sha": sha, "commit": {"committer": {"date": date}, "author": {"name": author, "date": date}, "message": subject}}
         m = re.match(r"^/users/([^/]+)/repos$", path)
         if m and method == "GET":
             owner = m.group(1)

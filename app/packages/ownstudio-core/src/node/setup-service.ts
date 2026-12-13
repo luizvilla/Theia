@@ -17,7 +17,7 @@ import { injectable } from '@theia/core/shared/inversify';
 import { dump, load } from 'js-yaml';
 import {
     BoardDefinition, DotPreview, ExampleLoaded, MoveResult, PlantSync, SetupHead, SetupService, SetupSummary, StartInfo, TimelineStrip, setupSlug,
-    ControlCheck, WiringShown, LibraryRow, UpdatesStatus, CoreUpdateResult, SignInCode, SharingStatus,
+    ControlCheck, WiringShown, LibraryRow, UpdatesStatus, CoreUpdateResult, SignInCode, SharingStatus, Person, Gallery, GalleryCard,
     FileWatching,
 } from '../common/setup-protocol.js';
 import { DesignSheets } from '../common/design-sheet.js';
@@ -86,7 +86,7 @@ export class SetupServiceImpl implements SetupService {
         for (let n = 2; fs.existsSync(dest); n++) {
             dest = `${base}-${n}`;
         }
-        const out = await this.run('ownstudio_lab.setups', ['create', this.mirror, dest, board, name, this.boards]) as { setup: string };
+        const out = await this.run('ownstudio_lab.setups', ['create', this.mirror, dest, board, name, this.boards, process.env.OWNSTUDIO_CORE_UPSTREAM || CORE_UPSTREAM]) as { setup: string };
         return out.setup;
     }
 
@@ -481,6 +481,17 @@ export class SetupServiceImpl implements SetupService {
     invited(folder: string): Promise<{ login: string; accepted: boolean }[]> { return this.run('ownstudio_lab.sharing', ['invited', folder]) as Promise<{ login: string; accepted: boolean }[]>; }
     publishLibrary(folder: string, name: string): Promise<{ name: string; url: string; commit: string }> {
         return this.run('ownstudio_lab.sharing', ['publish-library', folder, name]) as Promise<{ name: string; url: string; commit: string }>;
+    }
+    async people(): Promise<Person[]> { return (await this.run('ownstudio_lab.gallery', ['people']) as { people: Person[] }).people; }
+    async follow(login: string): Promise<Person[]> { return (await this.run('ownstudio_lab.gallery', ['follow', login]) as { people: Person[] }).people; }
+    async unfollow(login: string): Promise<Person[]> { return (await this.run('ownstudio_lab.gallery', ['unfollow', login]) as { people: Person[] }).people; }
+    gallery(): Promise<Gallery> { return this.run('ownstudio_lab.gallery', ['gallery']) as Promise<Gallery>; }
+    async openCard(card: GalleryCard): Promise<{ setup: string; branch: string; remote: string }> {
+        if (Date.now() - this.coreUpdatedAt > 60_000) {     // the copy starts from the Core mirror, as New setup does
+            await this.updateCore();
+        }
+        return await this.run('ownstudio_lab.gallery', ['open', card.owner, card.repo, card.branch, this.mirror,
+            process.env.OWNSTUDIO_CORE_UPSTREAM || CORE_UPSTREAM, card.invitation ?? '']) as { setup: string; branch: string; remote: string };
     }
 
     async loadExample(folder: string, example: string): Promise<ExampleLoaded> {

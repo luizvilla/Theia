@@ -8,7 +8,7 @@ export const settingsSections: { id: SettingsSection; label: string; icon: strin
     { id: 'libraries', label: 'Libraries', icon: 'library', comes: '' },
     { id: 'updates', label: 'Updates', icon: 'sync', comes: 'Core, libraries and colleagues, with Look for updates (slice 3b, L2).' },
     { id: 'sharing', label: 'Sharing', icon: 'cloud-upload', comes: '' },
-    { id: 'people', label: 'People', icon: 'person', comes: 'Whose setups you follow (slice 3b, L4).' },
+    { id: 'people', label: 'People', icon: 'person', comes: '' },
 ];
 
 /** The chip of a row (frame 31): only what the person should notice; a pinned library shows its pin on hover. */

@@ -109,7 +109,7 @@ The converter exchanges energy with the **environment** through **power ports**,
 
 | Menu | Items |
 |---|---|
-| File | New setup…, Open setup…, Open recent ▸, Examples ▸ (the board's examples), Save, Save all, Export ▸ (report, wiring diagram), Preferences, Quit |
+| File | New setup…, Open setup…, Open recent ▸, Open from GitHub…, Examples ▸ (the board's examples), Save, Save all, Export ▸ (report, wiring diagram), Preferences, Quit |
 | Edit | Undo, Redo, Cut, Copy, Paste, Find, Replace |
 | Setup | Add part ▸, Settings…, Check setup, Wiring diagram, Simulation sheet, Open in PulsimGui |
 | Board | Select board…, Boards manager…, Build, Flash, Build and flash, Board info |

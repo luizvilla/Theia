@@ -732,3 +732,22 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-sign-in-title { font-weight: 600; display: flex; align-items: center; gap: 6px; }
 .ownstudio-sign-in-code { font: 600 22px var(--theia-code-font-family, monospace); letter-spacing: 3px; }
 .ownstudio-sign-in-actions { display: flex; gap: 8px; }
+
+/* Slice 3b L4: the gallery of File → Open from GitHub… (frame 46) and Settings › People (frame 56). */
+.ownstudio-gallery { overflow: auto; }
+.ownstudio-gallery-body { padding: 16px 20px; }
+.ownstudio-gallery-head { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; font-size: 13px; flex-wrap: wrap; }
+.ownstudio-gallery-head .ownstudio-chip { cursor: pointer; }
+.ownstudio-chip-on { background: #2f6f53; color: #fff; }
+.ownstudio-gallery-people { margin-left: auto; opacity: 0.75; display: inline-flex; gap: 4px; align-items: center; }
+.ownstudio-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, 202px); gap: 12px; margin-top: 8px; }
+.ownstudio-gallery-card { background: #202624; border: 1px solid #3a413e; border-radius: 8px; padding: 8px; cursor: pointer; }
+.ownstudio-gallery-card:hover { border-color: #3fb27f; }
+.ownstudio-gallery-card.ownstudio-opening { opacity: 0.6; cursor: progress; }
+.ownstudio-gallery-thumb { width: 184px; height: 92px; display: block; }
+.ownstudio-gallery-name { font-size: 14px; margin-top: 6px; }
+.ownstudio-gallery-by { font-size: 12px; opacity: 0.6; }
+.ownstudio-gallery-what { font-size: 12px; margin-top: 4px; font-style: italic; opacity: 0.85; }
+.ownstudio-people-follow { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+.ownstudio-people-follow .theia-input { flex: 1; }
+[data-people-row] .ownstudio-avatar { margin-right: 10px; color: #1d1d1b; }

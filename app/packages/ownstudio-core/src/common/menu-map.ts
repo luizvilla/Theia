@@ -34,6 +34,7 @@ export const MENU_MAP: Menu[] = [
             { label: 'New setup…', command: 'ownstudio.setup.new' },
             { label: 'Open setup…', command: 'workspace:openFolder' },
             { label: 'Open recent', command: 'workspace:openRecent' },
+            { label: 'Open from GitHub…', command: 'ownstudio.setup.openFromGitHub' },
             { label: 'Examples', items: [{ label: 'Examples of the board…', command: 'ownstudio.setup.loadExample' }] },
             '-',
             { label: 'Save', command: 'core.save' },

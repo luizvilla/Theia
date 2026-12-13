@@ -50,4 +50,35 @@ fake=$!
 trap 'kill $fake 2> /dev/null' EXIT
 for _ in $(seq 1 50); do [ -s "$work/fake-github.url" ] && break; sleep 0.1; done
 export OWNSTUDIO_GITHUB_API="$(cat "$work/fake-github.url")" OWNSTUDIO_GITHUB_LOGIN="$(cat "$work/fake-github.url")"
+if [ "$unit" = l4 ]; then   # colleagues who shared, each from their own OwnStudio home and GitHub account
+"$py" - "$work" <<'EOF'
+import json, os, sys, urllib.request
+import yaml
+from ownstudio_lab import github as gh, setups as su, sharing, standin
+work = sys.argv[1]
+core = standin.bare_path(os.path.join(work, "github"), "owntech-foundation", "Core")
+api = os.environ["OWNSTUDIO_GITHUB_API"]
+for login, name, what, visibility, invite in [("jean", "twist-boost", "Boost at 48 V, PI retuned", "public", []),
+                                               ("mariana", "buck-mppt", "MPPT on the solar panel, first try", "private", ["luizvilla"])]:
+    os.environ["OWNSTUDIO_HOME"] = home = os.path.join(work, f"home-{login}")
+    mirror = os.path.join(home, ".cache", "core.git")
+    su.update_mirror(core, mirror)
+    setup = su.create_setup(mirror, os.path.join(home, "setups", name), "twist", name, upstream="https://github.com/owntech-foundation/Core.git")
+    su.load_example(setup, os.path.join(work, "examples"), "TWIST/DC_DC/buck_voltage_mode")
+    path = os.path.join(setup, su.SETUP_FILE)
+    data = yaml.safe_load(open(path))
+    data["canvas"] = {"nodes": [{"id": "board", "part": "twist", "x": 300, "y": 120}, {"id": "load", "part": "resistor", "x": 620, "y": 200}],
+                      "wires": [{"from": {"node": "board", "port": "out"}, "to": {"node": "load", "port": "a"}}]}
+    yaml.safe_dump(data, open(path, "w"), sort_keys=False)
+    su.commit_event(setup, "save", f"{login}: a load on the output")
+    code = gh.start_sign_in()
+    req = urllib.request.Request(api + "/_fake/approve", data=json.dumps({"user_code": code["user_code"], "login": login}).encode(),
+                                 method="POST", headers={"Content-Type": "application/json"})
+    urllib.request.urlopen(req).read()
+    gh.poll_sign_in(code["device_code"])
+    sharing.share(setup, visibility, what)
+    if invite:
+        sharing.invite(setup, invite)
+EOF
+fi
 "$root/tools/storyboard-shots/run.sh" "$port" "$setup" "$root/tools/storyboard-shots/settings-$unit-test.mjs" "$setup"
