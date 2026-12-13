@@ -15,6 +15,9 @@ rm -rf "$work"; mkdir -p "$work"
 for v in $(env | grep -o '^GIT_[A-Z_]*' || true); do unset "$v"; done
 export OWNSTUDIO_GITHUB_ROOT="$work/github" OWNSTUDIO_HOME="$work/home" OWNSTUDIO_EXAMPLES="$work/examples"
 export OWNSTUDIO_PYTHON="$py" OWNSTUDIO_OPEN_LOG="$work/opened.log"
+# Core's own URL, served by the stand-in through git's insteadOf (a caller's local Core, as the acceptance runner sets, is not).
+# The Core mirror is made below from the stand-in, so the app's mirror update fetches from there, never from GitHub.
+export OWNSTUDIO_CORE_UPSTREAM="https://github.com/owntech-foundation/Core.git"
 export PYTHONPATH="$root/app/python${PYTHONPATH:+:$PYTHONPATH}"
 setup="$("$py" - "$work" "$unit" <<'EOF'
 import os, sys
