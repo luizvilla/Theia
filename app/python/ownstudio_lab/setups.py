@@ -31,7 +31,7 @@ EVENT_TRAILER = "OwnStudio-Event"
 SETUP_FILE = "ownstudio/setup.yaml"
 RESTORED_FROM = "ownstudio-restored-from"      # in .git: the branch a restore left
 EVENTS = ("create", "example", "canvas", "code", "design", "build", "flash", "run", "simulate", "milestone", "save",
-          "restore")
+          "restore", "library")
 
 
 class SetupError(Exception):
@@ -581,9 +581,12 @@ def load_example(repo, examples_root, example):
     }
     with open(os.path.join(repo, ORIGIN_FILE), "w", encoding="utf-8") as f:
         yaml.safe_dump(origin, f, sort_keys=False)
+    from . import libraries
+    pins = libraries.pin_all(repo)      # L1, Q331: in the example's own dot
     dot = commit_event(repo, "example", f"example: {os.path.basename(example.rstrip('/'))}",
                        {"OwnStudio-Example": origin["example"]})
-    return {"branch": branch, "previous_branch": previous, "commit": dot.commit, "files": copied, "extras": origin["extras"]}
+    return {"branch": branch, "previous_branch": previous, "commit": dot.commit, "files": copied, "extras": origin["extras"],
+            "libraries": pins}
 
 
 def switch(repo, branch):

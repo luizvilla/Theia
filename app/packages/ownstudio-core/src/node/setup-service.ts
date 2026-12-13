@@ -17,7 +17,7 @@ import { injectable } from '@theia/core/shared/inversify';
 import { dump, load } from 'js-yaml';
 import {
     BoardDefinition, DotPreview, ExampleLoaded, MoveResult, PlantSync, SetupHead, SetupService, SetupSummary, StartInfo, TimelineStrip, setupSlug,
-    ControlCheck, WiringShown,
+    ControlCheck, WiringShown, LibraryRow,
     FileWatching,
 } from '../common/setup-protocol.js';
 import { DesignSheets } from '../common/design-sheet.js';
@@ -439,6 +439,18 @@ export class SetupServiceImpl implements SetupService {
                     }
                 });
         });
+    }
+
+    async libraries(folder: string, fetch = false): Promise<LibraryRow[]> {
+        return await this.run('ownstudio_lab.libraries', ['list', folder, ...(fetch ? ['fetch'] : [])]) as LibraryRow[];
+    }
+
+    async setLibrary(folder: string, name: string, on: boolean): Promise<{ commit: string }> {
+        return await this.run('ownstudio_lab.libraries', ['set', folder, name, on ? 'on' : 'off']) as { commit: string };
+    }
+
+    async addLibrary(folder: string, address: string): Promise<{ name: string; commit: string; pin: string; branch: string | null }> {
+        return await this.run('ownstudio_lab.libraries', ['add', folder, address]) as { name: string; commit: string; pin: string; branch: string | null };
     }
 
     async loadExample(folder: string, example: string): Promise<ExampleLoaded> {

@@ -67,7 +67,7 @@ export const MENU_MAP: Menu[] = [
                 { label: 'Electronic load', command: addPartCommand('electronic-load') },
                 { label: 'Multimeter', command: addPartCommand('multimeter') },
             ] },
-            later('Libraries…', 3),
+            { label: 'Settings…', command: 'ownstudio.setup.settings' },
             { label: 'Check setup', command: 'ownstudio.setup.check' },
             '-',
             { label: 'Wiring diagram', command: 'ownstudio.setup.wiringDiagram' },

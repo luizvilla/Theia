@@ -142,6 +142,22 @@ export class BuildServiceImpl implements BuildService {
         }
     }
 
+    /**
+     * L1 (ADR 0038): PlatformIO keeps a library it already holds, so a copy at another commit than the setup's pin
+     * (after a restore, a switch) is dropped first and the build fetches the pin. Never stops a build.
+     */
+    protected async syncLibraries(folder: string): Promise<void> {
+        try {
+            const { stdout } = await exec(process.env.OWNSTUDIO_PYTHON || 'python3', ['-m', 'ownstudio_lab.libraries', 'sync', folder], { env: { ...process.env, PYTHONUNBUFFERED: '1' } });
+            const dropped = (JSON.parse(stdout) as { dropped?: string[] }).dropped ?? [];
+            if (dropped.length) {
+                this.emit('build', `Libraries at another commit than the setup's pin, fetched again: ${dropped.join(', ')}`);
+            }
+        } catch (error) {
+            console.warn('libraries not synced before the build', error);
+        }
+    }
+
     async build(folder: string): Promise<BuildResult> {
         this.validate(folder);
         await this.stopCodeTools();     // one PlatformIO at a time in .pio: the build wins, the index runs again after
@@ -152,6 +168,7 @@ export class BuildServiceImpl implements BuildService {
         const header = path.join(ownBuild, 'build_identity.h');
         await fs.promises.writeFile(header, this.header(identity));
         await fs.promises.writeFile(identityScript(header), IDENTITY_SCRIPT);
+        await this.syncLibraries(folder);
         this.emit('build', `> ${this.pio} run`);
         const generated = await this.snapshotGeneratedCoreFiles(folder);
         try {

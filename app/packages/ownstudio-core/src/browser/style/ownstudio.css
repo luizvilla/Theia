@@ -677,3 +677,39 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-requirement-fail b { color: #ef6b5b; }
 .ownstudio-requirement-stale b, .ownstudio-requirement-none b, .ownstudio-requirement-measured b { color: #8ea29c; }
 .ownstudio-requirement-badge { pointer-events: none; }
+
+/* Slice 3b: Setup settings (frames 31, 45–57): sections on the left, a few rows with a switch or one button. */
+.ownstudio-settings { overflow: auto; }
+.ownstudio-settings-window { display: flex; min-height: 100%; max-width: 820px; }
+.ownstudio-settings-sections { width: 160px; flex: none; padding: 10px 0; background: var(--theia-sideBar-background); }
+.ownstudio-settings-section { display: flex; align-items: center; gap: 8px; padding: 8px 14px; cursor: pointer; border-left: 3px solid transparent; }
+.ownstudio-settings-section.ownstudio-selected { background: var(--theia-list-inactiveSelectionBackground); border-left-color: #3fb27f; }
+.ownstudio-settings-body { flex: 1; padding: 12px 20px; position: relative; }
+.ownstudio-settings-later { padding: 12px 0; }
+.ownstudio-settings-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--theia-widget-border, #333); }
+.ownstudio-settings-row-text { flex: 1; min-width: 0; }
+.ownstudio-settings-row-name { font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.ownstudio-settings-row-line { font-size: 12px; opacity: 0.6; margin-top: 2px; }
+.ownstudio-settings-info { opacity: 0.6; cursor: help; }
+.ownstudio-settings-said { font-size: 12px; color: var(--theia-editorWarning-foreground, #e0a526); margin-top: 4px; }
+.ownstudio-settings-said a { color: inherit; text-decoration: underline; }
+.ownstudio-chip { font-size: 12px; padding: 2px 9px; border-radius: 10px; white-space: nowrap; background: #3a3f3d; color: #cfd8d4; }
+.ownstudio-chip-recommended { background: #1e3a4f; color: #9fd0f5; }
+.ownstudio-chip-unpinned { background: #5a4a1e; color: #ffd98a; }
+.ownstudio-toggle { width: 38px; height: 20px; border-radius: 10px; border: none; padding: 0; background: #555; position: relative; cursor: pointer; flex: none; }
+.ownstudio-toggle > span { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left 0.12s; }
+.ownstudio-toggle.ownstudio-on { background: #3fb27f; }
+.ownstudio-toggle.ownstudio-on > span { left: 20px; }
+.ownstudio-toggle.ownstudio-locked { opacity: 0.6; cursor: not-allowed; }
+.ownstudio-toggle:disabled { cursor: progress; }
+.ownstudio-settings-menu-anchor { position: relative; }
+.ownstudio-settings-more { opacity: 0.6; cursor: pointer; padding: 2px; }
+.ownstudio-settings-menu { position: absolute; right: 0; top: 22px; z-index: 5; min-width: 160px; background: var(--theia-menu-background, #262c2a);
+    border: 1px solid var(--theia-menu-border, #444); border-radius: 6px; font-size: 13px; padding: 4px 0; }
+.ownstudio-settings-menu > div { padding: 5px 14px; cursor: pointer; white-space: nowrap; }
+.ownstudio-settings-menu > div:hover { background: var(--theia-menu-selectionBackground); }
+.ownstudio-settings-add { padding: 14px 0; }
+.ownstudio-settings-add form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ownstudio-settings-add input { flex: 1; min-width: 260px; }
+.ownstudio-file-group-gear { margin-left: 6px; opacity: 0.7; cursor: pointer; }
+.ownstudio-file-group-gear:hover { opacity: 1; }

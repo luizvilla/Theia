@@ -1,0 +1,245 @@
+// SPDX-License-Identifier: LGPL-2.1-only
+// Slice 3b (frames 31, 45–57; Luiz's review of 2026-12-13): one Setup settings window, sections on the left
+// (Libraries, Updates, Sharing, People), each a few rows with a switch or one button, the details on hover.
+// L1 fills Libraries: Core's offered libraries with their line from library.json, a switch each (one timeline
+// dot), the pin on hover (ⓘ), Show its code in ⋯, and Add a library by its GitHub address (ADR 0038, Q345, Q351).
+import * as React from '@theia/core/shared/react';
+import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
+import { ApplicationShell, OpenerService, WidgetManager, codicon, open } from '@theia/core/lib/browser';
+import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
+import { CommandContribution, CommandRegistry } from '@theia/core/lib/common';
+import URI from '@theia/core/lib/common/uri';
+import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
+import { LibraryRow, SetupService } from '../common/setup-protocol.js';
+import { libraryChip, libraryPinHover, settingsSections, SettingsSection } from '../common/setup-settings.js';
+import { TimelineModel } from './timeline-model.js';
+
+export const SETUP_SETTINGS_WIDGET_ID = 'ownstudio.setupSettings';
+export const SETUP_SETTINGS_COMMAND = { id: 'ownstudio.setup.settings', label: 'Settings…', category: 'Setup' };
+
+@injectable()
+export class SetupSettingsWidget extends ReactWidget {
+    @inject(SetupService) protected readonly setups: SetupService;
+    @inject(WorkspaceService) protected readonly workspace: WorkspaceService;
+    @inject(OpenerService) protected readonly opener: OpenerService;
+    @inject(TimelineModel) protected readonly timeline: TimelineModel;
+
+    section: SettingsSection = 'libraries';
+    protected folder: string | undefined;
+    protected rows: LibraryRow[] | undefined;
+    /** What a row's last action said: a refusal (Q351) or a failure. */
+    protected said: { name: string; text: string; file?: string; line?: number } | undefined;
+    protected busy: string | undefined;
+    protected menu: string | undefined;
+    protected adding = false;
+    protected address = '';
+    protected addProblem: string | undefined;
+    /** An older answer arriving after a newer one is dropped. */
+    protected asked = 0;
+
+    @postConstruct()
+    protected init(): void {
+        this.id = SETUP_SETTINGS_WIDGET_ID;
+        this.title.label = 'Setup settings';
+        this.title.caption = 'Libraries, updates, sharing and people of this setup';
+        this.title.iconClass = codicon('settings-gear');
+        this.title.closable = true;
+        this.addClass('ownstudio-settings');
+        this.node.tabIndex = 0;
+        this.toDispose.push(this.workspace.onWorkspaceChanged(() => void this.reload()));
+        this.toDispose.push(this.timeline.onDidChange(() => void this.reload(false)));
+        const close = (e: MouseEvent) => {
+            if (this.menu && !(e.target as HTMLElement).closest?.('[data-library-menu]')) { this.menu = undefined; this.update(); }
+        };
+        this.node.addEventListener('mousedown', close);
+        void this.reload();
+    }
+
+    protected override onActivateRequest(): void {
+        this.node.focus();
+    }
+
+    showSection(section: SettingsSection): void {
+        this.section = section;
+        this.update();
+    }
+
+    /** Reads the rows at once from what is on disk, then again with OwnStudio's library cache filled (lines, headers). */
+    async reload(fetch = true): Promise<void> {
+        const roots = await this.workspace.roots;
+        const folder = roots[0]?.resource.path.fsPath();
+        this.folder = folder && await this.setups.isSetup(folder) ? folder : undefined;
+        const asked = ++this.asked;
+        if (!this.folder) {
+            this.rows = undefined;
+            this.update();
+            return;
+        }
+        for (const withFetch of fetch ? [false, true] : [false]) {
+            try {
+                const rows = await this.setups.libraries(this.folder, withFetch);
+                if (asked !== this.asked) { return; }
+                this.rows = rows;
+            } catch (error) {
+                if (asked !== this.asked) { return; }
+                this.said = { name: '', text: `The libraries could not be read: ${error instanceof Error ? error.message : error}` };
+            }
+            this.update();
+        }
+    }
+
+    protected async toggle(row: LibraryRow): Promise<void> {
+        if (!this.folder || this.busy) { return; }
+        this.said = undefined;
+        if (row.enabled && row.used_by) {
+            this.said = { name: row.name, text: `${row.used_by.file.replace(/^src\//, '')} uses it, line ${row.used_by.line}`, ...row.used_by };
+            this.update();
+            return;
+        }
+        await this.act(row.name, () => this.setups.setLibrary(this.folder!, row.name, !row.enabled));
+    }
+
+    protected async act(name: string, action: () => Promise<unknown>): Promise<void> {
+        this.busy = name;
+        this.menu = undefined;
+        this.update();
+        try {
+            await action();
+        } catch (error) {
+            const text = error instanceof Error ? error.message : String(error);
+            const m = /^(.+) uses it, line (\d+)$/.exec(text);
+            this.said = { name, text, ...(m ? { file: `src/${m[1]}`, line: Number(m[2]) } : {}) };
+        } finally {
+            this.busy = undefined;
+        }
+        await this.timeline.refresh();
+        await this.reload(false);
+    }
+
+    protected async add(): Promise<void> {
+        if (!this.folder || !this.address.trim()) { return; }
+        this.addProblem = undefined;
+        this.busy = 'add';
+        this.update();
+        try {
+            await this.setups.addLibrary(this.folder, this.address.trim());
+            this.adding = false;
+            this.address = '';
+        } catch (error) {
+            this.addProblem = error instanceof Error ? error.message : String(error);
+        } finally {
+            this.busy = undefined;
+        }
+        await this.timeline.refresh();
+        await this.reload();
+    }
+
+    protected openAt(file: string, line: number): void {
+        if (!this.folder) { return; }
+        void open(this.opener, new URI(`file://${this.folder}/${file}`),
+            { selection: { start: { line: line - 1, character: 0 }, end: { line: line - 1, character: 0 } }, mode: 'activate' });
+    }
+
+    protected render(): React.ReactNode {
+        return <div className='ownstudio-settings-window'>
+            <div className='ownstudio-settings-sections'>
+                {settingsSections.map(s => <div key={s.id} data-settings-section={s.id}
+                    className={'ownstudio-settings-section' + (s.id === this.section ? ' ownstudio-selected' : '')}
+                    onClick={() => this.showSection(s.id)}>
+                    <span className={codicon(s.icon)} />{s.label}
+                </div>)}
+            </div>
+            <div className='ownstudio-settings-body' data-settings-body={this.section}>
+                {this.section === 'libraries' ? this.renderLibraries() : this.renderLater()}
+            </div>
+        </div>;
+    }
+
+    protected renderLater(): React.ReactNode {
+        const s = settingsSections.find(x => x.id === this.section)!;
+        return <div className='ownstudio-muted ownstudio-settings-later' data-settings-later>
+            <span className={codicon(s.icon)} /> {s.label}: {s.comes}
+        </div>;
+    }
+
+    protected renderLibraries(): React.ReactNode {
+        if (!this.folder) {
+            return <div className='ownstudio-muted'>Open a setup to choose its libraries.</div>;
+        }
+        if (!this.rows) {
+            return <div className='ownstudio-muted'>Reading the libraries…</div>;
+        }
+        return <>
+            {this.rows.map(row => this.renderRow(row))}
+            {this.said && !this.said.name && <div className='ownstudio-settings-said' data-library-said>{this.said.text}</div>}
+            <div className='ownstudio-settings-add'>
+                {this.adding
+                    ? <form data-library-add-form onSubmit={e => { e.preventDefault(); void this.add(); }}>
+                        <input className='theia-input' autoFocus placeholder='https://github.com/owner/library' value={this.address}
+                            data-library-address onChange={e => { this.address = e.currentTarget.value; this.update(); }} />
+                        <button type='submit' className='theia-button' data-library-add-confirm disabled={this.busy === 'add'}>
+                            {this.busy === 'add' ? 'Adding…' : 'Add'}</button>
+                        <button type='button' className='theia-button secondary' onClick={() => { this.adding = false; this.addProblem = undefined; this.update(); }}>Cancel</button>
+                        {this.addProblem && <div className='ownstudio-settings-said' data-library-add-problem>{this.addProblem}</div>}
+                    </form>
+                    : <button className='theia-button secondary' data-library-add onClick={() => { this.adding = true; this.update(); }}>
+                        <span className={codicon('add')} /> Add a library</button>}
+            </div>
+        </>;
+    }
+
+    protected renderRow(row: LibraryRow): React.ReactNode {
+        const chip = libraryChip(row);
+        const locked = row.enabled && !!row.used_by;
+        const said = this.said?.name === row.name ? this.said : undefined;
+        return <div key={row.name} className='ownstudio-settings-row' data-library={row.name} data-enabled={row.enabled}>
+            <div className='ownstudio-settings-row-text'>
+                <div className='ownstudio-settings-row-name'>{row.name}
+                    {row.enabled && <span className={codicon('info') + ' ownstudio-settings-info'} data-library-pin title={libraryPinHover(row)} />}
+                </div>
+                <div className='ownstudio-settings-row-line'>{row.line || ' '}</div>
+                {said && <div className='ownstudio-settings-said' data-library-said>
+                    {said.file
+                        ? <a href='#' onClick={e => { e.preventDefault(); this.openAt(said.file!, said.line!); }}>{said.text}</a>
+                        : said.text}
+                </div>}
+            </div>
+            {chip && <span className={`ownstudio-chip ownstudio-chip-${chip.kind}`} data-library-chip={chip.kind}>{chip.text}</span>}
+            <button className={'ownstudio-toggle' + (row.enabled ? ' ownstudio-on' : '') + (locked ? ' ownstudio-locked' : '')}
+                role='switch' aria-checked={row.enabled} data-library-switch={row.name} disabled={!!this.busy}
+                title={locked ? `${row.used_by!.file.replace(/^src\//, '')} uses it, line ${row.used_by!.line}` : row.enabled ? 'Used by this setup: switch off to remove it' : 'Switch on to use it'}
+                onClick={() => void this.toggle(row)}><span /></button>
+            <span className='ownstudio-settings-menu-anchor' data-library-menu={row.name}>
+                <span className={codicon('ellipsis') + ' ownstudio-settings-more'} data-library-more={row.name}
+                    onClick={() => { this.menu = this.menu === row.name ? undefined : row.name; this.update(); }} />
+                {this.menu === row.name && <div className='ownstudio-settings-menu'>
+                    {row.web && <div data-library-action='show' onClick={() => { this.menu = undefined; void open(this.opener, new URI(row.web!)); this.update(); }}>Show its code</div>}
+                    {row.enabled && !row.offered && <div data-library-action='remove' onClick={() => void this.toggle(row)}>Remove</div>}
+                    {!row.web && !(row.enabled && !row.offered) && <div className='ownstudio-muted'>Nothing to do here</div>}
+                </div>}
+            </span>
+        </div>;
+    }
+}
+
+@injectable()
+export class SetupSettingsContribution implements CommandContribution {
+    @inject(WidgetManager) protected readonly widgets: WidgetManager;
+    @inject(ApplicationShell) protected readonly shell: ApplicationShell;
+
+    async open(section: SettingsSection = 'libraries'): Promise<SetupSettingsWidget> {
+        const widget = await this.widgets.getOrCreateWidget<SetupSettingsWidget>(SETUP_SETTINGS_WIDGET_ID);
+        if (!widget.isAttached) {
+            await this.shell.addWidget(widget, { area: 'main' });
+        } else {
+            void widget.reload();
+        }
+        widget.showSection(section);
+        await this.shell.activateWidget(widget.id);
+        return widget;
+    }
+
+    registerCommands(registry: CommandRegistry): void {
+        registry.registerCommand(SETUP_SETTINGS_COMMAND, { execute: (section?: SettingsSection) => this.open(section) });
+    }
+}

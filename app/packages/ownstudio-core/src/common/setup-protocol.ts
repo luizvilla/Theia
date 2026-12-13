@@ -45,6 +45,12 @@ export interface SetupService {
     describeSetup(folder: string): Promise<SetupSummary | undefined>;
     /** Loads an example (a path in the examples index) on its own branch (plan U7). */
     loadExample(folder: string, example: string): Promise<ExampleLoaded>;
+    /** L1: the rows of Setup settings › Libraries; `fetch` fills OwnStudio's library cache first (lines, headers). */
+    libraries(folder: string, fetch?: boolean): Promise<LibraryRow[]>;
+    /** L1 (Q351): a switch on or off, one timeline dot; refused, with the line, for a library the code includes. */
+    setLibrary(folder: string, name: string, on: boolean): Promise<{ commit: string }>;
+    /** L1: Add a library by its GitHub address, pinned to its default branch, one dot. */
+    addLibrary(folder: string, address: string): Promise<{ name: string; commit: string; pin: string; branch: string | null }>;
     /** The canvas section of ownstudio/setup.yaml (plan U8). */
     readCanvas(folder: string): Promise<unknown>;
     /** Writes the canvas section, leaving the rest of setup.yaml as it is. */
@@ -155,7 +161,31 @@ export interface DotPreview {
 /** #56: `ownstudio_lab.file_watching`'s answer: the warning to show when something is short. */
 export interface FileWatching { ok: boolean; missing?: 'instances' | 'watches' | null; message?: string }
 export interface SetupSummary { name: string; board: string; branch: string | null }
-export interface ExampleLoaded { branch: string; previous_branch: string; commit: string; files: string[]; extras: boolean }
+export interface ExampleLoaded {
+    branch: string; previous_branch: string; commit: string; files: string[]; extras: boolean;
+    /** L1 (Q331): the libraries pinned in the example's dot; those that could not be reached stay unpinned. */
+    libraries?: { pinned: string[]; unreached: Record<string, string> };
+}
+
+/** L1: a row of Setup settings › Libraries (ownstudio_lab.libraries.Library). */
+export interface LibraryRow {
+    name: string;
+    url: string;
+    /** From the library's library.json. */
+    line: string;
+    enabled: boolean;
+    /** Core enables it. */
+    recommended: boolean;
+    /** Core's platformio.ini lists it (else the person added it). */
+    offered: boolean;
+    pin: string | null;
+    branch: string | null;
+    status: 'pinned' | 'not pinned' | 'recommended' | 'off';
+    /** Q351: where the code includes it; such a library cannot be switched off. */
+    used_by: { file: string; line: number } | null;
+    /** The library at its pin, on GitHub. */
+    web: string | null;
+}
 
 export interface BoardLeg {
     name: string;

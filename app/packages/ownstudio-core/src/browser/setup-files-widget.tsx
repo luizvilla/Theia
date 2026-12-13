@@ -13,6 +13,8 @@ import { FILE_NAVIGATOR_ID } from '@theia/navigator/lib/browser/navigator-widget
 import { TabBarToolbarContribution, TabBarToolbarRegistry } from '@theia/core/lib/browser/shell/tab-bar-toolbar';
 import { Widget } from '@theia/core/shared/@lumino/widgets';
 import { GROUPED_FOLDERS, appOrder, codeOrder, fileGroup } from '../common/file-groups.js';
+import { LibraryRow, SetupService } from '../common/setup-protocol.js';
+import { SETUP_SETTINGS_COMMAND } from './setup-settings-widget.js';
 
 export const SETUP_FILES_ID = 'ownstudio.setupFiles';
 export const SHOW_ALL_FILES = { id: 'ownstudio.files.showAll', label: 'Show all files' };
@@ -31,10 +33,13 @@ export class SetupFilesWidget extends ReactWidget {
     @inject(LabelProvider) protected readonly labels: LabelProvider;
     @inject(EditorManager) protected readonly editors: EditorManager;
     @inject(CommandRegistry) protected readonly commands: CommandRegistry;
+    @inject(SetupService) protected readonly setups: SetupService;
 
     protected folder: URI | undefined;
     protected code: URI[] = [];
     protected app: URI[] = [];
+    /** L1: the libraries the setup uses (read-only here; the gear opens Setup settings › Libraries). */
+    protected libraries: LibraryRow[] | undefined;
     protected collapsed = new Set<string>();
     protected refreshing: ReturnType<typeof setTimeout> | undefined;
     protected readonly listeners = new DisposableCollection();
@@ -83,6 +88,30 @@ export class SetupFilesWidget extends ReactWidget {
         this.code = found.filter(u => fileGroup(relative(u)) === 'code').sort((a, b) => codeOrder(relative(a), relative(b)));
         this.app = found.filter(u => fileGroup(relative(u)) === 'app').sort((a, b) => appOrder(relative(a), relative(b)));
         this.update();
+        const folder = this.folder?.path.fsPath();
+        const isSetup = folder ? await this.setups.isSetup(folder).catch(() => false) : false;
+        this.libraries = isSetup ? (await this.setups.libraries(folder!).catch(() => [])).filter(l => l.enabled) : undefined;
+        this.update();
+    }
+
+    /** L1 (frame 31): LIBRARIES, with the gear beside it that opens Setup settings › Libraries. */
+    protected renderLibraries(libraries: LibraryRow[]): React.ReactNode {
+        const closed = this.collapsed.has('libraries');
+        const settings = () => void this.commands.executeCommand(SETUP_SETTINGS_COMMAND.id, 'libraries');
+        return <div className='ownstudio-file-group' data-file-group='libraries'>
+            <div className='ownstudio-file-group-head' title='The libraries the setup uses, each kept at one version (src/app.ini)' onClick={() => {
+                closed ? this.collapsed.delete('libraries') : this.collapsed.add('libraries'); this.update();
+            }}>
+                <span className={codicon(closed ? 'chevron-right' : 'chevron-down')} />Libraries<small>{libraries.length}</small>
+                <span className={codicon('settings-gear') + ' ownstudio-file-group-gear'} data-libraries-gear title='Setup settings › Libraries'
+                    onClick={e => { e.stopPropagation(); settings(); }} />
+            </div>
+            {!closed && libraries.map(l => <div key={l.name} className='ownstudio-file ownstudio-library' data-library-file={l.name}
+                title={l.pin ? `${l.name}, kept at ${l.pin.slice(0, 7)}${l.branch ? ` from ${l.branch}` : ''}` : l.name} onClick={settings}>
+                <span className={codicon('library') + ' file-icon'} />
+                <span className='ownstudio-file-name'>{l.name}</span>
+            </div>)}
+        </div>;
     }
 
     protected render(): React.ReactNode {
@@ -114,6 +143,7 @@ export class SetupFilesWidget extends ReactWidget {
         return <div className='ownstudio-setup-files-body'>
             {group('code', 'Your code', this.code, 'What you write: src/, except the app template\'s files')}
             {group('app', 'App', this.app, 'OwnTech\'s app template (configuration, scope, data objects) and the setup\'s OwnStudio models')}
+            {this.libraries && this.renderLibraries(this.libraries)}
             <a href='#' className='ownstudio-show-all' data-show-all={!this.allShown} data-show-fewer={this.allShown} onClick={e => {
                 e.preventDefault();
                 void this.commands.executeCommand(this.allShown ? SHOW_GROUPED_FILES.id : SHOW_ALL_FILES.id);

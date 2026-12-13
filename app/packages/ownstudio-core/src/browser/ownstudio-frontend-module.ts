@@ -34,6 +34,7 @@ import {
     SequenceContribution, SequenceOpenHandler, sequenceWidgetFactory
 } from './sequence/sequence-open.js';
 import { WIRING_WIDGET_ID, WiringContribution, WiringWidget } from './wiring-widget.js';
+import { SETUP_SETTINGS_WIDGET_ID, SetupSettingsContribution, SetupSettingsWidget } from './setup-settings-widget.js';
 import { SetupUndoHandler } from './undo-surfaces.js';
 import { CanvasWidget } from './canvas-widget.js';
 import { BOTTOM_SLOTS, RIGHT_SLOTS, WORKBENCH_SLOTS } from '../common/window-layout.js';
@@ -248,6 +249,10 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     bind(WidgetFactory).toDynamicValue(ctx => ({ id: WIRING_WIDGET_ID, createWidget: () => ctx.container.get(WiringWidget) })).inSingletonScope();
     bind(WiringContribution).toSelf().inSingletonScope();
     bind(CommandContribution).toService(WiringContribution);
+    bind(SetupSettingsWidget).toSelf();      // a new one after each close (WidgetManager keeps the open one)
+    bind(WidgetFactory).toDynamicValue(ctx => ({ id: SETUP_SETTINGS_WIDGET_ID, createWidget: () => ctx.container.get(SetupSettingsWidget) })).inSingletonScope();
+    bind(SetupSettingsContribution).toSelf().inSingletonScope();
+    bind(CommandContribution).toService(SetupSettingsContribution);
 
     // #57: undo on the canvas and the Design sheets.
     bind(SetupUndoHandler).toSelf().inSingletonScope();
