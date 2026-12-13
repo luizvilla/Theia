@@ -32,7 +32,7 @@ CORE_REMOTE = "core"                            # OwnTech's Core, as a setup's r
 SETUP_FILE = "ownstudio/setup.yaml"
 RESTORED_FROM = "ownstudio-restored-from"      # in .git: the branch a restore left
 EVENTS = ("create", "example", "canvas", "code", "design", "build", "flash", "run", "simulate", "milestone", "save",
-          "restore", "library", "update")
+          "restore", "library", "update", "share")
 
 
 class SetupError(Exception):

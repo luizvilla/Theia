@@ -65,6 +65,20 @@ export interface SetupService {
     resolveCoreUpdate(folder: string): Promise<NonNullable<UpdatesStatus['resolving']>>;
     finishCoreUpdate(folder: string): Promise<{ branch: string; commit: string }>;
     abortCoreUpdate(folder: string): Promise<UpdatesStatus>;
+    /** L3 (Q349): who is signed in to GitHub; sign-in by device flow, asked only when something needs it. */
+    githubWhoami(): Promise<{ signed_in: boolean; login: string | null }>;
+    githubStartSignIn(): Promise<SignInCode>;
+    githubPollSignIn(deviceCode: string): Promise<{ state: 'pending' | 'slow_down' | 'signed_in'; login?: string }>;
+    githubSignOut(): Promise<{ signed_in: boolean }>;
+    /** L3: Settings › Sharing (no network). */
+    sharingStatus(folder: string): Promise<SharingStatus>;
+    /** L3 (Q330, Q333, Q337): the branch and its timeline to the person's fork of Core, or a private repository. */
+    share(folder: string, visibility: 'public' | 'private', what: string): Promise<NonNullable<SharingStatus['shared']>>;
+    /** L3 (Q338): Invite… by GitHub names, to the private repository. */
+    invite(folder: string, names: string[]): Promise<{ invited: { login: string; accepted: boolean }[] }>;
+    invited(folder: string): Promise<{ login: string; accepted: boolean }[]>;
+    /** L3 (Q334): an edited library's commit to the person's fork of it; lib_deps back to a pinned URL. */
+    publishLibrary(folder: string, name: string): Promise<{ name: string; url: string; commit: string }>;
     /** The canvas section of ownstudio/setup.yaml (plan U8). */
     readCanvas(folder: string): Promise<unknown>;
     /** Writes the canvas section, leaving the rest of setup.yaml as it is. */
@@ -200,6 +214,23 @@ export interface UpdatesStatus {
 
 export type CoreUpdateResult = { result: 'updated'; commit: string; branch: string } | { result: 'side'; branch: string; files: string[] }
     | { result: 'conflicts'; files: string[] };
+
+/** L3: a GitHub sign-in by device flow in progress. */
+export interface SignInCode { user_code: string; verification_uri: string; device_code: string; interval: number; expires_in: number }
+
+/** L3: what Setup settings › Sharing shows (ownstudio_lab.sharing.status). */
+export interface SharingStatus {
+    signed_in: boolean;
+    login: string | null;
+    branch: string | null;
+    visibility: 'public' | 'private';
+    /** Q337: "What is it?", from setup.yaml, else the last milestone. */
+    what: string;
+    what_from_milestone: boolean;
+    shared: { url: string; visibility: 'public' | 'private'; repo: string; branch: string; commit: string } | null;
+    /** Q334: edited libraries whose commit no remote holds. */
+    unpublished: { name: string; commit: string; origin: string }[];
+}
 
 /** L1: a row of Setup settings › Libraries (ownstudio_lab.libraries.Library). */
 export interface LibraryRow {

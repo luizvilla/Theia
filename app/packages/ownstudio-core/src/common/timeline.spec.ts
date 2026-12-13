@@ -13,7 +13,7 @@ test('a dot is labelled by what changed, not by its event again', () => {
 });
 
 test('every event the setups module commits has a style', () => {
-    for (const event of ['create', 'example', 'canvas', 'code', 'design', 'build', 'flash', 'run', 'simulate', 'milestone', 'save', 'restore', 'library', 'update']) {
+    for (const event of ['create', 'example', 'canvas', 'code', 'design', 'build', 'flash', 'run', 'simulate', 'milestone', 'save', 'restore', 'library', 'update', 'share']) {
         assert.ok(EVENT_STYLE[event], event);
     }
 });

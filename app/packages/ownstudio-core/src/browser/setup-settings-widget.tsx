@@ -5,6 +5,8 @@
 // dot), the pin on hover (ⓘ), Show its code in ⋯, and Add a library by its GitHub address (ADR 0038, Q345, Q351).
 // L2 fills Updates (frame 47): OwnTech Core and the libraries, one line each with one button, the commits on hover;
 // never applied by themselves; a Core update that conflicts opens Theia's three-way merge editor on a separate copy.
+// L3 fills Sharing (frames 45, 57): Private/Public, What is it?, Invite… (private), one Share button; sign-in to
+// GitHub is asked only then.
 import * as React from '@theia/core/shared/react';
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
 import { ApplicationShell, OpenerService, WidgetManager, codicon, open } from '@theia/core/lib/browser';
@@ -13,8 +15,10 @@ import { Message } from '@theia/core/shared/@lumino/messaging';
 import { CommandContribution, CommandRegistry } from '@theia/core/lib/common';
 import URI from '@theia/core/lib/common/uri';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
-import { LibraryRow, SetupService } from '../common/setup-protocol.js';
-import { libraryChip, libraryPinHover, settingsSections, SettingsSection } from '../common/setup-settings.js';
+import { LibraryRow, SetupService, SharingStatus } from '../common/setup-protocol.js';
+import { initial, libraryChip, libraryPinHover, settingsSections, SettingsSection, SHARED_WHAT } from '../common/setup-settings.js';
+import { ClipboardService } from '@theia/core/lib/browser/clipboard-service';
+import { GitHubSignIn } from './github-sign-in.js';
 import { coreLine, librariesLine, UpdatesLine } from '../common/updates.js';
 import { TimelineModel } from './timeline-model.js';
 import { UpdatesModel } from './updates-model.js';
@@ -30,6 +34,16 @@ export class SetupSettingsWidget extends ReactWidget {
     @inject(TimelineModel) protected readonly timeline: TimelineModel;
     @inject(UpdatesModel) protected readonly updates: UpdatesModel;
     @inject(CommandRegistry) protected readonly commands: CommandRegistry;
+    @inject(GitHubSignIn) protected readonly signIn: GitHubSignIn;
+    @inject(ClipboardService) protected readonly clipboard: ClipboardService;
+    protected sharing: SharingStatus | undefined;
+    /** The choices on screen until Share (frame 57): who can see it, what it is. */
+    protected visibility: 'public' | 'private' | undefined;
+    protected what: string | undefined;
+    protected invitedList: { login: string; accepted: boolean }[] = [];
+    protected inviting = false;
+    protected inviteNames = '';
+    protected shareSaid: { text: string; tone?: 'warn' } | undefined;
     /** What the last Update said (one dot, a lane on the side). */
     protected updateSaid: { line: 'core' | 'libraries'; text: string; tone?: 'warn' } | undefined;
 
@@ -58,6 +72,7 @@ export class SetupSettingsWidget extends ReactWidget {
         this.toDispose.push(this.workspace.onWorkspaceChanged(() => void this.reload()));
         this.toDispose.push(this.timeline.onDidChange(() => void this.reload(false)));
         this.toDispose.push(this.updates.onDidChange(() => this.update()));
+        this.toDispose.push(this.signIn.onDidChange(() => this.update()));
         const close = (e: MouseEvent) => {
             if (this.menu && !(e.target as HTMLElement).closest?.('[data-library-menu]')) { this.menu = undefined; this.update(); }
         };
@@ -88,6 +103,7 @@ export class SetupSettingsWidget extends ReactWidget {
         this.section = section;
         this.updates.viewing = section === 'updates' && this.isVisible;
         if (section === 'updates') { void this.updates.seen(); }
+        if (section === 'sharing') { void this.readSharing(); }
         this.update();
     }
 
@@ -178,7 +194,8 @@ export class SetupSettingsWidget extends ReactWidget {
                 </div>)}
             </div>
             <div className='ownstudio-settings-body' data-settings-body={this.section}>
-                {this.section === 'libraries' ? this.renderLibraries() : this.section === 'updates' ? this.renderUpdates() : this.renderLater()}
+                {this.section === 'libraries' ? this.renderLibraries() : this.section === 'updates' ? this.renderUpdates()
+                    : this.section === 'sharing' ? this.renderSharing() : this.renderLater()}
             </div>
         </div>;
     }
@@ -273,6 +290,139 @@ export class SetupSettingsWidget extends ReactWidget {
                     return `Updated: ${r.moved.join(', ')}. One dot on the timeline.`;
                 }))}
             <div className='ownstudio-muted ownstudio-settings-note'>Never installed by itself. Each update is one dot on the timeline.</div>
+        </>;
+    }
+
+    protected async readSharing(): Promise<void> {
+        if (!this.folder) { return; }
+        try {
+            this.sharing = await this.setups.sharingStatus(this.folder);
+            this.visibility ??= this.sharing.visibility;
+            this.what ??= this.sharing.what;
+            this.update();
+            if (this.sharing.shared?.visibility === 'private' && this.sharing.signed_in) {
+                this.invitedList = await this.setups.invited(this.folder);
+                this.update();
+            }
+        } catch (error) {
+            this.shareSaid = { text: error instanceof Error ? error.message : String(error), tone: 'warn' };
+            this.update();
+        }
+    }
+
+    /** Runs an action that needs GitHub: asks for the sign-in first when there is none (Q349). */
+    protected async withGitHub(reason: string, busy: string, action: () => Promise<string | undefined>): Promise<void> {
+        if (!this.folder || this.busy) { return; }
+        this.shareSaid = undefined;
+        this.busy = busy;
+        this.update();
+        try {
+            if (!await this.signIn.ensure(reason)) { return; }
+            const text = await action();
+            if (text) { this.shareSaid = { text }; }
+        } catch (error) {
+            this.shareSaid = { text: error instanceof Error ? error.message : String(error), tone: 'warn' };
+        } finally {
+            this.busy = undefined;
+            await this.readSharing();
+            await this.timeline.refresh();
+        }
+    }
+
+    protected renderSharing(): React.ReactNode {
+        if (!this.folder) {
+            return <div className='ownstudio-muted'>Open a setup to share it.</div>;
+        }
+        const st = this.sharing;
+        if (!st) {
+            return <div className='ownstudio-muted'>Reading…</div>;
+        }
+        const visibility = this.visibility ?? st.visibility;
+        const isPublic = visibility === 'public';
+        const login = this.signIn.login ?? st.login;
+        const what = this.what ?? st.what;
+        return <>
+            {this.signIn.render()}
+            <div className='ownstudio-settings-row' data-sharing-row='visibility'>
+                <div className='ownstudio-settings-row-text'>
+                    <div className='ownstudio-settings-row-name'>Who can see it
+                        <span className={codicon('info') + ' ownstudio-settings-info'} data-sharing-hover title={SHARED_WHAT} /></div>
+                    {isPublic && <div className='ownstudio-settings-row-line' data-sharing-public-note>Public is your fork of OwnTech's Core: anyone can see it.</div>}
+                </div>
+                <span className='ownstudio-switch-labels'>
+                    <span className={isPublic ? 'ownstudio-dim' : ''}>Private</span>
+                    <button className={'ownstudio-toggle' + (isPublic ? ' ownstudio-on' : '')} role='switch' aria-checked={isPublic} data-sharing-visibility={visibility}
+                        disabled={!!this.busy} onClick={() => { this.visibility = isPublic ? 'private' : 'public'; this.update(); }}><span /></button>
+                    <span className={isPublic ? '' : 'ownstudio-dim'}>Public</span>
+                </span>
+            </div>
+            <div className='ownstudio-settings-row' data-sharing-row='what'>
+                <div className='ownstudio-settings-row-text'>
+                    <div className='ownstudio-settings-row-name'>What is it?</div>
+                    <div className='ownstudio-settings-row-line'>{st.what_from_milestone && what === st.what && what ? 'from your last milestone; ' : ''}shown on the card</div>
+                </div>
+                <input className='theia-input ownstudio-sharing-what' data-sharing-what value={what} placeholder='One line, e.g. Buck at 12 V, PI tuned'
+                    onChange={e => { this.what = e.currentTarget.value; this.update(); }} />
+            </div>
+            {!isPublic && <div className='ownstudio-settings-row' data-sharing-row='invited'>
+                <div className='ownstudio-settings-row-text'>
+                    <div className='ownstudio-settings-row-name'>Invited</div>
+                    <div className='ownstudio-settings-row-line'>{st.shared?.visibility === 'private' ? 'only they see it in their gallery' : 'after the first Share'}</div>
+                </div>
+                <span className='ownstudio-avatars' data-sharing-invited={this.invitedList.map(i => i.login).join(',')}>
+                    {this.invitedList.map(i => <span key={i.login} className={'ownstudio-avatar' + (i.accepted ? '' : ' ownstudio-pending')}
+                        title={`${i.login}${i.accepted ? '' : ': invited, not accepted yet'}`}>{initial(i.login)}</span>)}
+                </span>
+                {this.inviting
+                    ? <form className='ownstudio-invite-form' onSubmit={e => {
+                        e.preventDefault();
+                        const names = this.inviteNames.split(/[,\s]+/).filter(Boolean);
+                        void this.withGitHub('to invite', 'invite', async () => {
+                            const r = await this.setups.invite(this.folder!, names);
+                            this.invitedList = r.invited;
+                            this.inviting = false;
+                            this.inviteNames = '';
+                            return `Invited: ${names.join(', ')}.`;
+                        });
+                    }}>
+                        <input className='theia-input' autoFocus data-sharing-invite-names placeholder='GitHub names' value={this.inviteNames}
+                            onChange={e => { this.inviteNames = e.currentTarget.value; this.update(); }} />
+                        <button type='submit' className='theia-button' data-sharing-invite-confirm disabled={!!this.busy}>Invite</button>
+                    </form>
+                    : <button className='theia-button secondary' data-sharing-invite disabled={!!this.busy || st.shared?.visibility !== 'private'}
+                        title={st.shared?.visibility === 'private' ? 'Invite by GitHub names' : 'Share it as Private first'}
+                        onClick={() => { this.inviting = true; this.update(); }}>Invite…</button>}
+            </div>}
+            {st.unpublished.map(u => <div key={u.name} className='ownstudio-settings-row' data-sharing-unpublished={u.name}>
+                <div className='ownstudio-settings-row-text'>
+                    <div className='ownstudio-settings-row-name'>{u.name}</div>
+                    <div className='ownstudio-settings-row-line ownstudio-warn'>your change to it is on no remote yet: it goes to your fork of it first</div>
+                </div>
+                <button className='theia-button' data-sharing-publish={u.name} disabled={!!this.busy}
+                    onClick={() => void this.withGitHub('to push your library', `publish:${u.name}`, async () => {
+                        const r = await this.setups.publishLibrary(this.folder!, u.name);
+                        return `${r.name} is on your fork (${r.url.replace(/^https:\/\//, '').replace(/\.git$/, '')}); the setup uses it from there.`;
+                    })}>Push to your fork</button>
+            </div>)}
+            <div className='ownstudio-settings-row' data-sharing-row='share'>
+                <div className='ownstudio-settings-row-text'>
+                    <div className='ownstudio-settings-row-name'>{st.branch ?? 'an older dot'}</div>
+                    <div className='ownstudio-settings-row-line' data-sharing-account>{login ? `signed in as ${login}` : 'Share asks you to sign in to GitHub'}</div>
+                    {this.shareSaid && <div className={'ownstudio-settings-said' + (this.shareSaid.tone ? '' : ' ownstudio-ok')} data-sharing-said>{this.shareSaid.text}</div>}
+                </div>
+                <button className='theia-button' data-sharing-share disabled={!!this.busy || !st.branch || !!st.unpublished.length || !what.trim()}
+                    onClick={() => void this.withGitHub('to share', 'share', async () => {
+                        const r = await this.setups.share(this.folder!, visibility, what);
+                        return `Shared${r.visibility === 'private' ? ' privately' : ''}.`;
+                    })}>{this.busy === 'share' ? 'Sharing…' : 'Share'}</button>
+            </div>
+            {st.shared && <div className='ownstudio-sharing-link' data-sharing-link={st.shared.url}>
+                After Share: <a href='#' onClick={e => { e.preventDefault(); void open(this.opener, new URI(st.shared!.url)); }}>{st.shared.url.replace(/^https:\/\//, '')}</a>
+                <button className='theia-button secondary' data-sharing-copy onClick={() => void this.clipboard.writeText(st.shared!.url)}>
+                    <span className={codicon('copy')} /> Copy</button>
+            </div>}
+            {login && <div className='ownstudio-muted ownstudio-settings-note'>
+                <a href='#' data-sign-out onClick={e => { e.preventDefault(); void this.signIn.signOut().then(() => this.readSharing()); }}>Sign out of GitHub</a></div>}
         </>;
     }
 

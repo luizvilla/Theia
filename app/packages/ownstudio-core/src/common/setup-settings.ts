@@ -7,7 +7,7 @@ export type SettingsSection = 'libraries' | 'updates' | 'sharing' | 'people';
 export const settingsSections: { id: SettingsSection; label: string; icon: string; comes: string }[] = [
     { id: 'libraries', label: 'Libraries', icon: 'library', comes: '' },
     { id: 'updates', label: 'Updates', icon: 'sync', comes: 'Core, libraries and colleagues, with Look for updates (slice 3b, L2).' },
-    { id: 'sharing', label: 'Sharing', icon: 'cloud-upload', comes: 'Private or public, and Share (slice 3b, L3).' },
+    { id: 'sharing', label: 'Sharing', icon: 'cloud-upload', comes: '' },
     { id: 'people', label: 'People', icon: 'person', comes: 'Whose setups you follow (slice 3b, L4).' },
 ];
 
@@ -28,3 +28,12 @@ export function libraryPinHover(row: LibraryRow): string {
     return `Kept at the version you built with: ${row.pin.slice(0, 7)}` + (row.branch ? `, from ${row.branch}` : '')
         + '\nWritten in src/app.ini; every timeline dot keeps it.';
 }
+
+/** ⓘ beside "Who can see it" (frame 45): what is shared, on hover. */
+export const SHARED_WHAT = 'Shared: the canvas, the firmware, the reports, and the timeline of this branch.\n'
+    + 'Not shared: the records (raw captures).\n'
+    + 'Public: your fork of OwnTech\'s Core; anyone can see it.\n'
+    + 'Private: a private repository of yours; only the people you invite.';
+
+/** Initials for an avatar: "jean" → "j", "marie-c" → "m". */
+export const initial = (login: string): string => (login.trim()[0] ?? '?').toLowerCase();

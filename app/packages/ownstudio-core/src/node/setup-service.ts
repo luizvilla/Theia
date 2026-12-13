@@ -17,7 +17,7 @@ import { injectable } from '@theia/core/shared/inversify';
 import { dump, load } from 'js-yaml';
 import {
     BoardDefinition, DotPreview, ExampleLoaded, MoveResult, PlantSync, SetupHead, SetupService, SetupSummary, StartInfo, TimelineStrip, setupSlug,
-    ControlCheck, WiringShown, LibraryRow, UpdatesStatus, CoreUpdateResult,
+    ControlCheck, WiringShown, LibraryRow, UpdatesStatus, CoreUpdateResult, SignInCode, SharingStatus,
     FileWatching,
 } from '../common/setup-protocol.js';
 import { DesignSheets } from '../common/design-sheet.js';
@@ -464,6 +464,24 @@ export class SetupServiceImpl implements SetupService {
     resolveCoreUpdate(folder: string): Promise<NonNullable<UpdatesStatus['resolving']>> { return this.updates('resolve', folder); }
     finishCoreUpdate(folder: string): Promise<{ branch: string; commit: string }> { return this.updates('finish', folder); }
     abortCoreUpdate(folder: string): Promise<UpdatesStatus> { return this.updates('abort', folder); }
+
+    githubWhoami(): Promise<{ signed_in: boolean; login: string | null }> { return this.run('ownstudio_lab.github', ['whoami']) as Promise<{ signed_in: boolean; login: string | null }>; }
+    githubStartSignIn(): Promise<SignInCode> { return this.run('ownstudio_lab.github', ['start']) as Promise<SignInCode>; }
+    githubPollSignIn(deviceCode: string): Promise<{ state: 'pending' | 'slow_down' | 'signed_in'; login?: string }> {
+        return this.run('ownstudio_lab.github', ['poll', deviceCode]) as Promise<{ state: 'pending' | 'slow_down' | 'signed_in'; login?: string }>;
+    }
+    githubSignOut(): Promise<{ signed_in: boolean }> { return this.run('ownstudio_lab.github', ['sign-out']) as Promise<{ signed_in: boolean }>; }
+    sharingStatus(folder: string): Promise<SharingStatus> { return this.run('ownstudio_lab.sharing', ['status', folder]) as Promise<SharingStatus>; }
+    share(folder: string, visibility: 'public' | 'private', what: string): Promise<NonNullable<SharingStatus['shared']>> {
+        return this.run('ownstudio_lab.sharing', ['share', folder, visibility, what]) as Promise<NonNullable<SharingStatus['shared']>>;
+    }
+    invite(folder: string, names: string[]): Promise<{ invited: { login: string; accepted: boolean }[] }> {
+        return this.run('ownstudio_lab.sharing', ['invite', folder, ...names]) as Promise<{ invited: { login: string; accepted: boolean }[] }>;
+    }
+    invited(folder: string): Promise<{ login: string; accepted: boolean }[]> { return this.run('ownstudio_lab.sharing', ['invited', folder]) as Promise<{ login: string; accepted: boolean }[]>; }
+    publishLibrary(folder: string, name: string): Promise<{ name: string; url: string; commit: string }> {
+        return this.run('ownstudio_lab.sharing', ['publish-library', folder, name]) as Promise<{ name: string; url: string; commit: string }>;
+    }
 
     async loadExample(folder: string, example: string): Promise<ExampleLoaded> {
         return await this.run('ownstudio_lab.setups', ['example', folder, this.examples, example]) as ExampleLoaded;

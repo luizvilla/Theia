@@ -719,3 +719,16 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-settings-row-line.ownstudio-warn { color: var(--theia-editorWarning-foreground, #e0a526); opacity: 1; }
 .ownstudio-settings-said.ownstudio-ok { color: var(--theia-descriptionForeground); }
 .ownstudio-settings-note { font-size: 12px; margin-top: 14px; }
+.ownstudio-switch-labels { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.ownstudio-switch-labels .ownstudio-dim { opacity: 0.5; }
+.ownstudio-sharing-what { width: 280px; }
+.ownstudio-avatars { display: inline-flex; gap: 4px; }
+.ownstudio-avatar { width: 22px; height: 22px; border-radius: 50%; background: #d0a040; color: #1d1d1b; font-size: 12px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center; }
+.ownstudio-avatar.ownstudio-pending { opacity: 0.55; }
+.ownstudio-invite-form { display: inline-flex; gap: 6px; }
+.ownstudio-sharing-link { margin-top: 14px; display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.ownstudio-sign-in { border: 1px solid #3fb27f; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; display: grid; gap: 8px; }
+.ownstudio-sign-in-title { font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.ownstudio-sign-in-code { font: 600 22px var(--theia-code-font-family, monospace); letter-spacing: 3px; }
+.ownstudio-sign-in-actions { display: flex; gap: 8px; }

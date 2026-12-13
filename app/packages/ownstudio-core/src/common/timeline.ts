@@ -18,11 +18,12 @@ export const EVENT_STYLE: Record<string, { colour: string; label: string; icon: 
     restore: { colour: '#8ea29c', label: 'restore', icon: 'M-4 -2A5 5 0 1 1 -5 2M-5 -5V-2H-2' },
     library: { colour: '#9fd0f5', label: 'library', icon: 'M-5 -5V5M-2 -5V5M1 -4L5 4' },
     update: { colour: '#6bb3e3', label: 'OwnTech Core update', icon: 'M0 -5V2M-3 -1L0 2L3 -1M-5 5H5' },
+    share: { colour: '#5cc489', label: 'shared on GitHub', icon: 'M-4 4A6 6 0 0 1 2 -2M-1 -4H3V0' },
 };
 
 /** "design: L 47 µH" → "L 47 µH": the event is already shown by the dot. */
 export function dotLabel(dot: TimelineDot): string {
-    const text = dot.summary.replace(/^(canvas|design|milestone|simulation|example|setup|code):\s*/i, '');
+    const text = dot.summary.replace(/^(canvas|design|milestone|simulation|example|setup|code|shared):\s*/i, '');
     return text.length > 28 ? `${text.slice(0, 27)}…` : text;
 }
 

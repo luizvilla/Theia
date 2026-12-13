@@ -32,6 +32,10 @@ examples = os.path.join(work, "examples")
 standin.example(examples)
 out = su.load_example(setup, examples, "TWIST/DC_DC/buck_voltage_mode")
 assert sorted(out["libraries"]["pinned"]) == ["control_library", "scope"], out
+if unit == "l3":    # "What is it?" comes from the last milestone; a record that must never be shared
+    su.milestone(setup, "Buck at 12 V, PI tuned")
+    os.makedirs(os.path.join(setup, "ownstudio", "records"), exist_ok=True)
+    open(os.path.join(setup, "ownstudio", "records", "capture.csv"), "w").write("t,v\n0,1\n")
 if unit == "l2":    # news waiting for the daily check
     standin.commit(core, {"zephyr/new_board.txt": "a new board\n"}, "Spin: a new board file")
     standin.commit(standin.bare_path(github, "owntech-foundation", "control_library"),
@@ -40,4 +44,10 @@ print(setup)
 EOF
 )"
 echo "setup: $setup"
+# The fake of GitHub's API over the same stand-in (sign-in, forks, private repositories, invitations, pull requests).
+"$py" -m ownstudio_lab.fake_github serve "$work/github" > "$work/fake-github.url" 2> "$work/fake-github.log" &
+fake=$!
+trap 'kill $fake 2> /dev/null' EXIT
+for _ in $(seq 1 50); do [ -s "$work/fake-github.url" ] && break; sleep 0.1; done
+export OWNSTUDIO_GITHUB_API="$(cat "$work/fake-github.url")" OWNSTUDIO_GITHUB_LOGIN="$(cat "$work/fake-github.url")"
 "$root/tools/storyboard-shots/run.sh" "$port" "$setup" "$root/tools/storyboard-shots/settings-$unit-test.mjs" "$setup"
