@@ -628,6 +628,25 @@ after('55','After Get them · 6: jean cannot be reached',
  {lanes:[{ev:[...base5,'design','sim'],here:6,label:'twist-boost · current'}]},
  ['No toast: the line in Updates says it, with Try again.','The timeline does not change.']);
 
+/* Frames 56–57: Settings › People (Q336) and Private with Invite… (Q338). */
+const avt=(l,c)=>`<span style="display:inline-block;width:22px;height:22px;border-radius:50%;background:${c};color:#1d1d1b;font-size:12px;font-weight:700;text-align:center;line-height:22px;margin-right:8px">${l}</span>`;
+add('56','People','Setup settings › People (Q336)',win({bench:'code',rtab:'In',left:files,right:false,
+ centre:H()+settings('people',`
+ ${srow(`${avt('O','#3fb27f')}OwnTech`,chip('always followed'),'the examples')}
+ ${srow(`${avt('j','#d0a040')}jean`,`<span style="opacity:.6">⋯</span>`,'2 shared setups')}
+ ${srow(`${avt('m','#b49cf0')}mariana`,`<span style="opacity:.6">⋯</span>`,'1 shared setup')}
+ <div style="display:flex;gap:8px;align-items:center;margin-top:12px"><div style="flex:1;border:1px solid #555;border-radius:6px;padding:5px 10px;font-size:13px;opacity:.6">GitHub name</div>${pbtn('Follow',true)}</div>`),
+ canvas:outer(base)}),
+ ['Added once by GitHub name; their shared setups appear in the gallery (frame 46).','OwnTech cannot be removed; ⋯ holds Stop following.','Signing in is asked here the first time (Q349).']);
+add('57','Sharing','Setup settings › Sharing, private (Q338)',win({bench:'code',rtab:'In',left:files,right:false,
+ centre:H()+settings('sharing',`
+ ${srow(`Who can see it`,sw(false,'Private','Public').replace('#555','#3fb27f').replace('left:2px','left:2px'))}
+ ${srow(`What is it?`,`<div style="border:1px solid #555;border-radius:6px;padding:4px 10px;font-size:13px;width:260px">Boost at 48 V, PI retuned</div>`,'from your last milestone; shown on the card')}
+ ${srow(`Invited`,`${avt('j','#d0a040')}${avt('m','#b49cf0')}${pbtn('Invite…')}`)}
+ ${srow(`twist-boost`,pbtn('Share',true),'signed in as luizvilla')}`),
+ canvas:outer(base)}),
+ ['Private: a private repository; only the invited see it in their gallery.','What is it? is asked on Share, filled from the last milestone (Q337).','Invite… takes GitHub names.']);
+
 document.getElementById('frames').innerHTML=G.sort((a,b)=>parseFloat(a.num)-parseFloat(b.num)).map(f=>`<section class="frame"><div class="scroll">${f.html}</div><aside class="cap"><div class="num">${f.num}</div><h2>${f.title}</h2><div class="chips"><span class="chip s3">${f.unit}</span></div><ul>${f.notes.map(n=>`<li>${n}</li>`).join('')}</ul></aside></section>`).join('');
 })();
 </script>

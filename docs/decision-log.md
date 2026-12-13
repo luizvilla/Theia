@@ -777,7 +777,20 @@ Drawn in [frames 49–55](design/slice-3-storyboards.html): frame 49 is the cata
 |---|---|---|---|---|
 | Q343 | Propose to OwnTech… in an edited library's ⋯ menu: one line filled from the commit messages, pushed to the fork, the pull request opened through GitHub's API, its state a chip on the row; no GitHub pull-request extension in 3b? | Yes | Yes; it can be improved later. | L6 |
 | Q344 | Cherry-pick from colleagues' library forks, import a clone on disk, a new library from a template, several remotes per library: out of 3b, to Not yet specified? | Yes | Yes. | map |
-| Q345 | Libraries listed from a list in the board description? | Yes | Luiz asked what the board description is and how libraries are linked today; asked again in round 47. | |
+| Q345 | Libraries listed from a list in the board description? | Yes | Luiz asked what the board description is and how libraries are linked today: the board file says nothing about libraries; Core's `platformio.ini` lists them, an example's `src/app.ini` replaces the list. Asked again in round 47. | |
 | Q346 | A Core update that merges cleanly appears as a new lane ("core 7f3e") to switch to; one that conflicts changes nothing, the Updates line says "Conflicts in 2 files" with Resolve… (three-way merge editor on a separate copy, Abort always)? | Yes | Yes. | L2 |
 | Q347 | Units L1 pins and Libraries, L2 Updates, L3 sign-in and Share, L4 People, gallery, Open, L5 Get them (frame 49's six cases), L6 Edit a library and Propose to OwnTech; automated tests on a stand-in GitHub (bare repositories and a fake API), one manual pass on GitHub at acceptance? | Yes | Yes. | plan |
 | Q348 | OwnTech registers a GitHub OAuth app "OwnStudio" under owntech-foundation (device flow, as `gh`), created by Luiz before L3's acceptance, from a checklist? | Yes | Yes. | L3 |
+
+## Round 47 (2026-12-13): specifying slice 3b, last round
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q345 (again) | Settings › Libraries lists what Core's `platformio.ini` offers (OwnTech's own list, updated with Core), each library's line from its `library.json`, recommended = enabled in Core, plus Add a library by its GitHub address; pins written only in the setup's `src/app.ini`, never in Core's file; the board description unchanged? | Yes | Yes. | L1, ADR 0038 |
+| Q349 | Sign-in asked only the first time it is needed (Share, the gallery, People), never at start; pins, updates and Get them from public setups work without an account? | Yes | Yes. | L3 |
+| Q350 | Something new (Core, a library, a colleague) shown by a small dot on the settings gear and in Setup → Settings…; no pop-up, nothing on the canvas? | Yes | Yes. | L2 |
+| Q351 | A library the code includes cannot be switched off ("main.cpp uses it, line 12", from the code reading); an unused one removed from `app.ini` as one dot? | Yes | Yes. | L1 |
+| Q352 | Classrooms (a teacher following a class, feedback, deadlines) out of 3b, to Not yet specified? | Yes | Yes. | map |
+| Q353 | Acceptance as slice 3a: an automated runner, three clean runs on the stand-in GitHub, the regression and navigation; then one session with Luiz on the real GitHub (sign in, Share private, Invite a second account, open from the gallery, Get them); no board, no power? | Yes | Yes. | L7 |
+
+Consequences: slice 3b is specified; units L1–L7 in [plan: Slice 3b](plan.md#slice-3b-libraries-updates-sharing), frames 31, 45–57; [Specify slice 3b](https://github.com/luizvilla/Theia/issues/85) closes.
