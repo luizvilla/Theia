@@ -77,8 +77,11 @@ class ThingSet:
         self.close()
 
     def start(self):
-        """Clear the shell's line and make ThingSet its default command."""
+        """Clear the shell's line and make ThingSet its default command. First read out what the board still sends
+        (answers to an earlier link's requests, e.g. while it was restarting: W10's bench session) until the line is
+        quiet, so none of it is taken for this link's answers."""
         self.port.reset_input_buffer()
+        self._drain(quiet=0.2, limit=3.0)
         self._exchange("")
         self._exchange("select thingset")
 

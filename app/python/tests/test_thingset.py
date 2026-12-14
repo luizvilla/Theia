@@ -86,3 +86,36 @@ class PortChoice(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StaleAnswers(unittest.TestCase):
+    """W10's bench session: after a restart the board still sent the answers to the app's earlier link attempts
+    (a whole root read, then prompts) once the computer's buffer was cleared; every new attempt read them, judged
+    the port silent of ThingSet, and the app said "not connected"."""
+
+    class Port(FakeShellPort):
+        def __init__(self, stale):
+            super().__init__()
+            self.selected = True
+            self.stale = stale          # still in the board's queue: arrives after reset_input_buffer
+
+        def reset_input_buffer(self):
+            super().reset_input_buffer()
+
+        @property
+        def in_waiting(self):
+            return len(self.stale[:16]) if self.stale else len(self.out)
+
+        def read(self, n):
+            if self.stale:      # 16 bytes per USB packet, before anything this link asked for
+                piece, self.stale = self.stale[:16], self.stale[16:]
+                return piece
+            return super().read(n)
+
+    def test_start_reads_out_what_the_board_still_sends(self):
+        stale = (b'?\r\n:85 {"Measurements":null,"Converter":null}\r\n\x1b[1;32muart:~$ \x1b[m'
+                 b'\r\n\x1b[1;32muart:~$ \x1b[m\r\n\x1b[1;32muart:~$ \x1b[m')
+        port = self.Port(stale)
+        ts = ThingSet(port, timeout=0.5)
+        ts.start()
+        self.assertEqual(ts.get("Converter"), {"Mode": 0, "wVoltageRef_V": 12.0})

@@ -379,7 +379,7 @@ class Bridge:
                 link.execute(f"Sensors/{sensor}/xStore")
             return link.get(f"Sensors/{sensor}")
 
-    def board_restart(self, attempts=10):
+    def board_restart(self, attempts=20, boot_s=2.5):
         """Frame 39: restart the board (Core applies a stored calibration at boot), then link again. Gives its
         Sensors group."""
         with self.lock:
@@ -390,6 +390,7 @@ class Bridge:
             except (ThingSetError, OSError):
                 pass        # a board that restarts may not answer, or leave USB mid-answer (pyserial's SerialException)
         self.disconnect()
+        self.sleep(boot_s)      # the firmware delays its boot by 1.5 s, then USB enumerates: linking sooner only queues requests
         for _ in range(attempts):
             try:
                 self.connect(serial_number)
