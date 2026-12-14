@@ -62,6 +62,9 @@ p{margin:0;max-width:70ch}
 .c .logo polygon{animation:chase 1.2s ease-in-out infinite;opacity:.25}
 .c .logo .p1{animation-delay:0s}.c .logo .p3{animation-delay:.3s}.c .logo .p2{animation-delay:.6s}.c .logo .p4{animation-delay:.9s}
 @keyframes chase{0%,100%{opacity:.25}20%{opacity:1}50%{opacity:.25}}
+/* D · C without the turn: the mark stands still, only the arms light in turn */
+.d .logo polygon{animation:chase 1.2s ease-in-out infinite;opacity:.25}
+.d .logo .p1{animation-delay:0s}.d .logo .p3{animation-delay:.3s}.d .logo .p2{animation-delay:.6s}.d .logo .p4{animation-delay:.9s}
 /* every option: someone who asks the system for reduced motion sees the mark still */
 @media (prefers-reduced-motion:reduce){.logo,.logo polygon{animation:none!important;opacity:1!important}}
 body.still .logo,body.still .logo polygon{animation:none!important;opacity:1!important}
@@ -74,7 +77,7 @@ body.still .logo,body.still .logo polygon{animation:none!important;opacity:1!imp
 <header>
   <div class="eyebrow">OwnStudio · W17 (#121) · 2026-12-14 · draft storyboard</div>
   <h1>A spinning OwnTech logo while OwnStudio waits</h1>
-  <p class="lede">Three ways to turn the logomark, playing live. Each frame shows the start-up screen, the status bar while flashing, and a progress message, in dark and light.</p>
+  <p class="lede">Four ways to animate the logomark, playing live. Each frame shows the start-up screen, the status bar while flashing, and a progress message, in dark and light.</p>
   <div class="today" style="margin-top:14px"><span class="arc"></span>Today: a turning arc in all three places.</div>
   <div class="tools" style="margin-top:10px"><button id="still">Show reduced motion</button><span id="stillTxt" style="color:var(--muted)"></span></div>
 </header>
@@ -106,6 +109,8 @@ body.still .logo,body.still .logo polygon{animation:none!important;opacity:1!imp
      ['With four arms, every quarter turn lands on the same logo.', 'The rest keeps the mark readable, even at 14 px.', 'Reads as a clock ticking.']],
     ['63', 'c', 'C · arms lighting in turn', 'The arms light one after the other, clockwise, while the mark turns slowly.',
      ['The most "OwnTech": the four arms are the logo.', 'At 14 px the arms are small: the light reads more than the turn.', 'The busiest of the three.']],
+    ['64', 'd', 'D · arms lighting, the logo still', 'As C, without the turn: only the arms light, clockwise.',
+     ['The logo always reads as the logo.', 'The calmest of the four.', 'At 14 px the light still shows that it waits.']],
   ];
   document.getElementById('frames').innerHTML = F.map(([n, cls, title, lede, notes]) => `
     <section class="frame"><div class="scroll ${cls}" style="display:grid;gap:12px">${places('dark')}${places('light')}</div>
