@@ -166,6 +166,7 @@ nodes = [
     { id = "N118", tickets = [118], label = "W16 Core's safety faults<br/>in the Lab" },
     { id = "N119", tickets = [119], label = "Fix: passed when<br/>only recorded" },
     { id = "N120", tickets = [120], label = "Fix: new sequence<br/>blocks as rows" },
+    { id = "N121", tickets = [121], label = "W17 Spinning OwnTech<br/>logo while waiting" },
     { id = "N96", tickets = [96], label = "W10 Slice 3a acceptance" },
 ]
 

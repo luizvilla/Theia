@@ -102,6 +102,7 @@ flowchart LR
     N118["🔨 #118 W16 Core's safety faults<br/>in the Lab"]:::wip
     N119["🔨 #119 Fix: passed when<br/>only recorded"]:::wip
     N120["🔨 #120 Fix: new sequence<br/>blocks as rows"]:::wip
+    N121["🔨 #121 W17 Spinning OwnTech<br/>logo while waiting"]:::open
     N96["✓ #96 W10 Slice 3a acceptance"]:::done
   end
 
