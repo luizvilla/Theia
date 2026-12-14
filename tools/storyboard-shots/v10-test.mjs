@@ -7,7 +7,7 @@
 //    five chips, and a chip's detail is in the Inspector. Also after going to Design and Code and back.
 // 3. Each line of the Simulation list turns red for its own cause and only that line (control.cpp broken, a calculated
 //    period, boost, the source deleted on the canvas), and green again once put back. The source deleted turns the
-//    Experiment list's HIGH line red too, for its own cause.
+//    Experiment list's Sources button grey too, for its own cause (on its hover).
 // 4. Running from a list selects it: Simulate in the Lab with Experiment selected selects Simulation (the run is cancelled).
 //   tools/storyboard-shots/run.sh <port> <setup> v10-test.mjs <setup> [shots dir]
 // Never switches power on: "Run on the board" is never pressed.
@@ -38,7 +38,7 @@ const main0 = fs.readFileSync(MAIN, 'utf8'), control0 = fs.readFileSync(CONTROL,
 const lists = () => app.evaluate(`JSON.stringify(Object.fromEntries([...document.querySelectorAll('[data-lab-list]')].map(l => [l.dataset.labList, {
     selected: l.dataset.selected === 'true', ready: l.dataset.ready === 'true',
     red: [...l.querySelectorAll('[data-check]')].filter(c => c.dataset.ok !== 'true').map(c => c.dataset.check),
-    lines: Object.fromEntries([...l.querySelectorAll('[data-check]')].map(c => [c.dataset.check, c.textContent.replace(/\\s+/g, ' ').trim()])) }])))`).then(JSON.parse);
+    lines: Object.fromEntries([...l.querySelectorAll('[data-check]')].map(c => [c.dataset.check, (c.textContent.trim() + ' · ' + c.dataset.hover).replace(/\\s+/g, ' ').trim()])) }])))`).then(JSON.parse);
 const order = () => app.evaluate(`[...document.querySelectorAll('#theia-left-content-panel .ownstudio-lab-panel > .ownstudio-panel-head, #theia-left-content-panel [data-lab-list] > .ownstudio-panel-head, #theia-left-content-panel [data-run-list]')]
     .map(e => e.textContent.trim()).join(' | ')`);
 const canvasState = () => app.evaluate(`(() => { const c = document.querySelector('#ownstudio\\\\.canvas');
@@ -75,7 +75,7 @@ await app.doubleClickOn('.react-flow__node[data-id="board"]');
 let c = await until(canvasState, v => Object.keys(v.chips).length === 5);
 check(c.tint === LAB && c.list === 'experiment' && Object.values(c.chips).every(t => !t), `the Lab's tint and no chips (${JSON.stringify(c)})`);
 let s = await status();
-check(/^experiment \d\/6 · simulation 5\/5$/.test(s), `the status bar counts both lists: "${s}"`);
+check(/^experiment \d\/7 · simulation 5\/5$/.test(s), `the status bar counts both lists: "${s}"`);
 await shot('v10-experiment.png');
 
 // --- 2. the Simulation list selected: tint, chips, a chip's detail; across workbenches --------------------------------
@@ -127,8 +127,8 @@ await sleep(300);
 for (const type of ['keyDown', 'keyUp']) { await app.send('Input.dispatchKeyEvent', { type, key: 'Delete', code: 'Delete', windowsVirtualKeyCode: 46 }); }
 l = await until(lists, v => v.simulation.red.includes('circuit'));
 check(l.simulation.red.join() === 'circuit' && /Add a source on HIGH/.test(l.simulation.lines.circuit), `the source deleted: only Circuit turns red in the Simulation list: ${l.simulation.lines.circuit}`);
-check(l.experiment.red.includes('high') && l.experiment.lines.high !== before.lines.high && /Connect a configured DC source to HIGH/.test(l.experiment.lines.high),
-    `  and the Experiment list's HIGH, for its own cause: "${before.lines.high}" becomes "${l.experiment.lines.high}"`);
+check(l.experiment.red.includes('sources') && l.experiment.lines.sources !== before.lines.sources && /Connect a configured DC source to HIGH/.test(l.experiment.lines.sources),
+    `  and the Experiment list's Sources, for its own cause (its hover): "${before.lines.sources}" becomes "${l.experiment.lines.sources}"`);
 await shot('v10-red.png');
 for (const type of ['keyDown', 'keyUp']) { await app.send('Input.dispatchKeyEvent', { type, key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90, modifiers: 2 }); }
 l = await until(lists, v => v.simulation.red.length === 0);

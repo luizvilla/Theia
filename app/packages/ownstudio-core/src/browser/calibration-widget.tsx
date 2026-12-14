@@ -12,19 +12,22 @@ import * as React from '@theia/core/shared/react';
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
 import { CommandContribution, CommandRegistry } from '@theia/core/lib/common';
 import { ApplicationShell, ConfirmDialog, WidgetManager, codicon } from '@theia/core/lib/browser';
+import { Message } from '@theia/core/shared/@lumino/messaging';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { BoardService } from '../common/board-protocol.js';
 import {
-    CalibrationEvent, CalibrationPlan, CalibrationRow, SensorNode, WitnessCheck, calibrationInfo, failedSentence, number,
+    CalibrationEvent, CalibrationPlan, CalibrationRow, CheckCase, SensorNode, WitnessCheck, calibrationInfo, failedSentence, number,
     offsetOnlyLines, originSentence, powerDialog, readBackCheck, restartCheck, storeDialog, witnessCheck,
 } from '../common/calibration.js';
+import { messageLines } from '../common/message-lines.js';
 import { BoardModel } from './board-model.js';
 import { MissionService } from './mission-service.js';
 import { ProcedureModel, ProcedureRun } from './procedure-model.js';
 
 export const CALIBRATION_WIDGET_ID = 'ownstudio.calibration';
 export const OPEN_CALIBRATION_COMMAND = { id: 'ownstudio.calibration.open', category: 'OwnStudio', label: 'Calibrate Sensors' };
-const STEPS = ['Choose', 'Wire the meter', 'Points', 'Store', 'Witness check'];
+// W15 (#117, frames 35-39 redrawn): each step in a few short lines that fit without scrolling at 1280×720; the rest on hover.
+const STEPS = ['Choose', 'Wire', 'Points', 'Store', 'Check'];
 
 type Correction = Extract<CalibrationEvent, { stage: 'correction' }>;
 type Witness = Extract<CalibrationEvent, { stage: 'witness' }>;
@@ -69,6 +72,42 @@ export class CalibrationWidget extends ReactWidget {
         void this.refresh();
     }
 
+    /** W15 (ADR 0039): while this tab is shown, the Lab's experiment checklist checks the chosen sensor's needs. */
+    protected syncFocus(): void {
+        const row = this.row;
+        this.procedures.focus(this.isVisible && row?.points && row.board ? calibrationInfo(row) : undefined, () => this.runFromLab());
+    }
+
+    /** The Lab's Run on the board, while this tab is shown: the step that runs on the board. */
+    protected runFromLab(): void {
+        if (this.step === 0) {
+            this.start();
+        } else if (this.step === 1) {
+            void this.runPoints();
+        }
+    }
+
+    protected override onAfterShow(msg: Message): void {
+        super.onAfterShow(msg);
+        this.syncFocus();
+    }
+
+    protected override onAfterHide(msg: Message): void {
+        super.onAfterHide(msg);
+        this.syncFocus();
+    }
+
+    override dispose(): void {
+        this.procedures.focus(undefined);
+        super.dispose();
+    }
+
+    protected choose(sensor: string): void {
+        this.chosen = sensor;
+        this.syncFocus();
+        this.update();
+    }
+
     protected get row(): CalibrationRow | undefined {
         return this.plan?.sensors.find(s => s.sensor === this.chosen);
     }
@@ -83,6 +122,7 @@ export class CalibrationWidget extends ReactWidget {
         } catch (error) {
             this.problem = message(error);
         }
+        this.syncFocus();
         this.update();
     }
 
@@ -105,6 +145,7 @@ export class CalibrationWidget extends ReactWidget {
             const check = witnessCheck(this.row?.witness ?? 0, result?.point, result ? result.ok : false, result?.tolerance_V ?? this.correction?.tolerance_V);
             if (!result) {
                 check.found = witness.done.error ? `stopped: ${witness.done.error.split('\n')[0]}` : 'stopped';
+                check.cases = [{ value: '—', ok: false }, { value: 'stopped', ok: false }];
             }
             this.checks = [...this.checks, check];
             void (check.ok ? this.finish() : this.restore(check));
@@ -136,7 +177,7 @@ export class CalibrationWidget extends ReactWidget {
         this.typed = {};
         const ok = await this.procedures.run(calibrationInfo(row), 'board', undefined, {
             options: { sensor: row.sensor, phase: 'points' }, monitored: [row.object],
-            dialog: checklist => powerDialog(row, 'points', checklist),
+            dialog: (_checklist, _board, readings) => powerDialog(row, 'points', readings),
         });
         if (!ok) {
             this.problem = this.procedures.problem;
@@ -240,7 +281,7 @@ export class CalibrationWidget extends ReactWidget {
         }
         const ok = await this.procedures.run(calibrationInfo(row), 'board', undefined, {
             options: { sensor: row.sensor, phase: 'witness', witness: row.witness ?? 0 }, monitored: [row.object],
-            dialog: checklist => powerDialog(row, 'witness', checklist),
+            dialog: (_checklist, _board, readings) => powerDialog(row, 'witness', readings),
         });
         if (!ok) {
             this.problem = this.procedures.problem;
@@ -289,7 +330,7 @@ export class CalibrationWidget extends ReactWidget {
                 <h3>Calibrate sensors{this.step > 0 && row ? ` · ${row.label}` : ''}</h3>
                 <ol className='ownstudio-calibration-steps'>{STEPS.map((name, i) =>
                     <li key={name} className={i === this.step ? 'ownstudio-current' : i < this.step ? 'ownstudio-done' : ''}>{name}</li>)}</ol>
-                {this.problem && <p className='ownstudio-refused' data-cal-problem>{this.problem}</p>}
+                {this.problem && <div className='ownstudio-refused ownstudio-message' data-cal-problem>{lines(this.problem)}</div>}
                 {this.step === 0 && this.renderChoose()}
                 {this.step === 1 && row && this.renderWire(row)}
                 {this.step === 2 && row && this.renderPoints(row)}
@@ -300,41 +341,43 @@ export class CalibrationWidget extends ReactWidget {
         </div>;
     }
 
+    /** Frame 35: the board's sensors as a gallery of buttons; the ones not offered grey, why on hover; the chosen outlined. */
     protected renderChoose(): React.ReactNode {
         const plan = this.plan;
         if (!plan) {
             return <p className='ownstudio-muted'>Reading the board's sensors…</p>;
         }
         const row = this.row;
+        const sensors = [...plan.sensors].sort((a, b) => (a.kind === 'voltage' ? 0 : 1) - (b.kind === 'voltage' ? 0 : 1));
         return <>
-            {plan.problem && <p className='ownstudio-muted' data-cal-plan-problem>{plan.problem}</p>}
-            <table className='ownstudio-calibration-table'>
-                <thead><tr><th>Sensor</th><th>You need</th><th>Points</th></tr></thead>
-                <tbody>{plan.sensors.map(s => {
-                    const can = !!s.points && !!s.board;
-                    return <tr key={s.sensor} data-cal-sensor={s.sensor} data-offered={can} className={can ? '' : 'ownstudio-muted'}>
-                        <td><label><input type='radio' name='ownstudio-cal-sensor' disabled={!can} checked={s.sensor === this.chosen}
-                            onChange={() => { this.chosen = s.sensor; this.update(); }} /> {s.label} · {originSentence(s.board).replace('Core defaults, ', '')}</label></td>
-                        <td>{s.meter}</td>
-                        <td>{s.points ? `${s.kind === 'voltage' ? 'power on' : ''} · ${s.points.map(v => number(v)).join(', ')} V` : s.reason}</td>
-                    </tr>;
-                })}</tbody>
-            </table>
-            <p className='ownstudio-muted'>One meter: one sensor at a time. The points come from the canvas{row?.load ? `: ${row.load}` : ''}.</p>
-            <button className='theia-button' data-cal-start disabled={!row?.points || !row.board} onClick={() => this.start()}>
-                Start calibration</button>
+            {plan.problem && <p className='ownstudio-muted' data-cal-plan-problem title={plan.problem}>{messageLines(plan.problem)[0]}</p>}
+            <div className='ownstudio-calibration-gallery'>{sensors.map(s => {
+                const can = !!s.points && !!s.board;
+                const hover = can
+                    ? `${capital(s.meter)}.\nPoints ${s.points!.map(v => number(v)).join(', ')} V.\n${capital(originSentence(s.board))}.`
+                    : `${capital(s.reason ?? (s.board ? 'not offered yet' : 'not read from the board'))}.`;
+                return <button key={s.sensor} data-cal-sensor={s.sensor} data-offered={can} data-cal-hover={hover} title={hover} disabled={!can}
+                    className={`ownstudio-calibration-sensor${s.sensor === this.chosen ? ' ownstudio-selected' : ''}`}
+                    onClick={() => can && this.choose(s.sensor)}>{s.label}</button>;
+            })}</div>
+            <div className='ownstudio-calibration-actions'>
+                <button className='theia-button' data-cal-start disabled={!row?.points || !row.board} onClick={() => this.start()}>Next</button>
+            </div>
         </>;
     }
 
+    /** Frame 36: what to wire in one line, why the loop is off in one more; Switch on asks the power dialog. */
     protected renderWire(row: CalibrationRow): React.ReactNode {
         const busy = this.procedures.busySentence('board');
+        const top = number(Math.max(...row.points ?? [0]));
         return <>
-            <p data-cal-wire>Put your voltmeter across {row.port} (red on +, black on −), on a range above {number(Math.max(...row.points ?? [0]))} V. Then Run.</p>
-            <p className='ownstudio-muted'>The control loop is off during the points: with it on, the board would regulate to its own wrong reading and
-                the meter would see the error instead of the board. OwnStudio cannot see a meter without a driver: Run is your confirmation that it is in place.</p>
+            <p data-cal-wire title={`Red on +, black on −, on a range above ${top} V.\nOwnStudio cannot see a meter without a driver: Switch on is your confirmation that it is in place.`}>
+                Put your {row.kind === 'voltage' ? 'voltmeter across' : 'ammeter in series with'} {row.port}.</p>
+            <p className='ownstudio-muted' title="With the control loop on, the board would regulate to its own wrong reading, and the meter would see the error instead of the board.">
+                The control loop stays off: the duty is set directly.</p>
             <div className='ownstudio-calibration-actions'>
                 <button className='theia-button secondary' onClick={() => { this.step = 0; this.update(); }}>Back</button>
-                <button className='theia-button' data-cal-run disabled={!!busy} title={busy} onClick={() => void this.runPoints()}>Run on the board</button>
+                <button className='theia-button' data-cal-run disabled={!!busy} title={busy} onClick={() => void this.runPoints()}>Switch on</button>
             </div>
         </>;
     }
@@ -342,7 +385,7 @@ export class CalibrationWidget extends ReactWidget {
     protected pointRows(row: CalibrationRow, run: ProcedureRun | undefined, correction?: Correction): React.ReactNode {
         const events = run?.calibration ?? [];
         return <table className='ownstudio-calibration-table' data-cal-points>
-            <thead><tr><th>Point</th><th>Duty set</th><th>Your meter</th><th>Board reads</th><th>Error</th></tr></thead>
+            <thead><tr><th>Point</th><th>Duty</th><th>Your meter</th><th>Board</th><th>Error</th></tr></thead>
             <tbody>{(row.points ?? []).map((volts, i) => {
                 const index = i + 1;
                 const point = correction?.points[i];
@@ -355,35 +398,57 @@ export class CalibrationWidget extends ReactWidget {
                     <td>{index} · {number(volts)} V</td>
                     <td>{(point?.duty ?? settling?.duty)?.toFixed(3) ?? '—'}</td>
                     <td data-cal-meter-value>{meter !== undefined ? `${number(meter)} V` : '—'}</td>
-                    <td data-cal-board-value>{board === undefined ? '—' : after !== undefined ? `${board.toFixed(2)} → ${after.toFixed(2)} V` : `${board.toFixed(2)} V`}</td>
+                    <td data-cal-board-value title={after !== undefined && board !== undefined ? `${board.toFixed(2)} V before the correction` : undefined}>
+                        {board === undefined ? '—' : `${(after ?? board).toFixed(2)} V`}</td>
                     <td>{meter === undefined || board === undefined ? '' : `${signed((after ?? board) - meter)} V`}</td>
                 </tr>;
             })}</tbody>
         </table>;
     }
 
-    protected renderPoints(row: CalibrationRow): React.ReactNode {
-        const run = this.pointsRun;
-        const ask = run?.ask;
+    /** The meter's value typed at a point (frame 37), or at the witness point (frame 39), with Stop beside. */
+    protected renderAsk(row: CalibrationRow, run: ProcedureRun, next: string): React.ReactNode {
+        const ask = run.ask;
         const asking = this.asking(run);
-        const settling = [...run?.calibration ?? []].reverse()[0];
-        return <>
-            {this.pointRows(row, run)}
-            {ask?.kind === 'number' && run && <div className='ownstudio-calibration-ask' data-cal-ask='number'>
-                <p>{ask.question}{asking?.board !== undefined ? ` The board reads ${asking.board.toFixed(2)} V, steady for 2 s.` : ''}</p>
+        const stop = !run.done && <button className='theia-button secondary ownstudio-calibration-stop' data-cal-stop
+            onClick={() => void this.procedures.stop(run)}>Stop</button>;
+        if (ask?.kind === 'number') {
+            return <div className='ownstudio-calibration-ask' data-cal-ask='number' data-cal-question={ask.question}
+                data-cal-board-reads={asking?.board} title={ask.question}>
+                {asking && <b data-cal-point-asked={asking.point}>Point {asking.point} · about {number(asking.volts)} V</b>}
+                <span>Your meter {row.kind === 'voltage' ? 'across' : 'in series with'} {row.port}:</span>
                 <input className='theia-input' data-cal-meter value={this.draft} autoFocus placeholder='V'
                     onChange={e => { this.draft = e.target.value; this.update(); }}
                     onKeyDown={e => e.key === 'Enter' && this.typedNumber() !== undefined && void this.answer(run, this.typedNumber()!)} />
                 <button className='theia-button' data-cal-next disabled={this.typedNumber() === undefined}
-                    onClick={() => void this.answer(run, this.typedNumber()!)}>{asking && asking.point < asking.of ? 'Next point' : 'Last point'}</button>
-            </div>}
-            {ask?.kind === 'confirm' && run && <div className='ownstudio-calibration-ask' data-cal-ask='confirm'>
-                <p>{ask.question}</p>
+                    onClick={() => void this.answer(run, this.typedNumber()!)}>{next}</button>
+                {stop}
+            </div>;
+        }
+        if (ask?.kind === 'confirm') {
+            return <div className='ownstudio-calibration-ask' data-cal-ask='confirm' data-cal-question={ask.question}>
+                <div className='ownstudio-message'>{lines(ask.question)}</div>
                 <button className='theia-button secondary' data-cal-retype onClick={() => void this.answer(run, false)}>Type it again</button>
                 <button className='theia-button' data-cal-keep onClick={() => void this.answer(run, true)}>Keep it</button>
-            </div>}
-            {!ask && settling?.stage === 'settling' && <p className='ownstudio-muted' data-cal-settling>Point {settling.point}: duty {settling.duty.toFixed(3)}, waiting until {row.label} is steady (its average moves less than 0.02 V in a second)…</p>}
-            {run && !run.done && <button className='theia-button secondary' data-cal-stop onClick={() => void this.procedures.stop(run)}>Stop</button>}
+                {stop}
+            </div>;
+        }
+        const settling = [...run.calibration ?? []].reverse()[0];
+        return <div className='ownstudio-calibration-actions'>
+            {settling?.stage === 'settling' && <span className='ownstudio-muted' data-cal-settling
+                title={`Duty ${settling.duty.toFixed(3)}. Steady: its average moves less than 0.02 V in a second.`}>
+                Point {settling.point} · waiting until {row.label} is steady…</span>}
+            {stop}
+        </div>;
+    }
+
+    /** Frame 37: the points in a table, the point's question in one line with Stop beside Next point. */
+    protected renderPoints(row: CalibrationRow): React.ReactNode {
+        const run = this.pointsRun;
+        const asking = this.asking(run);
+        return <>
+            {this.pointRows(row, run)}
+            {run && this.renderAsk(row, run, asking && asking.point < asking.of ? 'Next point' : 'Last point')}
         </>;
     }
 
@@ -392,84 +457,99 @@ export class CalibrationWidget extends ReactWidget {
         return this.draft.trim() && Number.isFinite(value) ? value : undefined;
     }
 
+    /** Frame 38: the points, the gain before and after and the worst point in one line; Store asks first. */
     protected renderCorrection(row: CalibrationRow): React.ReactNode {
         const c = this.correction!;
         return <>
             {this.pointRows(row, this.pointsRun, c)}
-            <p data-cal-correction>Gain {number(c.before.gain)} → {number(c.gain)} · offset {number(c.before.offset)} → {number(c.offset)} ·
-                worst point after the correction {c.worst_V.toFixed(2)} V. The power is off.</p>
+            <p data-cal-correction data-cal-offset={`${number(c.before.offset)} → ${number(c.offset)}`}
+                title={`Offset ${number(c.before.offset)} → ${number(c.offset)}.\nThe power is off.\nThree points for two numbers: the third shows the sensor is straight.\nNothing is stored until you say so: closing keeps the board as it was.`}>
+                Gain {number(c.before.gain)} → {number(c.gain)} · worst point {c.worst_V.toFixed(2)} V.</p>
             {c.offset_only && c.span_counts !== undefined && <div className='ownstudio-message' data-cal-offset-only>
                 {offsetOnlyLines(c.span_counts).map(line => <div key={line}>{line}</div>)}</div>}
             {c.refused
-                ? <><p className='ownstudio-refused' data-cal-refused>Refused: {c.refused}.</p>
-                    <button className='theia-button' data-cal-again onClick={() => this.start()}>Calibrate again</button></>
+                ? <div className='ownstudio-calibration-actions'>
+                    <span className='ownstudio-refused' data-cal-refused title={`Refused: ${c.refused}.\nNothing is stored.`}>Refused: {c.refused.split(':')[0]}.</span>
+                    <button className='theia-button' data-cal-again onClick={() => this.start()}>Calibrate again</button></div>
                 : <div className='ownstudio-calibration-actions'>
                     <button className='theia-button secondary' onClick={() => this.start()}>Calibrate again</button>
-                    <button className='theia-button' data-cal-store disabled={this.busy} onClick={() => void this.store()}>Store on the board…</button>
+                    <button className='theia-button' data-cal-store disabled={this.busy} onClick={() => void this.store()}>Store on the board</button>
                 </div>}
-            <p className='ownstudio-muted'>Three points for two numbers: the third shows the sensor is straight. Nothing is stored until you say so:
-                closing keeps the board as it was.</p>
         </>;
     }
 
+    /** Frame 39: the check as cases, green when each passes and red when not; the meaning of each on hover. */
     protected renderWitness(row: CalibrationRow): React.ReactNode {
         const run = this.witnessRun;
-        const ask = run?.ask;
         const pending = this.checks.length === 2 && !this.failed && !run;
-        const rows = this.checks.length < 3 && !this.failed ? [...this.checks, witnessCheck(row.witness ?? 0, undefined, undefined, this.correction?.tolerance_V)] : this.checks;
+        const tolerance = (this.correction?.tolerance_V ?? 0.05).toFixed(2);
+        const shown = [0, 1, 2].map(i => this.checks[i] ?? (i === 2 && !this.failed
+            ? witnessCheck(row.witness ?? 0, undefined, undefined, this.correction?.tolerance_V) : undefined));
+        const caseOf = (c: CheckCase | undefined, hover: string) => <span title={hover}
+            className={`ownstudio-calibration-case${c?.ok === true ? ' ownstudio-pass' : c?.ok === false ? ' ownstudio-fail' : ''}`}
+            data-ok={c?.ok === undefined ? '' : String(c.ok)}>{c?.value ?? '—'}</span>;
+        const caseRow = (id: string, label: string, hover: string, check: WitnessCheck | undefined, hovers: [string, string]) =>
+            <div className='ownstudio-calibration-case-row' key={id} data-cal-check={id} data-ok={check?.ok === undefined ? '' : String(check.ok)}
+                data-cal-check-text={check ? `${check.name}: expected ${check.expected}, found ${check.found}` : ''}>
+                <span className='ownstudio-calibration-case-key' title={hover}>{label}</span>
+                {caseOf(check?.cases[0], hovers[0])}{caseOf(check?.cases[1], hovers[1])}
+            </div>;
+        const meter = row.kind === 'voltage' ? 'across' : 'in series with';
         return <>
-            <table className='ownstudio-calibration-table' data-cal-checks>
-                <thead><tr><th>Check</th><th>Expected</th><th>Found</th><th></th></tr></thead>
-                <tbody>{rows.map((check, i) => <tr key={i} data-cal-check={['readback', 'restart', 'witness'][i]} data-ok={check.ok === undefined ? '' : String(check.ok)}>
-                    <td>{check.name}</td><td>{check.expected}</td><td>{check.found}</td>
-                    <td>{check.ok === undefined ? '' : check.ok ? '✓' : '✗'}</td>
-                </tr>)}</tbody>
-            </table>
+            <div className='ownstudio-calibration-cases' data-cal-checks>
+                <span /><span className='ownstudio-muted'>gain</span><span className='ownstudio-muted'>offset</span>
+                {caseRow('readback', 'Before', 'Stored on the board', shown[0], ['Gain stored on the board', 'Offset stored on the board'])}
+                {caseRow('restart', 'After', 'Used after a restart', shown[1], ['Gain used after a restart', 'Offset used after a restart'])}
+                <span /><span className='ownstudio-muted'>meter</span><span className='ownstudio-muted'>board</span>
+                {caseRow('witness', 'Measured', `At ${number(row.witness ?? 0)} V, a point not used for the fit`, shown[2],
+                    ['Your meter', `The board, within ${tolerance} V of your meter`])}
+            </div>
             {this.busy && <p className='ownstudio-muted'>Working with the board: keep the USB cable in…</p>}
-            {this.problem && !this.busy && this.checks.length === 1 && this.checks[0].ok && <div className='ownstudio-calibration-ask'>
-                <p>The values are stored; the restart that checks them did not finish.</p>
+            {this.problem && !this.busy && this.checks.length === 1 && this.checks[0].ok && <div className='ownstudio-calibration-actions'>
+                <span title='The values are stored; the restart that checks them did not finish.'>The restart did not finish.</span>
                 <button className='theia-button' data-cal-restart-again onClick={() => void this.retryRestart()}>Restart the board again</button>
             </div>}
-            {pending && <div className='ownstudio-calibration-ask'>
-                <p>Keep your voltmeter across {row.port}. The witness point, {number(row.witness ?? 0)} V, was not used for the fit: it needs the power on again.</p>
-                <button className='theia-button' data-cal-witness-run disabled={this.busy} onClick={() => void this.runWitness()}>Run the witness point</button>
+            {pending && <div className='ownstudio-calibration-actions'>
+                <span title={`${number(row.witness ?? 0)} V, not used for the fit: it needs the power on again.`}>Keep your meter {meter} {row.port}.</span>
+                <button className='theia-button' data-cal-witness-run disabled={this.busy} onClick={() => void this.runWitness()}>Check {number(row.witness ?? 0)} V</button>
             </div>}
-            {ask?.kind === 'number' && run && <div className='ownstudio-calibration-ask' data-cal-ask='number'>
-                <p>{ask.question}</p>
-                <input className='theia-input' data-cal-meter value={this.draft} autoFocus placeholder='V'
-                    onChange={e => { this.draft = e.target.value; this.update(); }}
-                    onKeyDown={e => e.key === 'Enter' && this.typedNumber() !== undefined && void this.answer(run, this.typedNumber()!)} />
-                <button className='theia-button' data-cal-next disabled={this.typedNumber() === undefined}
-                    onClick={() => void this.answer(run, this.typedNumber()!)}>Check</button>
+            {run && !run.done && this.renderAsk(row, run, 'Check')}
+            {this.failed && <div className='ownstudio-calibration-actions'>
+                <span className='ownstudio-refused' data-cal-failed title={this.failed}>The check failed: the old values are back.</span>
+                <button className='theia-button' data-cal-again onClick={() => { this.step = 0; this.reset(); this.update(); }}>Back to the sensors</button></div>}
+            {this.finished && <div className='ownstudio-calibration-actions'>
+                <span className='ownstudio-pass-text' data-cal-finished title="The run's record keeps the points, the old and the new values.">{row.label} is calibrated.</span>
+                <button className='theia-button secondary' data-cal-again onClick={() => { this.step = 0; this.reset(); this.update(); }}>Back to the sensors</button>
             </div>}
-            {ask?.kind === 'confirm' && run && <div className='ownstudio-calibration-ask' data-cal-ask='confirm'>
-                <p>{ask.question}</p>
-                <button className='theia-button secondary' data-cal-retype onClick={() => void this.answer(run, false)}>Type it again</button>
-                <button className='theia-button' data-cal-keep onClick={() => void this.answer(run, true)}>Keep it</button>
-            </div>}
-            {this.failed && <><p className='ownstudio-refused' data-cal-failed>{this.failed}</p>
-                <button className='theia-button' data-cal-again onClick={() => { this.step = 0; this.reset(); this.update(); }}>Back to the sensors</button></>}
-            {this.finished && <><p data-cal-finished>{row.label} is calibrated and its witness check passed. The run's record keeps the points, the old and the new values.</p>
-                <button className='theia-button secondary' data-cal-again onClick={() => { this.step = 0; this.reset(); this.update(); }}>Back to the sensors</button></>}
         </>;
     }
 
-    /** Frames 35, 38, 39: the sensor as the board has it, beside the steps. */
+    /** Frames 35, 38, 39: the sensor as the board has it, in three short lines; the rest on hover. */
     protected renderInspector(row: CalibrationRow): React.ReactNode {
         const node = row.board;
         const c = this.correction;
         return <div className='ownstudio-calibration-inspector' data-cal-inspector>
             <div className='ownstudio-panel-head'>Inspector · {row.label}</div>
             {node ? <>
-                <p>Correction now<br /><b data-cal-now>gain {number(node.rGain)} · offset {number(node.rOffset)}</b></p>
+                <div>Now: <b data-cal-now>gain {number(node.rGain)} · offset {number(node.rOffset)}</b></div>
                 {c && !c.refused && this.step >= 3 && !this.finished && !this.failed
-                    && <p>New<br /><b>gain {number(c.gain)} · offset {number(c.offset)}</b></p>}
-                <p>Origin<br /><b data-cal-origin>{originSentence(node)}{this.finished ? ', witness ✓' : ''}</b></p>
-                <p className='ownstudio-muted' data-cal-status>{node.rStatus}. The devicetree's: gain {number(node.rDefaultGain)} · offset {number(node.rDefaultOffset)}.</p>
-            </> : <p className='ownstudio-muted'>{this.plan?.problem ?? 'Not read from the board.'}</p>}
-            <p className='ownstudio-muted'>Calibration belongs to the board: it is stored on the board and follows it to any setup.</p>
+                    && <div>New: <b data-cal-new>gain {number(c.gain)} · offset {number(c.offset)}</b></div>}
+                <div className='ownstudio-muted' data-cal-origin
+                    title={`${node.rStatus}.\nThe devicetree's: gain ${number(node.rDefaultGain)} · offset ${number(node.rDefaultOffset)}.`}>
+                    {capital(originSentence(node))}{this.finished ? ', checked ✓' : '.'}</div>
+            </> : <div className='ownstudio-muted' title={this.plan?.problem}>Not read from the board.</div>}
+            <div className='ownstudio-muted' title='It follows the board to any setup.'>Stored on the board.</div>
         </div>;
     }
+}
+
+/** A message in short lines, one sentence each. */
+function lines(text: string): React.ReactNode {
+    return messageLines(text).map((line, i) => <div key={i}>{line}</div>);
+}
+
+function capital(text: string): string {
+    return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function message(error: unknown): string {

@@ -58,7 +58,10 @@ class Methods(Fixture):
             (folder / "helper.py").write_text("X = 1\n")
             found = self.call("procedures", mission=tmp)["result"]
             self.assertEqual(found, [{"path": "tests/procedures/step.py", "title": "Step", "targets": ["simulator"],
-                                      "tests": ["T1"], "level": "", "power_on": True, "doc": "Step."}])
+                                      "tests": ["T1"], "level": "", "power_on": True, "doc": "Step.",
+                                      # W15, ADR 0039: no needs written, the capture's
+                                      "needs": {"sources": [{"port": "HIGH"}], "loads": [{"port": ["LOW1", "LOW2"]}],
+                                                "instruments": []}}])
 
     def test_a_setups_sequences_and_its_hand_edited_procedures_are_listed(self):
         """W4: ownstudio/procedures/ holds sequences (.blockly) and procedures made with "Edit as Python"."""

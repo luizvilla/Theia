@@ -70,12 +70,14 @@ body {
 .ownstudio-part.ownstudio-later { opacity: 0.5; cursor: default; }
 .ownstudio-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .ownstudio-muted { opacity: 0.7; font-size: 12px; line-height: 1.45; }
-.ownstudio-lab-checks { display: grid; gap: 7px; margin-bottom: 14px; }
-.ownstudio-lab-check { display: flex; align-items: flex-start; gap: 7px; font-size: 12px; line-height: 1.35; }
-.ownstudio-lab-check .ownstudio-dot { width: 8px; height: 8px; margin-top: 4px; }
-.ownstudio-lab-check-ok .ownstudio-dot, .ownstudio-procedure-item .ownstudio-dot { background: #2F9E60; }
-.ownstudio-lab-check-bad .ownstudio-dot { background: #E5484D; }
-.ownstudio-lab-check-bad { color: #E5484D; }
+/* W15 (ADR 0039): each check a button as wide as Run, green or grey, one or two words; the details on hover. */
+.ownstudio-lab-checks { display: grid; gap: 4px; margin-bottom: 14px; }
+.ownstudio-lab-check { box-sizing: border-box; width: 100%; padding: 4px 8px; border-radius: 4px; text-align: center; font-size: 12px; font-weight: 600;
+    line-height: 1.35; background: #2f8a55; color: #fff; cursor: default; user-select: none; }
+.ownstudio-lab-check-bad { background: #3a4744; color: #8ea29c; }
+.ownstudio-lab-check-bad[data-check-action] { cursor: pointer; }
+.ownstudio-lab-check:focus-visible { outline: 1px solid var(--theia-focusBorder); }
+.ownstudio-procedure-item .ownstudio-dot { background: #2F9E60; }
 .ownstudio-procedure-item { display: flex; gap: 7px; align-items: flex-start; padding: 5px 0; font-size: 12px; }
 .ownstudio-procedure-item small { display: block; opacity: 0.65; }
 .theia-button.ownstudio-run-ready { background: #2F9E60; color: #FFFFFF; }
@@ -538,6 +540,8 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-lab-list .ownstudio-lab-run { width: 100%; margin: 0; font-weight: 700; }
 .ownstudio-lab-list .ownstudio-lab-run.ownstudio-run-ready { background: #2f8a55; color: #fff; }
 .ownstudio-lab-list .ownstudio-lab-run.ownstudio-run-blocked { background: #7a2e27; color: #fff; opacity: 0.85; }
+/* W15 (frame 37): while a run holds the board, Run is grey, as its Board button */
+.ownstudio-lab-list .ownstudio-lab-run.ownstudio-run-busy { background: #3a4744; color: #8ea29c; }
 /* The fidelity chips on the board's inside view: green as on the board, yellow simplified, grey hatched not simulated. */
 .ownstudio-inside-chip text { font: 600 11px 'JetBrains Mono', monospace; fill: #16211f; }
 .ownstudio-inside-block[data-fidelity='not'] > rect:first-child { stroke-dasharray: 6 4; fill: url(#ownstudio-hatch); }
@@ -559,7 +563,7 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-wiring-side { font-size: 12px; }
 .ownstudio-wiring-actions { display: grid; gap: 6px; margin: 10px 0; }
 .ownstudio-wiring-actions .theia-button { margin: 0; }
-.ownstudio-lab-wiring { margin-top: 6px; margin-left: 0; }
+.ownstudio-lab-wiring { margin-top: 6px; margin-left: 0; width: 100%; box-sizing: border-box; }
 
 /* V13 (Q276, Q281): lanes where the history forks; the strip grows 28 px a lane (44, 72, 100). */
 .ownstudio-timeline-body[data-lanes]:not([data-lanes="1"]) { align-items: flex-start; box-sizing: border-box; }
@@ -617,24 +621,40 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-serial-drop-end { display: inline-block; min-width: 24px; align-self: stretch; }
 .ownstudio-serial-grip { cursor: grab; align-self: center; padding: 0 2px; color: #8fa39d; }
 
-/* W6 (frames 35-39): Calibrate sensors */
-.ownstudio-calibration-body { padding: 12px 16px; display: flex; gap: 16px; overflow: auto; height: 100%; box-sizing: border-box; }
-.ownstudio-calibration-main { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; align-items: flex-start; }
+/* W6 (frames 35-39): Calibrate sensors; W15 (#117): shorter, each step fits without scrolling at 1280×720. */
+.ownstudio-calibration-body { padding: 6px 14px; display: flex; gap: 16px; overflow: auto; height: 100%; box-sizing: border-box; }
+.ownstudio-calibration-main { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; align-items: flex-start; }
 .ownstudio-calibration-main h3 { margin: 0; }
+.ownstudio-calibration-main p { margin: 0; }
 .ownstudio-calibration-steps { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0; counter-reset: cal; }
-.ownstudio-calibration-steps li { counter-increment: cal; padding: 2px 8px; border-radius: 10px; background: var(--theia-editorWidget-background); opacity: 0.7; }
+.ownstudio-calibration-steps li { counter-increment: cal; padding: 1px 9px; border-radius: 10px; background: var(--theia-editorWidget-background); opacity: 0.7; }
 .ownstudio-calibration-steps li::before { content: counter(cal) " · "; }
-.ownstudio-calibration-steps li.ownstudio-current { opacity: 1; outline: 1px solid var(--theia-focusBorder); font-weight: 600; }
+.ownstudio-calibration-steps li.ownstudio-current { opacity: 1; outline: 1.5px solid #c8b93a; font-weight: 600; }
 .ownstudio-calibration-steps li.ownstudio-done { opacity: 1; }
 .ownstudio-calibration-table { border-collapse: collapse; }
-.ownstudio-calibration-table th, .ownstudio-calibration-table td { text-align: left; padding: 3px 10px 3px 0; border-bottom: 1px solid var(--theia-panel-border); }
+.ownstudio-calibration-table th, .ownstudio-calibration-table td { text-align: left; padding: 2px 10px 2px 0; border-bottom: 1px solid var(--theia-panel-border); }
 .ownstudio-calibration-table td:last-child { font-variant-numeric: tabular-nums; }
-.ownstudio-calibration-ask { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px; border-left: 3px solid #7a6bb8; background: var(--theia-editorWidget-background); }
-.ownstudio-calibration-ask p { flex-basis: 100%; margin: 0; }
+.ownstudio-calibration-ask { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 10px; border-left: 3px solid #7a6bb8; background: var(--theia-editorWidget-background); }
+.ownstudio-calibration-ask b { flex-basis: 100%; }
+.ownstudio-calibration-ask .ownstudio-message { flex-basis: 100%; }
 .ownstudio-calibration-ask input { width: 90px; }
-.ownstudio-calibration-actions { display: flex; gap: 8px; }
-.ownstudio-calibration-inspector { width: 240px; flex: none; border-left: 1px solid var(--theia-panel-border); padding-left: 12px; }
-.ownstudio-calibration-inspector p { margin: 6px 0; }
+.ownstudio-calibration-ask .theia-button, .ownstudio-calibration-actions .theia-button { margin: 0; }
+.ownstudio-calibration-stop { margin-left: 16px !important; }
+.ownstudio-calibration-actions { display: flex; gap: 8px; align-items: center; }
+.ownstudio-calibration-gallery { display: grid; grid-template-columns: repeat(3, 130px); gap: 8px; }
+.ownstudio-calibration-sensor { padding: 7px 10px; border-radius: 6px; border: 1.5px solid var(--theia-panel-border); background: var(--theia-editorWidget-background);
+    color: inherit; font: 600 13px var(--theia-code-font-family, monospace); text-align: left; cursor: pointer; }
+.ownstudio-calibration-sensor.ownstudio-selected { border-color: #c8b93a; background: rgba(240, 220, 85, 0.16); }
+.ownstudio-calibration-sensor:disabled { opacity: 0.45; cursor: default; }
+.ownstudio-calibration-cases { display: grid; grid-template-columns: 80px 110px 110px; gap: 5px 8px; align-items: center; }
+.ownstudio-calibration-case-row { display: contents; }
+.ownstudio-calibration-case-key { font-weight: 600; }
+.ownstudio-calibration-case { padding: 3px 8px; border-radius: 4px; text-align: center; font: 600 13px var(--theia-code-font-family, monospace);
+    border: 1.5px solid var(--theia-panel-border); opacity: 0.8; }
+.ownstudio-calibration-case.ownstudio-pass { background: rgba(92, 196, 137, 0.16); border-color: #5cc489; color: #5cc489; opacity: 1; }
+.ownstudio-calibration-case.ownstudio-fail { background: rgba(239, 107, 91, 0.16); border-color: #ef6b5b; color: #ef6b5b; opacity: 1; }
+.ownstudio-pass-text { color: #5cc489; font-weight: 600; }
+.ownstudio-calibration-inspector { width: 240px; flex: none; border-left: 1px solid var(--theia-panel-border); padding-left: 12px; display: flex; flex-direction: column; gap: 4px; }
 .ownstudio-calibration .ownstudio-refused { color: #ffb4a8; }
 
 /* W11 (ADR 0037): while the saved main.cpp does not read, the canvas shows the last reading, greyed, and says why. */

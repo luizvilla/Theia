@@ -23,8 +23,9 @@ const choice = path.join(setup, '.git', 'ownstudio-board');
 if (!again) {
     let s = await waitStatus(/2 boards · choose one/);
     check(/2 boards · choose one/.test(s), `the status bar asks for a choice ("${s}")`);
-    const line = await app.evaluate(`document.querySelector('[data-check="board"]')?.textContent ?? ''`);
-    check(/2 boards are connected: choose the one this setup works with\..*Select board…/.test(line), `so does the Lab checklist, with its button ("${line}")`);
+    // W15: the Board button is grey; its hover says why and that a click selects one.
+    const line = await app.evaluate(`(e => e ? e.dataset.hover.replace(/\\s+/g, ' ') + ' ' + (e.dataset.checkAction ?? '') : '')(document.querySelector('[data-check="board"]'))`);
+    check(/2 boards are connected: choose the one this setup works with\..*Click: Select board….*select-board/.test(line), `so does the Lab checklist's Board button, a click selects ("${line}")`);
     const dots = execFileSync('git', ['-C', setup, 'rev-list', '--count', 'HEAD'], { encoding: 'utf8' }).trim();
 
     check(await chooseMenu(app, 'Board', 'Select board…'), 'Board › Select board…');
@@ -42,7 +43,7 @@ if (!again) {
     check(fs.existsSync(choice) && fs.readFileSync(choice, 'utf8').trim() === 'SPIN-B', 'the setup remembers SPIN-B');
     check(execFileSync('git', ['-C', setup, 'rev-list', '--count', 'HEAD'], { encoding: 'utf8' }).trim() === dots
         && !execFileSync('git', ['-C', setup, 'status', '--porcelain'], { encoding: 'utf8' }).includes('ownstudio-board'), 'and it is not a timeline dot');
-    const after = await app.evaluate(`document.querySelector('[data-check="board"]')?.textContent ?? ''`);
+    const after = await app.evaluate(`document.querySelector('[data-check="board"]')?.dataset.hover ?? ''`);
     check(!/choose/.test(after), `the Lab checklist's board line moves on ("${after}")`);
 } else {
     const s = await waitStatus(/SPIN-B/);

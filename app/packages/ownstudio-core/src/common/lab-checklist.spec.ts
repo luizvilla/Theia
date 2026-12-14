@@ -2,7 +2,7 @@
 import * as assert from 'assert';
 import { test } from 'node:test';
 import { Canvas } from './canvas-model.js';
-import { LabChecklistInput, labChecklist } from './lab-checklist.js';
+import { LAB_CHECK_IDS, LabChecklistInput, checkHover, labChecklist, readingsLine } from './lab-checklist.js';
 
 const canvas: Canvas = {
     nodes: [
@@ -22,9 +22,10 @@ const ready = (overrides: Partial<LabChecklistInput> = {}): LabChecklistInput =>
     procedure: { title: 'Capture', valid: true }, ...overrides,
 });
 
-test('all six Lab checks hold for the intended Twist bench', () => {
+test('all seven Lab buttons hold for the intended Twist bench, in ADR 0039\'s order', () => {
     const checks = labChecklist(ready());
-    assert.equal(checks.length, 6);
+    assert.deepEqual(checks.map(check => check.label), ['Board', 'Firmware', 'Sources', 'Loads', 'Safety', 'Instruments', 'Procedure']);
+    assert.deepEqual(checks.map(check => check.id), LAB_CHECK_IDS);
     assert.ok(checks.every(check => check.ok), checks.map(check => check.sentence).join('\n'));
 });
 
@@ -36,6 +37,7 @@ test('a bare Spin turns Run red with its sentence', () => {
 
 test('a dead HIGH turns Run red and tells the user to switch the supply on', () => {
     const check = labChecklist(ready({ highVoltage: 0.2 }))[2];
+    assert.equal(check.id, 'sources');
     assert.equal(check.ok, false);
     assert.equal(check.sentence, 'HIGH is 0.2 V; the canvas says 30 V. Switch the supply on.');
 });
@@ -47,7 +49,8 @@ test('a 20 percent HIGH mismatch turns Run red with the tolerance', () => {
 });
 
 test('an output cannot be called inside limits without all live measurements', () => {
-    const check = labChecklist(ready({ outputs: { LOW1: { voltage: 0, voltageMax: 70, currentMax: 7 } } }))[3];
+    const check = labChecklist(ready({ outputs: { LOW1: { voltage: 0, voltageMax: 70, currentMax: 7 } } }))[4];
+    assert.equal(check.id, 'safety');
     assert.equal(check.ok, false);
     assert.match(check.sentence, /LOW1 has no live current reading/);
 });
@@ -89,8 +92,62 @@ test('F8: with several boards and none chosen, the board line asks for one and o
 
 test('#61: with the supply off the outputs are not called safe, whatever they read', () => {
     const outputs = labChecklist(ready({ highVoltage: 0.3, outputs: {
-        LOW1: { voltage: -10.3, current: 0, voltageMax: 70, currentMax: 7 }, LOW2: { voltage: -11.2, current: 0, voltageMax: 70, currentMax: 7 } } }))[3];
+        LOW1: { voltage: -10.3, current: 0, voltageMax: 70, currentMax: 7 }, LOW2: { voltage: -11.2, current: 0, voltageMax: 70, currentMax: 7 } } }))[4];
     assert.equal(outputs.ok, false);
     assert.match(outputs.sentence, /cannot be read until HIGH is present/);
     assert.doesNotMatch(outputs.sentence, /10\.3/);
+});
+
+const byId = (input: LabChecklistInput) => Object.fromEntries(labChecklist(input).map(check => [check.id, check]));
+
+test('W15 (ADR 0039): the capture needs no instrument: Instruments green, its hover "none needed"', () => {
+    const { instruments, sources, loads, safety } = byId(ready());
+    assert.equal(instruments.ok, true);
+    assert.equal(checkHover(instruments), 'none needed');
+    assert.equal(checkHover(sources), 'HIGH · 29.9 V measured, canvas 30 V (within 10 %).');
+    assert.equal(checkHover(loads), '33 Ω on LOW1.');
+    assert.equal(checkHover(safety), 'LOW1 0 V, inside 70 V / 7 A.');
+});
+
+test('W15: the calibration\'s needs: a resistor and a voltmeter on LOW1, each by port in the hover', () => {
+    const needs = { sources: [{ port: 'HIGH' }], loads: [{ port: 'LOW1', kind: 'resistor' }], instruments: [{ kind: 'voltmeter', port: 'LOW1' }] };
+    const { instruments, loads } = byId(ready({ procedure: { title: 'Calibrate V_LOW1', valid: true, needs } }));
+    assert.equal(instruments.ok, true);
+    assert.equal(checkHover(instruments), 'Your voltmeter across LOW1.');
+    assert.equal(loads.ok, true);
+    // the same needs on LOW2, where the canvas has nothing: Loads grey, its hover names LOW2
+    const low2 = { sources: [{ port: 'HIGH' }], loads: [{ port: 'LOW2', kind: 'resistor' }], instruments: [{ kind: 'voltmeter', port: 'LOW2' }] };
+    const grey = byId(ready({ procedure: { title: 'Calibrate V_LOW2', valid: true, needs: low2 } })).loads;
+    assert.equal(grey.ok, false);
+    assert.equal(checkHover(grey), 'Set and connect a resistor on LOW2.');
+});
+
+test('W15: a source need with a voltage range the canvas does not meet', () => {
+    const needs = { sources: [{ port: 'HIGH', volts: [40, 60] as [number, number] }], loads: [], instruments: [] };
+    const { sources, loads } = byId(ready({ procedure: { title: 'P', valid: true, needs } }));
+    assert.equal(sources.ok, false);
+    assert.match(sources.sentence, /this procedure needs 40 to 60 V/);
+    assert.equal(loads.ok, true);
+    assert.equal(checkHover(loads), 'none needed');
+});
+
+test('W15: a run holds the board: Board grey "In use by the run", Firmware as checked when it started', () => {
+    const { board, firmware } = byId(ready({ boardProduct: undefined, boardBusy: 'run', firmware: 'unknown' }));
+    assert.equal(board.ok, false);
+    assert.equal(checkHover(board), 'In use by the run.');
+    assert.equal(firmware.ok, true);
+});
+
+test('W15: several items, one failing: the hover names it first; an action is a click on the button', () => {
+    const two: Canvas = { ...canvas, wires: [...canvas.wires, { from: { node: 'board', port: 'LOW2' }, to: { node: 'load', port: 'in' } }] };
+    const safety = byId(ready({ canvas: two, outputs: { LOW1: { voltage: 0, current: 0, voltageMax: 70, currentMax: 7 } } })).safety;
+    assert.equal(safety.ok, false);
+    assert.deepEqual(checkHover(safety).split('\n'), ['Not ready: LOW2.', 'LOW1 0 V, inside 70 V / 7 A.', 'LOW2 has no live voltage reading.']);
+    const firmware = byId(ready({ firmware: 'differs', firmwareHash: 'd4c7e553', latestBuildHash: '8a0a099b', sourcesHash: '8a0a099b' })).firmware;
+    assert.match(checkHover(firmware), /Click: Upload\.$/);
+});
+
+test('W15 (frame 36): the power dialog\'s line of live readings', () => {
+    assert.equal(readingsLine(labChecklist(ready({ outputs: { LOW1: { voltage: -0.4, current: 0, voltageMax: 70, currentMax: 7 } } }))),
+        'HIGH 29.9 V, LOW1 −0.4 V');
 });

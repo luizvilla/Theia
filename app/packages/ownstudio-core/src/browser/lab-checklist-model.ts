@@ -4,7 +4,7 @@
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
 import { Emitter } from '@theia/core/lib/common';
 import { ProcedureInfo } from '../common/procedure-protocol.js';
-import { LabCheck, LabChecklistInput, firstFailed, labChecklist } from '../common/lab-checklist.js';
+import { LabCheck, LabChecklistInput, firstFailed, labChecklist, readingsLine } from '../common/lab-checklist.js';
 import { CanvasState } from './canvas-state.js';
 import { BoardModel } from './board-model.js';
 import { LiveValues } from './live-values.js';
@@ -55,7 +55,12 @@ export class LabChecklistModel {
     /** Conditions repeated by the confirmation dialog, so it names this exact bench. */
     confirmationSummary(procedure?: ProcedureInfo): string {
         const checks = this.checks(procedure);
-        return checks.filter(check => ['high', 'outputs', 'load'].includes(check.id)).map(check => check.sentence).join(' ');
+        return checks.filter(check => ['sources', 'safety', 'loads'].includes(check.id) && check.items.length).map(check => check.sentence).join(' ');
+    }
+
+    /** W15 (frame 36): the power dialog's short line of live readings, "HIGH 29.9 V, LOW1 −0.4 V". */
+    readings(procedure?: ProcedureInfo): string {
+        return readingsLine(this.checks(procedure));
     }
 
     protected input(procedure?: ProcedureInfo): LabChecklistInput {
@@ -82,7 +87,9 @@ export class LabChecklistModel {
             procedure: procedure ? {
                 title: procedure.title,
                 valid: !procedure.problem && Array.isArray(procedure.targets) && procedure.targets.includes('board') && !!procedure.path,
+                needs: procedure.needs,
             } : undefined,
+            boardBusy: this.board.busy ? this.board.busyFor : undefined,
         };
     }
 }

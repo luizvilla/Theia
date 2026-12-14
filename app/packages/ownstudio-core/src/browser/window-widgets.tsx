@@ -18,7 +18,9 @@ import { Message } from '@theia/core/shared/@lumino/messaging';
 import { RIGHT_SLOTS, WORKBENCH_SLOTS, WindowSlot } from '../common/window-layout.js';
 import { iconClass } from './workbenches.js';
 import { LabChecklistModel } from './lab-checklist-model.js';
-import { CHECK_ACTIONS } from '../common/lab-checklist.js';
+import { CHECK_ACTIONS, checkHover } from '../common/lab-checklist.js';
+import { HoverService } from '@theia/core/lib/browser/hover-service';
+import { messageNode } from './message-node.js';
 import { ProcedureModel, RUN_PROCEDURE_COMMAND } from './procedure-model.js';
 import { NEW_SEQUENCE_COMMAND, OPEN_PROCEDURE_FILE_COMMAND } from './sequence/sequence-open.js';
 import { SimulationChecklistModel } from './simulation-checklist-model.js';
@@ -337,6 +339,7 @@ export class LabPanelWidget extends WindowPanel {
     @inject(ProcedureModel) protected readonly procedures: ProcedureModel;
     @inject(CommandRegistry) protected readonly commands: CommandRegistry;
     @inject(SerialLinkModel) protected readonly serial: SerialLinkModel;
+    @inject(HoverService) protected readonly hoverService: HoverService;
 
     @postConstruct()
     protected override init(): void {
@@ -347,9 +350,10 @@ export class LabPanelWidget extends WindowPanel {
         this.procedures.onDidChange(() => this.update());
     }
 
-    /** V10 (frame 22, Q275): Procedures on top, then the Experiment and Simulation checklists, each with its Run; the panel scrolls. */
+    /** V10 (frame 22, Q275): Procedures on top, then the Experiment and Simulation checklists, each with its Run; the panel scrolls.
+     *  W15 (ADR 0039): each checklist is a column of buttons as wide as its Run, green or grey, the details on hover. */
     protected render(): React.ReactNode {
-        const board = this.procedures.procedures.find(p => p.targets?.includes('board'));
+        const board = this.procedures.experimentProcedure;
         const simulated = this.procedures.procedures.find(p => p.capture && p.targets?.includes('simulator'));
         const experiment = this.checklist.checks(board);
         const simulation = this.simulation.checks(simulated);
@@ -377,18 +381,21 @@ export class LabPanelWidget extends WindowPanel {
             </div>}
             <div className='ownstudio-procedure-new' role='button' data-new-sequence
                 onClick={() => this.commands.executeCommand(NEW_SEQUENCE_COMMAND.id)}>New sequence</div>
-            {this.list('experiment', 'Experiment checklist', experiment.map(check => <div key={check.id}
-                className={`ownstudio-lab-check ownstudio-lab-check-${check.ok ? 'ok' : 'bad'}`} data-check={check.id} data-ok={check.ok}>
-                <span className='ownstudio-dot' /><span><b>{check.label}</b> · {check.sentence}
-                    {check.action && <>{' '}<button className='theia-button' data-check-action={check.action}
-                        onClick={e => { e.stopPropagation(); this.commands.executeCommand(CHECK_ACTIONS[check.action!].command); }}>
-                        {CHECK_ACTIONS[check.action].label}</button></>}</span>
-            </div>), experiment.every(check => check.ok), board, 'board', 'Run on the board')}
+            {this.list('experiment', 'Experiment checklist', experiment.map(check => <div key={check.id} role='button' tabIndex={0}
+                className={`ownstudio-lab-check ownstudio-lab-check-${check.ok ? 'ok' : 'bad'}`} data-check={check.id} data-ok={check.ok}
+                data-check-action={!check.ok && check.action ? check.action : undefined} data-hover={checkHover(check)}
+                onMouseEnter={e => this.hover(e.currentTarget, checkHover(check))}
+                onClick={e => { if (!check.ok && check.action) { e.stopPropagation(); this.commands.executeCommand(CHECK_ACTIONS[check.action].command); } }}>
+                {check.label}</div>), experiment.every(check => check.ok), board, 'board', 'Run on the board')}
             {this.list('simulation', 'Simulation checklist', simulation.map(check => <div key={check.id}
-                className={`ownstudio-lab-check ownstudio-lab-check-${check.ok ? 'ok' : 'bad'}`} data-check={check.id} data-ok={check.ok}>
-                <span className='ownstudio-dot' /><span><b>{check.label}</b> · {check.sentence}</span>
-            </div>), simulation.every(check => check.ok), simulated, 'simulator', 'Run on the simulator')}
+                className={`ownstudio-lab-check ownstudio-lab-check-${check.ok ? 'ok' : 'bad'}`} data-check={check.id} data-ok={check.ok}
+                data-hover={check.sentence} onMouseEnter={e => this.hover(e.currentTarget, check.sentence)}>{check.label}</div>), simulation.every(check => check.ok), simulated, 'simulator', 'Run on the simulator')}
         </div>;
+    }
+
+    /** W15: a checklist button's details, in Theia's hover, one sentence per line. */
+    protected hover(target: HTMLElement, text: string): void {
+        this.hoverService.requestHover({ content: messageNode(target.ownerDocument, text), target, position: 'right' });
     }
 
     protected list(id: LabList, title: string, lines: React.ReactNode[], ready: boolean, procedure: ProcedureInfo | undefined,
@@ -399,10 +406,15 @@ export class LabPanelWidget extends WindowPanel {
             onKeyDown={e => e.key === 'Enter' && this.simulation.select(id)}>
             <div className='ownstudio-panel-head'>{title}</div>
             <div className='ownstudio-lab-checks'>{lines}</div>
-            <button className={`theia-button ownstudio-lab-run ownstudio-run-${ready ? 'ready' : 'blocked'}`} data-run-list={id}
+            <button className={`theia-button ownstudio-lab-run ownstudio-run-${this.procedures.runningOn(target) ? 'busy' : ready ? 'ready' : 'blocked'}`} data-run-list={id}
                 disabled={!ready || !procedure || !!this.procedures.runningOn(target)}
                 title={this.procedures.busySentence(target)}
-                onClick={e => { e.stopPropagation(); this.commands.executeCommand(RUN_PROCEDURE_COMMAND.id, procedure, target); }}>{run}</button>
+                onClick={e => {
+                    e.stopPropagation();
+                    if (target === 'simulator' || !this.procedures.runFocused()) {
+                        this.commands.executeCommand(RUN_PROCEDURE_COMMAND.id, procedure, target);
+                    }
+                }}>{run}</button>
             {/* V12 (frame 25): how the bench is wired, as TWIST draws it, with the canvas's values. */}
             {id === 'experiment' && <button className='theia-button secondary ownstudio-lab-wiring' data-wiring-open
                 onClick={e => { e.stopPropagation(); this.commands.executeCommand('ownstudio.setup.wiringDiagram'); }}>

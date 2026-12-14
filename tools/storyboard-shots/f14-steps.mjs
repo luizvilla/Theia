@@ -188,8 +188,8 @@ if (step === '4') {
     const hash = line.match(/Build\s([0-9a-f]+)/)?.[1] ?? '?';
     check(firmware.includes(hash), `the Twist on the canvas shows the build (${hash})`);
     await workbench('lab');
-    const fw = (await text('[data-check="firmware"]')).replace(/\s+/g, ' ');
-    console.log(`     Lab firmware line: "${fw}"`);
+    const fw = (await app.evaluate(`document.querySelector('[data-check="firmware"]')?.dataset.hover ?? ''`)).replace(/\s+/g, ' ');
+    console.log(`     Lab firmware hover: "${fw}"`);
     await shot('step-4b-lab');
 }
 
@@ -250,8 +250,8 @@ project.save()
 `, setup]);
     const load = await until(() => text('.react-flow__node[data-id="resistor"]'), t => /Value\s*10 Ω/.test(t), 20000);
     check(/Value\s*10 Ω/.test(load), `the canvas follows ("${load.replace(/\s+/g, ' ')}")`);
-    const line = await until(() => text('[data-check="load"]'), t => /10 Ω on LOW1/.test(t), 5000);
-    check(/10 Ω on LOW1/.test(line), `the Lab's Load line says it ("${line.replace(/\s+/g, ' ')}")`);
+    const line = await until(() => app.evaluate(`document.querySelector('[data-check="loads"]')?.dataset.hover ?? ''`), t => /10 Ω on LOW1/.test(t), 5000);
+    check(/10 Ω on LOW1/.test(line), `the Lab's Loads hover says it ("${line.replace(/\s+/g, ' ')}")`);
     check(/ohm: 10\b/.test(fs.readFileSync(path.join(setup, 'ownstudio/setup.yaml'), 'utf8')), 'setup.yaml has 10 Ω');
     const dot = await until(() => Promise.resolve(git('log', '-1', '--format=%s')), t => /PulsimGui changed Rload/.test(t), 10000);
     check(dot === 'simulation: PulsimGui changed Rload', `one dot, for Rload alone ("${dot}")`);
@@ -347,7 +347,7 @@ if (step === '4u') {
     const bar = await until(() => status(), v => /firmware matches/.test(v), 60_000);
     check(/firmware matches/.test(bar), `status bar: "${bar.match(/[^·]*·[^·]*firmware[^·]*/)?.[0] ?? bar}"`);
     await workbench('lab');
-    const fw = (await text('[data-check="firmware"]')).replace(/\s+/g, ' ');
+    const fw = (await app.evaluate(`document.querySelector('[data-check="firmware"]')?.dataset.hover ?? ''`)).replace(/\s+/g, ' ');
     check(await app.evaluate(`document.querySelector('[data-check="firmware"]')?.dataset.ok === 'true'`), `Lab firmware line: "${fw}"`);
     await shot('step-4u-lab');
     const marks = await until(red, v => v === 0, 240_000);
@@ -358,10 +358,10 @@ if (step === '57') {
     // 5 and 7 (F20): with Luiz at the bench and the supply on. The checklist must be complete
     // before anything switches on; the dialog is read and printed before it is confirmed.
     await workbench('lab');
-    const checks = await until(() => app.evaluate(`[...document.querySelectorAll('[data-lab-list="experiment"] [data-check]')].map(e => ({ id: e.dataset.check, ok: e.dataset.ok === 'true', text: e.textContent.replace(/\\s+/g, ' ').trim() }))`),
-        v => v.length >= 6 && v.every(c => c.ok), 60_000);
+    const checks = await until(() => app.evaluate(`[...document.querySelectorAll('[data-lab-list="experiment"] [data-check]')].map(e => ({ id: e.dataset.check, ok: e.dataset.ok === 'true', text: (e.textContent.trim() + ' · ' + e.dataset.hover).replace(/\\s+/g, ' ').trim() }))`),
+        v => v.length >= 7 && v.every(c => c.ok), 60_000);
     for (const c of checks) { console.log(`     ${c.ok ? '✓' : '✗'} ${c.text}`); }
-    const ready = checks.length >= 6 && checks.every(c => c.ok);
+    const ready = checks.length >= 7 && checks.every(c => c.ok);
     check(ready, `Lab checklist ${checks.filter(c => c.ok).length}/${checks.length}`);
     await shot('step-5a-checklist');
     if (!ready) { app.close(); process.exit(1); }

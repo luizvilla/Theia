@@ -43,7 +43,7 @@ if (!/Lab checks hold/.test(n)) {          // the first menu click after start c
     n = await until(notes, t => /Lab checks hold/.test(t));
 }
 const lab = await app.evaluate(`document.body.dataset.ownstudioWorkbench`);
-check(/\d of 6 Lab checks hold\.|All 6 Lab checks hold/.test(n) && lab === 'lab', `shows the Lab and says how many checks hold ("${n.slice(0, 120)}", workbench ${lab})`);
+check(/\d of 7 Lab checks hold\.|All 7 Lab checks hold/.test(n) && lab === 'lab', `shows the Lab and says how many checks hold ("${n.slice(0, 120)}", workbench ${lab})`);
 await clearNotes();
 
 check(await menu('Board', 'Board info'), 'Board › Board info');
