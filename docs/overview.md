@@ -102,7 +102,7 @@ flowchart LR
     N118["🔨 #118 W16 Core's safety faults<br/>in the Lab"]:::open
     N119["🔨 #119 Fix: passed when<br/>only recorded"]:::open
     N120["🔨 #120 Fix: new sequence<br/>blocks as rows"]:::open
-    N96["🔨👤 #96 W10 Slice 3a acceptance"]:::wip
+    N96["✓ #96 W10 Slice 3a acceptance"]:::done
   end
 
   subgraph S3B["Slice 3b · libraries, updates, sharing"]
