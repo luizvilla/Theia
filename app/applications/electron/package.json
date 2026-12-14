@@ -6,6 +6,11 @@
   "main": "lib/backend/electron-main.js",
   "theia": {
     "target": "electron",
+    "generator": {
+      "config": {
+        "preloadTemplate": "./resources/preload.html"
+      }
+    },
     "frontend": {
       "config": {
         "applicationName": "OwnStudio",

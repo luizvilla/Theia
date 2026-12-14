@@ -1,0 +1,95 @@
+/* SPDX-License-Identifier: LGPL-2.1-only */
+/*
+ * W17 (#121): the OwnTech logo while OwnStudio waits (src/common/owntech-spinner.ts).
+ * The logo stands still: dim in one piece underneath, its eight rays light over it one after the other, clockwise.
+ *
+ * Without a glitch:
+ * - the rays light at an even beat (one every T/8) and each rises over one beat and fades over three,
+ *   linearly, so the lit total stays the same at every moment (no pumping);
+ * - the rays add up (plus-lighter in an isolated group), so where two lit rays meet along a mitre their
+ *   edges sum to the full ray: no dark hairline at the elbows.
+ */
+.ownstudio-spinner {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: middle;
+    fill: currentColor;
+    overflow: visible;
+    flex: none;
+}
+
+.ownstudio-spinner .base {
+    opacity: 0.22;
+}
+
+.ownstudio-spinner .rays {
+    isolation: isolate;
+}
+
+.ownstudio-spinner .rays polygon {
+    mix-blend-mode: plus-lighter;
+    opacity: 0;
+    animation: ownstudio-spinner-ray 1.6s linear infinite;
+}
+
+@keyframes ownstudio-spinner-ray {
+    0% { opacity: 0; }
+    12.5% { opacity: 1; }
+    50%, 100% { opacity: 0; }
+}
+
+/* Ray k lights at (k + 1/2) T/8: a negative delay starts the cycle already running. */
+.ownstudio-spinner .rays .r0 { animation-delay: -1.5s; }
+.ownstudio-spinner .rays .r1 { animation-delay: -1.3s; }
+.ownstudio-spinner .rays .r2 { animation-delay: -1.1s; }
+.ownstudio-spinner .rays .r3 { animation-delay: -0.9s; }
+.ownstudio-spinner .rays .r4 { animation-delay: -0.7s; }
+.ownstudio-spinner .rays .r5 { animation-delay: -0.5s; }
+.ownstudio-spinner .rays .r6 { animation-delay: -0.3s; }
+.ownstudio-spinner .rays .r7 { animation-delay: -0.1s; }
+
+/* Someone who asks the system for reduced motion sees the whole logo, still. */
+@media (prefers-reduced-motion: reduce) {
+    .ownstudio-spinner .base {
+        opacity: 1;
+    }
+    .ownstudio-spinner .rays {
+        display: none;
+    }
+    .ownstudio-spinner .rays polygon {
+        animation: none;
+    }
+}
+
+/* The start-up screen: the logo in place of Theia's 72 px arc. */
+.theia-preload::after {
+    content: none !important;
+    animation: none !important;
+}
+
+.theia-preload {
+    color: var(--theia-foreground, #777);
+}
+
+.theia-preload .ownstudio-spinner {
+    width: 72px;
+    height: 72px;
+}
+
+/*
+ * Theia's turning icons (status bar "$(sync~spin)", codicon-loading, the modifier and animation classes, the
+ * AI chat's fa-spinner): the spinner decorator puts the logo inside them; their glyph and turn are switched off.
+ */
+.ownstudio-spinner-host {
+    animation: none !important;
+}
+
+.ownstudio-spinner-host::before {
+    content: none !important;
+    animation: none !important;
+}
+
+.ownstudio-spinner-host > .ownstudio-spinner {
+    display: block;
+}

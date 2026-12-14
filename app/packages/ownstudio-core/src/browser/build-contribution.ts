@@ -185,7 +185,7 @@ export class BuildContribution implements CommandContribution, KeybindingContrib
         canvas?.setFirmware('flashing…');
         // F18: the board link holds the board's port; with it open, the 1200-baud restart
         // request never reaches the board and the upload waits for a bootloader in vain.
-        const resume = await this.board.release();
+        const resume = await this.board.release('flash');
         try {
             const result = await this.builds.upload(folder, target.serial);
             canvas?.setFirmware(`${result.identity.source_hash} ✓`);
