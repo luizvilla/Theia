@@ -647,70 +647,65 @@ add('57','Sharing','Setup settings › Sharing, private (Q338)',win({bench:'code
  canvas:outer(base)}),
  ['Private: a private repository; only the invited see it in their gallery.','What is it? is asked on Share, filled from the last milestone (Q337).','Invite… takes GitHub names.']);
 
-/* ---------- W16 (#118), drawn 2026-12-14: Core's latched safety fault in the Lab (Core-staging#173 publishes it over ThingSet). ---------- */
-const RED='#ef6b5b',AMB='#e0a526';
+/* ---------- W16 (#118), drawn 2026-12-14, redrawn after Luiz's review (review-luiz-2026-12-14_limits.md): Core's latched safety fault in the Lab (Core-staging#173 publishes it over ThingSet). ---------- */
+const RED='#ef6b5b',AMB='#e0a526',GREY='background:#3a4744;color:#8ea29c';
 const capSel=seqList2.replace('item sel','item').replace('<div class="item"><span class="dot" style="background:var(--capture)"></span>Capture: reference','<div class="item sel"><span class="dot" style="background:var(--capture)"></span>Capture: reference');
+/* the live bar: the tile of the measurement that tripped goes red, when the person put it there; nothing else changes */
 const S_F=[['V_HIGH','29.9','V'],['V_LOW1','0.0','V',{f:()=>0}],['I_LOW1','0.00','A',{f:()=>0}],['state','IDLE','',{state:1}]];
-const faultStrip=items=>strip(items)
- .replace('<span style="font:700 10px var(--f-mono);color:#9fd0f2">● live</span>',`<span style="font:700 10px var(--f-mono);color:${RED};white-space:nowrap">⛔ PWM off</span>`)
- .replace('<div style="margin-left:auto;display:flex;gap:6px;align-items:center">',`<div style="margin-left:auto;display:flex;gap:6px;align-items:center"><span class="pill" style="background:#7a2e27;color:#ffd9d4;font-size:11px;padding:3px 9px;white-space:nowrap">⛔ I_LOW1</span>`);
-const sRow=(dot,text,btn='')=>`<div class="chk" style="grid-template-columns:14px 1fr auto;align-items:center"><span class="dot" style="background:${dot}"></span><span><b>Safety</b> · ${text}</span>${btn}</div>`;
-const spin=`<svg viewBox="0 0 16 16" width="12" height="12" style="vertical-align:-1px"><circle cx="8" cy="8" r="6" stroke="#33433f" stroke-width="2.4" fill="none"/><path d="M8 2a6 6 0 0 1 6 6" stroke="#f0dc55" stroke-width="2.4" fill="none"/></svg>`;
-const ROW={
- ok:sRow('var(--ok)','no fault'),
- latched:sRow(RED,'LOW1 current &gt; 7 A','<span class="btn" style="padding:2px 10px;border-color:'+RED+'">Clear</span>'),
- clearing:sRow('#f0dc55',`${spin} PWM off ✓ · clearing…`),
- cleared:sRow('var(--ok)','cleared ✓'),
- cause:sRow(AMB,'I_LOW1 still high','<span class="btn" style="padding:2px 10px">⟳ Try again</span>'),
- reboot:sRow(RED,'⏻ unplug + replug'),
-};
-const RUN={go:'<span class="run" style="background:#2f8a55">Run on the board</span>',lock:'<span class="run" style="background:#3a4744;color:#8ea29c">🔒 Run on the board</span>'};
-const expS=(row,run)=>`<div class="lst"><div class="ph">Experiment checklist</div>`+chk([['Board','Twist 1.4.2, as on the canvas'],['Firmware','runs this setup (584efeb)'],['HIGH','29.9 V, canvas 30 V'],['Outputs','LOW1 0.0 V, inside limits'],['Load','33 Ω on LOW1']])+row+chk([['Procedure','Capture · ready']])+run+`</div>`;
-const twistFault=svg=>svg.replace('</svg>',`<rect x="296" y="20" width="178" height="138" rx="11" fill="none" stroke="${RED}" stroke-width="2.4"/><circle cx="470" cy="80" r="10" fill="none" stroke="${RED}" stroke-width="2.2"/><rect x="486" y="96" width="82" height="17" rx="8.5" fill="${RED}"/><text x="527" y="108" text-anchor="middle" font-size="9.5" font-weight="600" font-family="JetBrains Mono" fill="#16211f">I_LOW1 &gt; 7 A</text></svg>`);
-const twistRowsF=[['Leg 1','buck'],['PWM','off',RED],['Safety','⛔ latched',RED]];
+const faultStrip=items=>strip(items).replace(/(<div style="display:grid;gap:1px;padding:2px 8px;border-radius:6px;)([^"]*">)(<span class="sub" style="font-size:9.5px;font-family:var\(--f-mono\)">I_LOW1<\/span><span style="font:600 15px var\(--f-mono\);color:)#e2ebe8/,`$1outline:2px solid ${RED};background:#7a2e2755;$2$3${RED}`);
+/* the Safety setup button in the experiment checklist: green, or red when the board tripped (it calls to be pressed) */
+const SAFE={ok:'<span class="btn" style="width:100%;box-sizing:border-box;margin:4px 0">Safety setup</span>',
+ red:`<span class="btn" style="width:100%;box-sizing:border-box;margin:4px 0;background:${RED};border-color:${RED};color:#16211f">Safety setup · I_LOW1 tripped</span>`};
+const RUN={go:'<span class="run" style="background:#2f8a55">Run on the board</span>',grey:`<span class="run" style="${GREY}">Run on the board</span>`};
+const expL=(safe,run,sel)=>`<div class="lst ${sel?'sel':''}" style="margin-top:10px"><div class="ph">Experiment checklist</div>`+chk([['Board','Twist 1.4.2, as on the canvas'],['Firmware','runs this setup'],['HIGH','29.9 V, canvas 30 V'],['Load','33 Ω on LOW1']])+safe+run+`</div>`;
+/* the gallery the button opens: one button per measurement, its limit under it; a tripped one red */
+const MEAS=[['V_HIGH','−10…70 V'],['V_LOW1','−10…70 V'],['V_LOW2','−10…70 V'],['I_HIGH','±7 A'],['I_LOW1','±7 A',1],['I_LOW2','±7 A']];
+const gallery=(o={})=>`<div class="h">Safety setup</div><div style="display:grid;grid-template-columns:repeat(3,150px);gap:10px;margin:6px 0 14px">${MEAS.map(([n,lim,hot])=>{const t=hot&&o.trip;return `<div style="display:grid;gap:2px;padding:10px 12px;border-radius:7px;border:1.5px solid ${t?RED:'var(--win-line)'};background:${t?'#7a2e27':'var(--win-panel2)'}"><b style="font:600 13px var(--f-mono);color:${t?'#ffd9d4':'var(--win-ink)'}">${n}</b><span class="sub" style="color:${t?'#ffd9d4':''}">${t?'tripped · above '+lim.replace('±',''):lim}</span></div>`}).join('')}</div>${o.trip?`<span class="btn" style="border-color:${RED}">Clear</span>`:''}`;
+const twistRowsF=[['Leg 1','buck'],['PWM','off',RED],['Safety','latched',RED]];
+/* the canvas: the link that tripped goes red (Luiz: the link, not the Twist), the Twist says what stopped */
+const linkFault=svg=>svg.replace('</svg>',`<path d="M475 80 L575 88" stroke="${RED}" stroke-width="3.2"/><rect x="486" y="96" width="82" height="17" rx="8.5" fill="${RED}"/><text x="527" y="108" text-anchor="middle" font-size="9.5" font-weight="600" font-family="JetBrains Mono" fill="#16211f">I_LOW1 &gt; 7 A</text></svg>`);
 const tag=(n,x,y)=>`<span class="legend-annot" style="left:${x}px;top:${y}px;border-radius:50%;width:20px;height:20px;padding:0;display:grid;place-items:center">${n}</span>`;
-const tlF={ev:[['ex','example'],['b','build'],['f','flash'],['r','run ✓'],['rx','run ⛔']]};
+const tlF={ev:[['ex','example'],['b','build'],['f','flash'],['r','run ✓'],['rx','run stopped']]};
+const boardF=`<span style="color:${RED}">Twist 1.4.2 · fault</span>`;
 
-add('58','Safety','Fault latched: seen before Run',win({bench:'lab',rtab:'In',left:capSel,
- board:`<span style="color:${RED}">⛔ Twist 1.4.2 · fault</span>`,s1:`<span style="color:#ffd9d4">Twist 1.4.2 ⛔ fault</span>`,
- right:expS(ROW.latched,RUN.lock),
- centre:faultStrip(S_F)+`<div class="h">Capture: reference step</div><div style="opacity:.3">${step({h:190})}</div>`,
- canvas:twistFault(outer({...base33,twistRows:twistRowsF})),tl:tlF,
- overlay:`<div style="position:absolute;right:52px;top:262px;width:236px;background:#16211f;border:1px solid var(--win-line);border-radius:6px;padding:7px 9px;box-shadow:0 6px 18px #0009;z-index:6;display:grid;gap:3px"><span class="sub" style="font-size:10px">ⓘ Core says</span><span style="font:10.5px/1.45 var(--f-mono);color:#ffd9d4">hardware trip: I1_LOW high limit (COMP1-&gt;FLT4)</span></div>`
-  +tag(1,244,62)+tag(2,856,230)+tag(3,460,470)+tag(4,953,32)}),
- ['① Live bar: ⛔ PWM off and the sensor that tripped.','② Experiment checklist: a Safety row, in plain words, with Clear. Run is locked until it is cleared: no power dialog, no run at 0 V.','Hover the row: Core\'s own sentence (ⓘ).','③ Canvas: the Twist node in red, the LOW1 port circled.','④ Board name in the menu bar: seen from Code and Design too.']);
+add('58','Safety','Fault latched: seen before Run',win({bench:'lab',rtab:'In',left:capSel+expL(SAFE.red,RUN.grey,true),right:false,
+ board:boardF,s1:`<span style="color:#ffd9d4">Twist 1.4.2 · fault</span>`,
+ centre:faultStrip(S_F)+gallery({trip:true}),
+ canvas:linkFault(outer({...base33,wired:true,twistRows:twistRowsF})),tl:tlF,
+ overlay:tag(1,600,62)+tag(2,40,330)+tag(3,330,318)+tag(4,640,470)}),
+ ['① Live bar: the I_LOW1 tile goes red, only because it is in the bar.','② Checklist: Safety setup goes red and Run greys out.','③ The button opens the gallery: one button per measurement, I_LOW1 red, Clear.','④ Canvas: the LOW1 link in red; the Twist says PWM off.']);
 
-const st=(label,c,row,run)=>`<div style="display:grid;gap:6px;align-content:start"><span class="pill" style="width:max-content;background:${c}33;color:${c};font-size:10.5px;padding:2px 9px">${label}</span><div class="lst" style="width:230px">${row}${run}</div></div>`;
+const st=(label,c,body)=>`<div style="display:grid;gap:6px;align-content:start"><span class="pill" style="width:max-content;background:${c}33;color:${c};font-size:10.5px;padding:2px 9px">${label}</span><div class="lst" style="width:230px">${body}</div></div>`;
 const arw=(t,dir='→')=>`<div style="display:grid;justify-items:center;align-content:center;gap:2px;color:#f0dc55;font:600 10px var(--f-mono)"><span style="font-size:22px;line-height:1">${dir}</span>${t}</div>`;
+const tile=(c,txt)=>`<div style="padding:7px 10px;border-radius:6px;border:1.5px solid ${c};background:${c===RED?'#7a2e27':'var(--win-panel2)'}"><b style="font:600 12px var(--f-mono)">I_LOW1</b> <span class="sub">${txt}</span></div>`;
 add('59','Safety','Clear, and its four answers',`<div style="padding:20px 22px;background:var(--win-bg);color:var(--win-ink);font:12px/1.4 var(--f-body);min-width:1060px;border-radius:10px">
- <div class="ph" style="margin-bottom:14px">Experiment checklist · the Safety row</div>
+ <div class="ph" style="margin-bottom:14px">Safety setup · the tripped measurement, Clear, Run</div>
  <div style="display:grid;grid-template-columns:auto 56px auto 56px auto 56px auto;row-gap:10px;align-items:center">
-  ${st('no fault','#5cc489',ROW.ok,RUN.go)}${arw('trip')}${st('latched',RED,ROW.latched,RUN.lock)}${arw('Clear')}${st('clearing','#f0dc55',ROW.clearing,RUN.lock)}${arw('ok')}${st('cleared','#5cc489',ROW.cleared,RUN.go)}
-  <div></div><div></div><div></div><div></div>${arw('cause there','↓')}<div></div>${arw('reboot needed','↓')}
-  <div></div><div></div><div></div><div></div>${st('refused',AMB,ROW.cause,RUN.lock)}<div></div>${st('refused · reboot',RED,ROW.reboot,RUN.lock)}
+  ${st('no fault','#5cc489',tile('var(--win-line)','±7 A')+RUN.go)}${arw('trip')}${st('tripped',RED,tile(RED,'tripped')+`<span class="btn" style="border-color:${RED}">Clear</span>`+RUN.grey)}${arw('Clear')}${st('clearing','#f0dc55',tile(RED,'PWM off, clearing…')+RUN.grey)}${arw('ok')}${st('cleared','#5cc489',tile('var(--win-line)','±7 A')+RUN.go)}
+  <div></div><div></div><div></div><div></div>${arw('still high','↓')}<div></div>${arw('reboot needed','↓')}
+  <div></div><div></div><div></div><div></div>${st('refused',AMB,tile(AMB,'still above 7 A')+'<span class="btn">Try again</span>'+RUN.grey)}<div></div>${st('refused',RED,tile(RED,'unplug and replug the board')+RUN.grey)}
  </div>
  <div style="display:flex;gap:28px;margin-top:22px;align-items:center;border-top:1px solid var(--win-line);padding-top:14px">
   <span class="ph">same state, elsewhere</span>
-  <span style="display:flex;gap:6px;align-items:center"><span class="pill" style="background:#7a2e27;color:#ffd9d4;font-size:11px;padding:3px 9px">⛔ I_LOW1</span><span class="sub">live bar</span></span>
-  <span style="display:flex;gap:6px;align-items:center"><span style="font:600 11px var(--f-mono);color:${RED}">⛔ Twist 1.4.2 · fault</span><span class="sub">menu bar</span></span>
-  <span style="display:flex;gap:6px;align-items:center"><span style="display:inline-block;width:46px;height:28px;border:2.2px solid ${RED};border-radius:6px;background:#202b29"></span><span class="sub">Twist node</span></span>
+  <span style="display:flex;gap:6px;align-items:center"><span style="font:600 11px var(--f-mono);color:${RED};outline:2px solid ${RED};padding:2px 6px;border-radius:5px">I_LOW1 0.00 A</span><span class="sub">live bar, if I_LOW1 is in it</span></span>
+  <span style="display:flex;gap:6px;align-items:center"><span class="btn" style="background:${RED};border-color:${RED};color:#16211f;padding:2px 9px">Safety setup</span><span class="sub">checklist</span></span>
+  <span style="display:flex;gap:6px;align-items:center"><span style="display:inline-block;width:46px;height:0;border-top:3px solid ${RED}"></span><span class="sub">LOW1 link</span></span>
  </div></div>`,
- ['Clear switches the PWM off, then asks Core to clear (!Safety/xClearFault).','Cause still there (I_LOW1 still above its limit): amber, Try again.','Core refuses until a reboot (rClearRefusedUntilReboot): the only way out is the power cycle; no button.','Cleared: every marker goes back to normal, Run unlocks.']);
+ ['Clear: PWM off, then Core clears the fault.','Still above the limit: amber, Try again.','Core needs a reboot: unplug and replug, no button.','Cleared: everything back to normal, Run green.']);
 
 const tripPlot=()=>{const W=640,H=170;const X=t=>44+t/1*(W-60),Y=a=>H-24-a/8*(H-40);let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="background:#16211f;border-radius:6px">`;
  for(const a of [0,2,4,6,8])s+=`<line x1="44" x2="${W-16}" y1="${Y(a)}" y2="${Y(a)}" stroke="#2a3734"/><text x="38" y="${Y(a)+3}" text-anchor="end" fill="#8ea29c" font-size="9" font-family="JetBrains Mono">${a} A</text>`;
  for(const t of [0,.25,.5,.75,1])s+=`<text x="${X(t)}" y="${H-6}" text-anchor="middle" fill="#8ea29c" font-size="9" font-family="JetBrains Mono">${t} ms</text>`;
  s+=`<line x1="44" x2="${W-16}" y1="${Y(7)}" y2="${Y(7)}" stroke="${RED}" stroke-dasharray="6 4"/><text x="${W-18}" y="${Y(7)-4}" text-anchor="end" fill="${RED}" font-size="9.5" font-family="Inter">limit 7 A</text>`;
  s+=`<path d="M${X(0)} ${Y(0)} C${X(.04)} ${Y(1)} ${X(.08)} ${Y(5)} ${X(.1)} ${Y(7.2)} L${X(.12)} ${Y(0)} L${X(1)} ${Y(0)}" stroke="#e0a526" stroke-width="1.8" fill="none"/>`;
- s+=`<line x1="${X(.1)}" x2="${X(.1)}" y1="10" y2="${H-22}" stroke="${RED}" stroke-width="1.6"/><text x="${X(.1)+6}" y="20" fill="${RED}" font-size="10" font-weight="600" font-family="Inter">⛔ trip · 0.1 ms</text><text x="${X(.6)}" y="${Y(0)-8}" text-anchor="middle" fill="#8ea29c" font-size="9.5" font-family="Inter">PWM off</text><text x="${W-18}" y="${H-28}" text-anchor="end" fill="#e0a526" font-size="9.5" font-family="JetBrains Mono">I_LOW1</text>`;
+ s+=`<line x1="${X(.1)}" x2="${X(.1)}" y1="10" y2="${H-22}" stroke="${RED}" stroke-width="1.6"/><text x="${X(.1)+6}" y="20" fill="${RED}" font-size="10" font-weight="600" font-family="Inter">trip · 0.1 ms</text><text x="${X(.6)}" y="${Y(0)-8}" text-anchor="middle" fill="#8ea29c" font-size="9.5" font-family="Inter">PWM off</text><text x="${W-18}" y="${H-28}" text-anchor="end" fill="#e0a526" font-size="9.5" font-family="JetBrains Mono">I_LOW1</text>`;
  return s+'</svg>'};
-const insideTrip=()=>inner({chips:{meas:['I_LOW1','#ef6b5b'],driver:['PWM off','#ef6b5b']}}).replace('</svg>',`<rect x="498" y="34" width="174" height="40" rx="9" fill="none" stroke="${RED}" stroke-width="2.2"/><rect x="88" y="126" width="174" height="40" rx="9" fill="none" stroke="${RED}" stroke-width="2.2"/><path d="M498 64 H482 V122 H268" stroke="${RED}" stroke-width="2.2" fill="none" stroke-dasharray="6 3" marker-end="url(#ta)"/><defs><marker id="ta" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9z" fill="${RED}"/></marker></defs><rect x="488" y="90" width="78" height="17" rx="8.5" fill="${RED}"/><text x="527" y="102" text-anchor="middle" fill="#16211f" font-size="9" font-weight="600" font-family="JetBrains Mono">🔒 trip &gt; 7 A</text></svg>`);
-add('60','Safety','A run stopped by the board',win({bench:'lab',rtab:'In',left:capSel,
- board:`<span style="color:${RED}">⛔ Twist 1.4.2 · fault</span>`,s1:`<span style="color:#ffd9d4">Twist 1.4.2 ⛔ fault</span>`,
- right:`<div class="ph">Runs · Capture</div><div class="item"><span class="dot" style="background:var(--ok)"></span>10:41 · passed</div><div class="item sel"><span class="dot" style="background:${RED}"></span>10:42 · ⛔ tripped<small>0.1 ms</small></div><div style="height:6px"></div>`+expS(ROW.latched,RUN.lock),
- centre:faultStrip(S_F)+`<div class="h">Capture: reference step</div><div style="display:flex;gap:10px;align-items:center;background:#7a2e27;color:#ffd9d4;border-radius:5px;padding:6px 12px;width:max-content;margin-bottom:8px"><b>⛔ Stopped by the board</b><span>LOW1 current &gt; 7 A</span></div>${tripPlot()}`,
+const insideTrip=()=>inner({chips:{meas:['I_LOW1','#ef6b5b'],driver:['PWM off','#ef6b5b']}}).replace('</svg>',`<rect x="498" y="34" width="174" height="40" rx="9" fill="none" stroke="${RED}" stroke-width="2.2"/><rect x="88" y="126" width="174" height="40" rx="9" fill="none" stroke="${RED}" stroke-width="2.2"/><path d="M498 64 H482 V122 H268" stroke="${RED}" stroke-width="2.2" fill="none" stroke-dasharray="6 3" marker-end="url(#ta)"/><defs><marker id="ta" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9z" fill="${RED}"/></marker></defs><rect x="488" y="90" width="78" height="17" rx="8.5" fill="${RED}"/><text x="527" y="102" text-anchor="middle" fill="#16211f" font-size="9" font-weight="600" font-family="JetBrains Mono">latched &gt; 7 A</text></svg>`);
+add('60','Safety','A run stopped by the board',win({bench:'lab',rtab:'In',left:capSel+expL(SAFE.red,RUN.grey),right:false,
+ board:boardF,s1:`<span style="color:#ffd9d4">Twist 1.4.2 · fault</span>`,
+ centre:faultStrip(S_F)+`<div class="h">Capture: reference step · <span style="color:${RED}">I_LOW1 trip</span></div>${tripPlot()}`,
  canvas:insideTrip(),cvlabel:'Lab · inside the Twist',tl:tlF}),
- ['The banner replaces "passed": what stopped the run, when, in plain words.','The capture keeps what it got: the current reaching the limit, then nothing.','The canvas opens the Twist\'s inside view: the Measurement block that tripped, the latched trip to the Driver, PWM off.','The run is red in the history (timeline, Runs list); Clear is right there in the checklist (frame 59).','A run refused before it starts says "⛔ Refused by the board" the same way.']);
+ ['The result says I_LOW1 trip in red, instead of passed.','The graph shows the rest: the current reaching 7 A, then nothing.','The canvas opens the Twist: the measurement that tripped, the Driver, PWM off.']);
 
 document.getElementById('frames').innerHTML=G.sort((a,b)=>parseFloat(a.num)-parseFloat(b.num)).map(f=>`<section class="frame"><div class="scroll">${f.html}</div><aside class="cap"><div class="num">${f.num}</div><h2>${f.title}</h2><div class="chips"><span class="chip s3">${f.unit}</span></div><ul>${f.notes.map(n=>`<li>${n}</li>`).join('')}</ul></aside></section>`).join('');
 /* the W16 heading, before its first frame */
