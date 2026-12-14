@@ -64,12 +64,19 @@ p{margin:0;max-width:70ch}
 @keyframes chase{0%,100%{opacity:.25}20%{opacity:1}50%{opacity:.25}}
 /* D · C without the turn: the mark stands still, only the arms light in turn */
 .logo .base{display:none}
-/* D: the whole logo dim underneath, in one piece; each ray lights over it, so no seam shows at the elbows */
-.d .logo .base{display:inline;opacity:.22}
-.d .logo polygon:not(.base){animation:ray 1.6s ease-in-out infinite;opacity:0}
-/* one ray at a time, clockwise; each starts when the light reaches its angle, and a negative delay starts the cycle already running */
-@keyframes ray{0%{opacity:0}10%{opacity:1}45%,100%{opacity:0}}
-.d .logo polygon.r0:not(.base){animation-delay:-1.461s}.d .logo polygon.r1:not(.base){animation-delay:-1.291s}.d .logo polygon.r2:not(.base){animation-delay:-1.064s}.d .logo polygon.r3:not(.base){animation-delay:-0.885s}.d .logo polygon.r4:not(.base){animation-delay:-0.654s}.d .logo polygon.r5:not(.base){animation-delay:-0.492s}.d .logo polygon.r6:not(.base){animation-delay:-0.274s}.d .logo polygon.r7:not(.base){animation-delay:-0.103s}
+/* D: the whole logo dim underneath, in one piece; each ray lights over it */
+.d .logo .base,.dold .logo .base{display:inline;opacity:.22}
+/* the glitch fixed (2026-12-14): the rays add up where they meet (plus-lighter in an isolated group), so no dark hairline at the
+   elbows; they light at an even beat, each rising over one beat (T/8) and fading over three, linearly, so the lit total stays
+   the same at every moment: no pumping, no uneven step */
+.d .logo .rays{isolation:isolate}
+.d .logo .rays polygon{mix-blend-mode:plus-lighter;animation:ray 1.6s linear infinite;opacity:0}
+@keyframes ray{0%{opacity:0}12.5%{opacity:1}50%,100%{opacity:0}}
+.d .logo .rays .r0{animation-delay:-1.5s}.d .logo .rays .r1{animation-delay:-1.3s}.d .logo .rays .r2{animation-delay:-1.1s}.d .logo .rays .r3{animation-delay:-0.9s}.d .logo .rays .r4{animation-delay:-0.7s}.d .logo .rays .r5{animation-delay:-0.5s}.d .logo .rays .r6{animation-delay:-0.3s}.d .logo .rays .r7{animation-delay:-0.1s}
+/* D before the fix (12cfabb), to compare: each ray starts when the light reaches its angle (uneven beat), ease-in-out, no adding */
+.dold .logo polygon:not(.base){animation:rayold 1.6s ease-in-out infinite;opacity:0}
+@keyframes rayold{0%{opacity:0}10%{opacity:1}45%,100%{opacity:0}}
+.dold .logo polygon.r0{animation-delay:-1.461s}.dold .logo polygon.r1{animation-delay:-1.291s}.dold .logo polygon.r2{animation-delay:-1.064s}.dold .logo polygon.r3{animation-delay:-0.885s}.dold .logo polygon.r4{animation-delay:-0.654s}.dold .logo polygon.r5{animation-delay:-0.492s}.dold .logo polygon.r6{animation-delay:-0.274s}.dold .logo polygon.r7{animation-delay:-0.103s}
 /* every option: someone who asks the system for reduced motion sees the mark still */
 @media (prefers-reduced-motion:reduce){.logo,.logo polygon{animation:none!important;opacity:1!important}}
 body.still .logo,body.still .logo polygon{animation:none!important;opacity:1!important}
@@ -82,7 +89,7 @@ body.still .logo,body.still .logo polygon{animation:none!important;opacity:1!imp
 <header>
   <div class="eyebrow">OwnStudio · W17 (#121) · 2026-12-14 · draft storyboard</div>
   <h1>A spinning OwnTech logo while OwnStudio waits</h1>
-  <p class="lede">Four ways to animate the logomark, playing live. Each frame shows the start-up screen, the status bar while flashing, and a progress message, in dark and light.</p>
+  <p class="lede">Four ways to animate the logomark (D chosen, with its glitch fixed; D before the fix below it), playing live. Each frame shows the start-up screen, the status bar while flashing, and a progress message, in dark and light.</p>
   <div class="today" style="margin-top:14px"><span class="arc"></span>Today: a turning arc in all three places.</div>
   <div class="tools" style="margin-top:10px"><button id="still">Show reduced motion</button><span id="stillTxt" style="color:var(--muted)"></span></div>
 </header>
@@ -96,14 +103,14 @@ body.still .logo,body.still .logo polygon{animation:none!important;opacity:1!imp
     <polygon class="base" points="476 763.4 214 890.4 281 1028.6 556.7 895 445.6 1223.7 591.2 1272.9 750.5 800.9"/>
     <polygon class="base" points="722.5 997.9 865.6 1282.1 1002.9 1213 860.2 929.5 1207.5 1038.6 1253.5 892 962.5 800.9"/>
     <polygon class="base" points="754.2 509.4 607.4 217.9 470.1 287 612.2 569.2 264.5 460 218.4 606.6 520.7 703.7"/>
-    <polygon class="p1 r0" points="896.65 707.35 925.6 619.6 1042.4 274.2 896.8 224.9 741.1 686.2"/>
+    <g class="rays"><polygon class="p1 r0" points="896.65 707.35 925.6 619.6 1042.4 274.2 896.8 224.9 741.1 686.2"/>
     <polygon class="p1 r1" points="896.65 707.35 1052.2 728.5 1286 613.3 1218.1 475.5 925.6 619.6"/>
     <polygon class="p3 r2" points="842.5 899.4 860.2 929.5 1207.5 1038.6 1253.5 892 962.5 800.9"/>
     <polygon class="p3 r3" points="842.5 899.4 722.5 997.9 865.6 1282.1 1002.9 1213 860.2 929.5"/>
     <polygon class="p2 r4" points="613.25 782.15 556.7 895 445.6 1223.7 591.2 1272.9 750.5 800.9"/>
     <polygon class="p2 r5" points="613.25 782.15 476 763.4 214 890.4 281 1028.6 556.7 895"/>
     <polygon class="p4 r6" points="637.45 606.55 612.2 569.2 264.5 460 218.4 606.6 520.7 703.7"/>
-    <polygon class="p4 r7" points="637.45 606.55 754.2 509.4 607.4 217.9 470.1 287 612.2 569.2"/></svg>`;
+    <polygon class="p4 r7" points="637.45 606.55 754.2 509.4 607.4 217.9 470.1 287 612.2 569.2"/></g></svg>`;
   const places = theme => `<div class="board ${theme}" style="${theme==='light'?'background:#e3eae7;color:#16211f':''}">
     <div class="place"><span class="lbl">Start-up screen · ${theme}</span>
       <div class="start">${mark()}<span class="name">OwnStudio</span><span class="sub">Opening twist-setup…</span></div></div>
@@ -123,7 +130,9 @@ body.still .logo,body.still .logo polygon{animation:none!important;opacity:1!imp
     ['63', 'c', 'C · arms lighting in turn', 'The arms light one after the other, clockwise, while the mark turns slowly.',
      ['The most "OwnTech": the four arms are the logo.', 'At 14 px the arms are small: the light reads more than the turn.', 'The busiest of the three.']],
     ['64', 'd', 'D · arms lighting, the logo still', 'The logo still: its eight rays light one after the other, clockwise, each fading as the next lights.',
-     ['The logo always reads as the logo.', 'The calmest of the four.', 'At 14 px the light still shows that it waits.']],
+     ['The logo always reads as the logo.', 'The calmest of the four.', 'At 14 px the light still shows that it waits.', 'Fixed: an even beat, the same light at every moment, no line at the elbows.']],
+    ['64·before', 'dold', 'D before the fix, to compare', 'As Luiz saw it: the light pumps eight times a turn, the beat is uneven, a dark line shows at the elbows.',
+     ['The lit total went from 1.5 to 2.1 rays and back, 8 times per turn.', 'The rays started 150 to 230 ms apart.', 'Two lit rays left a dark hairline where they meet.']],
   ];
   document.getElementById('frames').innerHTML = F.map(([n, cls, title, lede, notes]) => `
     <section class="frame"><div class="scroll ${cls}" style="display:grid;gap:12px">${places('dark')}${places('light')}</div>
