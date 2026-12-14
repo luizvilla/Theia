@@ -200,10 +200,11 @@ export class BoardModel {
     /**
      * Give the board's port to another process (a procedure on the board):
      * close the link and stop auto-connecting until the returned function is called.
+     * W17: an upload says so ("Flashing…" in the status bar), a procedure is a run.
      */
-    async release(): Promise<() => Promise<void>> {
+    async release(reason: 'flash' | 'run' = 'run'): Promise<() => Promise<void>> {
         this.busy = true;
-        this.busyFor = 'run';
+        this.busyFor = reason;
         this.link = undefined;
         await this.service.disconnect();
         this.onDidChangeEmitter.fire();

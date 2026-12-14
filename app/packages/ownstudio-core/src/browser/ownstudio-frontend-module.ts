@@ -2,9 +2,11 @@
 // OwnStudio frontend module: branding, the window of 2.0 and the workbench views.
 import { CodeReadingModel } from './code-reading-model.js';
 import { CodeWriter } from './code-writer.js';
+import { SpinnerDecorator } from './spinner-decorator.js';
 import '../../src/browser/style/ownstudio.css';
 import '../../src/browser/style/sequence.css';
 import '../../src/browser/style/live-bar.css';
+import '../../src/browser/style/spinner.css';
 import { ContainerModule } from '@theia/core/shared/inversify';
 import { CommandContribution, MenuModelRegistry } from '@theia/core/lib/common';
 import {
@@ -123,6 +125,9 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     bind(KeybindingContribution).toService(BuildContribution);
     bind(TabBarToolbarContribution).toService(BuildContribution);
     bind(FrontendApplicationContribution).toService(BuildContribution);
+    // W17: the OwnTech logo in place of every turning arc.
+    bind(SpinnerDecorator).toSelf().inSingletonScope();
+    bind(FrontendApplicationContribution).toService(SpinnerDecorator);
     bind(ExampleContribution).toSelf().inSingletonScope();
     bind(CommandContribution).toService(ExampleContribution);
     bind(StartWidget).toSelf();
