@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W15 storyboard: shorter Lab and calibration screens</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* W15 (#117): frames 35-39 redrawn shorter. Each frame: today's window (W6's window test, 1280x720) beside the same window with
+   the calibration tab, its Inspector and the Lab's experiment checklist redrawn on top, at their real size and place. */
+:root{--page:#e9eeec;--ink:#16211f;--muted:#5a6a64;--line:#cad5d0;--accent:#b89a00;--accent-soft:#f6eeb8;
+  --f-display:"Space Grotesk",system-ui,sans-serif;--f-body:Inter,system-ui,sans-serif;--f-mono:"JetBrains Mono",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root{--page:#0e1413;--ink:#e4edea;--muted:#91a39d;--line:#2c3a37;--accent:#f0dc55;--accent-soft:#3a3615;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 var(--f-body);padding:32px 16px 64px}
+.wrap{max-width:1700px;margin:0 auto;display:grid;gap:44px}
+h1,h2{font-family:var(--f-display);margin:0}h1{font-size:2rem}h2{font-size:1.25rem}
+p{margin:0;max-width:75ch}
+.eyebrow{font:600 .72rem/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lede{color:var(--muted);margin-top:8px}
+.frame{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:22px;align-items:start}
+@media (max-width:1100px){.frame{grid-template-columns:1fr}}
+.cap{display:grid;gap:10px;position:sticky;top:16px}
+.cap .num{font:700 2.2rem/1 var(--f-display);color:var(--accent)}
+.cap ul{margin:0;padding-left:18px;display:grid;gap:4px;font-size:.92rem}
+.chip{font:600 .7rem var(--f-mono);padding:3px 8px;border-radius:5px;background:var(--accent-soft);width:max-content}
+.scroll{overflow-x:auto;border-radius:10px}
+.pair{display:grid;grid-template-columns:repeat(2,704px);gap:16px;min-width:1424px}
+.side{display:grid;gap:6px}
+.side .lbl{font:600 11px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.box{width:704px;height:396px;overflow:hidden;border-radius:6px;box-shadow:0 2px 10px #0003}
+.win{position:relative;width:1280px;height:720px;transform:scale(.55);transform-origin:0 0;background-size:1280px 720px;font:13px/1.45 system-ui,"Segoe UI",Ubuntu,sans-serif;color:#1f1f1f}
+
+/* the redrawn parts, placed where today's are */
+.ctr{position:absolute;left:247px;top:142px;width:508px;height:256px;background:#fff;padding:4px 14px;overflow:hidden}
+.ins{position:absolute;left:757px;top:142px;width:270px;height:256px;background:#fff;border-left:1px solid #ddd;padding:8px 12px;overflow:hidden}
+.chk{position:absolute;left:61px;top:206px;width:172px;height:326px;background:#1b2422;border:1.5px solid #c8b93a;border-radius:6px;padding:8px 9px;color:#e2ebe8;font-size:12px;display:grid;align-content:start;gap:3px}
+.chk .ph{font:600 10px var(--f-mono);letter-spacing:.07em;color:#8ea29c;margin-bottom:4px}
+.chk .row{display:flex;gap:7px;align-items:center}.chk .row i{width:7px;height:7px;border-radius:50%;background:#5cc489;flex:none}
+.chk .row.grey i{background:#8ea29c}.chk .row.grey{color:#8ea29c}
+.chk .b{margin-top:8px;padding:6px;border-radius:4px;text-align:center;font-weight:600;background:#2f8a55;color:#fff}
+.chk .b.off{background:#3a4744;color:#8ea29c}.chk .b.sec{background:#5b6a67;margin-top:4px}
+h3{font:600 15px system-ui,sans-serif;margin:4px 0 6px}
+.steps{display:flex;gap:6px;margin-bottom:10px}.steps span{padding:2px 9px;border-radius:10px;background:#eef1f0;font-size:12.5px}
+.steps span.on{background:#fff6c7;outline:1.5px solid #c8b93a;font-weight:600}
+table{border-collapse:collapse;font-size:12.5px}th{text-align:left;font-weight:600;padding:2px 9px 2px 0;border-bottom:1px solid #ddd}td{padding:3px 9px 3px 0;border-bottom:1px solid #eee}
+.btn{display:inline-block;padding:5px 12px;border-radius:3px;background:#1f5a46;color:#fff;font-weight:500;margin-right:6px}
+.btn.g{background:#5b6a67}
+.ask{background:#f3f2fb;border-left:3px solid #8b7fd6;padding:6px 10px;margin:8px 0;display:grid;gap:5px}
+.ask input{width:90px;padding:3px 6px;border:1px solid #ccc;font:inherit}
+.radio{display:grid;grid-template-columns:18px 70px 1fr;gap:6px;align-items:center;padding:3px 0;border-bottom:1px solid #eee}
+.radio.off{color:#999}
+.muted{color:#777}
+.scrim{position:absolute;inset:0;background:#0006}
+.dlg{position:absolute;left:470px;width:340px;background:#f2f2f2;border-radius:3px;box-shadow:0 8px 30px #0008;overflow:hidden}
+.dlg .t{background:#1f5a46;color:#fff;padding:8px 12px;font-weight:500;display:flex;justify-content:space-between}
+.dlg .c{padding:10px 12px;display:grid;gap:4px}
+.dlg .f{display:flex;justify-content:flex-end;gap:6px;padding:4px 12px 12px}
+.ok{color:#2f8a55;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">OwnStudio · W15 (#117) · 2026-12-14 · frames 35–39 redrawn, for review</div>
+  <h1>Shorter Lab and calibration screens</h1>
+  <p class="lede">Left: today, from W6's window test at 1280×720. Right: the same window with the calibration tab, its Inspector and the experiment checklist redrawn on top, at their real size. One sentence per line, plain action labels, each step fits without scrolling.</p>
+</header>
+<div id="frames" style="display:grid;gap:40px"></div>
+</div>
+<script>
+(function(){
+  const steps = n => `<div class="steps">${['1 · Choose','2 · Wire','3 · Points','4 · Store','5 · Check'].map((s,i)=>`<span class="${i===n?'on':''}">${s}</span>`).join('')}</div>`;
+  const chk = (o={}) => `<div class="chk"><div class="ph">EXPERIMENT CHECKLIST</div>
+    ${[[o.busy?'Board · in use by the run':'Board · Twist 1.4.2', o.busy],['Firmware · this setup'],['HIGH · 29.9 V'],[o.low1||'LOW1 · −0.4 V'],['Load · 33 Ω on LOW1'],['Procedure · ready']]
+      .map(([t,g])=>`<div class="row ${g?'grey':''}"><i></i>${t}</div>`).join('')}
+    <div class="b ${o.busy?'off':''}">Run on the board</div><div class="b sec">Wiring diagram</div></div>`;
+  const ins = (o={}) => `<div class="ins"><div style="font:600 11px var(--f-mono);letter-spacing:.06em;color:#555;margin-bottom:8px">INSPECTOR · V_LOW1</div>
+    <div>Now: <b>${o.now||'gain 0.045 · offset −92.2'}</b></div>${o.next?`<div>New: <b>${o.next}</b></div>`:''}
+    <div class="muted" style="margin-top:4px">${o.origin||'Core default, never calibrated.'}</div>
+    <div class="muted" style="margin-top:8px">Stored on the board.</div></div>`;
+  const dlg = (top,title,lines,no,yes) => `<div class="scrim"></div><div class="dlg" style="top:${top}px"><div class="t"><span>${title}</span><span>×</span></div>
+    <div class="c">${lines.map(l=>`<div>${l}</div>`).join('')}</div><div class="f"><span class="btn g">${no}</span><span class="btn">${yes}</span></div></div>`;
+  const table = rows => `<table><tr><th>Point</th><th>Duty</th><th>Your meter</th><th>Board</th><th>Error</th></tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+  const done3 = [['1 · 3 V','0.100','2.99 V','2.99 V','0.00 V'],['2 · 6 V','0.200','5.981 V','5.98 V','0.00 V'],['3 · 9 V','0.300','8.971 V','8.97 V','0.00 V']];
+
+  const F = [
+   ['35','Choose a sensor','today-01-choose.png','today-01-choose.png',
+    chk()+ins()+`<div class="ctr"><h3>Calibrate sensors</h3>${steps(0)}
+      <div class="radio"><span>◉</span><b>V_LOW1</b><span>voltmeter on LOW1 · 3, 6, 9 V</span></div>
+      <div class="radio off"><span>○</span><b>V_LOW2</b><span>no resistor on LOW2</span></div>
+      <div class="radio off"><span>○</span><b>I_LOW1</b><span>needs an ammeter · later</span></div>
+      <div class="radio off"><span>○</span><b>I_LOW2</b><span>needs an ammeter · later</span></div>
+      <div style="margin-top:10px"><span class="btn">Next</span></div></div>`,
+    ['Today: a three-column table, the long reasons in it, and a scroll bar.','Shorter: one line per sensor; what it needs and its points in a few words; the others grey.','Inspector: the correction now and where it comes from, in three lines.','Checklist: one short line per row.']],
+   ['36','Wire the meter, switch on','today-02-power-asked.png','today-01-choose.png',
+    chk()+ins()+`<div class="ctr"><h3>Calibrate sensors · V_LOW1</h3>${steps(1)}
+      <div>Put your voltmeter across LOW1.</div><div class="muted">The control loop stays off: the duty is set directly.</div>
+      <div style="margin-top:12px"><span class="btn g">Back</span><span class="btn">Switch on</span></div></div>`
+      +dlg(250,'Switch on to calibrate V_LOW1?',['HIGH 29.9 V, LOW1 −0.4 V <span class="ok">✓</span>','33 Ω on LOW1, rated 5 W <span class="ok">✓</span>','Points 3, 6 and 9 V.','Stop works at any time.'],'Cancel','Switch on'),
+    ['Today: the dialog has six long sentences.','Shorter: four lines, the checks with ✓.','The tab says what to wire in one line; why the loop is off in one more.']],
+   ['37','Three points','today-03-points.png','today-03-points.png',
+    chk({busy:true,low1:'LOW1 · 5.8 V'})+ins()+`<div class="ctr"><h3>Calibrate sensors · V_LOW1</h3>${steps(2)}
+      ${table([done3[0],['2 · 6 V','0.200','—','5.76 V',''],['3 · 9 V','—','—','—','']])}
+      <div class="ask"><b>Point 2 · about 6 V</b><div>Your meter across LOW1: <input placeholder="V"> <span class="btn" style="background:#7d9a90">Next point</span><span class="btn g" style="margin-left:24px">Stop</span></div></div></div>`,
+    ['Today: the question repeats the board\'s value, and Stop falls under the fold.','Shorter: the point and one question; the board\'s value is already in the table; Stop beside it.','Checklist: the board is in use by the run, grey, not a red "Connect".']],
+   ['38','Store the correction','today-04-store-asked.png','today-01-choose.png',
+    chk()+ins({next:'gain 0.0437 · offset −89.14'})+`<div class="ctr"><h3>Calibrate sensors · V_LOW1</h3>${steps(3)}
+      ${table(done3)}<div style="margin:8px 0">Gain 0.045 → 0.0437 · worst point 0.00 V.</div>
+      <span class="btn g">Calibrate again</span><span class="btn">Store on the board</span></div>`
+      +dlg(270,'Store on the board?',['The converter is off <span class="ok">✓</span>','Keep the USB cable in for 2 s.','The old values stay in the record.'],'Not now','Store'),
+    ['Today: four sentences in the dialog, and the tab\'s result line wraps.','Shorter: three lines; what happens after (the restart) is step 5\'s.','The result: the gain before and after, and the worst point.']],
+   ['39','The check','today-05-witness.png','today-01-choose.png',
+    chk()+ins({now:'gain 0.0437 · offset −89.14',origin:'Calibrated 14 Dec, checked <span class="ok">✓</span>'})+`<div class="ctr"><h3>Calibrate sensors · V_LOW1</h3>${steps(4)}
+      <table><tr><th>Check</th><th>Found</th><th></th></tr>
+      <tr><td>Stored on the board</td><td>0.0437 · −89.14</td><td class="ok">✓</td></tr>
+      <tr><td>Used after a restart</td><td>0.0437 · −89.14</td><td class="ok">✓</td></tr>
+      <tr><td>7.5 V: your meter / the board</td><td>7.50 / 7.48 V</td><td class="ok">✓</td></tr></table>
+      <div style="margin-top:10px"><b>V_LOW1 is calibrated.</b></div><div class="muted">The record keeps the points and both values.</div></div>`,
+    ['Today: Expected and Found repeat the same numbers, and the rows wrap.','Shorter: one value per row, the tolerance only when it fails.','"Witness check" becomes "Check".']],
+  ];
+  const side = (lbl, img, extra='') => `<div class="side"><span class="lbl">${lbl}</span><div class="box"><div class="win" style="background-image:url(w15/${img})">${extra}</div></div></div>`;
+  document.getElementById('frames').innerHTML = F.map(([n,title,today,base,over,notes]) => `
+    <section class="frame"><div class="scroll"><div class="pair">${side('Today',today)}${side('Shorter',base,over)}</div></div>
+    <aside class="cap"><div class="num">${n}</div><h2>${title}</h2><span class="chip">W15 · calibration</span>
+    <ul>${notes.map(x=>`<li>${x}</li>`).join('')}</ul></aside></section>`).join('');
+})();
+</script>
+<script src="review-frames.js"></script>
+</body>
+</html>
