@@ -32,6 +32,8 @@ import { SEQUENCE_WIDGET_ID } from './sequence-open.js';
 import { SequenceConnectionChecker, SequenceDropLine } from './sequence-drag.js';
 
 const SAVE_AFTER_MS = 300;
+/** Each workspace's own shadow filter (#120): see inject(). */
+let shadowIds = 0;
 
 const THEME = () => Blockly.Theme.defineTheme('ownstudio-sequence', {
     name: 'ownstudio-sequence',
@@ -141,14 +143,12 @@ export class SequenceWidget extends BaseWidget {
             this.inject();
             this.load();
         }
-        requestAnimationFrame(() => this.workspace && Blockly.svgResize(this.workspace));    // once the tab has its size
+        this.resizeSoon();    // once the tab has its size
     }
 
     protected override onResize(msg: Widget.ResizeMessage): void {
         super.onResize(msg);
-        if (this.workspace) {
-            Blockly.svgResize(this.workspace);
-        }
+        this.fitBlockly();
     }
 
     /** Shown again (its tab chosen from the Lab's list): the blocks take the size the tab has now. */
@@ -159,7 +159,17 @@ export class SequenceWidget extends BaseWidget {
 
     /** Fit Blockly to its area once the layout settles: after showing, or when the run line above it grows or goes. */
     protected resizeSoon(): void {
-        requestAnimationFrame(() => this.workspace && Blockly.svgResize(this.workspace));
+        requestAnimationFrame(() => this.fitBlockly());
+    }
+
+    /**
+     * Blockly takes the size of its area, unless the tab is hidden (#120): sized to nothing, Blockly keeps a
+     * scroll clamped to an empty view, and the blocks came back under the palette when the tab was shown again.
+     */
+    protected fitBlockly(): void {
+        if (this.workspace && this.host.offsetWidth > 0 && this.host.offsetHeight > 0) {
+            Blockly.svgResize(this.workspace);
+        }
     }
 
     protected override onActivateRequest(msg: Message): void {
@@ -189,10 +199,15 @@ export class SequenceWidget extends BaseWidget {
             grid: { spacing: 0, length: 0, colour: '#1a2321', snap: false },
         });
         // The layers' shadow (-3 px, 3 px, no blur, 40 % black): CSS drop-shadow() does not reach SVG shapes in Chromium.
+        // #120: one filter per workspace, with its own id. With one id for all, url(#…) finds the first tab's filter;
+        // while that tab is hidden (display: none) Chromium draws nothing for a shape that uses it, so a second
+        // sequence showed its steps without their shapes and colours.
+        const shadow = `ownstudio-seq-shadow-${++shadowIds}`;
         const defs = this.workspace.getParentSvg().querySelector('defs')
             ?? this.workspace.getParentSvg().insertBefore(document.createElementNS('http://www.w3.org/2000/svg', 'defs'), null);
-        defs.insertAdjacentHTML('beforeend', '<filter id="ownstudio-seq-shadow" x="-5%" y="-5%" width="110%" height="115%">'
+        defs.insertAdjacentHTML('beforeend', `<filter id="${shadow}" x="-5%" y="-5%" width="110%" height="115%">`
             + '<feDropShadow dx="-3" dy="3" stdDeviation="0" flood-color="#000" flood-opacity="0.4"/></filter>');
+        this.host.style.setProperty('--ownstudio-seq-shadow', `url(#${shadow})`);
         this.workspace.addChangeListener(event => this.changed(event));
         this.workspace.getFlyout()?.getWorkspace().addChangeListener(() => this.settleFlyout());
     }
@@ -404,7 +419,7 @@ export class SequenceWidget extends BaseWidget {
         this.editButton.disabled = !this.python;
         this.editButton.title = this.python ? '' : 'Every value must be accepted first.';
         this.renderRun();
-        requestAnimationFrame(() => this.workspace && Blockly.svgResize(this.workspace));
+        this.resizeSoon();
     }
 
     /** This sequence's run, if the one in progress (or the last one) came from it. */
