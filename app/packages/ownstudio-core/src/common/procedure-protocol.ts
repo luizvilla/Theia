@@ -83,7 +83,19 @@ export interface ProcedureService {
     stop(runId: number): Promise<void>;
 }
 
-/** Status of the runner process: 0 every record passed, 1 a record failed, 2 it could not run. */
-export function statusText(status: number): string {
+/**
+ * Status of the runner process: 0 no record failed, 1 a record failed, 2 it could not run.
+ * #119: a run whose records are all information only (RECORDED) judged nothing, so it did not pass: it recorded.
+ */
+export function statusText(status: number, verdicts: string[] = []): string {
+    if (status === 0 && verdicts.length && verdicts.every(v => v === 'RECORDED')) {
+        return 'recorded';
+    }
     return status === 0 ? 'passed' : status === 1 ? 'a criterion failed' : 'could not run';
+}
+
+/** The class a run's status is shown with: green when it passed, muted when it only recorded, red otherwise. */
+export function statusClass(status: number, verdicts: string[] = []): string {
+    const text = statusText(status, verdicts);
+    return text === 'passed' ? 'os-test-pass' : text === 'recorded' ? 'ownstudio-muted' : 'os-test-fail';
 }

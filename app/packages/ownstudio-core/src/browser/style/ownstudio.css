@@ -773,4 +773,4 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-message > div + div { margin-top: 4px; }
 /* Theia writes max-width: none inline on a dialog that gives no width of its own: those get the third. */
 .lm-Widget.dialogOverlay .dialogBlock[style*="max-width: none"] { max-width: max(33vw, 400px) !important; }
-p.ownstudio-refused, p.ownstudio-muted { max-width: max(33vw, 360px); }
+p.ownstudio-refused, p.ownstudio-muted, p.ownstudio-problem[data-failed-case] { max-width: max(33vw, 360px); }

@@ -38,8 +38,10 @@ const TWIST: SequenceBoard = {
 const GOLDEN = path.join(repo, 'app/python/tests/data/capture_sequence.py');
 
 const seq = (...kids: SequenceNode[]): SequenceNode => block('seq', { record: 'steps' }, kids);
-/** The sentences a lone step (followed by a wait, so a capture has its step) is refused with. */
-const refusals = (step: SequenceNode, around: (s: SequenceNode) => SequenceNode = s => seq(s, block('wait', { time: '1 ms' }))) =>
+/** #119: a check, so a sequence has something to file. */
+const CHECKED = block('check', { signal: 'V_LOW1', value: '12 V', tolerance: '2 %' });
+/** The sentences a lone step (followed by a wait, so a capture has its step, and a check) is refused with. */
+const refusals = (step: SequenceNode, around: (s: SequenceNode) => SequenceNode = s => seq(s, block('wait', { time: '1 ms' }), CHECKED)) =>
     sequenceProblems(around(step), TWIST).map(p => p.sentence);
 
 test('quantities: units and prefixes, never another unit', () => {
@@ -110,16 +112,24 @@ test('every block refuses a bad value with its sentence', () => {
 test('a capture needs a step after it; power never inside power; the report names its record', () => {
     assert.deepEqual(refusals(block('cap', { signals: 'V_LOW1' }), s => seq(s)),
         ['A capture needs a step after it, in the same level: it captures around that step.']);
-    assert.deepEqual(sequenceProblems(seq(block('power', {}, [block('power', {}, [])])), TWIST).map(p => [p.path, p.sentence]),
+    assert.deepEqual(sequenceProblems(seq(block('power', {}, [block('power', {}, [])]), CHECKED), TWIST).map(p => [p.path, p.sentence]),
         [[[0, 0], 'Power is already on here.']]);
-    assert.deepEqual(sequenceProblems(block('seq', { record: 'My Record' }, []), TWIST).map(p => p.field), ['record']);
+    assert.deepEqual(sequenceProblems(block('seq', { record: 'My Record' }, [CHECKED]), TWIST).map(p => p.field), ['record']);
+});
+
+test('#119: a sequence with nothing to capture or check is refused before any power', () => {
+    const idle = seq(block('set', { name: 'reference', value: '10 V' }), block('power', {}, [block('wait', { time: '3 s' })]));
+    assert.deepEqual(sequenceProblems(idle, TWIST).map(p => [p.path, p.sentence]),
+        [[[], 'captures and checks nothing: add a Capture or a Check, or the run has nothing to file.']]);
+    assert.deepEqual(sequenceProblems(CAPTURE_SEQUENCE, TWIST), []);
+    assert.deepEqual(sequenceProblems(seq(block('power', {}, [CHECKED])), TWIST), []);
 });
 
 test("a loop's variable is checked as each of its values", () => {
     const loop = (values: string) => seq(block('loop', { var: 'I_load', values }, [
         block('instr', { instrument: 'Electronic load on LOW1', setting: 'current', value: 'I_load' }),
         block('wait', { time: '10 ms' }),
-    ]));
+    ]), CHECKED);
     assert.deepEqual(sequenceProblems(loop('2 A, 4 A'), TWIST), []);
     assert.deepEqual(sequenceProblems(loop('2 A, 8 A'), TWIST).map(p => [p.path, p.sentence]),
         [[[0, 0], "The Electronic load on LOW1's current must be between 0 and 7 A (LOW1's rating)."]]);
@@ -149,7 +159,7 @@ test('each chip edits a field; a changed field makes the sentence again', () => 
     }
     const set = withField(block('set', { name: 'reference', value: '12 V' }), 'value', '80 V');
     assert.equal(set.text, 'Set {v:reference} to {v:80 V}');
-    assert.deepEqual(sequenceProblems(seq(set), TWIST).map(p => p.field), ['value']);
+    assert.deepEqual(sequenceProblems(seq(set, CHECKED), TWIST).map(p => p.field), ['value']);
     assert.equal(withField(block('cap', { signals: 'V_LOW1' }), 'signals', 'V_LOW1 V_HIGH').text,
         'Capture {c:V_LOW1} {c:V_HIGH} around the next step');
 });

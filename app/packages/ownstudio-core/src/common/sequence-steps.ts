@@ -287,8 +287,15 @@ export function sequenceProblems(sequence: SequenceNode, board: SequenceBoard): 
         }
     });
     walk(sequence.kids ?? [], [], { vars: new Map(), power: false });
+    // #119: a run files what its Captures and Checks measure; with neither, it is refused here, before any power
+    if (!JSON.stringify(sequence.kids ?? []).match(/"kind":"(cap|check)"/)) {
+        out.push({ path: [], sentence: NOTHING_TO_REPORT });
+    }
     return out;
 }
+
+/** Said after "The sequence" in the refusals (sequence-widget.ts). */
+export const NOTHING_TO_REPORT = 'captures and checks nothing: add a Capture or a Check, or the run has nothing to file.';
 
 // ---- generated Python ------------------------------------------------------------------------
 

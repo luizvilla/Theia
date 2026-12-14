@@ -9,7 +9,7 @@ import { FileService } from '@theia/filesystem/lib/browser/file-service';
 import { CommandService } from '@theia/core/lib/common';
 import { ProcedureModel } from './procedure-model.js';
 import { MissionService } from './mission-service.js';
-import { ProcedureProgress, statusText } from '../common/procedure-protocol.js';
+import { ProcedureProgress, statusClass, statusText } from '../common/procedure-protocol.js';
 import { Waveform, parseWaveform } from '../common/waveform.js';
 import { Band, TestRecord, bands, clip, compareCases, formatConditions, twinPath, whatIfNotice } from '../common/overlay.js';
 import { OPEN_PULSIMGUI_COMMAND } from './pulsimgui-contribution.js';
@@ -142,7 +142,8 @@ export class ProcedureWidget extends ReactWidget {
             return <div className='ownstudio-workbench-body'><h1 className='ownstudio-title'>Procedure</h1>
                 <p className='ownstudio-workbench-purpose'>No procedure has run yet. Start one from the Lab.</p></div>;
         }
-        const state = !run.done ? 'running…' : run.cancelled ? 'cancelled: nothing was filed' : statusText(run.done.status);
+        const verdicts = run.records.map(r => r.verdict);
+        const state = !run.done ? 'running…' : run.cancelled ? 'cancelled: nothing was filed' : statusText(run.done.status, verdicts);
         const where = run.simulationOf ? 'Board and simulation' : `On the ${run.target}`;
         const first = this.recordFiles.get(run.records[0]?.path ?? '');
         return <div className='ownstudio-workbench-body'>
@@ -151,7 +152,7 @@ export class ProcedureWidget extends ReactWidget {
                 ? <p className='ownstudio-workbench-purpose'>Filed {first?.date ? new Date(first.date).toLocaleString() : 'earlier'}.{' '}
                     {first?.twin ? 'A board run and its simulation at the same conditions.' : `Run on the ${first?.target ?? run.target}.`}</p>
                 : <p className='ownstudio-workbench-purpose'>{where} · started {run.started.toLocaleTimeString()} ·{' '}
-                    <b className={run.done && !run.cancelled ? (run.done.status === 0 ? 'os-test-pass' : 'os-test-fail') : ''}>{state}</b>{' '}
+                    <b className={run.done && !run.cancelled ? statusClass(run.done.status, verdicts) : ''}>{state}</b>{' '}
                     {!run.done && <button className='theia-button secondary' data-stop-run onClick={() => this.model.stop()}>
                         <span className={codicon('debug-stop')} /> {run.target === 'simulator' ? 'Cancel' : 'Stop'}</button>}</p>}
             {!run.done && !run.past && run.target === 'simulator' && this.renderProgress(run.progress)}
@@ -219,7 +220,7 @@ export class ProcedureWidget extends ReactWidget {
             </div>}
             {twin && <div className='ownstudio-muted'>Simulated at the same conditions: {sim ? <>{this.renderVerdict(sim.verdict)} {this.renderLink(twin)}</> : 'reading…'}</div>}
             {rec && typeof rec.conditions?.reference_to_V === 'number'
-                ? <>{this.renderStep(rec, path, twin, sim)}{this.renderChecks(rec)}</>
+                ? <>{this.renderFailedSentences(rec)}{this.renderStep(rec, path, twin, sim)}{this.renderChecks(rec)}</>
                 : twin
                     ? <>{this.renderPlot(this.waveforms.get(path), this.waveforms.get(twin), rec ? rec.cases : [], this.predictions.get(path) ?? undefined)}
                         {rec && this.renderComparison(rec, sim)}</>
@@ -287,6 +288,12 @@ export class ProcedureWidget extends ReactWidget {
                     {table.columns.map(c => <td key={c} data-column={c}>{cellText(row, c, c === table.columns.find(x => row.cells[x]?.value !== undefined))}</td>)}</tr>)}</tbody>
             </table>
         </div>;
+    }
+
+    /** #119: a failed case that says why (the output never reached its reference), one sentence per line, first. */
+    protected renderFailedSentences(record: TestRecord): React.ReactNode {
+        return record.cases.filter(c => c.passed === false && typeof c.reason === 'string')
+            .map(c => <p key={c.id} className='ownstudio-problem' data-failed-case={c.id}>{c.reason}</p>);
     }
 
     /** W4: a sequence's Check blocks, each a value within its tolerance, passed or failed (beside a step's own table). */

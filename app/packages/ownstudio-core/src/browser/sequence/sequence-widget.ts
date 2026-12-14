@@ -21,7 +21,7 @@ import {
 import {
     Problem, SEQUENCE_PALETTE, editedPython, sequenceBoard, sequenceProblems, sequencePythonMap
 } from '../../common/sequence-steps.js';
-import { ProcedureInfo, statusText } from '../../common/procedure-protocol.js';
+import { ProcedureInfo, statusClass, statusText } from '../../common/procedure-protocol.js';
 import { ProcedureModel } from '../procedure-model.js';
 import { PROCEDURE_WIDGET_ID } from '../procedure-widget.js';
 import { CanvasState } from '../canvas-state.js';
@@ -375,8 +375,11 @@ export class SequenceWidget extends BaseWidget {
         if (this.problems.length) {
             const head = document.createElement('div');
             head.className = 'ownstudio-sequence-refusals-head';
-            head.textContent = this.problems.length === 1 ? 'This sequence cannot run yet: one value is refused.'
-                : `This sequence cannot run yet: ${this.problems.length} values are refused.`;
+            // #119: "captures and checks nothing" is the sequence's own refusal, not a value's
+            const values = this.problems.filter(p => p.path.length || p.field).length;
+            head.textContent = !values ? 'This sequence cannot run yet.'
+                : values === 1 ? 'This sequence cannot run yet: one value is refused.'
+                    : `This sequence cannot run yet: ${values} values are refused.`;
             this.refusalsNode.append(head);
             for (const problem of this.problems) {
                 const block = byPath.get(problem.path.join('.'));
@@ -470,9 +473,10 @@ export class SequenceWidget extends BaseWidget {
             line.lastElementChild!.classList.add('ownstudio-sequence-stop');
             line.lastElementChild!.setAttribute('data-sequence-stop', '');
         } else {
-            const state = run.cancelled ? 'cancelled: nothing was filed' : statusText(run.done.status);
+            const verdicts = run.records.map(r => r.verdict);
+            const state = run.cancelled ? 'cancelled: nothing was filed' : statusText(run.done.status, verdicts);
             const verdict = document.createElement('b');
-            verdict.className = run.done.status === 0 && !run.cancelled ? 'os-test-pass' : 'os-test-fail';
+            verdict.className = run.cancelled ? 'os-test-fail' : statusClass(run.done.status, verdicts);
             verdict.textContent = state;
             line.append(`${where}: `, verdict, ` ${run.records.length ? `· ${run.records.map(r => r.verdict === 'RECORDED' ? 'recorded' : r.verdict).join(', ')} ` : ''}`);
             if (run.records.length) {

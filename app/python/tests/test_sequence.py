@@ -41,6 +41,20 @@ def run(target, ctx):
 '''
 
 
+IDLE = '''
+from ownstudio_lab.sequence import TWIN, Sequence
+PROCEDURE = {"title": "Idle", "targets": ["board", "simulator"],
+             "power_on": {"group": "Converter", "name": "Mode", "value": 1}, "twin": TWIN}
+def run(target, ctx):
+    seq = Sequence(target, ctx, "Idle")
+    seq.setup_check()
+    seq.set("reference", 10.0)
+    with seq.power():
+        seq.wait(3.0)
+    seq.report("idle")
+'''
+
+
 class Harness(StoryboardHarness):
     """The fake converter, with a plant an instrument block can set (the real simulator has load_step only)."""
     def __init__(self):
@@ -130,6 +144,33 @@ class CaptureRedrawn(Setup):
                 self.assertEqual(io.records[-1][0].name, f"capture-{kind}")
                 if kind == "board":
                     self.assertEqual(target.link.writes[-1], ("Converter", {"Mode": 0}))
+
+
+class NothingRan(Setup):
+    """#119 (W10's bench session): what the converter did not do is said, before power when it can be."""
+
+    def test_a_capture_whose_converter_did_not_run_fails_with_a_sentence(self):
+        class Dead(Harness):            # Mode is written, the output stays at the sensor's offset
+            def advance(self, seconds):
+                for _ in range(max(1, int(round(seconds / 1e-4)))):
+                    self.t, self.v = self.t + 1e-4, 0.06405
+                    self.trace.append((self.t, self.v))
+        io = FakeIO()
+        target = fake_board_target(Dead())
+        status = proc.run_procedure(self.m, pathlib.Path(capture.__file__), "board", io, allow_power=True, target=target)
+        self.assertEqual(status, 1)
+        self.assertEqual(io.records[-1][1], "FAIL")
+        self.assertIn("the output never reached 10 V (0.06 V): the converter did not run", io.logs)
+
+    def test_a_sequence_with_nothing_to_capture_or_check_is_refused_before_power(self):
+        (self.m / "idle.py").write_text(IDLE)
+        io = FakeIO()
+        target = fake_board_target(Harness())
+        with self.assertRaises(Exception) as refused:
+            proc.run_procedure(self.m, self.m / "idle.py", "board", io, allow_power=True, target=target)
+        self.assertNotIn(("Converter", {"Mode": 1}), target.link.writes)
+        self.assertIn("nothing to report: the sequence captures and checks nothing", str(refused.exception))
+        self.assertEqual(io.records, [])
 
 
 class DuringTheRun(Setup):
