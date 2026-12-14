@@ -1,0 +1,91 @@
+{
+ "board": "584350030047002E",
+ "read": "2026-12-14 after uploading W9's firmware again over USB (Core-staging f459d513 + examples 599d937), supply off, ThingSet read only",
+ "purpose": "The calibrations before W10's bench session calibrates V1_LOW: gains and offsets equal to the factory backup of 2026-12-11; V1_LOW carries W9's user metadata of 2026-12-11",
+ "Sensors": {
+  "V1_LOW": {
+   "rGain": 0.044219,
+   "rOffset": -87.9264,
+   "rDefaultGain": 0.045,
+   "rDefaultOffset": -92.203,
+   "rOrigin": "user",
+   "rDate": "2026-12-11",
+   "rStatus": "in use",
+   "wGain": 0.044219,
+   "wOffset": -87.9264,
+   "wDate": "2026-12-11",
+   "xStore": [],
+   "xForget": []
+  },
+  "V2_LOW": {
+   "rGain": 0.045085,
+   "rOffset": -90.7219,
+   "rDefaultGain": 0.045,
+   "rDefaultOffset": -92.203,
+   "rOrigin": "unknown",
+   "rDate": "",
+   "rStatus": "in use, no metadata: probably the factory's",
+   "wGain": 0.045085,
+   "wOffset": -90.7219,
+   "wDate": "",
+   "xStore": [],
+   "xForget": []
+  },
+  "V_HIGH": {
+   "rGain": 0.02985,
+   "rOffset": 0.1637,
+   "rDefaultGain": 0.029964,
+   "rDefaultOffset": 0.0,
+   "rOrigin": "unknown",
+   "rDate": "",
+   "rStatus": "in use, no metadata: probably the factory's",
+   "wGain": 0.02985,
+   "wOffset": 0.1637,
+   "wDate": "",
+   "xStore": [],
+   "xForget": []
+  },
+  "I1_LOW": {
+   "rGain": 0.005295,
+   "rOffset": -10.7929,
+   "rDefaultGain": 0.005,
+   "rDefaultOffset": -10.0,
+   "rOrigin": "unknown",
+   "rDate": "",
+   "rStatus": "in use, no metadata: probably the factory's",
+   "wGain": 0.005295,
+   "wOffset": -10.7929,
+   "wDate": "",
+   "xStore": [],
+   "xForget": []
+  },
+  "I2_LOW": {
+   "rGain": 0.005097,
+   "rOffset": -10.2516,
+   "rDefaultGain": 0.005,
+   "rDefaultOffset": -10.0,
+   "rOrigin": "unknown",
+   "rDate": "",
+   "rStatus": "in use, no metadata: probably the factory's",
+   "wGain": 0.005097,
+   "wOffset": -10.2516,
+   "wDate": "",
+   "xStore": [],
+   "xForget": []
+  },
+  "I_HIGH": {
+   "rGain": 0.004986,
+   "rOffset": -10.1744,
+   "rDefaultGain": 0.005,
+   "rDefaultOffset": -10.0,
+   "rOrigin": "unknown",
+   "rDate": "",
+   "rStatus": "in use, no metadata: probably the factory's",
+   "wGain": 0.004986,
+   "wOffset": -10.1744,
+   "wDate": "",
+   "xStore": [],
+   "xForget": []
+  }
+ }
+}
