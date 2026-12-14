@@ -63,10 +63,13 @@ p{margin:0;max-width:70ch}
 .c .logo .p1{animation-delay:0s}.c .logo .p3{animation-delay:.3s}.c .logo .p2{animation-delay:.6s}.c .logo .p4{animation-delay:.9s}
 @keyframes chase{0%,100%{opacity:.25}20%{opacity:1}50%{opacity:.25}}
 /* D · C without the turn: the mark stands still, only the arms light in turn */
-.d .logo polygon{animation:ray 1.6s linear infinite;opacity:.2}
-/* one ray at a time, clockwise: it lights fast, then fades over the next two rays, so the light moves smoothly */
-@keyframes ray{0%{opacity:.2}5%{opacity:1}35%,100%{opacity:.2}}
-.d .logo .r0{animation-delay:0.0s}.d .logo .r1{animation-delay:0.2s}.d .logo .r2{animation-delay:0.4s}.d .logo .r3{animation-delay:0.6s}.d .logo .r4{animation-delay:0.8s}.d .logo .r5{animation-delay:1.0s}.d .logo .r6{animation-delay:1.2s}.d .logo .r7{animation-delay:1.4s}
+.logo .base{display:none}
+/* D: the whole logo dim underneath, in one piece; each ray lights over it, so no seam shows at the elbows */
+.d .logo .base{display:inline;opacity:.22}
+.d .logo polygon:not(.base){animation:ray 1.6s ease-in-out infinite;opacity:0}
+/* one ray at a time, clockwise; each starts when the light reaches its angle, and a negative delay starts the cycle already running */
+@keyframes ray{0%{opacity:0}10%{opacity:1}45%,100%{opacity:0}}
+.d .logo polygon.r0:not(.base){animation-delay:-1.461s}.d .logo polygon.r1:not(.base){animation-delay:-1.291s}.d .logo polygon.r2:not(.base){animation-delay:-1.064s}.d .logo polygon.r3:not(.base){animation-delay:-0.885s}.d .logo polygon.r4:not(.base){animation-delay:-0.654s}.d .logo polygon.r5:not(.base){animation-delay:-0.492s}.d .logo polygon.r6:not(.base){animation-delay:-0.274s}.d .logo polygon.r7:not(.base){animation-delay:-0.103s}
 /* every option: someone who asks the system for reduced motion sees the mark still */
 @media (prefers-reduced-motion:reduce){.logo,.logo polygon{animation:none!important;opacity:1!important}}
 body.still .logo,body.still .logo polygon{animation:none!important;opacity:1!important}
@@ -89,14 +92,18 @@ body.still .logo,body.still .logo polygon{animation:none!important;opacity:1!imp
 (function(){
   /* app/packages/ownstudio-core/branding/logos/logomark.svg, each arm (p1..p4, clockwise from the top right: p1, p3, p2, p4) cut into its two rays; r0..r7 clockwise from the top */
   const mark = s => `<svg class="logo" viewBox="0 0 1500 1500" style="transform-origin:50% 50%" aria-label="waiting">
-    <polygon class="p1 r0" points="1052.2 728.5 925.6 619.6 1042.4 274.2 896.8 224.9 741.1 686.2"/>
-    <polygon class="p1 r1" points="1052.2 728.5 1286 613.3 1218.1 475.5 925.6 619.6"/>
-    <polygon class="p3 r2" points="722.5 997.9 860.2 929.5 1207.5 1038.6 1253.5 892 962.5 800.9"/>
-    <polygon class="p3 r3" points="722.5 997.9 865.6 1282.1 1002.9 1213 860.2 929.5"/>
-    <polygon class="p2 r4" points="476 763.4 556.7 895 445.6 1223.7 591.2 1272.9 750.5 800.9"/>
-    <polygon class="p2 r5" points="476 763.4 214 890.4 281 1028.6 556.7 895"/>
-    <polygon class="p4 r6" points="754.2 509.4 612.2 569.2 264.5 460 218.4 606.6 520.7 703.7"/>
-    <polygon class="p4 r7" points="754.2 509.4 607.4 217.9 470.1 287 612.2 569.2"/></svg>`;
+    <polygon class="base" points="1052.2 728.5 1286 613.3 1218.1 475.5 925.6 619.6 1042.4 274.2 896.8 224.9 741.1 686.2"/>
+    <polygon class="base" points="476 763.4 214 890.4 281 1028.6 556.7 895 445.6 1223.7 591.2 1272.9 750.5 800.9"/>
+    <polygon class="base" points="722.5 997.9 865.6 1282.1 1002.9 1213 860.2 929.5 1207.5 1038.6 1253.5 892 962.5 800.9"/>
+    <polygon class="base" points="754.2 509.4 607.4 217.9 470.1 287 612.2 569.2 264.5 460 218.4 606.6 520.7 703.7"/>
+    <polygon class="p1 r0" points="896.65 707.35 925.6 619.6 1042.4 274.2 896.8 224.9 741.1 686.2"/>
+    <polygon class="p1 r1" points="896.65 707.35 1052.2 728.5 1286 613.3 1218.1 475.5 925.6 619.6"/>
+    <polygon class="p3 r2" points="842.5 899.4 860.2 929.5 1207.5 1038.6 1253.5 892 962.5 800.9"/>
+    <polygon class="p3 r3" points="842.5 899.4 722.5 997.9 865.6 1282.1 1002.9 1213 860.2 929.5"/>
+    <polygon class="p2 r4" points="613.25 782.15 556.7 895 445.6 1223.7 591.2 1272.9 750.5 800.9"/>
+    <polygon class="p2 r5" points="613.25 782.15 476 763.4 214 890.4 281 1028.6 556.7 895"/>
+    <polygon class="p4 r6" points="637.45 606.55 612.2 569.2 264.5 460 218.4 606.6 520.7 703.7"/>
+    <polygon class="p4 r7" points="637.45 606.55 754.2 509.4 607.4 217.9 470.1 287 612.2 569.2"/></svg>`;
   const places = theme => `<div class="board ${theme}" style="${theme==='light'?'background:#e3eae7;color:#16211f':''}">
     <div class="place"><span class="lbl">Start-up screen · ${theme}</span>
       <div class="start">${mark()}<span class="name">OwnStudio</span><span class="sub">Opening twist-setup…</span></div></div>
