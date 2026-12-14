@@ -90,7 +90,7 @@ flowchart LR
     N90["✓ #90 W4 Blockly sequences"]:::done
     N91["✓ #91 W5 Instrument drivers"]:::done
     N95["🔨👤 #95 W9 Calibration metadata<br/>in Core (PR)"]:::wip
-    N92["🔨 #92 W6 Calibrate sensors"]:::wip
+    N92["✓ #92 W6 Calibrate sensors"]:::done
     N93["✓ #93 W7 Requirement badges"]:::done
     N94["✓ #94 W8 The run guard"]:::done
     N99["✓ #99 Interface and code<br/>in step?"]:::done
@@ -98,7 +98,7 @@ flowchart LR
     N101["✓ #101 W12 Serial commands<br/>both ways"]:::done
     N102["✓ #102 W13 Serial capture"]:::done
     N103["✓ #103 W14 Names across panels"]:::done
-    N117["🔨 #117 W15 Shorter Lab and<br/>calibration screens"]:::blocked
+    N117["🔨 #117 W15 Shorter Lab and<br/>calibration screens"]:::open
     N118["🔨 #118 W16 Core's safety faults<br/>in the Lab"]:::wip
     N119["🔨 #119 Fix: passed when<br/>only recorded"]:::wip
     N120["🔨 #120 Fix: new sequence<br/>blocks as rows"]:::wip
