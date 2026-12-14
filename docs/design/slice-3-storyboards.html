@@ -658,7 +658,7 @@ const faultStrip=items=>strip(items).replace(/(<div style="display:grid;gap:1px;
 const sbtn=(t,c='#2f8a55',ink='#fff')=>`<span class="run" style="background:${c};color:${ink};padding:4px 6px;margin-top:4px">${t}</span>`;
 const SAFE={ok:sbtn('Safety'),red:sbtn('Safety',RED,'#16211f')};
 const RUN={go:sbtn('Run on the board'),grey:sbtn('Run on the board','#3a4744','#8ea29c')};
-const expL=(safe,run,sel)=>`<div class="lst ${sel?'sel':''}" style="margin-top:10px;display:grid"><div class="ph">Experiment</div>`+['Board','Firmware','Sources','Loads'].map(t=>sbtn(t)).join('')+safe+sbtn('Procedure')+`<div style="height:6px"></div>`+run+sbtn('Wiring diagram','#5b6a67')+`</div>`;
+const expL=(safe,run,sel)=>`<div class="lst ${sel?'sel':''}" style="margin-top:10px;display:grid"><div class="ph">Experiment</div>`+['Board','Firmware','Sources','Loads'].map(t=>sbtn(t)).join('')+safe+sbtn('Instruments')+sbtn('Procedure')+`<div style="height:6px"></div>`+run+sbtn('Wiring diagram','#5b6a67')+`</div>`;
 /* a hover, drawn: the pointer and its label */
 const tipS=(x,y,t)=>`<span style="position:absolute;left:${x}px;top:${y}px;z-index:8;display:flex;gap:4px;align-items:flex-start"><svg width="12" height="17" viewBox="0 0 12 17"><path d="M0 0V13L3.4 10 6 16 8 15 5.6 9.4H10Z" fill="#fff" stroke="#000" stroke-width=".8"/></svg><span style="background:#0b100f;color:#e2ebe8;font:11px var(--f-body);padding:4px 8px;border-radius:4px;box-shadow:0 3px 10px #000a;white-space:nowrap;margin-top:8px">${t}</span></span>`;
 /* the gallery the button opens: one button per measurement, its name only; its limit on hover; a tripped one red */
