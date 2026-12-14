@@ -2,7 +2,7 @@
 // W17 (#121): while OwnStudio waits, the OwnTech logo lights its rays where a turning arc was.
 //
 // The start-up screen: the window is loaded again with its script held back a few seconds, so the start-up
-// screen stays; the logo must be there, lighting (a ray's opacity changes between two looks), at 72 px, and
+// screen stays; the logo must be there, lighting (a ray's opacity changes between two looks), as big as the empty editor area's logo (min(36vw, 260 px)), and
 // Theia's arc (the preload's ::after glyph) gone. The status bar while flashing: Board › Build and flash on
 // the fake Twist (fake PlatformIO and mcumgr); while the status bar says it flashes, its icon must be the logo,
 // lighting, the size of the codicon it replaces, in the status bar's colour, with no glyph and no turn. In
@@ -96,7 +96,7 @@ check(!!preload, 'the start-up screen is shown while the window loads');
 let s = await lit('.theia-preload');
 check(s.a?.logo, 'start-up screen: the OwnTech logo is there');
 check(s.changed, `start-up screen: the logo lights its rays (opacities ${s.a?.rays.map(o => o.toFixed(2))} then ${s.b?.rays.map(o => o.toFixed(2))})`);
-check(s.a && Math.abs(s.a.width - 72) < 1 && Math.abs(s.a.height - 72) < 1, `start-up screen: the logo is 72 px, the arc's size (${s.a?.width}×${s.a?.height})`);
+{ const want = Math.min(0.36 * await app.evaluate(`innerWidth`), 260); check(s.a && Math.abs(s.a.width - want) < 1 && Math.abs(s.a.height - want) < 1, `start-up screen: the logo is ${want.toFixed(0)} px, as the empty editor area's (${s.a?.width}×${s.a?.height})`); }
 check(s.a && !s.a.glyph.length && !s.a.turn.length, `start-up screen: no arc drawn, nothing turns (glyph ${s.a?.glyph}, turn ${s.a?.turn})`);
 check(s.a && s.a.fill === s.a.color, `start-up screen: the logo is in the screen's text colour (${s.a?.fill} / ${s.a?.color})`);
 check(s.a && Math.abs(s.a.base - 0.22) < 0.01, `start-up screen: the whole logo dim underneath (${s.a?.base})`);
