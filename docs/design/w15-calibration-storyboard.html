@@ -57,6 +57,21 @@ table{border-collapse:collapse;font-size:12.5px}th{text-align:left;font-weight:6
 .dlg .c{padding:10px 12px;display:grid;gap:4px}
 .dlg .f{display:flex;justify-content:flex-end;gap:6px;padding:4px 12px 12px}
 .ok{color:#2f8a55;font-weight:600}
+/* after Luiz's review (review-luiz-2026-12-14_shorter.md): status as equal-width buttons, green or grey, one or two words, the detail on hover */
+.chk .s{padding:5px 8px;border-radius:4px;background:#2f8a55;color:#fff;font-weight:600;text-align:center}
+.chk .s.grey{background:#3a4744;color:#8ea29c}
+.sim{position:absolute;left:61px;top:540px;width:172px;height:160px;background:#1b2422;border-radius:6px;padding:8px 9px;color:#e2ebe8;font-size:12px;display:grid;align-content:start;gap:4px}
+.sim .ph{font:600 10px var(--f-mono);letter-spacing:.07em;color:#8ea29c;margin-bottom:2px}
+.sim .s{padding:5px 8px;border-radius:4px;background:#2f8a55;color:#fff;font-weight:600;text-align:center}
+.tip{position:absolute;z-index:5;background:#252526;color:#eee;padding:5px 9px;border-radius:3px;font-size:12px;box-shadow:0 3px 10px #0007;white-space:nowrap}
+.tip::before{content:"";position:absolute;left:-5px;top:9px;border:5px solid transparent;border-left:0;border-right-color:#252526}
+.ptr{position:absolute;z-index:6;width:14px;height:20px;background:#fff;clip-path:polygon(0 0,0 75%,28% 58%,48% 100%,62% 94%,42% 54%,78% 54%);filter:drop-shadow(0 1px 1px #000)}
+.gal{display:grid;grid-template-columns:repeat(3,150px);gap:8px;margin-top:4px}
+.gal div{padding:9px 10px;border-radius:6px;border:1.5px solid #ddd;background:#f6f8f7;font:600 13px var(--f-mono)}
+.gal div.on{border-color:#c8b93a;background:#fff6c7}.gal div.off{color:#aaa;background:#fafafa}
+.cases{display:grid;grid-template-columns:90px 110px 110px;gap:6px 8px;align-items:center;margin-top:4px}
+.cases .k{font-weight:600}.cases .v{padding:5px 8px;border-radius:4px;background:#e3f4ea;border:1.5px solid #5cc489;color:#1f6b42;font:600 13px var(--f-mono);text-align:center}
+.cases .v.bad{background:#fbe5e1;border-color:#ef6b5b;color:#a33}
 </style>
 </head>
 <body>
@@ -71,10 +86,11 @@ table{border-collapse:collapse;font-size:12.5px}th{text-align:left;font-weight:6
 <script>
 (function(){
   const steps = n => `<div class="steps">${['1 · Choose','2 · Wire','3 · Points','4 · Store','5 · Check'].map((s,i)=>`<span class="${i===n?'on':''}">${s}</span>`).join('')}</div>`;
-  const chk = (o={}) => `<div class="chk"><div class="ph">EXPERIMENT CHECKLIST</div>
-    ${[[o.busy?'Board · in use by the run':'Board · Twist 1.4.2', o.busy],['Firmware · this setup'],['HIGH · 29.9 V'],[o.low1||'LOW1 · −0.4 V'],['Load · 33 Ω on LOW1'],['Procedure · ready']]
-      .map(([t,g])=>`<div class="row ${g?'grey':''}"><i></i>${t}</div>`).join('')}
-    <div class="b ${o.busy?'off':''}">Run on the board</div><div class="b sec">Wiring diagram</div></div>`;
+  const tip = (x,y,t) => `<span class="ptr" style="left:${x-12}px;top:${y-6}px"></span><span class="tip" style="left:${x+8}px;top:${y-2}px">${t}</span>`;
+  const chk = (o={}) => `<div class="chk"><div class="ph">EXPERIMENT</div>
+    ${[['Board',o.busy],['Firmware'],['HIGH'],['LOW1'],['Load'],['Procedure']].map(([t,g])=>`<div class="s ${g?'grey':''}">${t}</div>`).join('')}
+    <div class="b ${o.busy?'off':''}" style="margin-top:6px">Run on the board</div><div class="b sec">Wiring diagram</div></div>
+    <div class="sim"><div class="ph">SIMULATION</div>${['Circuit','Control code','Settings'].map(t=>`<div class="s">${t}</div>`).join('')}</div>`;
   const ins = (o={}) => `<div class="ins"><div style="font:600 11px var(--f-mono);letter-spacing:.06em;color:#555;margin-bottom:8px">INSPECTOR · V_LOW1</div>
     <div>Now: <b>${o.now||'gain 0.045 · offset −92.2'}</b></div>${o.next?`<div>New: <b>${o.next}</b></div>`:''}
     <div class="muted" style="margin-top:4px">${o.origin||'Core default, never calibrated.'}</div>
@@ -87,12 +103,8 @@ table{border-collapse:collapse;font-size:12.5px}th{text-align:left;font-weight:6
   const F = [
    ['35','Choose a sensor','today-01-choose.png','today-01-choose.png',
     chk()+ins()+`<div class="ctr"><h3>Calibrate sensors</h3>${steps(0)}
-      <div class="radio"><span>◉</span><b>V_LOW1</b><span>voltmeter on LOW1 · 3, 6, 9 V</span></div>
-      <div class="radio off"><span>○</span><b>V_LOW2</b><span>no resistor on LOW2</span></div>
-      <div class="radio off"><span>○</span><b>I_LOW1</b><span>needs an ammeter · later</span></div>
-      <div class="radio off"><span>○</span><b>I_LOW2</b><span>needs an ammeter · later</span></div>
-      <div style="margin-top:10px"><span class="btn">Next</span></div></div>`,
-    ['Today: a three-column table, the long reasons in it, and a scroll bar.','Shorter: one line per sensor; what it needs and its points in a few words; the others grey.','Inspector: the correction now and where it comes from, in three lines.','Checklist: one short line per row.']],
+      <div class="gal"><div class="on">V_LOW1</div><div class="off">V_LOW2</div><div class="off">V_HIGH</div><div class="off">I_LOW1</div><div class="off">I_LOW2</div><div class="off">I_HIGH</div></div><div style="margin-top:10px"><span class="btn">Next</span></div></div>`+tip(560,285,'V_LOW2 · no resistor on LOW2'),
+    ['A gallery of the board\'s sensors, one button each.','The ones that cannot be calibrated now are grey; hover says why.','Hover on V_LOW1: a voltmeter on LOW1, points 3, 6 and 9 V.','Checklist: buttons of one or two words, green or grey.']],
    ['36','Wire the meter, switch on','today-02-power-asked.png','today-01-choose.png',
     chk()+ins()+`<div class="ctr"><h3>Calibrate sensors · V_LOW1</h3>${steps(1)}
       <div>Put your voltmeter across LOW1.</div><div class="muted">The control loop stays off: the duty is set directly.</div>
@@ -102,22 +114,23 @@ table{border-collapse:collapse;font-size:12.5px}th{text-align:left;font-weight:6
    ['37','Three points','today-03-points.png','today-03-points.png',
     chk({busy:true,low1:'LOW1 · 5.8 V'})+ins()+`<div class="ctr"><h3>Calibrate sensors · V_LOW1</h3>${steps(2)}
       ${table([done3[0],['2 · 6 V','0.200','—','5.76 V',''],['3 · 9 V','—','—','—','']])}
-      <div class="ask"><b>Point 2 · about 6 V</b><div>Your meter across LOW1: <input placeholder="V"> <span class="btn" style="background:#7d9a90">Next point</span><span class="btn g" style="margin-left:24px">Stop</span></div></div></div>`,
-    ['Today: the question repeats the board\'s value, and Stop falls under the fold.','Shorter: the point and one question; the board\'s value is already in the table; Stop beside it.','Checklist: the board is in use by the run, grey, not a red "Connect".']],
+      <div class="ask"><b>Point 2 · about 6 V</b><div>Your meter across LOW1: <input placeholder="V"> <span class="btn" style="background:#7d9a90">Next point</span><span class="btn g" style="margin-left:24px">Stop</span></div></div></div>`+tip(190,222,'In use by the run'),
+    ['Today: the question repeats the board\'s value, and Stop falls under the fold.','Shorter: the point and one question; the board\'s value is already in the table; Stop beside it.','Checklist: buttons as wide as Run, green or grey, no bullets; hover says why (here: in use by the run).','The simulation checklist the same way.']],
    ['38','Store the correction','today-04-store-asked.png','today-01-choose.png',
     chk()+ins({next:'gain 0.0437 · offset −89.14'})+`<div class="ctr"><h3>Calibrate sensors · V_LOW1</h3>${steps(3)}
       ${table(done3)}<div style="margin:8px 0">Gain 0.045 → 0.0437 · worst point 0.00 V.</div>
       <span class="btn g">Calibrate again</span><span class="btn">Store on the board</span></div>`
-      +dlg(270,'Store on the board?',['The converter is off <span class="ok">✓</span>','Keep the USB cable in for 2 s.','The old values stay in the record.'],'Not now','Store'),
+      +dlg(270,'Store on the board?',['The converter is off.','Keep the USB cable in for 2 s.','The old values stay in the record.'],'Not now','Store'),
     ['Today: four sentences in the dialog, and the tab\'s result line wraps.','Shorter: three lines; what happens after (the restart) is step 5\'s.','The result: the gain before and after, and the worst point.']],
    ['39','The check','today-05-witness.png','today-01-choose.png',
     chk()+ins({now:'gain 0.0437 · offset −89.14',origin:'Calibrated 14 Dec, checked <span class="ok">✓</span>'})+`<div class="ctr"><h3>Calibrate sensors · V_LOW1</h3>${steps(4)}
-      <table><tr><th>Check</th><th>Found</th><th></th></tr>
-      <tr><td>Stored on the board</td><td>0.0437 · −89.14</td><td class="ok">✓</td></tr>
-      <tr><td>Used after a restart</td><td>0.0437 · −89.14</td><td class="ok">✓</td></tr>
-      <tr><td>7.5 V: your meter / the board</td><td>7.50 / 7.48 V</td><td class="ok">✓</td></tr></table>
-      <div style="margin-top:10px"><b>V_LOW1 is calibrated.</b></div><div class="muted">The record keeps the points and both values.</div></div>`,
-    ['Today: Expected and Found repeat the same numbers, and the rows wrap.','Shorter: one value per row, the tolerance only when it fails.','"Witness check" becomes "Check".']],
+      <div class="cases"><span></span><span class="muted">gain</span><span class="muted">offset</span>
+        <span class="k">Before</span><span class="v">0.0437</span><span class="v">−89.14</span>
+        <span class="k">After</span><span class="v">0.0437</span><span class="v">−89.14</span>
+        <span></span><span class="muted">meter</span><span class="muted">board</span>
+        <span class="k">Measured</span><span class="v">7.50 V</span><span class="v">7.48 V</span></div>
+      <div style="margin-top:10px" class="ok">V_LOW1 is calibrated.</div></div>`+tip(590,322,'The board, within 0.09 V of your meter'),
+    ['Gain and offset in cases that light green when they pass, red when not.','Before: stored on the board. After: used after a restart (hover).','Measured: your meter and the board, green within 0.09 V (hover).','The result in green; the record\'s sentence is a hover.']],
   ];
   const side = (lbl, img, extra='') => `<div class="side"><span class="lbl">${lbl}</span><div class="box"><div class="win" style="background-image:url(w15/${img})">${extra}</div></div></div>`;
   document.getElementById('frames').innerHTML = F.map(([n,title,today,base,over,notes]) => `
