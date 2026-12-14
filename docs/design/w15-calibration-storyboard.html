@@ -88,7 +88,7 @@ table{border-collapse:collapse;font-size:12.5px}th{text-align:left;font-weight:6
   const steps = n => `<div class="steps">${['1 · Choose','2 · Wire','3 · Points','4 · Store','5 · Check'].map((s,i)=>`<span class="${i===n?'on':''}">${s}</span>`).join('')}</div>`;
   const tip = (x,y,t) => `<span class="ptr" style="left:${x-12}px;top:${y-6}px"></span><span class="tip" style="left:${x+8}px;top:${y-2}px">${t}</span>`;
   const chk = (o={}) => `<div class="chk"><div class="ph">EXPERIMENT</div>
-    ${[['Board',o.busy],['Firmware'],['HIGH'],['LOW1'],['Load'],['Procedure']].map(([t,g])=>`<div class="s ${g?'grey':''}">${t}</div>`).join('')}
+    ${[['Board',o.busy],['Firmware'],['Supply'],['Outputs'],['Load'],['Procedure']].map(([t,g])=>`<div class="s ${g?'grey':''}">${t}</div>`).join('')}
     <div class="b ${o.busy?'off':''}" style="margin-top:6px">Run on the board</div><div class="b sec">Wiring diagram</div></div>
     <div class="sim"><div class="ph">SIMULATION</div>${['Circuit','Control code','Settings'].map(t=>`<div class="s">${t}</div>`).join('')}</div>`;
   const ins = (o={}) => `<div class="ins"><div style="font:600 11px var(--f-mono);letter-spacing:.06em;color:#555;margin-bottom:8px">INSPECTOR · V_LOW1</div>
@@ -104,7 +104,7 @@ table{border-collapse:collapse;font-size:12.5px}th{text-align:left;font-weight:6
    ['35','Choose a sensor','today-01-choose.png','today-01-choose.png',
     chk()+ins()+`<div class="ctr"><h3>Calibrate sensors</h3>${steps(0)}
       <div class="gal"><div class="on">V_LOW1</div><div class="off">V_LOW2</div><div class="off">V_HIGH</div><div class="off">I_LOW1</div><div class="off">I_LOW2</div><div class="off">I_HIGH</div></div><div style="margin-top:10px"><span class="btn">Next</span></div></div>`+tip(560,285,'V_LOW2 · no resistor on LOW2'),
-    ['A gallery of the board\'s sensors, one button each.','The ones that cannot be calibrated now are grey; hover says why.','Hover on V_LOW1: a voltmeter on LOW1, points 3, 6 and 9 V.','Checklist: buttons of one or two words, green or grey.']],
+    ['A gallery of the board\'s sensors, one button each.','The ones that cannot be calibrated now are grey; hover says why.','Hover on V_LOW1: a voltmeter on LOW1, points 3, 6 and 9 V.','Checklist: buttons of one or two words, green or grey; Supply (hover: 29.9 V on HIGH, canvas 30 V) and Outputs (hover: LOW1 −0.4 V, inside 70 V / 7 A).']],
    ['36','Wire the meter, switch on','today-02-power-asked.png','today-01-choose.png',
     chk()+ins()+`<div class="ctr"><h3>Calibrate sensors · V_LOW1</h3>${steps(1)}
       <div>Put your voltmeter across LOW1.</div><div class="muted">The control loop stays off: the duty is set directly.</div>
