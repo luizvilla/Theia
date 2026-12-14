@@ -51,8 +51,8 @@ OPEN_LOOP = 2               # Converter/Mode: 0 off, 1 the control loop, 2 the d
 LINE_TOLERANCE_V = 0.05     # a point off the fitted line by more, or a witness point further from the meter
 DEVICETREE_LIMIT = 0.25     # Core2 #44: more than 25 % from the devicetree's (or of the other sign) is refused
 TYPED_LIMIT = 0.20          # frame 37: a typed value this far from the board's is questioned
-STEADY_S = 2.0              # frame 37: steady for 2 s within 0.01 V
-STEADY_V = 0.01
+STEADY_S = 2.0              # steady: over the last 2 s, the first second's average and the second's
+STEADY_V = 0.02             # differ by 0.02 V at most (W10's bench: a real reading moves by hundredths each read)
 STEADY_TIMEOUT_S = 20.0
 READ_PERIOD_S = 0.1
 ASSUMED_LOAD_W = 5.0        # a resistor on the canvas has no rating: a bench resistor's usual 5 W, said so
@@ -230,17 +230,25 @@ def _read(target, ctx, path):
 
 
 def _steady(target, path, ctx, point):
-    """Wait until the value stays within 0.01 V for 2 s (frame 37); its last value."""
+    """Wait until the value's average stops moving: over the last 2 s, the first second's average and the
+    second's differ by 0.02 V at most. Gives the 2 s average, the board's reading, as a meter averages too.
+    (Frame 37 asked for 2 s within 0.01 V; a real sensor's noise never allows it: W10's bench session.)"""
     window, start = [], target.now()
+    drift = None
     while True:
         value = _read(target, ctx, path)
         now = target.now()
         window = [(t, v) for t, v in window if now - t <= STEADY_S] + [(now, value)]
-        held = now - window[0][0]
-        if held >= STEADY_S - READ_PERIOD_S / 2 and max(v for _, v in window) - min(v for _, v in window) <= STEADY_V:
-            return value
+        if now - window[0][0] >= STEADY_S - READ_PERIOD_S / 2:
+            middle = window[0][0] + (now - window[0][0]) / 2
+            first = [v for t, v in window if t < middle]
+            second = [v for t, v in window if t >= middle]
+            drift = abs(sum(second) / len(second) - sum(first) / len(first))
+            if drift <= STEADY_V:
+                return round(sum(v for _, v in window) / len(window), 4)
         if now - start > STEADY_TIMEOUT_S:
-            raise CalibrationError(f"point {point}: the value did not settle within {STEADY_TIMEOUT_S:.0f} s")
+            moved = f": its average still moved {drift:.2f} V in a second" if drift is not None else ""
+            raise CalibrationError(f"point {point}: the value did not settle within {STEADY_TIMEOUT_S:.0f} s{moved}")
         target.wait(READ_PERIOD_S)
 
 

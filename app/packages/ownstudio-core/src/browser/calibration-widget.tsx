@@ -298,7 +298,7 @@ export class CalibrationWidget extends ReactWidget {
             </table>
             <p className='ownstudio-muted'>One meter: one sensor at a time. The points come from the canvas{row?.load ? `: ${row.load}` : ''}.</p>
             <button className='theia-button' data-cal-start disabled={!row?.points || !row.board} onClick={() => this.start()}>
-                Start with {row?.label ?? 'a sensor'}</button>
+                Start calibration</button>
         </>;
     }
 
@@ -358,7 +358,7 @@ export class CalibrationWidget extends ReactWidget {
                 <button className='theia-button secondary' data-cal-retype onClick={() => void this.answer(run, false)}>Type it again</button>
                 <button className='theia-button' data-cal-keep onClick={() => void this.answer(run, true)}>Keep it</button>
             </div>}
-            {!ask && settling?.stage === 'settling' && <p className='ownstudio-muted' data-cal-settling>Point {settling.point}: duty {settling.duty.toFixed(3)}, waiting until {row.label} is steady (2 s within 0.01 V)…</p>}
+            {!ask && settling?.stage === 'settling' && <p className='ownstudio-muted' data-cal-settling>Point {settling.point}: duty {settling.duty.toFixed(3)}, waiting until {row.label} is steady (its average moves less than 0.02 V in a second)…</p>}
             {run && !run.done && <button className='theia-button secondary' data-cal-stop onClick={() => void this.procedures.stop(run)}>Stop</button>}
         </>;
     }

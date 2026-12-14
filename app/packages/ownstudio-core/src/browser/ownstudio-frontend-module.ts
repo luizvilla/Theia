@@ -96,6 +96,10 @@ import { OwnStudioNavigatorWidgetFactory, SETUP_FILES_ID, SetupFilesContribution
 
 // #50: cancelled inlay-hint requests are not errors.
 dropCancelledInlayHints();
+import { readableConfirmDialogs } from './message-node.js';
+
+// Luiz, W10's bench session: every dialog's message in short lines, at most a third of the window wide.
+readableConfirmDialogs();
 
 export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     bind(MissionService).toSelf().inSingletonScope();

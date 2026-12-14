@@ -9,6 +9,7 @@ import json
 import pathlib
 import tempfile
 import unittest
+from unittest import mock
 
 import yaml
 
@@ -334,3 +335,37 @@ class SensorsFirmwareNamesTest(unittest.TestCase):
         self.assertEqual(fns, {"xStore", "xForget"})
         self.assertRegex(self.text, r'THINGSET_ADD_ITEM_FLOAT\(ID_CONVERTER, \w+, "wDuty"')
         self.assertRegex(self.text, r'THINGSET_ADD_FN_VOID\(ID_DEVICE, \w+, "xReset"')
+
+
+class Settling(unittest.TestCase):
+    """W10's bench session (2026-12-14): the real V_LOW1 at duty 0.083 never stayed within 0.01 V for 2 s (its
+    reading moves by a few hundredths at each read), so point 1 never came. Steady now means its average stops
+    moving, and the board's value is that average."""
+
+    class Target:
+        def __init__(self, values):
+            self.values, self.t = values, 0.0
+
+        def now(self):
+            return self.t
+
+        def wait(self, seconds):
+            self.t += seconds
+
+        def get(self, group):
+            return {"rV1Low_V": self.values(self.t)}
+
+    def steady(self, values):
+        from ownstudio_lab import calibration
+        ctx = mock.Mock(watch=[], io=mock.Mock(spec=[]))
+        return calibration._steady(self.Target(values), "Measurements/rV1Low_V", ctx, 1)
+
+    def test_a_noisy_steady_reading_settles_to_its_average(self):
+        import math
+        noise = lambda t: 2.46 + 0.06 * math.sin(t * 37.0) + 0.03 * math.sin(t * 91.0)   # ±0.09 V, as on the bench
+        self.assertAlmostEqual(self.steady(noise), 2.46, delta=0.02)
+
+    def test_a_drifting_reading_does_not(self):
+        from ownstudio_lab.calibration import CalibrationError
+        with self.assertRaisesRegex(CalibrationError, "did not settle"):
+            self.steady(lambda t: 2.0 + 0.05 * t)      # 0.05 V/s: still charging

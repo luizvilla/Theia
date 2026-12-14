@@ -3,6 +3,7 @@
 // are ("Keep running"); only a click on the other button takes the action. Theia's ConfirmDialog
 // cannot say this: its Escape is the cancel button, and here the cancel would be the action.
 import { AbstractDialog, DialogProps } from '@theia/core/lib/browser/dialogs';
+import { messageNode } from './message-node.js';
 
 export interface ChoiceDialogProps extends DialogProps {
     readonly msg: string;
@@ -16,9 +17,8 @@ export class ChoiceDialog extends AbstractDialog<'safe' | 'action'> {
 
     constructor(protected readonly props: ChoiceDialogProps) {
         super(props);
-        const text = document.createElement('div');
-        text.className = 'ownstudio-choice-msg';
-        text.textContent = props.msg;
+        const text = messageNode(document, props.msg);
+        text.classList.add('ownstudio-choice-msg');
         this.contentNode.appendChild(text);
         const action = this.createButton(props.action);
         action.classList.add('secondary');
@@ -45,9 +45,8 @@ export class MarkDialog extends AbstractDialog<'power' | 'safe' | undefined> {
 
     constructor(protected readonly props: DialogProps & { msg: string }) {
         super(props);
-        const text = document.createElement('div');
-        text.className = 'ownstudio-choice-msg';
-        text.textContent = props.msg;
+        const text = messageNode(document, props.msg);
+        text.classList.add('ownstudio-choice-msg');
         this.contentNode.appendChild(text);
         for (const [label, value] of [['Cancel', undefined], ['No', 'safe'], ['Yes, it switches it on', 'power']] as const) {
             const button = this.createButton(label);

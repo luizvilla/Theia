@@ -766,3 +766,11 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-timeline-by text { font-size: 7.5px; font-weight: 700; fill: #1d1d1b; pointer-events: none; }
 .ownstudio-timeline-ghost { opacity: 0.4; }
 [data-updates-line="colleague"] .ownstudio-avatar { margin-right: 10px; }
+
+/* Messages (Luiz, W10's bench session, 2026-12-14): short lines, one sentence each (message-lines.ts), and never wider
+   than a third of the window, in dialogs and in the panels' own sentences. */
+.ownstudio-message { line-height: 1.45; }
+.ownstudio-message > div + div { margin-top: 4px; }
+/* Theia writes max-width: none inline on a dialog that gives no width of its own: those get the third. */
+.lm-Widget.dialogOverlay .dialogBlock[style*="max-width: none"] { max-width: max(33vw, 400px) !important; }
+p.ownstudio-refused, p.ownstudio-muted { max-width: max(33vw, 360px); }

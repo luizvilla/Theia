@@ -172,6 +172,14 @@ check('the power dialog: the points, the control loop off, the load (frame 36)',
     && /It makes 3, 6 and 9 V on LOW1, one after the other, with the control loop off/.test(d.text) && /33 Ω on LOW1, 2\.5 W at most/.test(d.text)
     && d.buttons.includes('Switch on'), JSON.stringify(d));
 await page.screenshot({ path: path.join(out, 'w6-02-power-asked.png') });
+// Luiz, W10's bench session: a message is one sentence per line and at most a third of the window wide (400 px on a small one).
+const width = await page.evaluate(() => {
+    const block = [...document.querySelectorAll('.dialogOverlay .dialogBlock')].pop();
+    const lines = block ? [...block.querySelectorAll('.ownstudio-message > div')].map(l => l.textContent) : [];
+    return { block: block?.getBoundingClientRect().width ?? 0, window: innerWidth, max: block ? getComputedStyle(block).maxWidth : '', lines: lines.length };
+});
+check('the power dialog: one sentence per line, at most a third of the window wide',
+    width.lines >= 5 && width.block <= Math.max(width.window / 3, 400) + 1, JSON.stringify(width));
 await button('Cancel');
 await sleep(1500);
 check('Cancel: nothing runs', (await tab()).step === 1 && !(await tab()).ask, JSON.stringify(await tab()));
