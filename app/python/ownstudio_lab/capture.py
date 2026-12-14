@@ -170,6 +170,30 @@ def _aligned_waveform(wave: dict, sample_period_s: float) -> dict:
 SMOOTH_S = 2e-3          # the metrics read a 2 ms moving mean: one noisy sample is not a peak (short against a 20 ms rise)
 SETTLED_FRACTION = 0.05  # before the step, the output may drift by at most 5 % of the step
 NOISE_SIGMAS = 5.0       # an overshoot under 5 sigma of the settled noise is not resolved (4 sigma: 0.6 % false peaks)
+REACHED_FRACTION = 0.10  # #119: before the step, the output is within 10 % of its reference (of the step from 0 V)
+
+
+def _start_case(start: float | None, before: float, after: float) -> dict:
+    """#119: the one thing a step capture judges: the level before the step reached its reference.
+    A converter that did not run (0.06 V for 10 V at the bench) fails, said in a sentence; a capture
+    without a step (a sequence's Capture with no step after it) judges nothing."""
+    case = {"id": "CAPTURE.start", "title": "Level before the step"}
+    if start is None:
+        return {**case, "criterion": "information only", "reason": "no samples before the step", "verdict": "INFO"}
+    if after == before:
+        return {**case, "criterion": "information only", "measured": start, "expected": before, "unit": "V", "verdict": "INFO"}
+    allowed = REACHED_FRACTION * max(abs(before), abs(after - before))
+    case.update(criterion=f"within ± {allowed:.2g} V of {before:g} V", measured=start, expected=before, unit="V",
+                passed=abs(start - before) <= allowed)
+    if not case["passed"]:
+        shown = f"{round(start, 2):g}"
+        if abs(start) < allowed and abs(before) >= allowed:
+            case["reason"] = f"the output never reached {before:g} V ({shown} V): the converter did not run"
+        elif abs(start) < abs(before):
+            case["reason"] = f"the output never reached {before:g} V ({shown} V)"
+        else:
+            case["reason"] = f"the output was above {before:g} V before the step ({shown} V)"
+    return case
 
 
 def _smoothed(time: np.ndarray, values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -220,9 +244,7 @@ def _metrics(wave: dict, channel: str, before: float, after: float) -> list[dict
     settled = span != 0 and len(halves) == 2 and \
         abs(float(halves[1].mean() - halves[0].mean())) <= SETTLED_FRACTION * abs(span)
     cases = [
-        {"id": "CAPTURE.start", "title": "Level before the step", "criterion": "information only",
-         **({"measured": start, "expected": before, "unit": "V"} if start is not None else {"reason": "no samples before the step"}),
-         "verdict": "INFO"},
+        _start_case(start, before, after),
         {"id": "CAPTURE.final", "title": "Final voltage", "criterion": "information only",
          "measured": final, "expected": after, "unit": "V", "verdict": "INFO"},
     ]
@@ -300,6 +322,8 @@ def capture_parts(target, ctx, config, raw, channels, before, after, suffix=""):
         conditions.update(what_if.conditions(ctx.mission, {k: ctx.options.get(k) for k in ("inductance_H", "capacitance_F")}))
     conditions = {key: value for key, value in conditions.items() if value is not None}
     cases = _metrics(wave, available, before, after) + [_ripple(raw, available, target.kind, float(config["sample_period_s"]))]
+    if cases[0].get("passed") is False:
+        ctx.log(cases[0]["reason"])
     if suffix:
         cases = [{**case, "id": case["id"] + suffix} for case in cases]
     return cases, conditions, files

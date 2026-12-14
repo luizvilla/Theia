@@ -132,6 +132,23 @@ class CaptureRedrawn(Setup):
                     self.assertEqual(target.link.writes[-1], ("Converter", {"Mode": 0}))
 
 
+class NothingRan(Setup):
+    """#119 (W10's bench session): what the converter did not do is said."""
+
+    def test_a_capture_whose_converter_did_not_run_fails_with_a_sentence(self):
+        class Dead(Harness):            # Mode is written, the output stays at the sensor's offset
+            def advance(self, seconds):
+                for _ in range(max(1, int(round(seconds / 1e-4)))):
+                    self.t, self.v = self.t + 1e-4, 0.06405
+                    self.trace.append((self.t, self.v))
+        io = FakeIO()
+        target = fake_board_target(Dead())
+        status = proc.run_procedure(self.m, pathlib.Path(capture.__file__), "board", io, allow_power=True, target=target)
+        self.assertEqual(status, 1)
+        self.assertEqual(io.records[-1][1], "FAIL")
+        self.assertIn("the output never reached 10 V (0.06 V): the converter did not run", io.logs)
+
+
 class DuringTheRun(Setup):
     """Round 3 (frame 34): the run tells the app which block runs and what the live bar reads."""
 

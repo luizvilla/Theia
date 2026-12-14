@@ -220,7 +220,7 @@ export class ProcedureWidget extends ReactWidget {
             </div>}
             {twin && <div className='ownstudio-muted'>Simulated at the same conditions: {sim ? <>{this.renderVerdict(sim.verdict)} {this.renderLink(twin)}</> : 'reading…'}</div>}
             {rec && typeof rec.conditions?.reference_to_V === 'number'
-                ? <>{this.renderStep(rec, path, twin, sim)}{this.renderChecks(rec)}</>
+                ? <>{this.renderFailedSentences(rec)}{this.renderStep(rec, path, twin, sim)}{this.renderChecks(rec)}</>
                 : twin
                     ? <>{this.renderPlot(this.waveforms.get(path), this.waveforms.get(twin), rec ? rec.cases : [], this.predictions.get(path) ?? undefined)}
                         {rec && this.renderComparison(rec, sim)}</>
@@ -288,6 +288,12 @@ export class ProcedureWidget extends ReactWidget {
                     {table.columns.map(c => <td key={c} data-column={c}>{cellText(row, c, c === table.columns.find(x => row.cells[x]?.value !== undefined))}</td>)}</tr>)}</tbody>
             </table>
         </div>;
+    }
+
+    /** #119: a failed case that says why (the output never reached its reference), one sentence per line, first. */
+    protected renderFailedSentences(record: TestRecord): React.ReactNode {
+        return record.cases.filter(c => c.passed === false && typeof c.reason === 'string')
+            .map(c => <p key={c.id} className='ownstudio-problem' data-failed-case={c.id}>{c.reason}</p>);
     }
 
     /** W4: a sequence's Check blocks, each a value within its tolerance, passed or failed (beside a step's own table). */

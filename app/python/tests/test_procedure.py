@@ -240,7 +240,7 @@ class DefaultCapture(Fixture):
                                         allow_power=True, target=target)
         self.assertEqual(status, 0)
         record_folder, verdict = fake.records[0]
-        self.assertEqual(verdict, "RECORDED")
+        self.assertEqual(verdict, "PASS")            # #119: the output reached its 10 V before the step
         self.assertEqual(record_folder.parents[1], ownstudio / "records")
         waveform = (record_folder / "waveform.csv").read_text().splitlines()
         self.assertEqual(waveform[0], "t_s,V_LOW1_V,I_LOW1_A")
@@ -260,7 +260,7 @@ class DefaultCapture(Fixture):
         self.assertEqual(status_lines, "")          # F20: the run is a dot, with its report; the record stays ignored
         dot = subprocess.run(["git", "-C", str(self.m), "log", "-1", "--format=%s%n%b"],
                              capture_output=True, text=True, check=True).stdout
-        self.assertIn("Capture: reference step on the board FAKE (recorded)", dot)
+        self.assertIn("Capture: reference step on the board FAKE (PASS)", dot)
         self.assertIn("OwnStudio-Event: run", dot)
         self.assertIn(f"OwnStudio-Record: {record_folder.relative_to(self.m)}", dot)
         self.assertEqual(target.link.writes[-1], ("Converter", {"Mode": 0}))
@@ -303,6 +303,29 @@ class CaptureMetrics(unittest.TestCase):
         self.assertAlmostEqual(cases["CAPTURE.start"]["measured"], 10.0)
         self.assertAlmostEqual(cases["CAPTURE.rise"]["measured"], 22.0, delta=0.5)   # 2.2 tau
         self.assertEqual(cases["CAPTURE.overshoot"]["measured"], 0.0)
+
+    def test_a_step_that_never_reached_its_reference_fails_with_a_sentence(self):
+        """#119: the bench session's capture, 0.064 V for a 10 V reference: the converter did not run."""
+        start = self.cases(self.step(start=0.06405))["CAPTURE.start"]
+        self.assertEqual(testing.case_verdict(start), "FAIL")
+        self.assertEqual(start["reason"], "the output never reached 10 V (0.06 V): the converter did not run")
+        half = self.cases(self.step(start=7.0))["CAPTURE.start"]
+        self.assertEqual(testing.case_verdict(half), "FAIL")
+        self.assertEqual(half["reason"], "the output never reached 10 V (7 V)")
+
+    def test_a_step_that_reached_its_reference_passes_and_the_other_rows_inform(self):
+        for level in (9.989, 9.999):          # the bench session's two good captures
+            cases = self.cases(self.step(start=level, noise=0.01))
+            self.assertEqual(testing.case_verdict(cases["CAPTURE.start"]), "PASS", level)
+            self.assertNotIn("reason", cases["CAPTURE.start"])
+            self.assertEqual(cases["CAPTURE.start"]["criterion"], "within ± 1 V of 10 V")
+            for other in ("CAPTURE.final", "CAPTURE.rise", "CAPTURE.overshoot"):
+                self.assertEqual(testing.case_verdict(cases[other]), "INFO", other)
+
+    def test_a_capture_without_a_step_judges_nothing(self):
+        wave = self.step()
+        cases = {c["id"]: c for c in capture._metrics(wave, "v", 0.0, 0.0)}
+        self.assertEqual(testing.case_verdict(cases["CAPTURE.start"]), "INFO")
 
     def test_one_noisy_sample_is_not_an_overshoot(self):
         for seed in range(20):
