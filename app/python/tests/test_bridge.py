@@ -177,6 +177,21 @@ class Methods(Fixture):
         sensors = self.call("board_restart")["result"]
         self.assertEqual(sensors["V1_LOW"]["rDate"], "2026-12-11")
 
+    def test_a_restart_that_drops_the_port_links_again(self):
+        # W10's bench session: the real board left USB while answering !Device/xReset, and pyserial said "device
+        # reports readiness to read but returned no data"; the witness check stopped there.
+        import serial
+        self._with_sensors()
+        self.call("connect", serial_number="A")
+        self.bridge.sleep = lambda s: None
+
+        def gone(path, args=None):
+            raise serial.SerialException("device reports readiness to read but returned no data")
+        self.bridge.link.execute = gone
+        answer = self.call("board_restart")
+        self.assertNotIn("error", answer)
+        self.assertEqual(answer["result"]["V1_LOW"]["rOrigin"], "user")
+
     def test_a_firmware_without_a_sensors_group_says_none(self):
         self.assertIsNone(self.call("connect", serial_number="A")["result"]["sensors"])
 

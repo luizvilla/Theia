@@ -192,14 +192,38 @@ export class CalibrationWidget extends ReactWidget {
                 await this.restore(readBack);
                 return;
             }
-            const sensors = await this.service.boardRestart();
-            const restarted = restartCheck(correction.gain, correction.offset, sensors[row.sensor]);
-            this.checks = [readBack, restarted];
-            if (!restarted.ok) {
-                await this.restore(restarted);
-                return;
-            }
-            await this.refresh();
+            await this.restartAndCheck(row, correction, readBack);
+        } catch (error) {
+            this.problem = message(error);
+        } finally {
+            this.busy = false;
+            this.update();
+        }
+    }
+
+    /** The second check: the board restarted (Core applies a stored calibration at boot) uses the stored values. */
+    protected async restartAndCheck(row: CalibrationRow, correction: Correction, readBack: WitnessCheck): Promise<void> {
+        const sensors = await this.service.boardRestart();
+        const restarted = restartCheck(correction.gain, correction.offset, sensors[row.sensor]);
+        this.checks = [readBack, restarted];
+        if (!restarted.ok) {
+            await this.restore(restarted);
+            return;
+        }
+        await this.refresh();
+    }
+
+    /** W10's bench session: a restart that failed (the link lost) after a good read-back can be tried again. */
+    protected async retryRestart(): Promise<void> {
+        const row = this.row, correction = this.correction, readBack = this.checks[0];
+        if (!row || !correction || !readBack?.ok) {
+            return;
+        }
+        this.busy = true;
+        this.problem = undefined;
+        this.update();
+        try {
+            await this.restartAndCheck(row, correction, readBack);
         } catch (error) {
             this.problem = message(error);
         } finally {
@@ -400,6 +424,10 @@ export class CalibrationWidget extends ReactWidget {
                 </tr>)}</tbody>
             </table>
             {this.busy && <p className='ownstudio-muted'>Working with the board: keep the USB cable in…</p>}
+            {this.problem && !this.busy && this.checks.length === 1 && this.checks[0].ok && <div className='ownstudio-calibration-ask'>
+                <p>The values are stored; the restart that checks them did not finish.</p>
+                <button className='theia-button' data-cal-restart-again onClick={() => void this.retryRestart()}>Restart the board again</button>
+            </div>}
             {pending && <div className='ownstudio-calibration-ask'>
                 <p>Keep your voltmeter across {row.port}. The witness point, {number(row.witness ?? 0)} V, was not used for the fit: it needs the power on again.</p>
                 <button className='theia-button' data-cal-witness-run disabled={this.busy} onClick={() => void this.runWitness()}>Run the witness point</button>

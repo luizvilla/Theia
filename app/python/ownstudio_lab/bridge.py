@@ -387,8 +387,8 @@ class Bridge:
             serial_number = self.linked["serial_number"]
             try:
                 link.execute("Device/xReset")
-            except ThingSetError:
-                pass        # a board that restarts may not answer
+            except (ThingSetError, OSError):
+                pass        # a board that restarts may not answer, or leave USB mid-answer (pyserial's SerialException)
         self.disconnect()
         for _ in range(attempts):
             try:
