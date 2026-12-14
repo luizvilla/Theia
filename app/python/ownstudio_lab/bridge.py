@@ -336,9 +336,11 @@ class Bridge:
         if self.link is None:
             problem = "no board linked: connect the board to read its calibration"
         else:
+            # A real board answers ?Sensors with each sub-group as null: read each node (W10's bench session).
             try:
                 with self.lock:
-                    sensors = self.link.get("Sensors")
+                    self.link.get("Sensors")
+                    sensors = self._sensors(self.link)
             except ThingSetError as err:
                 problem = f"this firmware does not publish its calibration (the Sensors group): {err}"
         return {**calibration.plan(mission, sensors), **({"problem": problem} if problem else {})}
@@ -395,7 +397,7 @@ class Bridge:
             except BridgeError:
                 self.sleep(1.0)
         with self.lock:
-            return self._linked().get("Sensors")
+            return self._sensors(self._linked())
 
     def _read_group(self, group):
         with self.lock:

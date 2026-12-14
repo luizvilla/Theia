@@ -155,6 +155,28 @@ class Methods(Fixture):
         self.assertEqual(sensors["V2_LOW"]["rStatus"], "made for another sensor: the devicetree's in use")
         self.assertNotIn("xStore", sensors["V1_LOW"])      # the functions are not values
 
+    def test_the_calibration_plan_reads_each_sensors_node(self):
+        # W10's bench session (2026-12-14): a real board answers ?Sensors with each sub-group as null, so the plan
+        # had no board values and Calibrate sensors offered no sensor. The plan reads each node, as the link does.
+        self._with_sensors()
+        self.call("connect", serial_number="A")
+        with tempfile.TemporaryDirectory() as tmp:
+            (pathlib.Path(tmp) / "ownstudio").mkdir()
+            (pathlib.Path(tmp) / "ownstudio" / "setup.yaml").write_text("board: twist\ncanvas: {}\n")
+            plan = self.call("calibration_plan", mission=tmp)["result"]
+        board = {row["sensor"]: row.get("board") for row in plan["sensors"]}
+        self.assertEqual(board["V1_LOW"]["rGain"], 0.044219)
+        self.assertEqual(board["V2_LOW"]["rOrigin"], "devicetree")
+        self.assertNotIn("problem", plan)
+
+    def test_a_restart_reads_each_sensors_node(self):
+        # The witness check compares the restarted board's calibration with the stored one.
+        self._with_sensors()
+        self.call("connect", serial_number="A")
+        self.bridge.sleep = lambda s: None
+        sensors = self.call("board_restart")["result"]
+        self.assertEqual(sensors["V1_LOW"]["rDate"], "2026-12-11")
+
     def test_a_firmware_without_a_sensors_group_says_none(self):
         self.assertIsNone(self.call("connect", serial_number="A")["result"]["sensors"])
 
