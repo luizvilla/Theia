@@ -166,8 +166,10 @@ class TheRuns(unittest.TestCase):
             self.assertEqual([p["volts"] for p in points], [3, 6, 9])
             live = [e for e in script.events if e.get("event") == "values"]
             self.assertTrue(live and all("Measurements/rV1Low_V" in e["values"] for e in live))   # the live bar keeps reading
-            self.assertTrue(all(w[1].get("Mode") == calibration.OPEN_LOOP for w in target.link.writes
-                                if w[0] == "Converter" and "wDuty" in (w[1] or {})))
+            duties = [w[1] for w in target.link.writes if w[0] == "Converter" and "wDuty" in (w[1] or {})]
+            self.assertEqual(duties[0], {"wDuty": 0.0, "Mode": calibration.OPEN_LOOP})   # open loop, from 0
+            steps = [d["wDuty"] for d in duties]
+            self.assertTrue(all(abs(b - a) <= calibration.RAMP_STEP + 1e-9 for a, b in zip(steps, steps[1:])))
             self.assertEqual(target.link.writes[-1], ("Converter", {"Mode": 0}))      # the power off after the last point
             result = script.events[-1]
             self.assertEqual(result["stage"], "correction")
@@ -404,3 +406,49 @@ class SpanAndTolerance(unittest.TestCase):
         self.assertIn("0.12 V off the line", calibration.refusal(beyond, 0.045, -92.203))
         self.assertTrue(calibration.witness_ok(3.369, 3.30, 0.09))
         self.assertFalse(calibration.witness_ok(3.369, 3.25, 0.09))
+
+
+class SoftStart(unittest.TestCase):
+    """W6 at the bench (2026-12-14): the witness point restarted the board, then set duty 0.5 at once on an empty
+    capacitor; the inrush crossed Core's 7 A comparator, the fault latched, and the board read 0.18 V for 12 V.
+    The duty now ramps, and an output that never came is said, not taken as a sensor error."""
+
+    class Target(Settling.Target):
+        def __init__(self, values=lambda t: 0.0, mode=0, duty=0.0):
+            super().__init__(values)
+            self.mode, self.duty, self.sent = mode, duty, []
+
+        def get(self, group):
+            if group == "Converter":
+                return {"Mode": self.mode, "wDuty": self.duty}
+            return {"rV1Low_V": self.values(self.t)}
+
+        def update(self, group, values):
+            self.sent.append(dict(values))
+            self.mode = int(values.get("Mode", self.mode))
+            self.duty = float(values.get("wDuty", self.duty))
+
+    def test_from_off_the_duty_starts_at_zero_and_ramps(self):
+        from ownstudio_lab import calibration
+        target = self.Target()
+        calibration._ramp(target, 0.5)
+        self.assertEqual(target.sent[0], {"wDuty": 0.0, "Mode": calibration.OPEN_LOOP})
+        duties = [s["wDuty"] for s in target.sent]
+        self.assertEqual(duties[-1], 0.5)
+        self.assertTrue(all(abs(b - a) <= calibration.RAMP_STEP + 1e-9 for a, b in zip(duties, duties[1:])))
+        self.assertGreaterEqual(target.t, 0.5 / calibration.RAMP_STEP * calibration.RAMP_PERIOD_S - 1e-9)
+
+    def test_between_points_it_ramps_from_the_duty_it_has(self):
+        from ownstudio_lab import calibration
+        target = self.Target(mode=calibration.OPEN_LOOP, duty=0.2)
+        calibration._ramp(target, 0.3)
+        duties = [s["wDuty"] for s in target.sent]
+        self.assertAlmostEqual(duties[0], 0.22)
+        self.assertEqual(duties[-1], 0.3)
+        self.assertNotIn("Mode", target.sent[0])
+
+    def test_an_output_that_never_came_is_said(self):
+        from ownstudio_lab import calibration
+        ctx = mock.Mock(watch=[], io=mock.Mock(spec=[]))
+        with self.assertRaisesRegex(calibration.CalibrationError, "(?s)did not switch.*safety"):
+            calibration._measure(self.Target(lambda t: 0.18), ctx, "Measurements/rV1Low_V", "LOW1", 12.0, 24.0, 1, 1)

@@ -274,12 +274,36 @@ def _duty(volts, high):
     return round(min(max(volts / high, 0.0), 0.9), 3)
 
 
+# W6 at the bench (2026-12-14): duty 0.5 set at once on an empty capacitor tripped Core's 7 A comparator.
+RAMP_STEP = 0.02            # the duty moves by this much at most ...
+RAMP_PERIOD_S = 0.05        # ... every 50 ms: 0 to 0.5 in 1.25 s
+REACHED_FRACTION = 0.5      # below half the voltage asked, the converter did not switch
+
+
+def _ramp(target, duty):
+    """The duty brought to its value in small steps, from the one the board has (0 when not in open loop)."""
+    conv = target.get("Converter")
+    now = float(conv.get("wDuty", 0.0)) if int(conv.get("Mode", 0)) == OPEN_LOOP else None
+    if now is None:
+        now = 0.0
+        target.update("Converter", {"wDuty": 0.0, "Mode": OPEN_LOOP})
+    while abs(duty - now) > 1e-9:
+        now = duty if abs(duty - now) <= RAMP_STEP else now + (RAMP_STEP if duty > now else -RAMP_STEP)
+        target.wait(RAMP_PERIOD_S)
+        target.update("Converter", {"wDuty": round(now, 4)})
+
+
 def _measure(target, ctx, path, port, volts, high, index, count):
-    """One point: the duty set, steady, the meter typed (questioned when far from the board's)."""
+    """One point: the duty ramped, steady, the meter typed (questioned when far from the board's)."""
     duty = _duty(volts, high)
-    target.update("Converter", {"wDuty": duty, "Mode": OPEN_LOOP})
     _emit(ctx, {"stage": "settling", "point": index, "of": count, "duty": duty, "volts": volts})
+    _ramp(target, duty)
     board = _steady(target, path, ctx, index)
+    if volts >= 2.0 and board < REACHED_FRACTION * volts:
+        raise CalibrationError(
+            f"Point {index}: the board reads {board:.2f} V for about {volts:g} V.\n"
+            "The converter did not switch.\n"
+            "A safety fault may be latched: switch the supply off and unplug the board's USB, then start again.")
     _emit(ctx, {"stage": "asking", "point": index, "of": count, "duty": duty, "volts": volts, "board": board})
     while True:
         meter = ctx.ask_number(f"Point {index} of {count} · about {volts:g} V: what does your meter show across "
