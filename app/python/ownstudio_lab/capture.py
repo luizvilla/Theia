@@ -27,11 +27,30 @@ PROCEDURE = {
     "level": "L1",
     "power_on": {"group": "Converter", "name": "Mode", "value": 1},
     "twin": {"v_in": "v_high_V", "load_ohm": "load_ohm", "inductance_H": "inductance_H", "capacitance_F": "capacitance_F"},
+    # ADR 0039: what the experiment needs, read by the Lab's checklist (Sources, Loads, Instruments): the canvas's
+    # source on HIGH, measured within 10 % of its value, and a load on LOW1 or LOW2 (a list: one of them); no instrument.
+    "needs": {
+        "sources": [{"port": "HIGH"}],
+        "loads": [{"port": ["LOW1", "LOW2"]}],
+        "instruments": [],
+    },
 }
 
 
 class CaptureError(ValueError):
     pass
+
+
+NEED_KINDS = ("sources", "loads", "instruments")
+
+
+def needs_of(meta: dict | None) -> dict:
+    """A procedure's needs (ADR 0039), each kind a list; a procedure that says none needs what the capture needs
+    (its source on HIGH and a load), as every board procedure did before the descriptor."""
+    needs = (meta or {}).get("needs")
+    if not isinstance(needs, dict):
+        needs = PROCEDURE["needs"]
+    return {kind: [dict(n) for n in needs.get(kind) or [] if isinstance(n, dict)] for kind in NEED_KINDS}
 
 
 def _board_dirs() -> list[pathlib.Path]:
@@ -82,6 +101,7 @@ def procedure_info(mission: pathlib.Path) -> dict | None:
         "tests": [],
         "level": "L1",
         "power_on": True,
+        "needs": PROCEDURE["needs"],
         "doc": "Arm the firmware scope, step the voltage reference, file the capture and switch power off.",
         "capture": {
             "channels": config["channels"],

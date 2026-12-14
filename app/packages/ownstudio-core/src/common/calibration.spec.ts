@@ -2,21 +2,34 @@
 // W6 (#92, frames 35-39): the calibration's sentences and the witness checks.
 import * as assert from 'assert';
 import { test } from 'node:test';
-import { CalibrationRow, SensorNode, calibrationLine, originSentence, offsetOnlyLines, powerDialog, readBackCheck, restartCheck, witnessCheck } from './calibration.js';
+import { CalibrationRow, SensorNode, calibrationInfo, calibrationLine, originSentence, offsetOnlyLines, powerDialog, readBackCheck, restartCheck, storeDialog, witnessCheck } from './calibration.js';
 
 const row: CalibrationRow = { sensor: 'V1_LOW', label: 'V_LOW1', object: 'Measurements/rV1Low_V', port: 'LOW1', kind: 'voltage',
-    meter: 'a voltmeter across LOW1', points: [3, 6, 9], witness: 7.5, load: '33 Ω on LOW1, 2.5 W at most' };
+    meter: 'a voltmeter across LOW1', points: [3, 6, 9], witness: 7.5, load: '33 Ω on LOW1, 2.5 W at most', load_ohm: 33, load_W: 5,
+    needs: { sources: [{ port: 'HIGH' }], loads: [{ port: 'LOW1', kind: 'resistor' }], instruments: [{ kind: 'voltmeter', port: 'LOW1' }] } };
 const node = (over: Partial<SensorNode> = {}): SensorNode => ({ rGain: 0.045, rOffset: -92.203, rDefaultGain: 0.045, rDefaultOffset: -92.203,
     rOrigin: 'devicetree', rDate: '', rStatus: 'none stored', wGain: 0.045, wOffset: -92.203, wDate: '', ...over });
 
-test('frame 36: the power dialog names the points, the loop off and the load; asked again for the witness point', () => {
-    const points = powerDialog(row, 'points', 'Board TWIST.');
-    assert.strictEqual(points.title, 'Switch the converter on to calibrate V_LOW1?');
-    assert.match(points.msg, /^Board TWIST\. It makes 3, 6 and 9 V on LOW1, one after the other, with the control loop off/);
-    assert.match(points.msg, /33 Ω on LOW1, 2\.5 W at most\./);
+test('frame 36 (W15): the power dialog in four short lines; asked again for the witness point', () => {
+    const points = powerDialog(row, 'points', 'HIGH 29.9 V, LOW1 −0.4 V');
+    assert.strictEqual(points.title, 'Switch on to calibrate V_LOW1?');
+    assert.deepStrictEqual(points.msg.split('\n'), ['HIGH 29.9 V, LOW1 −0.4 V ✓', '33 Ω on LOW1, rated 5 W ✓', 'Points 3, 6 and 9 V.', 'Stop works at any time.']);
+    assert.strictEqual(points.ok, 'Switch on');
     const witness = powerDialog(row, 'witness', '');
-    assert.strictEqual(witness.title, 'Switch the converter on for the witness point of V_LOW1?');
-    assert.match(witness.msg, /It makes 7\.5 V on LOW1 with the control loop off/);
+    assert.strictEqual(witness.title, 'Switch on for the witness point of V_LOW1?');
+    assert.deepStrictEqual(witness.msg.split('\n'), ['33 Ω on LOW1, rated 5 W ✓', 'Point 7.5 V.', 'Stop works at any time.']);
+});
+
+test('frame 38 (W15): the store dialog in three lines, no marks', () => {
+    const d = storeDialog(row);
+    assert.strictEqual(d.title, 'Store on the board?');
+    assert.deepStrictEqual(d.msg.split('\n'), ['The converter is off.', 'Keep the USB cable in for 2 s.', 'The old values stay in the record.']);
+    assert.doesNotMatch(d.msg, /✓/);
+    assert.deepStrictEqual([d.cancel, d.ok], ['Not now', 'Store']);
+});
+
+test('W15 (ADR 0039): the calibration of one sensor carries its needs to the checklist', () => {
+    assert.deepStrictEqual(calibrationInfo(row).needs, row.needs);
 });
 
 test('frames 35 and 39: where a calibration comes from', () => {
@@ -30,6 +43,11 @@ test('frame 39: read back, restarted, a new point within 0.05 V', () => {
     assert.strictEqual(restartCheck(0.0437, -89.1, node()).ok, false);      // still the devicetree's in use: not restarted
     assert.strictEqual(witnessCheck(7.5, { volts: 7.5, duty: 0.251, meter: 7.53, board: 7.52 }, true).found, '7.53 / 7.52 V · 0.01 V');
     assert.strictEqual(witnessCheck(7.5).found, '—');
+    // W15: each check as two cases, green when it passes, red when not
+    assert.deepStrictEqual(readBackCheck(0.0437, -89.1, node({ wGain: 0.0437, wOffset: -89 })).cases,
+        [{ value: '0.0437', ok: true }, { value: '−89', ok: false }]);
+    assert.deepStrictEqual(witnessCheck(7.5, { volts: 7.5, duty: 0.251, meter: 7.5, board: 7.48 }, true).cases,
+        [{ value: '7.50 V', ok: true }, { value: '7.48 V', ok: true }]);
 });
 
 test('W9: a calibration stored before the metadata, and one made for another sensor, are said as such', () => {

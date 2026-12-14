@@ -25,7 +25,7 @@ export class LabChecklistContribution implements FrontendApplicationContribution
     }
 
     protected render(): void {
-        const procedure = this.procedures.procedures.find(p => p.targets?.includes('board'));
+        const procedure = this.procedures.experimentProcedure;
         const simulated = this.procedures.procedures.find(p => p.capture && p.targets?.includes('simulator'));
         const lists = [['experiment', this.checklist.checks(procedure)], ['simulation', this.simulation.checks(simulated)]] as const;
         const failed = lists.flatMap(([name, checks]) => checks.filter(check => !check.ok).map(check => `${name}: ${check.label}: ${check.sentence}`));

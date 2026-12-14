@@ -57,7 +57,8 @@ export interface ProcedureRun {
 /** W6: what a run needs beyond its procedure: options for ctx.options, its own power dialog, the values it outlines. */
 export interface RunExtras {
     options?: Record<string, string | number>;
-    dialog?: (checklist: string, board: string) => { title: string; msg: string; ok: string };
+    /** checklist: the bench in sentences; readings: its live readings in one short line (W15, frame 36). */
+    dialog?: (checklist: string, board: string, readings: string) => { title: string; msg: string; ok: string };
     monitored?: string[];
 }
 
@@ -99,6 +100,37 @@ export class ProcedureModel {
         this.missions.onDidChangeFiles(uris => uris.some(u => /\/(tests|ownstudio)\/procedures\//.test(u.path.toString())) && this.refresh());
         this.timeline.onDidMove(() => void this.refresh());     // F17: a restore rarely changes the procedures: not on the move's path
         this.refresh();
+    }
+
+    /**
+     * W15 (ADR 0039): a procedure a tab works on (the calibration of one sensor), whose needs the Lab's experiment
+     * checklist shows while that tab is shown; undefined: the board's first procedure (the capture).
+     */
+    protected focusedOn: { info: ProcedureInfo; run: () => void } | undefined;
+
+    get focused(): ProcedureInfo | undefined {
+        return this.focusedOn?.info;
+    }
+
+    /** A tab shown: its procedure, and what the Lab's "Run on the board" does for it (the calibration runs its own steps). */
+    focus(info: ProcedureInfo | undefined, run?: () => void): void {
+        const changed = info?.path !== this.focusedOn?.info.path || info?.title !== this.focusedOn?.info.title
+            || JSON.stringify(info?.needs) !== JSON.stringify(this.focusedOn?.info.needs);
+        this.focusedOn = info && run ? { info, run } : undefined;
+        if (changed) {
+            this.onDidChangeEmitter.fire();
+        }
+    }
+
+    /** The Lab's Run on the board for a focused procedure: true when the focus took it. */
+    runFocused(): boolean {
+        this.focusedOn?.run();
+        return !!this.focusedOn;
+    }
+
+    /** The procedure the experiment checklist checks: the run on the board, else the focused one, else the first for the board. */
+    get experimentProcedure(): ProcedureInfo | undefined {
+        return this.boardRun?.info ?? this.focusedOn?.info ?? this.procedures.find(p => p.targets?.includes('board'));
     }
 
     /** A run is on, on either target. */
@@ -190,7 +222,7 @@ export class ProcedureModel {
                 return false;
             }
             if (info.power_on) {
-                const own = extras.dialog?.(this.checklist.confirmationSummary(info), board);
+                const own = extras.dialog?.(this.checklist.confirmationSummary(info), board, this.checklist.readings(info));
                 const ok = await new ConfirmDialog(own ? { ...own, cancel: 'Cancel' } : {
                     title: 'Switch the converter on?',
                     msg: `${this.checklist.confirmationSummary(info)} "${info.title}" switches the converter of board ${board} on. `

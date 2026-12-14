@@ -6,6 +6,23 @@ import type { CalibrationEvent } from './calibration.js';
 export const PROCEDURE_SERVICE_PATH = '/services/ownstudio-procedure';
 export const ProcedureService = Symbol('ProcedureService');
 
+/**
+ * W15, ADR 0039: what an experiment needs, from its PROCEDURE["needs"]; the Lab's checklist puts each need in its
+ * button (Sources, Loads, Instruments). A port given as a list means one of them.
+ */
+export interface ProcedureNeed {
+    port?: string | string[];
+    /** a load's kind (resistor) or an instrument's (voltmeter, ammeter, oscilloscope) */
+    kind?: string;
+    /** a source's voltage range on the canvas, [min, max] */
+    volts?: [number, number];
+}
+export interface ProcedureNeeds {
+    sources?: ProcedureNeed[];
+    loads?: ProcedureNeed[];
+    instruments?: ProcedureNeed[];
+}
+
 export interface ProcedureInfo {
     path: string;            // relative to the mission
     title: string;
@@ -13,6 +30,8 @@ export interface ProcedureInfo {
     tests: string[];
     level: string;
     power_on: boolean;
+    /** W15, ADR 0039: what it needs; none written, the capture's (lab-checklist.ts CAPTURE_NEEDS). */
+    needs?: ProcedureNeeds;
     doc: string;
     problem?: string;
     /** W4: a sequence in blocks (ownstudio/procedures/*.blockly), run from its own tab. */

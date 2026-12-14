@@ -666,7 +666,7 @@ def _procedure_info(path, relative):
         return None
     return {"path": relative, "title": meta.get("title", path.stem),
             "targets": meta.get("targets", []), "tests": meta.get("tests", []),
-            "level": meta.get("level", ""), "power_on": bool(meta.get("power_on")),
+            "level": meta.get("level", ""), "power_on": bool(meta.get("power_on")), "needs": capture.needs_of(meta),
             "doc": (ast.get_docstring(tree) or "").split("\n\n")[0]}
 
 
@@ -679,7 +679,10 @@ def _sequence_info(path, relative):
             yield from walk(inner)
             block = (block.get("next") or {}).get("block")
     info = {"path": relative, "title": path.stem, "targets": ["board", "simulator"], "tests": [], "level": "L1",
-            "power_on": False, "doc": "A sequence in blocks.", "sequence": True}
+            "power_on": False, "doc": "A sequence in blocks.", "sequence": True,
+            # ADR 0039 says a sequence's needs come from its blocks; until its blocks say what they need, a sequence
+            # needs what the capture needs (its source on HIGH and a load).
+            "needs": capture.needs_of(None)}
     try:
         blocks = (json.loads(path.read_text()).get("blocks") or {}).get("blocks") or []
     except (OSError, ValueError) as err:

@@ -45,6 +45,13 @@ PROCEDURE = {
     "level": "L1",
     # The duty set directly, the control loop off (frame 36): the board's own error cannot correct itself.
     "power_on": {"group": "Converter", "name": "Mode", "value": 2},
+    # ADR 0039: what the experiment needs, read by the Lab's checklist. "{port}" is the chosen sensor's port, and
+    # "{meter}" its meter (a voltmeter across it, an ammeter in series): needs_for(sensor) fills them in.
+    "needs": {
+        "sources": [{"port": "HIGH"}],
+        "loads": [{"port": "{port}", "kind": "resistor"}],
+        "instruments": [{"kind": "{meter}", "port": "{port}"}],
+    },
 }
 
 OPEN_LOOP = 2               # Converter/Mode: 0 off, 1 the control loop, 2 the duty set directly (wDuty)
@@ -81,6 +88,15 @@ NOT_OFFERED = {"current": "an ammeter and the load's current set: a later round"
 
 class CalibrationError(ValueError):
     pass
+
+
+def needs_for(sensor: str) -> dict:
+    """PROCEDURE["needs"] for one sensor: its port and its meter in place of "{port}" and "{meter}" (ADR 0039)."""
+    meta = SENSORS[sensor]
+    meter = "voltmeter" if meta["kind"] == "voltage" else "ammeter"
+    fill = lambda value: value.replace("{port}", meta["port"]).replace("{meter}", meter) if isinstance(value, str) else value
+    return {kind: [{key: fill(value) for key, value in need.items()} for need in needs]
+            for kind, needs in PROCEDURE["needs"].items()}
 
 
 # The plan: what each sensor needs, from the canvas ------------------------------------------------
@@ -128,7 +144,7 @@ def points_for(canvas: dict, port: str) -> dict:
         return {"reason": f"{ohm:g} Ω takes too little power for three points"}
     points = [_round(top * k / 4) for k in (1, 2, 3)]
     return {"points": points, "witness": _round((points[1] + points[2]) / 2, 0.5),
-            "high_V": float(high), "load_ohm": float(ohm),
+            "high_V": float(high), "load_ohm": float(ohm), "load_W": rating,
             "load": f"{ohm:g} Ω on {port}, {max(points) ** 2 / float(ohm):.1f} W at most"
                     + ("" if watt else f" (a {ASSUMED_LOAD_W:g} W resistor assumed: the canvas does not say)")}
 
@@ -138,7 +154,7 @@ def plan(mission: pathlib.Path, sensors: dict | None = None) -> dict:
     canvas = _canvas(mission)
     rows = []
     for name, meta in SENSORS.items():
-        row = {"sensor": name, **{k: meta[k] for k in ("label", "object", "port", "kind", "meter")}}
+        row = {"sensor": name, **{k: meta[k] for k in ("label", "object", "port", "kind", "meter")}, "needs": needs_for(name)}
         if meta["offered"]:
             row.update(points_for(canvas, meta["port"]))
         else:

@@ -103,7 +103,7 @@ const settings = () => app.evaluate(`(() => { const out = {};
     return JSON.stringify(out); })()`).then(JSON.parse);
 const lists = () => app.evaluate(`JSON.stringify(Object.fromEntries([...document.querySelectorAll('[data-lab-list]')].map(l => [l.dataset.labList, {
     selected: l.dataset.selected === 'true', red: [...l.querySelectorAll('[data-check]')].filter(c => c.dataset.ok !== 'true').map(c => c.dataset.check),
-    lines: Object.fromEntries([...l.querySelectorAll('[data-check]')].map(c => [c.dataset.check, c.textContent.replace(/\\s+/g, ' ').trim()])) }])))`).then(JSON.parse);
+    lines: Object.fromEntries([...l.querySelectorAll('[data-check]')].map(c => [c.dataset.check, (c.textContent.trim() + ' · ' + c.dataset.hover).replace(/\\s+/g, ' ').trim()])) }])))`).then(JSON.parse);
 const simulate = () => app.evaluate(`(() => { const b = document.querySelector('[data-run-target="simulator"]'); const s = document.querySelector('[data-simulate-refused]');
     return JSON.stringify({ text: b?.textContent.trim() ?? null, enabled: !!b && !b.disabled, sentence: s?.textContent ?? null }); })()`).then(JSON.parse);
 const wiring = () => app.evaluate(`(() => { const img = document.querySelector('[data-wiring-diagram]');

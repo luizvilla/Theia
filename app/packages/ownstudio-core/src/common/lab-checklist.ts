@@ -1,21 +1,45 @@
 // SPDX-License-Identifier: LGPL-2.1-only
-// The six continuous Lab checks of SPEC §9. This file is deliberately pure:
-// the browser model supplies the canvas, board and live ThingSet values, while
-// tests can exercise every unsafe bench state without a board.
+// The continuous Lab checks of SPEC §9, as ADR 0039's seven buttons (W15, #117): Board, Firmware, Sources, Loads,
+// Safety, Instruments, Procedure, the same for every procedure. What Sources, Loads and Instruments check comes from
+// the procedure's needs (PROCEDURE["needs"]) matched against the canvas. This file is deliberately pure: the browser
+// model supplies the canvas, board and live ThingSet values, while tests can exercise every unsafe bench state
+// without a board.
 import { FirmwareState } from './board-protocol.js';
 import { Canvas, partDef } from './canvas-model.js';
+import type { ProcedureNeed, ProcedureNeeds } from './procedure-protocol.js';
 
-export type LabCheckId = 'board' | 'firmware' | 'high' | 'outputs' | 'load' | 'procedure';
+export type LabCheckId = 'board' | 'firmware' | 'sources' | 'loads' | 'safety' | 'instruments' | 'procedure';
+
+/** ADR 0039: the buttons, in this order, for every procedure. */
+export const LAB_CHECK_IDS: LabCheckId[] = ['board', 'firmware', 'sources', 'loads', 'safety', 'instruments', 'procedure'];
+
+/** One thing a button checks: a source, a load, a port's limits, an instrument; by port when it has one. */
+export interface LabItem {
+    port?: string;
+    ok: boolean;
+    sentence: string;
+    /** A live reading, for the power dialog's short line ("HIGH 29.9 V"). */
+    reading?: string;
+}
 
 export interface LabCheck {
     id: LabCheckId;
     label: string;
     ok: boolean;
-    /** One sentence shown beside a red Run button or a checklist line. */
+    /** One sentence for a refused Run, the status bar and Setup › Check setup: the failing item's, or all of them. */
     sentence: string;
-    /** F6 (Q178): the one action that fixes a failing check, shown beside it. */
+    /** What the button's hover lists, each by port; none: nothing to check for this procedure. */
+    items: LabItem[];
+    /** F6 (Q178): the one action that fixes a failing check: a click on its button. */
     action?: LabCheckAction;
 }
+
+/** What a procedure that says nothing needs: the capture's (capture.py PROCEDURE["needs"]). */
+export const CAPTURE_NEEDS: Required<ProcedureNeeds> = {
+    sources: [{ port: 'HIGH' }],
+    loads: [{ port: ['LOW1', 'LOW2'] }],
+    instruments: [],
+};
 
 export interface LivePort {
     voltage?: number;
@@ -45,11 +69,13 @@ export interface LabChecklistInput {
     sourcesHash?: string;
     highVoltage?: number;
     outputs: Partial<Record<'LOW1' | 'LOW2', LivePort>>;
-    procedure?: { title: string; valid: boolean };
+    procedure?: { title: string; valid: boolean; needs?: ProcedureNeeds };
+    /** The board's link is held by a run (or an upload): the board cannot be checked now. */
+    boardBusy?: 'run' | 'flash';
 }
 
-const pass = (id: LabCheckId, label: string, sentence: string): LabCheck => ({ id, label, ok: true, sentence });
-const fail = (id: LabCheckId, label: string, sentence: string): LabCheck => ({ id, label, ok: false, sentence });
+const pass = (id: LabCheckId, label: string, sentence: string): LabCheck => ({ id, label, ok: true, sentence, items: [{ ok: true, sentence }] });
+const fail = (id: LabCheckId, label: string, sentence: string): LabCheck => ({ id, label, ok: false, sentence, items: [{ ok: false, sentence }] });
 const number = (value: number, digits = 1): string => value.toFixed(digits).replace(/\.0$/, '');
 
 const wireAt = (canvas: Canvas, node: string, port: string) => canvas.wires.find(w =>
@@ -88,12 +114,31 @@ export function firmwareCheck(input: LabChecklistInput): LabCheck {
         : `The board runs build ${board}; this setup has not been built yet.`), action: 'build-upload' };
 }
 
-/** Build the checklist in the exact order fixed by SPEC §9. */
+/** A button from its items: green when every item passes (none: nothing to check, green). */
+function group(id: LabCheckId, label: string, items: LabItem[]): LabCheck {
+    const failed = items.find(item => !item.ok);
+    const said = (item: LabItem) => item.port && !item.sentence.includes(item.port) ? `${item.port}: ${item.sentence}` : item.sentence;
+    return { id, label, ok: !failed, items, sentence: failed ? said(failed) : items.length ? items.map(said).join(' ') : 'None needed.' };
+}
+
+const portsOf = (need: ProcedureNeed, fallback: string[]): string[] =>
+    Array.isArray(need.port) ? need.port : need.port ? [need.port] : fallback;
+
+/** The node wired to the board's port, if any. */
+function atPort(canvas: Canvas, boardId: string | undefined, port: string) {
+    const wire = boardId ? wireAt(canvas, boardId, port) : undefined;
+    return wire && boardId ? canvas.nodes.find(node => node.id === otherEnd(wire, boardId).node) : undefined;
+}
+
+/** Build the checklist: ADR 0039's seven buttons, in their order. */
 export function labChecklist(input: LabChecklistInput): LabCheck[] {
+    const needs = input.procedure?.needs ?? CAPTURE_NEEDS;
     const boardNode = input.canvas.nodes.find(node => partDef(node.part)?.kind === 'board');
     const expectedBoard = boardNode?.part === 'twist' ? 'Twist 1.4.2' : 'the board on the canvas';
     let board: LabCheck;
-    if (!boardNode) {
+    if (input.boardBusy) {
+        board = fail('board', 'Board', input.boardBusy === 'run' ? 'In use by the run.' : 'In use by the upload.');
+    } else if (!boardNode) {
         board = fail('board', 'Board', 'Place a board on the canvas.');
     } else if (!input.boardProduct && input.boardsToChoose) {
         board = { ...fail('board', 'Board', `${input.boardsToChoose} boards are connected: choose the one this setup works with.`), action: 'select-board' };
@@ -107,40 +152,75 @@ export function labChecklist(input: LabChecklistInput): LabCheck[] {
         board = pass('board', 'Board', `${expectedBoard}, as on the canvas.`);
     }
 
-    const firmware = firmwareCheck(input);
+    // A run holds the link: the firmware was checked when it started (a run starts only with every button green).
+    const firmware = input.boardBusy === 'run' ? pass('firmware', 'Firmware', 'Checked when the run started.') : firmwareCheck(input);
 
-    let high: LabCheck;
-    let dead = false;       // no supply: the Twist's sensors have no reference, and their readings mean nothing
-    const highWire = boardNode && wireAt(input.canvas, boardNode.id, 'HIGH');
-    const source = highWire && boardNode ? input.canvas.nodes.find(node => node.id === otherEnd(highWire, boardNode.id).node) : undefined;
-    const expectedHigh = source?.values?.voltage;
-    if (!source || partDef(source.part)?.kind !== 'source' || typeof expectedHigh !== 'number' || expectedHigh <= 0) {
-        high = fail('high', 'HIGH', 'Connect a configured DC source to HIGH.');
-    } else if (typeof input.highVoltage !== 'number' || !Number.isFinite(input.highVoltage)) {
-        high = fail('high', 'HIGH', 'HIGH has no live voltage reading.');
-    } else {
-        const error = Math.abs(input.highVoltage - expectedHigh) / expectedHigh;
+    // Sources: each source the procedure needs, on its port, set on the canvas and measured within 10 % of it.
+    let dead = false;       // no supply on HIGH: the Twist's sensors have no reference, and their readings mean nothing
+    const liveVolts = (port: string): number | undefined => port === 'HIGH' ? input.highVoltage
+        : (input.outputs as Record<string, LivePort | undefined>)[port]?.voltage;
+    const sources: LabItem[] = (needs.sources ?? []).map(need => {
+        const ports = portsOf(need, ['HIGH']);
+        const port = ports.find(p => partDef(atPort(input.canvas, boardNode?.id, p)?.part ?? '')?.kind === 'source') ?? ports[0];
+        const source = atPort(input.canvas, boardNode?.id, port);
+        const expected = source?.values?.voltage;
+        if (!source || partDef(source.part)?.kind !== 'source' || typeof expected !== 'number' || expected <= 0) {
+            return { port, ok: false, sentence: `Connect a configured DC source to ${ports.join(' or ')}.` };
+        }
+        if (need.volts && (expected < need.volts[0] || expected > need.volts[1])) {
+            return { port, ok: false, sentence: `${port} is set to ${number(expected)} V on the canvas; this procedure needs ${number(need.volts[0])} to ${number(need.volts[1])} V.` };
+        }
+        const live = liveVolts(port);
+        if (typeof live !== 'number' || !Number.isFinite(live)) {
+            return { port, ok: false, sentence: `${port} has no live voltage reading.` };
+        }
+        const reading = `${number(live)} V`;
+        const error = Math.abs(live - expected) / expected;
         if (error <= 0.1) {
-            high = pass('high', 'HIGH', `${number(input.highVoltage)} V measured, canvas ${number(expectedHigh)} V (within 10 %).`);
-        } else if (input.highVoltage <= Math.max(1, expectedHigh * 0.1)) {
-            dead = true;
-            high = fail('high', 'HIGH', `HIGH is ${number(input.highVoltage)} V; the canvas says ${number(expectedHigh)} V. Switch the supply on.`);
-        } else {
-            const direction = input.highVoltage < expectedHigh ? 'low' : 'high';
-            high = fail('high', 'HIGH', `HIGH is ${number(input.highVoltage)} V; the canvas says ${number(expectedHigh)} V `
-                + `(${number(error * 100)} % ${direction}; it must be within 10 %).`);
+            return { port, ok: true, reading, sentence: `${number(live)} V measured, canvas ${number(expected)} V (within 10 %).` };
         }
-    }
+        if (live <= Math.max(1, expected * 0.1)) {
+            dead ||= port === 'HIGH';
+            return { port, ok: false, reading, sentence: `${port} is ${number(live)} V; the canvas says ${number(expected)} V. Switch the supply on.` };
+        }
+        const direction = live < expected ? 'low' : 'high';
+        return { port, ok: false, reading, sentence: `${port} is ${number(live)} V; the canvas says ${number(expected)} V `
+            + `(${number(error * 100)} % ${direction}; it must be within 10 %).` };
+    });
 
-    const loadedPorts = (['LOW1', 'LOW2'] as const).filter(port => !!boardNode && !!wireAt(input.canvas, boardNode.id, port));
-    const unsafe: string[] = [];
-    const summaries: string[] = [];
-    for (const port of loadedPorts) {
-        const live = input.outputs[port];
-        if (!live || typeof live.voltage !== 'number') {
-            unsafe.push(`${port} has no live voltage reading`);
-            continue;
+    // Loads: each load the procedure needs, on its port (a list: one of them), of its kind when it names one.
+    const loads: LabItem[] = (needs.loads ?? []).flatMap(need => {
+        const ports = portsOf(need, ['LOW1', 'LOW2']);
+        const found: LabItem[] = [];
+        for (const port of ports) {
+            const node = atPort(input.canvas, boardNode?.id, port);
+            const ohm = node?.values?.ohm;
+            const rated = typeof node?.values?.watt === 'number' ? `, rated ${number(node.values.watt)} W` : '';
+            if (need.kind && node?.part !== need.kind) {
+                continue;
+            }
+            if (node && partDef(node.part)?.kind === 'load' && typeof ohm === 'number' && ohm > 0) {
+                found.push({ port, ok: true, sentence: `${number(ohm)} Ω on ${port}${rated}.` });
+            } else if (node?.part === 'electronic-load') {
+                found.push({ port, ok: true, sentence: `Electronic load on ${port}.` });
+            }
         }
+        return found.length ? found : [{ port: ports.join(' or '), ok: false,
+            sentence: need.kind ? `Set and connect a ${need.kind} on ${ports.join(' or ')}.` : `Set and connect a load on ${ports.join(' or ')}.` }];
+    });
+
+    // Safety: every output wired on the canvas measured inside its limits.
+    // W16 (#118) adds the latched fault here as one more item, and the button opens the safety gallery (frames 58-60).
+    const loadedPorts = (['LOW1', 'LOW2'] as const).filter(port => !!boardNode && !!wireAt(input.canvas, boardNode.id, port));
+    const safety: LabItem[] = loadedPorts.map(port => {
+        const live = input.outputs[port];
+        if (dead) {
+            return { port, ok: false, sentence: `${port} cannot be read until HIGH is present.` };
+        }
+        if (!live || typeof live.voltage !== 'number') {
+            return { port, ok: false, sentence: `${port} has no live voltage reading.` };
+        }
+        const unsafe: string[] = [];
         if (live.voltageMax === undefined || live.currentMax === undefined) {
             unsafe.push(`${port} has no operating limits`);
         }
@@ -153,36 +233,53 @@ export function labChecklist(input: LabChecklistInput): LabCheck[] {
         if (live.current !== undefined && live.currentMax !== undefined && Math.abs(live.current) > live.currentMax) {
             unsafe.push(`${port} is ${number(live.current)} A, above ${number(live.currentMax)} A`);
         }
+        const reading = `${number(live.voltage)} V`;
+        if (unsafe.length) {
+            return { port, ok: false, reading, sentence: `${unsafe.join('; ')}.` };
+        }
         const limits = [live.voltageMax !== undefined ? `${number(live.voltageMax)} V` : '',
             live.currentMax !== undefined ? `${number(live.currentMax)} A` : ''].filter(Boolean).join(' / ');
-        summaries.push(`${port} ${number(live.voltage)} V${limits ? `, inside ${limits}` : ''}`);
-    }
-    const outputs = dead && loadedPorts.length
-        ? fail('outputs', 'Outputs', `${loadedPorts.join(' and ')} cannot be read until HIGH is present.`)
-        : unsafe.length
-        ? fail('outputs', 'Outputs', `${unsafe.join('; ')}.`)
-        : pass('outputs', 'Outputs', summaries.length ? `${summaries.join('; ')}.` : 'No output is wired; inside the limits.');
+        return { port, ok: true, reading, sentence: `${port} ${number(live.voltage)} V${limits ? `, inside ${limits}` : ''}.` };
+    });
 
-    const loads: string[] = [];
-    for (const port of loadedPorts) {
-        const wire = boardNode && wireAt(input.canvas, boardNode.id, port);
-        const node = wire && boardNode ? input.canvas.nodes.find(n => n.id === otherEnd(wire, boardNode.id).node) : undefined;
-        const ohm = node?.values?.ohm;
-        if (node && partDef(node.part)?.kind === 'load' && typeof ohm === 'number' && ohm > 0) {
-            loads.push(`${number(ohm)} Ω on ${port}`);
-        } else if (node?.part === 'electronic-load') {
-            loads.push(`electronic load on ${port}`);
-        }
-    }
-    const load = loads.length
-        ? pass('load', 'Load', `${loads.join('; ')}.`)
-        : fail('load', 'Load', 'Set and connect a load on LOW1 or LOW2.');
+    // Instruments: what the procedure needs read by hand or by a driver; OwnStudio cannot see a meter without one.
+    const instruments: LabItem[] = (needs.instruments ?? []).map(need => {
+        const ports = portsOf(need, []);
+        const kind = need.kind ?? 'instrument';
+        const where = ports.length ? ` ${kind === 'ammeter' ? 'in series with' : 'across'} ${ports.join(' or ')}` : '';
+        return { port: ports.join(' or ') || undefined, ok: true, sentence: `Your ${kind}${where}.` };
+    });
 
     const procedure = input.procedure?.valid
         ? pass('procedure', 'Procedure', `${input.procedure.title} · ready.`)
         : fail('procedure', 'Procedure', 'Choose a valid procedure that runs on the board.');
 
-    return [board, firmware, high, outputs, load, procedure];
+    return [board, firmware, group('sources', 'Sources', sources), group('loads', 'Loads', loads),
+        group('safety', 'Safety', safety), group('instruments', 'Instruments', instruments), procedure];
+}
+
+/** A button's hover (ADR 0039): each item by port, the failing ones named first; nothing to check: "none needed". */
+export function checkHover(check: LabCheck): string {
+    if (!check.items.length) {
+        return 'none needed';
+    }
+    const lines = check.items.map(item => item.port && !item.sentence.includes(item.port) ? `${item.port} · ${item.sentence}` : item.sentence);
+    const failing = check.items.filter(item => !item.ok);
+    if (check.items.length > 1 && failing.length) {
+        lines.unshift(`Not ready: ${failing.map(item => item.port ?? check.label).join(', ')}.`);
+    }
+    if (check.action) {
+        const label = CHECK_ACTIONS[check.action].label;
+        lines.push(`Click: ${label}${label.endsWith('…') ? '' : '.'}`);
+    }
+    return lines.join('\n');
+}
+
+/** The power dialog's short line: the live readings of the sources and the outputs ("HIGH 29.9 V, LOW1 −0.4 V"). */
+export function readingsLine(checks: LabCheck[]): string {
+    return checks.filter(check => check.id === 'sources' || check.id === 'safety')
+        .flatMap(check => check.items).filter(item => item.port && item.reading)
+        .map(item => `${item.port} ${item.reading!.replace('-', '−')}`).join(', ');
 }
 
 export function firstFailed(checks: LabCheck[]): LabCheck | undefined {
