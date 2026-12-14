@@ -98,6 +98,7 @@ flowchart LR
     N101["✓ #101 W12 Serial commands<br/>both ways"]:::done
     N102["✓ #102 W13 Serial capture"]:::done
     N103["✓ #103 W14 Names across panels"]:::done
+    N117["🔨 #117 W15 Shorter Lab and<br/>calibration screens"]:::blocked
     N96["🔨👤 #96 W10 Slice 3a acceptance"]:::wip
   end
 
@@ -172,6 +173,7 @@ flowchart LR
   N90 --> N91
   N91 --> N92
   N95 --> N92
+  N92 --> N117
   N92 --> N96
   N93 --> N96
   N94 --> N96

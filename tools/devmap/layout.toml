@@ -162,6 +162,7 @@ nodes = [
     { id = "N101", tickets = [101], label = "W12 Serial commands<br/>both ways" },
     { id = "N102", tickets = [102], label = "W13 Serial capture" },
     { id = "N103", tickets = [103], label = "W14 Names across panels" },
+    { id = "N117", tickets = [117], label = "W15 Shorter Lab and<br/>calibration screens" },
     { id = "N96", tickets = [96], label = "W10 Slice 3a acceptance" },
 ]
 
