@@ -163,6 +163,9 @@ nodes = [
     { id = "N102", tickets = [102], label = "W13 Serial capture" },
     { id = "N103", tickets = [103], label = "W14 Names across panels" },
     { id = "N117", tickets = [117], label = "W15 Shorter Lab and<br/>calibration screens" },
+    { id = "N118", tickets = [118], label = "W16 Core's safety faults<br/>in the Lab" },
+    { id = "N119", tickets = [119], label = "Fix: passed when<br/>only recorded" },
+    { id = "N120", tickets = [120], label = "Fix: new sequence<br/>blocks as rows" },
     { id = "N96", tickets = [96], label = "W10 Slice 3a acceptance" },
 ]
 
