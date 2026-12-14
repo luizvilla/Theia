@@ -16,7 +16,7 @@ import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { BoardService } from '../common/board-protocol.js';
 import {
     CalibrationEvent, CalibrationPlan, CalibrationRow, SensorNode, WitnessCheck, calibrationInfo, failedSentence, number,
-    originSentence, powerDialog, readBackCheck, restartCheck, storeDialog, witnessCheck,
+    offsetOnlyLines, originSentence, powerDialog, readBackCheck, restartCheck, storeDialog, witnessCheck,
 } from '../common/calibration.js';
 import { BoardModel } from './board-model.js';
 import { MissionService } from './mission-service.js';
@@ -102,7 +102,7 @@ export class CalibrationWidget extends ReactWidget {
         const witness = this.witnessRun;
         if (this.step === 4 && witness?.done && !this.procedures.boardRun && this.checks.length === 2) {
             const result = witness.calibration?.find((e): e is Witness => e.stage === 'witness');
-            const check = witnessCheck(this.row?.witness ?? 0, result?.point, result ? result.ok : false);
+            const check = witnessCheck(this.row?.witness ?? 0, result?.point, result ? result.ok : false, result?.tolerance_V ?? this.correction?.tolerance_V);
             if (!result) {
                 check.found = witness.done.error ? `stopped: ${witness.done.error.split('\n')[0]}` : 'stopped';
             }
@@ -398,6 +398,8 @@ export class CalibrationWidget extends ReactWidget {
             {this.pointRows(row, this.pointsRun, c)}
             <p data-cal-correction>Gain {number(c.before.gain)} → {number(c.gain)} · offset {number(c.before.offset)} → {number(c.offset)} ·
                 worst point after the correction {c.worst_V.toFixed(2)} V. The power is off.</p>
+            {c.offset_only && c.span_counts !== undefined && <div className='ownstudio-message' data-cal-offset-only>
+                {offsetOnlyLines(c.span_counts).map(line => <div key={line}>{line}</div>)}</div>}
             {c.refused
                 ? <><p className='ownstudio-refused' data-cal-refused>Refused: {c.refused}.</p>
                     <button className='theia-button' data-cal-again onClick={() => this.start()}>Calibrate again</button></>
@@ -414,7 +416,7 @@ export class CalibrationWidget extends ReactWidget {
         const run = this.witnessRun;
         const ask = run?.ask;
         const pending = this.checks.length === 2 && !this.failed && !run;
-        const rows = this.checks.length < 3 && !this.failed ? [...this.checks, witnessCheck(row.witness ?? 0)] : this.checks;
+        const rows = this.checks.length < 3 && !this.failed ? [...this.checks, witnessCheck(row.witness ?? 0, undefined, undefined, this.correction?.tolerance_V)] : this.checks;
         return <>
             <table className='ownstudio-calibration-table' data-cal-checks>
                 <thead><tr><th>Check</th><th>Expected</th><th>Found</th><th></th></tr></thead>

@@ -46,7 +46,8 @@ export const PARTS: PartDef[] = [
     {
         part: 'resistor', kind: 'load', label: 'Resistor', colour: '#2c6f9e',
         ports: [{ id: 'in', label: '+', type: 'power', side: 'left' }],
-        values: [{ key: 'ohm', label: 'Value', unit: 'Ω', default: 33 }],
+        // W6 (W10's bench session): its power rating sets how high a calibration's points may go; 5 W, a bench resistor's usual, until typed.
+        values: [{ key: 'ohm', label: 'Value', unit: 'Ω', default: 33 }, { key: 'watt', label: 'Rating', unit: 'W', default: 5 }],
     },
     // W5 (#91): instruments a driver can set or read (instruments.ts); without a driver the person is asked.
     {

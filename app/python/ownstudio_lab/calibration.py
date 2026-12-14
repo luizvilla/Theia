@@ -48,7 +48,9 @@ PROCEDURE = {
 }
 
 OPEN_LOOP = 2               # Converter/Mode: 0 off, 1 the control loop, 2 the duty set directly (wDuty)
-LINE_TOLERANCE_V = 0.05     # a point off the fitted line by more, or a witness point further from the meter
+LINE_TOLERANCE_V = 0.05     # the least tolerance: a point off the fitted line, or a witness point from the meter
+TOLERANCE_COUNTS = 2        # W10's bench: the tolerance is 2 ADC counts of the sensor (V_LOW1: 0.045 V per count)
+MIN_SPAN_COUNTS = 100       # points closer than this (V_LOW: about 4.5 V) cannot fix a gain: only the offset is corrected
 DEVICETREE_LIMIT = 0.25     # Core2 #44: more than 25 % from the devicetree's (or of the other sign) is refused
 TYPED_LIMIT = 0.20          # frame 37: a typed value this far from the board's is questioned
 STEADY_S = 2.0              # steady: over the last 2 s, the first second's average and the second's
@@ -149,11 +151,19 @@ def plan(mission: pathlib.Path, sensors: dict | None = None) -> dict:
 
 # The correction ------------------------------------------------------------------------------------
 
+def tolerance_V(gain: float) -> float:
+    """How far a point may fall off the line, or a witness point from the meter: 2 ADC counts of the sensor, at least
+    0.05 V (W10's bench session: 0.05 V was one count of V_LOW1, so noise alone failed it)."""
+    return max(LINE_TOLERANCE_V, TOLERANCE_COUNTS * abs(gain))
+
+
 def fit(points, gain, offset) -> dict:
     """Least squares over (meter, board) pairs read with the calibration (gain, offset) in use.
 
     The board's raw value is (board - offset) / gain; the new calibration maps it onto the meter.
-    Three points for two numbers: the residuals show whether the sensor is straight (frame 38)."""
+    Three points for two numbers: the residuals show whether the sensor is straight (frame 38).
+    Points spanning fewer than MIN_SPAN_COUNTS counts cannot fix a gain (W10's bench session: a 50-count
+    span moved the gain by 5 % between runs): the gain in use is kept and only the offset corrected."""
     if len(points) < 2:
         raise CalibrationError("at least two points")
     raws = [(p["board"] - offset) / gain for p in points]
@@ -163,18 +173,26 @@ def fit(points, gain, offset) -> dict:
     spread = sum((r - mean_r) ** 2 for r in raws)
     if spread == 0:
         raise CalibrationError("the points are all the same: no line through them")
-    new_gain = sum((r - mean_r) * (m - mean_m) for r, m in zip(raws, meters)) / spread
-    new_offset = mean_m - new_gain * mean_r
+    span = max(raws) - min(raws)
+    offset_only = span < MIN_SPAN_COUNTS
+    if offset_only:
+        new_gain = gain
+        new_offset = sum(m - gain * r for r, m in zip(raws, meters)) / n
+    else:
+        new_gain = sum((r - mean_r) * (m - mean_m) for r, m in zip(raws, meters)) / spread
+        new_offset = mean_m - new_gain * mean_r
     after = [new_gain * r + new_offset for r in raws]
     residuals = [a - m for a, m in zip(after, meters)]
     return {"gain": new_gain, "offset": new_offset, "after": after, "residuals": residuals,
-            "worst_V": max(abs(r) for r in residuals)}
+            "worst_V": max(abs(r) for r in residuals), "span_counts": span, "offset_only": offset_only,
+            "tolerance_V": tolerance_V(gain)}
 
 
 def refusal(correction: dict, default_gain: float, default_offset: float) -> str | None:
     """Why this correction must not be stored, or None (frame 38, Core2 #44)."""
-    if correction["worst_V"] > LINE_TOLERANCE_V:
-        return (f"a point falls {correction['worst_V']:.2f} V off the line (more than {LINE_TOLERANCE_V} V): "
+    tolerance = correction.get("tolerance_V", LINE_TOLERANCE_V)
+    if correction["worst_V"] > tolerance:
+        return (f"a point falls {correction['worst_V']:.2f} V off the line (more than {tolerance:.2f} V): "
                 "check the meter's range and its probes, then calibrate again")
     for what, new, default in (("gain", correction["gain"], default_gain), ("offset", correction["offset"], default_offset)):
         if not default:
@@ -190,8 +208,8 @@ def questioned(meter: float, board: float) -> bool:
     return abs(meter - board) > TYPED_LIMIT * max(abs(board), 0.5)
 
 
-def witness_ok(meter: float, board: float) -> bool:
-    return abs(meter - board) <= LINE_TOLERANCE_V
+def witness_ok(meter: float, board: float, tolerance: float = LINE_TOLERANCE_V) -> bool:
+    return abs(meter - board) <= tolerance
 
 
 # The runs ------------------------------------------------------------------------------------------
@@ -304,10 +322,12 @@ def run(target, ctx):
         refused = refusal(correction, float(info["rDefaultGain"]), float(info["rDefaultOffset"]))
         result = {"stage": "correction", "sensor": sensor, "points": measured, "before": {"gain": gain, "offset": offset},
                   "gain": correction["gain"], "offset": correction["offset"], "after": correction["after"],
-                  "worst_V": correction["worst_V"], "refused": refused}
+                  "worst_V": correction["worst_V"], "refused": refused, "tolerance_V": correction["tolerance_V"],
+                  "span_counts": round(correction["span_counts"], 1), "offset_only": correction["offset_only"]}
         cases = [{"id": f"CAL.point{i + 1}", "title": f"Point {i + 1}: {p['meter']:g} V on the meter, {p['board']:.3f} V "
                   "on the board, off the corrected line by", "measured": round(correction["residuals"][i], 4), "unit": "V",
-                  "criterion": f"within {LINE_TOLERANCE_V} V", "passed": abs(correction["residuals"][i]) <= LINE_TOLERANCE_V}
+                  "criterion": f"within {correction['tolerance_V']:.2f} V",
+                  "passed": abs(correction["residuals"][i]) <= correction["tolerance_V"]}
                  for i, p in enumerate(measured)]
         cases.append({"id": "CAL.devicetree", "title": "The correction within 25 % of the devicetree's (Core2 #44)",
                       "measured": f"gain {correction['gain']:.5g}, offset {correction['offset']:.5g}",
@@ -315,10 +335,12 @@ def run(target, ctx):
         name = f"calibration-{sensor}"
     else:
         p = measured[0]
-        ok = witness_ok(p["meter"], p["board"])
-        result = {"stage": "witness", "sensor": sensor, "point": p, "ok": ok, "difference_V": p["board"] - p["meter"]}
+        tolerance = tolerance_V(gain)
+        ok = witness_ok(p["meter"], p["board"], tolerance)
+        result = {"stage": "witness", "sensor": sensor, "point": p, "ok": ok, "difference_V": p["board"] - p["meter"],
+                  "tolerance_V": tolerance}
         cases = [{"id": "CAL.witness", "title": f"Witness point {p['volts']:g} V: the board minus your meter",
-                  "measured": round(p["board"] - p["meter"], 4), "unit": "V", "criterion": f"within {LINE_TOLERANCE_V} V",
+                  "measured": round(p["board"] - p["meter"], 4), "unit": "V", "criterion": f"within {tolerance:.2f} V",
                   "passed": ok}]
         name = f"calibration-{sensor}-witness"
     # the record keeps the points and both calibrations, so old values can be put back (frame 38)

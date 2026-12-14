@@ -55,8 +55,9 @@ export type CalibrationEvent =
     | { stage: 'asking'; point: number; of: number; duty: number; volts: number; board: number }
     | { stage: 'off' }
     | { stage: 'correction'; sensor: string; points: CalibrationPoint[]; before: { gain: number; offset: number };
-        gain: number; offset: number; after: number[]; worst_V: number; refused: string | null }
-    | { stage: 'witness'; sensor: string; point: CalibrationPoint; ok: boolean; difference_V: number };
+        gain: number; offset: number; after: number[]; worst_V: number; refused: string | null;
+        tolerance_V?: number; span_counts?: number; offset_only?: boolean }
+    | { stage: 'witness'; sensor: string; point: CalibrationPoint; ok: boolean; difference_V: number; tolerance_V?: number };
 
 /** The procedure as the Lab runs it: one ProcedureInfo per sensor (the checklist and the power dialog use it). */
 export function calibrationInfo(row: CalibrationRow): ProcedureInfo {
@@ -140,13 +141,19 @@ export function restartCheck(gain: number, offset: number, node: SensorNode): Wi
         ok: close(node.rGain, gain) && close(node.rOffset, offset) };
 }
 
-export function witnessCheck(volts: number, point?: CalibrationPoint, ok?: boolean): WitnessCheck {
+export function witnessCheck(volts: number, point?: CalibrationPoint, ok?: boolean, tolerance = LINE_TOLERANCE_V): WitnessCheck {
     return {
-        name: `A new point, ${number(volts)} V: your meter / the board within ${LINE_TOLERANCE_V} V`,
-        expected: `within ${LINE_TOLERANCE_V} V`,
+        name: `A new point, ${number(volts)} V: your meter / the board within ${tolerance.toFixed(2)} V`,
+        expected: `within ${tolerance.toFixed(2)} V`,
         found: point ? `${number(point.meter)} / ${point.board.toFixed(2)} V · ${Math.abs(point.board - point.meter).toFixed(2)} V` : '—',
         ok,
     };
+}
+
+/** W10's bench session: points too close in ADC counts set only the offset; the person learns why and what helps. */
+export function offsetOnlyLines(spanCounts: number): string[] {
+    return [`The points span ${Math.round(spanCounts)} counts: too close to set the gain.`, 'Only the offset is corrected.',
+        'A higher rating on the resistor lets the points go higher.'];
 }
 
 /** The sentence after a failed check (frame 39). */

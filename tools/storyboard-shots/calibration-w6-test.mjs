@@ -221,7 +221,7 @@ await waitFor('the witness point asked', async () => (await tab()).ask === 'numb
 await type(7.5);
 await waitFor('the witness check', async () => !!(await tab()).finished || !!(await tab()).failed, 30000);
 t = await tab();
-check('the witness point agrees within 0.05 V: calibrated, witness ✓ (frame 39)', t.checks.witness?.ok === 'true' && /witness ✓/.test(t.origin)
+check('the witness point agrees within 2 counts (0.09 V): calibrated, witness ✓ (frame 39)', t.checks.witness?.ok === 'true' && /witness ✓/.test(t.origin)
     && /^calibrated \d\d \w{3}/.test(t.origin), JSON.stringify({ w: t.checks.witness, origin: t.origin, failed: t.failed }));
 await page.screenshot({ path: path.join(out, 'w6-05-witness.png') });
 
@@ -242,7 +242,7 @@ await type(7.1);
 await waitFor('the witness check', async () => !!(await tab()).finished || !!(await tab()).failed, 30000);
 t = await tab();
 check('a failed witness check says which check failed and that the old values are back (frame 39)', t.checks.witness?.ok === 'false'
-    && /The check "A new point, 7\.5 V: your meter \/ the board within 0\.05 V" failed/.test(t.failed) && /old values of V_LOW1 are back/.test(t.failed), t.failed);
+    && /The check "A new point, 7\.5 V: your meter \/ the board within 0\.09 V" failed/.test(t.failed) && /old values of V_LOW1 are back/.test(t.failed), t.failed);
 check('the old values back in the board\'s memory and in use', JSON.stringify(memory().V1_LOW) === JSON.stringify(first)
     && /^gain 0\.04\d+/.test(t.now) && Math.abs(Number(/gain ([\d.]+)/.exec(t.now)?.[1]) - first.gain) < 1e-4, JSON.stringify({ memory: memory().V1_LOW, first, now: t.now }));
 await page.screenshot({ path: path.join(out, 'w6-06-witness-failed.png') });

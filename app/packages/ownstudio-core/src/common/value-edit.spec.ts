@@ -92,3 +92,12 @@ test('the power a load takes at 12 V, and what the timeline says', () => {
     assert.equal(valueSummary(canvas, 'resistor', 'ohm', 8200), 'Resistor 10 Ω → 8.2 kΩ');
     assert.equal(valueSummary(canvas, 'dc-source', 'voltage', 48), 'DC source voltage 30 V → 48 V');
 });
+
+test('W6 (W10 bench session): a resistor has a power rating, in watts; a rating below what it takes at 12 V is accepted with a remark', () => {
+    assert.deepEqual(check('resistor', 'watt', '80 W'), { ok: true, value: 80 });
+    assert.deepEqual(check('resistor', 'watt', '80'), { ok: true, value: 80 });
+    assert.equal(check('resistor', 'watt', '0').ok, false);
+    const low = check('resistor', 'watt', '5');
+    assert.ok(low.ok && /14\.4 W/.test(low.remark ?? '') && /5 W/.test(low.remark ?? ''), JSON.stringify(low));
+    assert.equal(check('resistor', 'watt', '12 V').ok, false);
+});

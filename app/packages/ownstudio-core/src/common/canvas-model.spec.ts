@@ -61,8 +61,8 @@ test('one board; adding a part gives it an id, a place and its default values', 
     const r1 = addPart(c, 'resistor', 410.4, 80) as { canvas: Canvas };
     const r2 = addPart(r1.canvas, 'resistor', 410, 200) as { canvas: Canvas };
     assert.deepEqual(r2.canvas.nodes.slice(1), [
-        { id: 'resistor', part: 'resistor', x: 410, y: 80, values: { ohm: 33 } },
-        { id: 'resistor-2', part: 'resistor', x: 410, y: 200, values: { ohm: 33 } },
+        { id: 'resistor', part: 'resistor', x: 410, y: 80, values: { ohm: 33, watt: 5 } },
+        { id: 'resistor-2', part: 'resistor', x: 410, y: 200, values: { ohm: 33, watt: 5 } },
     ]);
     assert.deepEqual(addPart(c, 'flux-capacitor', 0, 0), { reason: 'flux-capacitor is not a part OwnStudio knows.' });
 });
@@ -88,7 +88,7 @@ test('F3: the bench shortcut adds 30 V on HIGH and 33 Ω on LOW1, wiring parts a
     const fresh = withBenchSourceAndLoad({ nodes: [{ id: 'board', part: 'twist' }], wires: [] }, spot);
     assert.equal(simulationMissing(fresh), undefined);
     assert.deepEqual(fresh.nodes.map(n => [n.part, n.values]), [
-        ['twist', undefined], ['dc-source', { voltage: 30, limit: 1 }], ['resistor', { ohm: 33 }]]);
+        ['twist', undefined], ['dc-source', { voltage: 30, limit: 1 }], ['resistor', { ohm: 33, watt: 5 }]]);
 
     // A source the user placed and set to 24 V is wired, not replaced; a second run changes nothing.
     const placed: Canvas = { nodes: [{ id: 'board', part: 'twist' }, { id: 'dc-source', part: 'dc-source', values: { voltage: 24 } }], wires: [] };

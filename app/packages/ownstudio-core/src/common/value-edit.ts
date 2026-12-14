@@ -17,10 +17,11 @@ const UNIT_WORDS: Record<string, { unit: string; words: string; name: string }> 
     V: { unit: 'V', words: 'volts', name: 'a voltage' }, A: { unit: 'A', words: 'amperes', name: 'a current' },
     'Ω': { unit: 'Ω', words: 'ohms', name: 'a resistance' }, ohm: { unit: 'Ω', words: 'ohms', name: 'a resistance' },
     ohms: { unit: 'Ω', words: 'ohms', name: 'a resistance' }, R: { unit: 'Ω', words: 'ohms', name: 'a resistance' },
+    W: { unit: 'W', words: 'watts', name: 'a power' },
     H: { unit: 'H', words: 'henries', name: 'an inductance' }, F: { unit: 'F', words: 'farads', name: 'a capacitance' },
 };
 const SCALE: Record<string, number> = { '': 1, p: 1e-12, n: 1e-9, u: 1e-6, 'µ': 1e-6, 'μ': 1e-6, m: 1e-3, k: 1e3, K: 1e3, M: 1e6, G: 1e9 };
-const EXAMPLES: Record<string, string> = { 'Ω': '33, 8k2 or 4R7', V: '30 or 29.5', A: '1 or 500m', H: '33u', F: '14.1u or 100n' };
+const EXAMPLES: Record<string, string> = { W: '5 or 80', 'Ω': '33, 8k2 or 4R7', V: '30 or 29.5', A: '1 or 500m', H: '33u', F: '14.1u or 100n' };
 
 /** "8k2" → 8200, "4R7" → 4.7, "33 µH" → 33e-6, "29,5" → 29.5; the reason when it is not a value in `unit`. */
 export function parseValue(text: string, unit: string): number | { reason: string } {
@@ -125,6 +126,17 @@ export function checkValue(canvas: Canvas, nodeId: string, key: string, text: st
         }
         return { ok: true, value };
     }
+    if (def.kind === 'load' && key === 'watt') {
+        if (value <= 0) {
+            return { ok: false, reason: `A resistor's rating is above 0 W.${stays}` };
+        }
+        const ohm = node.values?.ohm ?? def.values.find(v => v.key === 'ohm')?.default ?? 0;
+        const takes = ohm > 0 ? loadPower(ohm) : 0;
+        if (takes > value) {
+            return { ok: true, value, remark: `${shown}: accepted. At ${LOAD_VOLTAGE} V, ${eng(ohm, 'Ω')} takes ${eng(takes, 'W')}, above its ${shown} rating.` };
+        }
+        return { ok: true, value };
+    }
     if (def.kind === 'load' && key === 'current') {
         // W5: an electronic load's current, bounded by its port's rating.
         if (value <= 0) {
@@ -145,6 +157,6 @@ export function valueSummary(canvas: Canvas, nodeId: string, key: string, value:
     const node = canvas.nodes.find(n => n.id === nodeId)!;
     const def = partDef(node.part)!;
     const spec = def.values.find(v => v.key === key)!;
-    const name = def.values.length > 1 ? `${def.label} ${spec.label.toLowerCase()}` : def.label;
+    const name = def.values.length > 1 && spec.label !== 'Value' ? `${def.label} ${spec.label.toLowerCase()}` : def.label;
     return `${name} ${eng(node.values?.[key] ?? spec.default, spec.unit)} → ${eng(value, spec.unit)}`;
 }

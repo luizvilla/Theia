@@ -2,7 +2,7 @@
 // W6 (#92, frames 35-39): the calibration's sentences and the witness checks.
 import * as assert from 'assert';
 import { test } from 'node:test';
-import { CalibrationRow, SensorNode, calibrationLine, originSentence, powerDialog, readBackCheck, restartCheck, witnessCheck } from './calibration.js';
+import { CalibrationRow, SensorNode, calibrationLine, originSentence, offsetOnlyLines, powerDialog, readBackCheck, restartCheck, witnessCheck } from './calibration.js';
 
 const row: CalibrationRow = { sensor: 'V1_LOW', label: 'V_LOW1', object: 'Measurements/rV1Low_V', port: 'LOW1', kind: 'voltage',
     meter: 'a voltmeter across LOW1', points: [3, 6, 9], witness: 7.5, load: '33 Ω on LOW1, 2.5 W at most' };
@@ -49,4 +49,11 @@ test('W9 (Q296): the Inspector line of a sensor from its Sensors node', () => {
     // A store waits for the restart: the status says so.
     assert.strictEqual(calibrationLine(node({ rOrigin: 'unknown', rStatus: 'stored: in use after a restart' })),
         "gain 0.045 · offset −92.2 · stored before calibration metadata: probably the factory's · stored: in use after a restart");
+});
+
+test('W10 bench session: the witness check names the tolerance the board gave (2 counts), and an offset-only correction says why', () => {
+    assert.strictEqual(witnessCheck(4, { volts: 4, duty: 0.167, meter: 3.369, board: 3.3658 }, true, 0.09).expected, 'within 0.09 V');
+    assert.strictEqual(witnessCheck(4).expected, 'within 0.05 V');
+    assert.deepStrictEqual(offsetOnlyLines(52.4), ['The points span 52 counts: too close to set the gain.', 'Only the offset is corrected.',
+        'A higher rating on the resistor lets the points go higher.']);
 });

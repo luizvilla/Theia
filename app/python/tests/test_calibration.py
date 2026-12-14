@@ -369,3 +369,38 @@ class Settling(unittest.TestCase):
         from ownstudio_lab.calibration import CalibrationError
         with self.assertRaisesRegex(CalibrationError, "did not settle"):
             self.steady(lambda t: 2.0 + 0.05 * t)      # 0.05 V/s: still charging
+
+
+class SpanAndTolerance(unittest.TestCase):
+    """W10's bench session (2026-12-14): V_LOW1 moves 0.045 V per ADC count; points over about 50 counts gave gains
+    0.04445, 0.04467 and 0.04702 from one run to the next (11.68 V on the meter where the board read 11.98 V)."""
+
+    BENCH = [{"volts": 2.0, "duty": 0.083, "meter": 2.01, "board": 2.0432},      # run 3, read with 0.044665, -89.3652
+             {"volts": 3.5, "duty": 0.146, "meter": 2.925, "board": 2.8463},
+             {"volts": 5.0, "duty": 0.208, "meter": 4.27, "board": 4.18}]
+
+    def test_a_narrow_span_corrects_the_offset_only(self):
+        c = calibration.fit(self.BENCH, 0.044665, -89.3652)
+        self.assertTrue(c["offset_only"])
+        self.assertLess(c["span_counts"], calibration.MIN_SPAN_COUNTS)
+        self.assertEqual(c["gain"], 0.044665)
+        raws = [(p["board"] + 89.3652) / 0.044665 for p in self.BENCH]
+        expected = sum(p["meter"] - 0.044665 * r for p, r in zip(self.BENCH, raws)) / 3
+        self.assertAlmostEqual(c["offset"], expected, places=6)
+
+    def test_a_wide_span_fits_gain_and_offset(self):
+        gain, offset = 0.0445, -91.0
+        points = [{"volts": v, "duty": 0, "meter": v, "board": (v - 0.9 + 0.0) * 1.0} for v in (4.3, 8.5, 12.4)]
+        c = calibration.fit(points, gain, offset)
+        self.assertFalse(c["offset_only"])
+        self.assertGreater(c["span_counts"], calibration.MIN_SPAN_COUNTS)
+
+    def test_the_line_tolerance_is_two_counts_of_the_sensor(self):
+        self.assertAlmostEqual(calibration.tolerance_V(0.045), 0.09)
+        self.assertEqual(calibration.tolerance_V(0.001), calibration.LINE_TOLERANCE_V)   # never under 0.05 V
+        within = {"worst_V": 0.07, "gain": 0.045, "offset": -92.0, "tolerance_V": 0.09}
+        self.assertIsNone(calibration.refusal(within, 0.045, -92.203))
+        beyond = dict(within, worst_V=0.12)
+        self.assertIn("0.12 V off the line", calibration.refusal(beyond, 0.045, -92.203))
+        self.assertTrue(calibration.witness_ok(3.369, 3.30, 0.09))
+        self.assertFalse(calibration.witness_ok(3.369, 3.25, 0.09))
