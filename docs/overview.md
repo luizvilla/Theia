@@ -102,12 +102,12 @@ flowchart LR
   end
 
   subgraph S3B["Slice 3b · libraries, updates, sharing"]
-    N109["🔨 #109 L1 Pins and Libraries"]:::wip
-    N110["🔨 #110 L2 Updates"]:::wip
-    N111["🔨 #111 L3 Sign-in and Sharing"]:::wip
-    N112["🔨 #112 L4 People and<br/>the gallery"]:::wip
-    N113["🔨 #113 L5 Get them"]:::wip
-    N114["🔨 #114 L6 Edit a library,<br/>Propose to OwnTech"]:::wip
+    N109["✓ #109 L1 Pins and Libraries"]:::done
+    N110["✓ #110 L2 Updates"]:::done
+    N111["✓ #111 L3 Sign-in and Sharing"]:::done
+    N112["✓ #112 L4 People and<br/>the gallery"]:::done
+    N113["✓ #113 L5 Get them"]:::done
+    N114["✓ #114 L6 Edit a library,<br/>Propose to OwnTech"]:::done
     N116["👤 #116 GitHub OAuth app<br/>(Luiz)"]:::open
     N115["🔨👤 #115 L7 Slice 3b acceptance"]:::blocked
   end
