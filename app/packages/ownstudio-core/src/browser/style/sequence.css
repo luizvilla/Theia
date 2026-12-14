@@ -25,7 +25,7 @@
 .ownstudio-sequence .ownstudio-chip-c text, .ownstudio-sequence .ownstudio-chip-m text { fill: #16211f !important; font-weight: 600 !important; }
 
 /* each layer casts a small shadow on the one below it (not the sequence itself, not the palette) */
-.ownstudio-sequence .ownstudio-seq-block .ownstudio-seq-block > .blocklyPath { filter: url(#ownstudio-seq-shadow); }
+.ownstudio-sequence .ownstudio-seq-block .ownstudio-seq-block > .blocklyPath { filter: var(--ownstudio-seq-shadow); }    /* this tab's own filter (#120) */
 .ownstudio-sequence .ownstudio-seq-lines { fill: none !important; stroke-width: 1.5px; }
 /* selected: a light outline, not the yellow of the drop line; a held block lets the line show through it */
 .ownstudio-sequence .blocklyDragging { opacity: 0.75; }

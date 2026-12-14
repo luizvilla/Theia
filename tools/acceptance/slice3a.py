@@ -98,6 +98,7 @@ def slice3a_stages(run, trial):
                     env={"OWNSTUDIO_STORYBOARD_RUN_PACE": "300"}, before=unpublished_probe)),
         ("w3", unit("w3", "W3 serial data link, power characters", "serial-w3-test.mjs", before=prepared("serial-w3-test.mjs", True))),
         ("w4", unit("w4", "W4 sequences: the palette's blocks, chips typed in place, Edit as Python", "sequence-w4-test.mjs")),
+        ("seq-120", unit("seq-120", "#120 a second sequence draws its blocks as the first", "sequence-second-test.mjs")),
         ("w4-back", unit("w4-back", "W4 sequences: back from Python, refusals", "sequence-w4-back-test.mjs")),
         ("w4-run", unit("w4-run", "W4 sequences: a run on the fake Twist, its record", "sequence-w4-run-test.mjs",
                         env={"OWNSTUDIO_STORYBOARD_RUN_PACE": "5"})),
