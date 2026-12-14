@@ -98,11 +98,11 @@ flowchart LR
     N101["✓ #101 W12 Serial commands<br/>both ways"]:::done
     N102["✓ #102 W13 Serial capture"]:::done
     N103["✓ #103 W14 Names across panels"]:::done
-    N117["🔨 #117 W15 Shorter Lab and<br/>calibration screens"]:::open
+    N117["🔨 #117 W15 Shorter Lab and<br/>calibration screens"]:::wip
     N118["🔨 #118 W16 Core's safety faults<br/>in the Lab"]:::wip
     N119["✓ #119 Fix: passed when<br/>only recorded"]:::done
     N120["✓ #120 Fix: new sequence<br/>blocks as rows"]:::done
-    N121["🔨 #121 W17 Spinning OwnTech<br/>logo while waiting"]:::open
+    N121["✓ #121 W17 Spinning OwnTech<br/>logo while waiting"]:::done
     N96["✓ #96 W10 Slice 3a acceptance"]:::done
   end
 
