@@ -44,6 +44,8 @@ class SequenceError(Exception):
 
 
 SAMPLE_PERIOD_S = 0.1       # the live bar's rate (frame 32)
+NOTHING_TO_REPORT = "nothing to report: the sequence captures and checks nothing (add a Capture or a Check block)"
+_FILES_SOMETHING = re.compile(r"^[^#\n]*\.(capture|check)\(", re.MULTILINE)
 
 
 def live_label(path: str) -> str:
@@ -154,6 +156,13 @@ class Sequence:
         on the board, opens every instrument driver of the canvas, before any power (W5): a driver
         that does not answer stops the run while the converter is still off."""
         self._step()
+        # #119: a sequence with nothing to file is refused here, before any power, not at its report
+        try:
+            source = open(self._source, encoding="utf-8").read()
+        except OSError:
+            source = None
+        if source is not None and not _FILES_SOMETHING.search(source):
+            raise SequenceError(NOTHING_TO_REPORT)
         if self.target.kind == "board":
             for name, instrument in self.instruments.items():
                 try:
@@ -304,7 +313,7 @@ class Sequence:
         if self.rows:
             files["live.csv"] = self._live_csv()
         if not cases:
-            raise SequenceError("nothing to report: the sequence captured and checked nothing")
+            raise SequenceError(NOTHING_TO_REPORT)
         versions = {f"instrument: {n}": idn for n, idn in self.identities.items()}
         self.close()
         passed = self.ctx.record(f"{name}-{self.target.kind}", name.upper().replace("-", "_"), "L1", cases,

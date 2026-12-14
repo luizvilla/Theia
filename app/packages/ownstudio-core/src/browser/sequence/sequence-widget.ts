@@ -375,8 +375,11 @@ export class SequenceWidget extends BaseWidget {
         if (this.problems.length) {
             const head = document.createElement('div');
             head.className = 'ownstudio-sequence-refusals-head';
-            head.textContent = this.problems.length === 1 ? 'This sequence cannot run yet: one value is refused.'
-                : `This sequence cannot run yet: ${this.problems.length} values are refused.`;
+            // #119: "captures and checks nothing" is the sequence's own refusal, not a value's
+            const values = this.problems.filter(p => p.path.length || p.field).length;
+            head.textContent = !values ? 'This sequence cannot run yet.'
+                : values === 1 ? 'This sequence cannot run yet: one value is refused.'
+                    : `This sequence cannot run yet: ${values} values are refused.`;
             this.refusalsNode.append(head);
             for (const problem of this.problems) {
                 const block = byPath.get(problem.path.join('.'));
