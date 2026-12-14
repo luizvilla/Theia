@@ -171,8 +171,15 @@ await shot('thread2-3-code.png');
 // --- 4. the source on the canvas ------------------------------------------------------------------------------------------
 await canvasTab();
 await outside();
-await click(`${CANVAS} .react-flow__node[data-id="dc-source"] .ownstudio-node-head`);
-await typeIn(`${INSPECTOR} [data-field-label="Voltage"] input`, '24');
+// Back from main.cpp the canvas needs a moment: wait for the source and its Voltage field before typing.
+const sourceHead = `${CANVAS} .react-flow__node[data-id="dc-source"] .ownstudio-node-head`;
+const voltageField = `${INSPECTOR} [data-field-label="Voltage"] input`;
+await until(() => box(sourceHead), v => !!v, 30000);
+for (let attempt = 0; attempt < 3 && !await box(voltageField); attempt++) {
+    await click(sourceHead);
+    await until(() => box(voltageField), v => !!v, 5000);
+}
+check(await typeIn(voltageField, '24'), 'the source\'s Voltage in the Inspector, back from main.cpp');
 l = await until(lists, v => /^Circuit · 24 V on HIGH/.test(v.simulation.lines.circuit ?? ''));
 check(/^Circuit · 24 V on HIGH/.test(l.simulation.lines.circuit ?? ''), `the source set to 24 V: ${l.simulation.lines.circuit}`);
 w = await until(wiring, v => v.texts.includes('Supply 24 V · limit 1 A'), 30000);
