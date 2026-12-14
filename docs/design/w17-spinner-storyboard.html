@@ -63,10 +63,10 @@ p{margin:0;max-width:70ch}
 .c .logo .p1{animation-delay:0s}.c .logo .p3{animation-delay:.3s}.c .logo .p2{animation-delay:.6s}.c .logo .p4{animation-delay:.9s}
 @keyframes chase{0%,100%{opacity:.25}20%{opacity:1}50%{opacity:.25}}
 /* D · C without the turn: the mark stands still, only the arms light in turn */
-.d .logo polygon{animation:one 1.2s linear infinite;opacity:.25}
-/* one arm lit at a time: each holds its quarter of the cycle, then hands over */
-@keyframes one{0%,23%{opacity:1}25%,100%{opacity:.25}}
-.d .logo .p1{animation-delay:0s}.d .logo .p3{animation-delay:.3s}.d .logo .p2{animation-delay:.6s}.d .logo .p4{animation-delay:.9s}
+.d .logo polygon{animation:ray 1.6s linear infinite;opacity:.2}
+/* one ray at a time, clockwise: it lights fast, then fades over the next two rays, so the light moves smoothly */
+@keyframes ray{0%{opacity:.2}5%{opacity:1}35%,100%{opacity:.2}}
+.d .logo .r0{animation-delay:0.0s}.d .logo .r1{animation-delay:0.2s}.d .logo .r2{animation-delay:0.4s}.d .logo .r3{animation-delay:0.6s}.d .logo .r4{animation-delay:0.8s}.d .logo .r5{animation-delay:1.0s}.d .logo .r6{animation-delay:1.2s}.d .logo .r7{animation-delay:1.4s}
 /* every option: someone who asks the system for reduced motion sees the mark still */
 @media (prefers-reduced-motion:reduce){.logo,.logo polygon{animation:none!important;opacity:1!important}}
 body.still .logo,body.still .logo polygon{animation:none!important;opacity:1!important}
@@ -87,12 +87,16 @@ body.still .logo,body.still .logo polygon{animation:none!important;opacity:1!imp
 </div>
 <script>
 (function(){
-  /* app/packages/ownstudio-core/branding/logos/logomark.svg; arms named clockwise from the top right: p1, p3, p2, p4 */
+  /* app/packages/ownstudio-core/branding/logos/logomark.svg, each arm (p1..p4, clockwise from the top right: p1, p3, p2, p4) cut into its two rays; r0..r7 clockwise from the top */
   const mark = s => `<svg class="logo" viewBox="0 0 1500 1500" style="transform-origin:50% 50%" aria-label="waiting">
-    <polygon class="p1" points="1052.2 728.5 1286 613.3 1218.1 475.5 925.6 619.6 1042.4 274.2 896.8 224.9 741.1 686.2 1052.2 728.5"/>
-    <polygon class="p2" points="476 763.4 214 890.4 281 1028.6 556.7 895 445.6 1223.7 591.2 1272.9 750.5 800.9 476 763.4"/>
-    <polygon class="p3" points="722.5 997.9 865.6 1282.1 1002.9 1213 860.2 929.5 1207.5 1038.6 1253.5 892 962.5 800.9 722.5 997.9"/>
-    <polygon class="p4" points="754.2 509.4 607.4 217.9 470.1 287 612.2 569.2 264.5 460 218.4 606.6 520.7 703.7 754.2 509.4"/></svg>`;
+    <polygon class="p1 r0" points="1052.2 728.5 925.6 619.6 1042.4 274.2 896.8 224.9 741.1 686.2"/>
+    <polygon class="p1 r1" points="1052.2 728.5 1286 613.3 1218.1 475.5 925.6 619.6"/>
+    <polygon class="p3 r2" points="722.5 997.9 860.2 929.5 1207.5 1038.6 1253.5 892 962.5 800.9"/>
+    <polygon class="p3 r3" points="722.5 997.9 865.6 1282.1 1002.9 1213 860.2 929.5"/>
+    <polygon class="p2 r4" points="476 763.4 556.7 895 445.6 1223.7 591.2 1272.9 750.5 800.9"/>
+    <polygon class="p2 r5" points="476 763.4 214 890.4 281 1028.6 556.7 895"/>
+    <polygon class="p4 r6" points="754.2 509.4 612.2 569.2 264.5 460 218.4 606.6 520.7 703.7"/>
+    <polygon class="p4 r7" points="754.2 509.4 607.4 217.9 470.1 287 612.2 569.2"/></svg>`;
   const places = theme => `<div class="board ${theme}" style="${theme==='light'?'background:#e3eae7;color:#16211f':''}">
     <div class="place"><span class="lbl">Start-up screen · ${theme}</span>
       <div class="start">${mark()}<span class="name">OwnStudio</span><span class="sub">Opening twist-setup…</span></div></div>
@@ -111,7 +115,7 @@ body.still .logo,body.still .logo polygon{animation:none!important;opacity:1!imp
      ['With four arms, every quarter turn lands on the same logo.', 'The rest keeps the mark readable, even at 14 px.', 'Reads as a clock ticking.']],
     ['63', 'c', 'C · arms lighting in turn', 'The arms light one after the other, clockwise, while the mark turns slowly.',
      ['The most "OwnTech": the four arms are the logo.', 'At 14 px the arms are small: the light reads more than the turn.', 'The busiest of the three.']],
-    ['64', 'd', 'D · arms lighting, the logo still', 'As C, without the turn: one arm lit at a time, clockwise.',
+    ['64', 'd', 'D · arms lighting, the logo still', 'The logo still: its eight rays light one after the other, clockwise, each fading as the next lights.',
      ['The logo always reads as the logo.', 'The calmest of the four.', 'At 14 px the light still shows that it waits.']],
   ];
   document.getElementById('frames').innerHTML = F.map(([n, cls, title, lede, notes]) => `
