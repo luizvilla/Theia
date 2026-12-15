@@ -72,7 +72,7 @@ flowchart LR
     N28["✓ #28 Specify slice 2"]:::done
     N29["✓ #29 Specify slice 3a<br/>the Lab"]:::done
     N85["✓ #85 Specify slice 3b<br/>libraries, sharing"]:::done
-    N30["👤 #30 Specify slice 4"]:::open
+    N30["👤 #30 Specify slice 4"]:::wip
     N104["👤 #104 Widgets for slow code:<br/>what modular brings"]:::open
     N97["✓ #97 Blockly for<br/>the firmware?"]:::done
     F4["slice 4 build units"]:::fog
@@ -89,7 +89,7 @@ flowchart LR
     N89["✓ #89 W3 Serial link,<br/>classic examples"]:::done
     N90["✓ #90 W4 Blockly sequences"]:::done
     N91["✓ #91 W5 Instrument drivers"]:::done
-    N95["🔨👤 #95 W9 Calibration metadata<br/>in Core (PR)"]:::wip
+    N95["⏳🔨👤 #95 W9 Calibration metadata<br/>in Core (PR)"]:::stale
     N92["✓ #92 W6 Calibrate sensors"]:::done
     N93["✓ #93 W7 Requirement badges"]:::done
     N94["✓ #94 W8 The run guard"]:::done

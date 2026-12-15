@@ -794,3 +794,16 @@ Drawn in [frames 49–55](design/slice-3-storyboards.html): frame 49 is the cata
 | Q353 | Acceptance as slice 3a: an automated runner, three clean runs on the stand-in GitHub, the regression and navigation; then one session with Luiz on the real GitHub (sign in, Share private, Invite a second account, open from the gallery, Get them); no board, no power? | Yes | Yes. | L7 |
 
 Consequences: slice 3b is specified; units L1–L7 in [plan: Slice 3b](plan.md#slice-3b-libraries-updates-sharing), frames 31, 45–57; [Specify slice 3b](https://github.com/luizvilla/Theia/issues/85) closes.
+
+## Round 48 (2026-12-16): specifying slice 4, setup skills and AI takeover
+
+From [Specify slice 4: setup skills and AI takeover](https://github.com/luizvilla/Theia/issues/30). Today the Twist ships one `AGENTS.md` (the power rule first) and no skills; the AI takeover menu item is hidden until slice 4.
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q354 | Slice 4 holds the setup skills, the AI takeover and signing in without a terminal ([#49](https://github.com/luizvilla/Theia/issues/49), its first unit); a lab's own AI endpoint leaves it (an Open VSX extension such as Cline reaches one); [#104](https://github.com/luizvilla/Theia/issues/104) stays its own ticket? | Yes | Yes. | slice 4 |
+| Q355 | The skills are copied into the setup folder when the setup is created, beside `AGENTS.md`; a newer version is offered in Settings › Updates as libraries are (slice 3b); a skill the student edited is never overwritten? | Yes | Yes. Luiz asked what "setup" means here: the setup folder, the git folder OwnStudio opens (setup.yaml, main.cpp, ownstudio/), so the skills are in the timeline and the student's to edit. | slice 4 |
+| Q356 | Four first skills: the OwnTech SDK's setup calls, the Twist (ports, ratings, wiring, safety), tuning a buck controller, and working in OwnStudio (simulator, sequences, records); `AGENTS.md` shrinks to the power rule and an index of the skills? | Yes | Yes. Working in OwnStudio is a critical skill and could be linked to highlighting parts of the window to help the person, an ad-hoc tutorial. | Q360 |
+| Q357 | The AI tab shows the setup's skills as small buttons, what each covers on hover, a click opens it, an edited one marked "edited"? | Yes | Yes. | slice 4 |
+| Q358 | A skill is checked automatically for form and for naming only Core functions that exist in the setup's Core; by hand with Luiz's account before a release, on a small task set per skill on a fixture setup, each result scored? | Yes | Yes, as a succession of tests Luiz launches by hand, so skills are always tested the same way. | Q361 |
+| Q359 | The AI takeover is (A) reruns of one sequence unchanged, (B) a tuning loop on the firmware's writable data objects, no reflash, or (C) code changes, rebuilt and flashed, allowed too? | B | C: code changes are allowed, that is how Luiz uses it; each change goes to the timeline, so it can be undone. The spec's "any setup change revokes it" no longer holds as written. | Q362–Q364 |
