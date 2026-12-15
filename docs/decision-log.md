@@ -817,3 +817,12 @@ From [Specify slice 4: setup skills and AI takeover](https://github.com/luizvill
 | Q362 | During a takeover the status bar turns the takeover's colour with a countdown and Stop, always visible; the Lab's Run reads "AI running: run 3"; nothing else changes? | Yes | Yes. | slice 4 |
 | Q363 | In slice 4 the agent can point at a part of the window, from a fixed list of names, with a yellow outline and a one-sentence bubble; the working-in-OwnStudio skill lists the names; an ad-hoc pointer, not a tutorial? | Yes | Yes. | slice 4 |
 | Q364 | The skill tests Luiz launches by hand drive OwnStudio as the window tests do (on the virtual screen): a fresh copy of the example per task, the task typed into the AI tab, the result checked (builds, simulated overshoot, the right Core call, the pointer), one report per skill and agent compared with the last run; a flag runs one skill or one agent? | Yes (B) | Yes. Luiz first asked how it would happen: one command from a terminal, nothing to click, a report at the end; (A) without the window was faster but could not test the pointer. | slice 4 |
+
+## Round 50 (2026-12-16): specifying slice 4, sign-in, the agent's tools, the takeover's goal
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q365 | (#49) After an install, the AI tab starts the agent's own browser login with the binary OwnStudio installed (the student's Claude or ChatGPT subscription); the login kept in the agent's usual folder; "Signed in as …", and "Sign in again" when it expires; no API key field in slice 4? | Yes | Luiz asked for a storyboard first: frame 68. | frame 68 |
+| Q366 | The AI tab's agents get OwnStudio's tools: build, simulate, read the last record and point, always; flash and run on the board only during a takeover, the tool checking it (the power token never leaves OwnStudio); outside one, "ask the person to press Run"? | Yes | Yes. | slice 4, ADR 0031 |
+| Q367 | The takeover dialog names the sequence, the 30 minutes, the bench sentence (Q223) and a Goal line filled from the requirements the sequence checks; Start sends the grant and the goal to the chat? | Yes | Changed: the takeover first has the agent ask the student questions (as the grilling skill does) until the objective is clear and measurable; AI works best when the person answers questions rather than gives orders. Drawn in frame 69. | frames 69, 70 |
+| Q368 | Frames 68–72 reviewed before the units? | Yes | Yes; 68–73 with the goal questions. | storyboard |
