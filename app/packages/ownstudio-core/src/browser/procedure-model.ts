@@ -372,6 +372,10 @@ export class ProcedureModel {
         await ended;
     }
     protected restoring = false;
+    /** True from a board run's end until the board link is back: who acts on that end waits for it (the overnight W6 run). */
+    get boardLinkReturning(): boolean {
+        return this.restoring;
+    }
 
     protected receive(runId: number, event: ProcedureEvent): void {
         // A very short procedure may emit before start()'s RPC response carries

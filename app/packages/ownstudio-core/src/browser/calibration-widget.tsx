@@ -140,7 +140,7 @@ export class CalibrationWidget extends ReactWidget {
             }
         }
         const witness = this.witnessRun;
-        if (this.step === 4 && witness?.done && !this.procedures.boardRun && this.checks.length === 2) {
+        if (this.step === 4 && witness?.done && !this.procedures.boardRun && !this.procedures.boardLinkReturning && this.checks.length === 2) {
             const result = witness.calibration?.find((e): e is Witness => e.stage === 'witness');
             const check = witnessCheck(this.row?.witness ?? 0, result?.point, result ? result.ok : false, result?.tolerance_V ?? this.correction?.tolerance_V);
             if (!result) {
@@ -205,7 +205,7 @@ export class CalibrationWidget extends ReactWidget {
 
     /** The bridge has the board back once the run's process has ended and the link is open again. */
     protected async linked(): Promise<void> {
-        for (let i = 0; i < 100 && !this.board.link; i++) {
+        for (let i = 0; i < 100 && (!this.board.link || this.procedures.boardLinkReturning); i++) {
             await new Promise(resolve => setTimeout(resolve, 100));
         }
     }
