@@ -228,6 +228,10 @@ _Avoid_: preflight, interlock (that is hardware)
 The user's grant to the AI agent to run one test sequence on the board, power included, for a limited time, ended by any failed check, any change to the setup, or Stop.
 _Avoid_: autopilot, unattended mode
 
+**Takeover grilling**:
+The questions the agent asks the person when an AI takeover starts, one at a time, each with a recommended answer, until the objective can be measured.
+_Avoid_: interview, briefing, prompt
+
 **Power token**:
 OwnStudio's one-time permission for one run to switch the converter on, given by the person's confirmation or by AI takeover; a guard against mistakes, not against programs running as the user.
 _Avoid_: interlock (that is hardware), lock

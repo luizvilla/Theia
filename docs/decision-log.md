@@ -826,3 +826,13 @@ From [Specify slice 4: setup skills and AI takeover](https://github.com/luizvill
 | Q366 | The AI tab's agents get OwnStudio's tools: build, simulate, read the last record and point, always; flash and run on the board only during a takeover, the tool checking it (the power token never leaves OwnStudio); outside one, "ask the person to press Run"? | Yes | Yes. | slice 4, ADR 0031 |
 | Q367 | The takeover dialog names the sequence, the 30 minutes, the bench sentence (Q223) and a Goal line filled from the requirements the sequence checks; Start sends the grant and the goal to the chat? | Yes | Changed: the takeover first has the agent ask the student questions (as the grilling skill does) until the objective is clear and measurable; AI works best when the person answers questions rather than gives orders. Drawn in frame 69. | frames 69, 70 |
 | Q368 | Frames 68–72 reviewed before the units? | Yes | Yes; 68–73 with the goal questions. | storyboard |
+
+## Round 51 (2026-12-16): specifying slice 4, grilling and imported skills
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q369 | The storyboard frames are approximations, enough for the decisions; each unit's window test shoots the real window at the same frame for Luiz to compare before the unit closes? | Yes | Yes. Luiz asked whether an approximation is enough. | slice 4 units |
+| Q367 (again) | How the objective is agreed | | Not a skill of its own: grilling is a setup skill, and pressing AI takeover makes the agent start it by itself. | Q370 |
+| Q370 | A fifth setup skill, grilling, adapted from Matt Pocock's for students and credited (MIT); AI takeover starts it by itself; a student may ask for it any time? | Yes | Yes. | slice 4 |
+| Q371 | "Takeover grilling" names that moment; "grilling" stays the skill's name? | Yes | Yes (Luiz proposed "AI takeover grill"). | glossary |
+| Q372 | Add skill… in the AI tab's skills row, from a folder on disk or a GitHub repository URL; copied into the setup as one timeline dot, shown with the others, its licence and source on hover; both agents read it; Claude Code's plugins and marketplaces stay outside OwnStudio? | Yes | Yes. Luiz asked how he would import skills such as Matt Pocock's. | slice 4 |
