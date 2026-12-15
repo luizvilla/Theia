@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slice 4 storyboard: sign-in, skills, AI takeover, the pointer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Frames 68-73 (#30, rounds 48-50): signing in without a terminal, the setup skills in the AI tab, the AI takeover
+   (its goal questions, its dialog, a run, its end) and the agent pointing at a part of the window. */
+:root{
+  --page:#e9eeec; --ink:#16211f; --muted:#5a6a64; --line:#cad5d0; --accent:#b89a00; --accent-soft:#f6eeb8;
+  --w-bg:#1a2321; --w-panel:#1f2a28; --w-side:#16201e; --w-line:#33433f; --w-ink:#e2ebe8; --w-muted:#8ea29c;
+  --green:#2f8a55; --grey:#3a4744; --grey-ink:#b9c7c2; --red:#8f2f2a; --yellow:#f0dc55; --status:#1f5a46;
+  --take:#e0a23b; --take-soft:#3b2f17;
+  --f-display:"Space Grotesk",system-ui,sans-serif; --f-body:Inter,system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root{--page:#0e1413;--ink:#e4edea;--muted:#91a39d;--line:#2c3a37;--accent:#f0dc55;--accent-soft:#3a3615;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 var(--f-body);padding:32px 16px 64px}
+.wrap{max-width:1500px;margin:0 auto;display:grid;gap:44px}
+h1,h2{font-family:var(--f-display);margin:0} h1{font-size:2rem} h2{font-size:1.25rem}
+p{margin:0;max-width:70ch}
+.eyebrow{font:600 .72rem/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lede{color:var(--muted);margin-top:8px}
+.frame{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start}
+@media (max-width:1100px){.frame{grid-template-columns:1fr}}
+.cap{display:grid;gap:10px;position:sticky;top:16px}
+.cap .num{font:700 2.2rem/1 var(--f-display);color:var(--accent)}
+.cap ul{margin:0;padding-left:18px;display:grid;gap:4px;font-size:.92rem}
+.chip{font:600 .7rem var(--f-mono);padding:3px 8px;border-radius:5px;background:var(--accent-soft);color:var(--ink);width:max-content}
+.scroll{overflow-x:auto;border-radius:10px}
+
+/* a schematic OwnStudio window */
+.win{width:980px;height:560px;background:var(--w-bg);color:var(--w-ink);border-radius:8px;display:grid;grid-template-rows:24px 1fr 150px 22px;
+  grid-template-columns:36px 1fr 260px 36px;font:11px/1.4 var(--f-body);overflow:hidden;position:relative;border:1px solid var(--w-line)}
+.menu{grid-column:1/-1;display:flex;gap:14px;align-items:center;padding:0 10px;background:#121a19;color:var(--w-muted)}
+.menu b{margin:0 auto;font-weight:500;color:var(--w-ink)}
+.icons{background:var(--w-side);display:grid;align-content:start;gap:14px;padding-top:12px;justify-items:center;color:var(--w-muted);font-size:14px}
+.icons .on{color:var(--yellow)}
+.centre{background:#141d1b;padding:14px 18px;overflow:hidden;position:relative}
+.centre h3{font:700 20px var(--f-display);color:var(--yellow);margin:0 0 6px}
+.side{background:var(--w-panel);border-left:1px solid var(--w-line);padding:10px;display:flex;flex-direction:column;gap:8px;overflow:hidden;position:relative}
+.side .head{font:600 10px var(--f-body);letter-spacing:.06em;color:var(--w-ink)}
+.ricons{background:var(--w-side);display:grid;align-content:start;gap:14px;padding-top:12px;justify-items:center;color:var(--w-muted);font-size:13px}
+.ricons .on{color:var(--yellow)}
+.bottom{grid-column:2/4;background:#18322c;border-top:1px solid var(--w-line);display:grid;grid-template-rows:1fr 36px;position:relative}
+.canvas{position:relative;background-image:radial-gradient(#2a4a42 1px,transparent 1px);background-size:14px 14px}
+.blk{position:absolute;background:#16201e;border:1px solid #3d524c;border-radius:5px;padding:4px 8px;font:600 10px var(--f-body)}
+.tl{display:flex;align-items:center;gap:7px;padding:0 10px;background:#141d1b;border-top:1px solid var(--w-line);position:relative}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid #4a8a6e;display:grid;place-items:center;font:700 8px var(--f-mono);color:#9fd3b8;position:relative;flex:none}
+.dot.ai::after{content:"AI";position:absolute;top:-7px;right:-9px;background:var(--take);color:#1a1405;border-radius:3px;font:700 7px var(--f-mono);padding:0 2px}
+.dot.cur{border-color:var(--yellow);box-shadow:0 0 0 2px #f0dc5533}
+.dot.ms{border-radius:4px;border-color:var(--take);color:var(--take);width:24px}
+.dot.fail{border-color:#c0574f;color:#e8a29c}
+.tl small{color:var(--w-muted);font-family:var(--f-mono);font-size:9px;margin-left:6px}
+.status{grid-column:1/-1;background:var(--status);color:#e9f6f0;display:flex;align-items:center;gap:16px;padding:0 10px;font:10.5px var(--f-mono)}
+.status .r{margin-left:auto;display:flex;gap:14px}
+.status.take{background:var(--take);color:#1a1405}
+.status .stop{background:#1a1405;color:var(--take);border-radius:3px;padding:0 8px;font-weight:700}
+
+/* panel parts */
+.btn{border-radius:4px;padding:5px 8px;text-align:center;font:600 11px var(--f-body);background:var(--green);color:#fff}
+.btn.grey{background:var(--grey);color:var(--grey-ink)}
+.btn.line{background:transparent;border:1px solid var(--w-line);color:var(--w-ink)}
+.btn.take{background:var(--take);color:#1a1405}
+.btn.red{background:var(--red);color:#fff}
+.agent{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;padding:7px;border:1px solid var(--w-line);border-radius:6px;background:#1b2523}
+.agent .logo{width:22px;height:22px;border-radius:5px;display:grid;place-items:center;font:700 11px var(--f-display)}
+.agent small{color:var(--w-muted);display:block}
+.skills{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.skills span{border-radius:4px;padding:3px 0;text-align:center;font:600 10px var(--f-body);background:#2b3a37;color:var(--w-ink);position:relative}
+.skills span.ed::after{content:"edited";position:absolute;right:3px;top:-6px;font:700 7px var(--f-mono);background:var(--yellow);color:#1a1405;border-radius:2px;padding:0 2px}
+.chat{display:grid;gap:6px;align-content:start;flex:1}
+.msg{border-radius:6px;padding:6px 8px;background:#26322f}
+.msg.me{background:#2c3d39;justify-self:end;max-width:85%}
+.q{border:1px solid var(--yellow);border-radius:6px;padding:7px;display:grid;gap:5px;background:#1b2523}
+.q .n{font:600 9px var(--f-mono);color:var(--w-muted)}
+.q .opts{display:grid;gap:3px}
+.q .opts span{border-radius:4px;padding:3px 6px;background:#2b3a37}
+.q .opts span.rec{background:var(--green);color:#fff}
+.input{border:1px solid var(--w-line);border-radius:5px;padding:6px;color:var(--w-muted)}
+.hover{position:absolute;z-index:5;background:#0d1312;color:#e2ebe8;border:1px solid var(--yellow);border-radius:4px;padding:5px 7px;font:500 10px/1.4 var(--f-body);max-width:220px;white-space:pre-line}
+.dialog{position:absolute;inset:0;background:#0009;display:grid;place-items:center;z-index:4}
+.dialog .box{width:420px;background:var(--w-panel);border:1px solid var(--w-line);border-radius:8px;padding:16px;display:grid;gap:10px}
+.dialog h4{margin:0;font:700 15px var(--f-display)}
+.kv{display:grid;grid-template-columns:90px 1fr;gap:4px 10px}
+.kv span{color:var(--w-muted)}
+.warn{border-left:3px solid var(--take);padding:6px 8px;background:var(--take-soft);border-radius:3px}
+.row{display:flex;gap:8px;justify-content:flex-end}
+.pointer{position:absolute;border:2px solid var(--yellow);border-radius:6px;box-shadow:0 0 0 4px #f0dc5533,0 0 18px #f0dc5588;z-index:3}
+.bubble{position:absolute;z-index:6;background:var(--yellow);color:#1a1405;border-radius:6px;padding:6px 9px;font:600 10.5px/1.4 var(--f-body);max-width:230px}
+.bubble small{display:block;font-weight:500;opacity:.75}
+.checks{display:grid;gap:3px;width:150px}
+.checks span{border-radius:3px;padding:2px 0;text-align:center;font:600 10px var(--f-body);background:var(--green);color:#fff}
+.checks span.g{background:var(--grey);color:var(--grey-ink)}
+.states{display:grid;grid-template-columns:repeat(4,240px);gap:14px;background:var(--w-bg);padding:14px;border-radius:10px;color:var(--w-ink);font:11px/1.4 var(--f-body);width:max-content}
+.state{display:grid;gap:6px;align-content:start}
+.state .lbl{font:600 9.5px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--w-muted)}
+.state .side{border:1px solid var(--w-line);border-radius:6px;height:330px}
+.spin{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid #33433f;border-top-color:var(--yellow);vertical-align:-2px;margin-right:6px}
+.browser{border:1px solid var(--w-line);border-radius:6px;background:#f4f7f6;color:#16211f;padding:8px;font-size:10px;display:grid;gap:5px}
+.browser .bar{background:#dde5e2;border-radius:3px;padding:2px 6px;font:9px var(--f-mono);color:#5a6a64}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">OwnStudio · slice 4 (#30) · 2026-12-16 · draft storyboard</div>
+  <h1>Signing in, the skills, the AI takeover, the pointer</h1>
+  <p class="lede">Frames 68–73, drawn from rounds 48–50 of the decision log (Q354–Q368).
+  The takeover colour is amber: apart from Run (red), the checks (green) and what-if (violet).</p>
+</header>
+<div id="frames" style="display:grid;gap:40px"></div>
+</div>
+<script>
+(function(){
+  const win = ({centre = '', side = '', canvas = '', tl = '', status = '', take = false, over = '', title = 'Lab - buck-voltage-mode - OwnStudio', left = 'lab', right = 'ai'}) => `
+  <div class="win">
+    <div class="menu"><span>File</span><span>Edit</span><span>Setup</span><span>Board</span><span>Lab</span><span>History</span><span>View</span><span>Help</span><b>${title}</b></div>
+    <div class="icons"><span class="${left==='design'?'on':''}">◱</span><span class="${left==='code'?'on':''}">‹›</span><span class="${left==='lab'?'on':''}">⚗</span></div>
+    <div class="centre">${centre}</div>
+    <div class="side">${side}</div>
+    <div class="ricons"><span>▣</span><span class="${right==='insp'?'on':''}">☰</span><span class="${right==='ai'?'on':''}">✦</span></div>
+    <div class="bottom"><div class="canvas">${canvas || defCanvas}</div><div class="tl">${tl || defTl}</div></div>
+    <div class="status ${take?'take':''}">${status || '<span>⏻ Twist 1.4.2</span><span>firmware matches</span><span class="r"><span>experiment 7/7</span><span>simulation 5/5</span></span>'}</div>
+    ${over}
+  </div>`;
+  const defCanvas = `<span class="blk" style="left:40px;top:30px">DC source 30 V</span><span class="blk" style="left:260px;top:24px;border-color:#f0dc55">Twist 1.4.2</span><span class="blk" style="left:500px;top:30px">Load 10 Ω</span>`;
+  const dots = n => Array.from({length:n},()=>'<span class="dot">✓</span>').join('');
+  const defTl = dots(9) + '<span class="dot cur">●</span><small>buck-voltage-mode · current</small>';
+  const checklist = (grey = []) => `<div class="checks">${['Board','Firmware','Sources','Loads','Safety','Instruments','Procedure'].map(c => `<span class="${grey.includes(c)?'g':''}">${c}</span>`).join('')}</div>`;
+  const lab = (run = '<div class="btn red" style="width:150px">Run on the board</div>', grey = []) => `<h3>Lab</h3><div style="display:flex;gap:30px">
+    <div style="display:grid;gap:6px"><div style="font:600 9.5px var(--f-mono);letter-spacing:.06em;color:var(--w-muted)">EXPERIMENT CHECKLIST</div>${checklist(grey)}${run}
+    <div class="btn take" style="width:150px">AI takeover</div></div>
+    <div style="display:grid;gap:6px;align-content:start;color:var(--w-muted)"><div style="font:600 9.5px var(--f-mono);letter-spacing:.06em">PROCEDURES</div>
+    <div style="color:var(--w-ink)">● Step response <small style="color:var(--w-muted)">blocks</small></div><div style="color:var(--w-ink)">● Calibrate sensors</div></div></div>`;
+  const agent = (name, colour, line) => `<div class="agent"><span class="logo" style="background:${colour}">${name[0]}</span><div>${name}<small>${line}</small></div></div>`;
+  const skills = (edited = '') => `<div class="skills">${['SDK calls','Twist','Buck tuning','OwnStudio'].map(s => `<span class="${s===edited?'ed':''}">${s}</span>`).join('')}</div>`;
+
+  /* 68: four states of the AI tab, as panels */
+  const f68 = `<div class="states">
+    <div class="state"><span class="lbl">1 · first use</span><div class="side"><div class="head">AI</div>
+      <div class="btn line">Install Claude Code</div><div class="btn line">Install Codex</div>
+      <div style="color:var(--w-muted);font-size:10px">Hover: what each is, its terms, the bench sentence (Q223).</div></div></div>
+    <div class="state"><span class="lbl">2 · installed: sign in</span><div class="side"><div class="head">AI</div>
+      ${agent('Claude Code','#c96f4a','installed')}<div class="btn">Sign in</div>
+      <div style="color:var(--w-muted)"><span class="spin"></span>Waiting for your browser…</div>
+      <div class="browser"><div class="bar">claude.ai/oauth/authorize</div><b>Allow Claude Code?</b><div style="background:#1f5a46;color:#fff;border-radius:3px;padding:3px;text-align:center">Authorize</div></div></div></div>
+    <div class="state"><span class="lbl">3 · signed in</span><div class="side"><div class="head">AI</div>
+      ${agent('Claude Code','#c96f4a','signed in as student@…')}
+      <div class="head" style="margin-top:4px">SKILLS</div>${skills()}
+      <div class="chat"></div><div class="input">Ask Claude Code…</div></div></div>
+    <div class="state"><span class="lbl">4 · login expired</span><div class="side"><div class="head">AI</div>
+      ${agent('Claude Code','#c96f4a','login expired')}<div class="btn">Sign in again</div>
+      <div class="head" style="margin-top:4px">SKILLS</div>${skills('Buck tuning')}
+      <div class="chat"></div><div class="input" style="opacity:.5">Ask Claude Code…</div></div></div>
+  </div>`;
+
+  /* 69: the goal questions, in the chat */
+  const f69 = win({centre: lab(), side: `<div class="head">AI · CLAUDE CODE</div>
+    <div class="chat"><div class="msg">Before I take over, four questions. Pick one, or write your own.</div>
+    <div class="msg me">Q1 · Overshoot on a 1 A load step: <b>5 % at most</b></div>
+    <div class="q"><span class="n">Q2 of 4 · settling</span><b>How fast must it settle?</b>
+      <div class="opts"><span class="rec">2 ms (recommended)</span><span>5 ms</span><span>Other…</span></div></div></div>
+    <div class="input">Your answer…</div>`, over: `<div class="hover" style="right:300px;top:330px">Each question gives its recommended answer.\nThe objective is measured by the sequence's checks.</div>`});
+
+  /* 70: the dialog */
+  const f70 = win({centre: lab(), side: `<div class="head">AI · CLAUDE CODE</div><div class="chat"><div class="msg">Objective agreed:<br><b>overshoot ≤ 5 %, settling ≤ 2 ms, on a 1 A step, no limit tripped.</b></div></div><div class="input">Ask Claude Code…</div>`,
+    over: `<div class="dialog"><div class="box"><h4>Hand the board to Claude Code?</h4>
+      <div class="kv"><span>Sequence</span><b>Step response</b><span>Objective</span><b>overshoot ≤ 5 % · settling ≤ 2 ms</b><span>For</span><b>30 minutes</b><span>May</span><b>edit the code, build, flash, run</b></div>
+      <div class="warn">The power token stops mistakes, not programs. Your guard is the bench: stay at it and set the supply limits yourself.</div>
+      <div class="row"><span class="btn line" style="width:90px">Cancel</span><span class="btn take" style="width:110px">Start</span></div></div></div>`});
+
+  /* 71: running */
+  const tl71 = dots(9) + '<span class="dot">✓</span><span class="dot ai">⚒</span><span class="dot ai fail">✕</span><span class="dot ai">⚒</span><span class="dot ai cur">●</span><small>run 3</small>';
+  const f71 = win({take: true, centre: lab('<div class="btn take" style="width:150px;opacity:.85"><span class="spin" style="border-top-color:#1a1405"></span>AI running: run 3</div>').replace('<div class="btn take" style="width:150px">AI takeover</div>', ''),
+    side: `<div class="head">AI · CLAUDE CODE</div><div class="chat"><div class="msg">Run 2: overshoot 12 %. Kp 0.03 → 0.02, rebuilding.</div><div class="msg">Run 3 on the board…</div></div><div class="input" style="opacity:.5">Claude Code is working…</div>`,
+    tl: tl71, status: '<span>✦ AI takeover · Claude Code</span><span>24:12 left</span><span class="stop">■ Stop</span><span class="r"><span>Twist 1.4.2</span><span>experiment 7/7</span></span>',
+    over: `<div class="hover" style="left:470px;top:440px">AI · run 2 failed: overshoot 12 %\nKp 0.03 → 0.02 (main.cpp:118)</div>`});
+
+  /* 72: the end */
+  const tl72 = dots(9) + '<span class="dot">✓</span><span class="dot ai">⚒</span><span class="dot ai fail">✕</span><span class="dot ai">⚒</span><span class="dot ai">✓</span><span class="dot ai">⚒</span><span class="dot ai">✓</span><span class="dot ms cur">◆</span><small>AI takeover: 6 runs · best 4 %</small>';
+  const f72 = win({centre: lab(), side: `<div class="head">AI · CLAUDE CODE</div><div class="chat"><div class="msg">Done in 6 runs. Run 6: overshoot 4 %, settling 1.6 ms, no limit tripped.</div><div class="msg">Kp 0.018, Ki 41. Run 4 was close too (4.8 %).</div></div><div class="input">Ask Claude Code…</div>`,
+    tl: tl72, over: `<div class="hover" style="left:560px;top:420px">Milestone · AI takeover ended (objective met)\n6 runs, 3 builds, 11 min\nClick: preview · Restore here</div>`});
+
+  /* 73: the pointer */
+  const f73 = win({centre: lab(undefined, ['Firmware']), side: `<div class="head">AI · CLAUDE CODE</div><div class="chat"><div class="msg me">Why can't I press Run?</div><div class="msg">Firmware is grey: the board runs another build. I've pointed at it.</div></div><div class="input">Ask Claude Code…</div>`,
+    over: `<div class="pointer" style="left:51px;top:112px;width:158px;height:19px"></div>
+      <div class="bubble" style="left:220px;top:100px">Firmware: the board runs another build.<small>Board › Build and flash makes it match.</small></div>`});
+
+  const F = [
+    ['68', f68, 'Signing in, the skills', 'The AI tab from first use to a login that expired (Q365, Q357).',
+     ['Install, then Sign in starts the agent\'s own browser login.', 'Signed in: the setup\'s four skills as buttons, what each covers on hover.', 'An edited skill is marked "edited".', 'Expired: Sign in again; the chat waits.'], 'slice 4 · #49'],
+    ['69', f69, 'The takeover starts with questions', 'AI takeover first has the agent ask (Q367): one question at a time, its recommended answer first.',
+     ['The person answers; the agent does not take orders.', 'The questions end when the objective is measurable.', 'No token yet: nothing runs on the board.'], 'slice 4 · takeover'],
+    ['70', f70, 'Hand the board over', 'The dialog names the sequence, the agreed objective, the 30 minutes and what the agent may do.',
+     ['The bench sentence (Q223), as text: no tick box.', 'Start gives the token to OwnStudio\'s tools, never to the agent (Q366).'], 'slice 4 · takeover'],
+    ['71', f71, 'A takeover running', 'The status bar in amber: the countdown and Stop, always there (Q362).',
+     ['Run reads "AI running: run 3".', 'Each build, flash and run of the agent is a dot with an AI mark; its reason on hover (Q360).', 'Revoked by Stop, time, a red line, a bench or limits change (Q361).'], 'slice 4 · takeover'],
+    ['72', f72, 'The takeover\'s end', 'A milestone closes it: runs, best result, time (Q360).',
+     ['Any dot, or before the takeover, can be restored.', 'The chat says where it stopped and why.'], 'slice 4 · takeover'],
+    ['73', f73, 'The agent points', 'The agent outlines a part of the window, with one sentence (Q363).',
+     ['Names from a fixed list: checklist lines, Run, the canvas\'s blocks, the timeline, each panel.', 'The working-in-OwnStudio skill lists them.', 'Gone at the next click.'], 'slice 4 · pointer'],
+  ];
+  document.getElementById('frames').innerHTML = F.map(([n, body, title, lede, notes, chip]) => `
+    <section class="frame"><div class="scroll">${body}</div>
+    <aside class="cap"><div class="num">${n}</div><h2>${title}</h2><span class="chip">${chip}</span>
+      <p style="color:var(--muted)">${lede}</p><ul>${notes.map(x => `<li>${x}</li>`).join('')}</ul></aside></section>`).join('');
+})();
+</script>
+<script src="review-frames.js"></script>
+</body>
+</html>
