@@ -807,3 +807,12 @@ From [Specify slice 4: setup skills and AI takeover](https://github.com/luizvill
 | Q357 | The AI tab shows the setup's skills as small buttons, what each covers on hover, a click opens it, an edited one marked "edited"? | Yes | Yes. | slice 4 |
 | Q358 | A skill is checked automatically for form and for naming only Core functions that exist in the setup's Core; by hand with Luiz's account before a release, on a small task set per skill on a fixture setup, each result scored? | Yes | Yes, as a succession of tests Luiz launches by hand, so skills are always tested the same way. | Q361 |
 | Q359 | The AI takeover is (A) reruns of one sequence unchanged, (B) a tuning loop on the firmware's writable data objects, no reflash, or (C) code changes, rebuilt and flashed, allowed too? | B | C: code changes are allowed, that is how Luiz uses it; each change goes to the timeline, so it can be undone. The spec's "any setup change revokes it" no longer holds as written. | Q362–Q364 |
+
+## Round 49 (2026-12-16): specifying slice 4, the takeover with code changes
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q360 | In a takeover, every build, flash and run the agent starts is a timeline dot with a small AI mark and the agent's one-line reason on hover; a milestone dot closes the takeover ("AI takeover: 6 runs, best overshoot 4 %"), so any step, or before it, can be restored? | Yes | Yes. | slice 4 |
+| Q361 | The takeover is revoked by Stop, the 30 minutes running out, any red Lab checklist line other than Firmware during the agent's own build and flash, any change to the bench on the canvas (source, load, limits) and any change to the safety envelope; the agent changes only `main.cpp` and the code beside it, never `setup.yaml`'s bench or limits? | Yes | Yes. | slice 4, ADR 0031 |
+| Q362 | During a takeover the status bar turns the takeover's colour with a countdown and Stop, always visible; the Lab's Run reads "AI running: run 3"; nothing else changes? | Yes | Yes. | slice 4 |
+| Q363 | In slice 4 the agent can point at a part of the window, from a fixed list of names, with a yellow outline and a one-sentence bubble; the working-in-OwnStudio skill lists the names; an ad-hoc pointer, not a tutorial? | Yes | Yes. | slice 4 |
