@@ -70,6 +70,8 @@ p{margin:0;max-width:70ch}
 /* the hover: what the app shows in its data-hover */
 [data-hover]:hover::after{content:attr(data-hover);position:absolute;z-index:20;left:50%;top:calc(100% + 4px);transform:translateX(-50%);width:max-content;max-width:190px;white-space:normal;text-align:left;
   background:#0d1312;color:#e2ebe8;border:1px solid var(--yellow);border-radius:4px;padding:4px 6px;font:500 9.5px/1.35 var(--f-body);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+/* one hover at a time: a card's hover gives way while a case inside it is pointed at */
+[data-hover]:has([data-hover]:hover)::after{display:none}
 .pinned{position:relative}
 .pin{position:absolute;z-index:5;background:#0d1312;color:#e2ebe8;border:1px solid var(--yellow);border-radius:4px;padding:4px 6px;font:500 9.5px/1.35 var(--f-body);width:max-content;max-width:170px}
 .legend{display:flex;gap:14px;align-items:center;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
@@ -82,7 +84,7 @@ p{margin:0;max-width:70ch}
   <div class="eyebrow">OwnStudio · inspector · 2026-12-15 · draft storyboard</div>
   <h1>The sensor calibration as cards</h1>
   <p class="lede">Today (v10 frame 22) each sensor is a sentence: "gain 0.045 · offset −92.2 · Core defaults, never calibrated".
-  Three ways to draw it as one big button per sensor with small cases inside: gain, offset, Core, --/--.
+  Three ways to draw it as one big button per sensor with small cases inside: gain, offset, Core, --/--. B chosen (Luiz, 2026-12-15).
   The numbers and sentences go into the hover: point at any case to read it.</p>
   <div class="legend" style="margin-top:14px">
     <span><span class="c">Core</span> grey: the Core's defaults</span>
@@ -136,7 +138,7 @@ p{margin:0;max-width:70ch}
   const F = [
     ['65', A, 'A · one card per sensor', 'Seven wide cards, one under the other; the four cases in a row inside each.',
      ['The closest to today: the same order, the same names.', 'Easy to scan down: a grey column means never calibrated.', 'The tallest of the three.']],
-    ['66', B, 'B · two tiles per row', 'Square tiles, two per row; the cases two by two inside each.',
+    ['66', B, 'B · two tiles per row (chosen)', 'Square tiles, two per row; the cases two by two inside each.',
      ['Half the height of A: the whole calibration shows without a scroll.', 'Reads as a gallery of buttons.', 'The names sit close together: V1_LOW beside V2_LOW.']],
     ['67', C, 'C · one card per kind', 'One big card for the voltages, one for the currents, one for the communication; a line per sensor inside.',
      ['The card\'s own case gives the count calibrated: 1/3, 0/3.', 'A click calibrates the whole kind at once.', 'The smallest cases of the three.']],
