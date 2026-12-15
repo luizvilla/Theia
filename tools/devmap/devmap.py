@@ -16,6 +16,9 @@ last commit naming each ticket ("#n" in its message), and the Project's fields, 
 - marks a claimed ticket stale (red, ⏳) after stale_days without a comment, commit or update;
 - adds every map ticket to the Project and sets Status, Slice and Kind.
 
+A sub-issue labelled wayfinder:group is not a ticket: it holds a slice's tickets, because GitHub takes at most 100
+sub-issues per issue (#122); its own sub-issues are read as the map's.
+
 Running it twice changes nothing. Needs `gh` logged in, and git.
 """
 from __future__ import annotations
@@ -323,18 +326,25 @@ def last_commits(numbers: list[int]) -> dict[int, dict]:
     return found
 
 
-def take_snapshot(layout: dict) -> dict:
-    owner, name = layout["repo"].split("/")
+GROUP_LABEL = "wayfinder:group"
+
+
+def read_tickets(owner: str, name: str, number: int) -> tuple[str, list[dict]]:
+    """An issue's body and its sub-issues; a wayfinder:group sub-issue gives its own sub-issues in its place."""
     tickets, body, after = [], "", None
     while True:
-        data = graphql(TICKETS_QUERY, owner=owner, name=name, number=layout["map_issue"], **({"after": after} if after else {}))
+        data = graphql(TICKETS_QUERY, owner=owner, name=name, number=number, **({"after": after} if after else {}))
         issue = data["repository"]["issue"]
         body = issue["body"]
         page = issue["subIssues"]
         for x in page["nodes"]:
+            labels = [l["name"] for l in x["labels"]["nodes"]]
+            if GROUP_LABEL in labels:
+                tickets += read_tickets(owner, name, x["number"])[1]
+                continue
             tickets.append({
                 "number": x["number"], "title": x["title"], "state": x["state"], "updatedAt": x["updatedAt"],
-                "labels": [l["name"] for l in x["labels"]["nodes"]],
+                "labels": labels,
                 "assignees": [a["login"] for a in x["assignees"]["nodes"]],
                 "blockedBy": x["blockedBy"]["nodes"],
                 "lastComment": (x["comments"]["nodes"] or [None])[0],
@@ -342,6 +352,13 @@ def take_snapshot(layout: dict) -> dict:
         if not page["pageInfo"]["hasNextPage"]:
             break
         after = page["pageInfo"]["endCursor"]
+    return body, tickets
+
+
+def take_snapshot(layout: dict) -> dict:
+    owner, name = layout["repo"].split("/")
+    body, tickets = read_tickets(owner, name, layout["map_issue"])
+    tickets.sort(key=lambda t: t["number"])
     commits = last_commits([t["number"] for t in tickets])
     for t in tickets:
         t["lastCommit"] = commits.get(t["number"])

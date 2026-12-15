@@ -103,6 +103,7 @@ flowchart LR
     N119["✓ #119 Fix: passed when<br/>only recorded"]:::done
     N120["✓ #120 Fix: new sequence<br/>blocks as rows"]:::done
     N121["✓ #121 W17 Spinning OwnTech<br/>logo while waiting"]:::done
+    N122["🔨 #122 W18 Sensor calibration<br/>as tiles"]:::wip
     N96["✓ #96 W10 Slice 3a acceptance"]:::done
   end
 

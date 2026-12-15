@@ -144,5 +144,24 @@ class Project(unittest.TestCase):
         self.assertEqual(devmap.project_changes(snap(now=later(4)), LAYOUT), [])   # stale stays In Progress
 
 
+class Groups(unittest.TestCase):
+    """#122: GitHub takes at most 100 sub-issues per issue, so the map holds group issues and the tickets sit under them."""
+
+    def test_a_group_gives_its_tickets_in_its_place(self):
+        def issue(number, labels=()):
+            return {"number": number, "title": f"t{number}", "state": "OPEN", "updatedAt": "", "labels": {"nodes": [{"name": l} for l in labels]},
+                    "assignees": {"nodes": []}, "blockedBy": {"nodes": []}, "comments": {"nodes": []}}
+        tree = {17: [issue(40), issue(200, ["wayfinder:group"])], 200: [issue(122), issue(117)]}
+        real = devmap.graphql
+        devmap.graphql = lambda query, number, **_: {"repository": {"issue": {"body": f"body {number}",
+            "subIssues": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": tree[number]}}}}
+        try:
+            body, tickets = devmap.read_tickets("o", "r", 17)
+        finally:
+            devmap.graphql = real
+        self.assertEqual(body, "body 17")
+        self.assertEqual([t["number"] for t in tickets], [40, 122, 117])
+
+
 if __name__ == "__main__":
     unittest.main()
