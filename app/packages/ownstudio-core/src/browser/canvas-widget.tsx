@@ -1329,7 +1329,9 @@ export class CanvasWidget extends ReactWidget {
         } else if (id === 'controller') {
             this.inspector.select(block.label, [...required, ...settings, ...block.details], this.actions(), editors);
         } else {
-            this.inspector.select(block.label, [...required, ...block.details, ...settings], this.actions(), editors);
+            // W18 (#122): the measurement block's sensors as tiles, last.
+            const sensors: InspectorRow[] = block.sensors ? [{ sensors: block.sensors }] : [];
+            this.inspector.select(block.label, [...required, ...block.details, ...settings, ...sensors], this.actions(), editors);
         }
         return true;
     }

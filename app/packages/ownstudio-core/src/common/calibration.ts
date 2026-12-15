@@ -89,14 +89,50 @@ export function originSentence(node: SensorNode | undefined): string {
     return node.rOrigin === 'factory' ? `calibrated at the factory${date}` : `calibrated${date}`;
 }
 
-/** W9 (Q296): a sensor's line in the measurement block's Inspector: the calibration in use, where it comes from, and
- *  the board's status when it adds something (a store waiting for the restart). */
-export function calibrationLine(node: SensorNode): string {
-    const origin = originSentence(node);
-    const status = node.rStatus && !node.rStatus.startsWith('in use') && node.rStatus !== origin
-        && !node.rStatus.startsWith('none stored') ? ` · ${node.rStatus}` : '';
-    return `gain ${number(node.rGain)} · offset ${number(node.rOffset)} · ${origin}${status}`;
+/** W18 (#122, frame 66): a sensor's tile in the measurement block's Inspector: four cases (gain, offset, origin, date),
+ *  each a word or two, its value or sentence on hover. core: the Core's defaults (grey); board: a calibration stored on
+ *  the board (green); off: the board does not publish this sensor (dashed). */
+export interface SensorTile {
+    name: string;
+    state: 'core' | 'board' | 'off';
+    origin: string;
+    date: string;
+    hovers: { tile: string; gain: string; offset: string; origin: string; date: string };
 }
+
+/** `devicetree`: the sensor's gain and offset in the setup's devicetree; `node`: what the board publishes; `linked`:
+ *  a board's calibration was read (a sensor missing from it is not published). */
+export function sensorTile(name: string, devicetree: { gain: number; offset: number }, node: SensorNode | undefined,
+    linked: boolean, unlinked = "the devicetree's defaults: no board linked"): SensorTile {
+    const tile = `Click: calibrate ${name} with Calibrate sensors`;
+    if (!node) {
+        return linked
+            ? { name, state: 'off', origin: '—', date: '--/--', hovers: { tile: 'Not published by the board', gain: `gain ${number(devicetree.gain)}: not published by the board`,
+                offset: `offset ${number(devicetree.offset)}: not published by the board`, origin: 'The board does not publish this sensor', date: 'Not published' } }
+            : { name, state: 'core', origin: 'Core', date: '--/--', hovers: { tile, gain: `gain ${number(devicetree.gain)} · Core default`,
+                offset: `offset ${number(devicetree.offset)} · Core default`, origin: capital(unlinked), date: 'Not read from a board' } };
+    }
+    const origin = originSentence(node);
+    const status = node.rStatus && !node.rStatus.startsWith('in use') && node.rStatus !== origin && !node.rStatus.startsWith('none stored')
+        ? `\n${capital(node.rStatus)}` : '';
+    if (node.rOrigin === 'devicetree') {
+        return { name, state: 'core', origin: 'Core', date: '--/--', hovers: { tile, gain: `gain ${number(node.rGain)} · Core default`,
+            offset: `offset ${number(node.rOffset)} · Core default`, origin: capital(origin) + status, date: 'Never calibrated' } };
+    }
+    const date = node.rDate ? dayMonth(node.rDate) : '--/--';
+    return { name, state: 'board', origin: node.rOrigin === 'factory' ? 'Factory' : 'Board', date, hovers: { tile,
+        gain: `gain ${number(node.rGain)} · Core default ${number(node.rDefaultGain)}`,
+        offset: `offset ${number(node.rOffset)} · Core default ${number(node.rDefaultOffset)}`,
+        origin: (node.rOrigin === 'unknown' ? capital(origin) : `Stored on this board, ${origin}`) + status, date: node.rDate ? capital(origin) : 'No date stored' } };
+}
+
+/** "09/12" */
+function dayMonth(iso: string): string {
+    const m = /^\d{4}-(\d{2})-(\d{2})/.exec(iso);
+    return m ? `${m[2]}/${m[1]}` : iso;
+}
+
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function shortDate(iso: string): string {
     const date = new Date(`${iso}T12:00:00`);

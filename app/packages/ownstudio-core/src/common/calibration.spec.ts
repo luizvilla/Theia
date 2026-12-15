@@ -2,7 +2,7 @@
 // W6 (#92, frames 35-39): the calibration's sentences and the witness checks.
 import * as assert from 'assert';
 import { test } from 'node:test';
-import { CalibrationRow, SensorNode, calibrationInfo, calibrationLine, originSentence, offsetOnlyLines, powerDialog, readBackCheck, restartCheck, storeDialog, witnessCheck } from './calibration.js';
+import { CalibrationRow, SensorNode, calibrationInfo, originSentence, sensorTile, offsetOnlyLines, powerDialog, readBackCheck, restartCheck, storeDialog, witnessCheck } from './calibration.js';
 
 const row: CalibrationRow = { sensor: 'V1_LOW', label: 'V_LOW1', object: 'Measurements/rV1Low_V', port: 'LOW1', kind: 'voltage',
     meter: 'a voltmeter across LOW1', points: [3, 6, 9], witness: 7.5, load: '33 Ω on LOW1, 2.5 W at most', load_ohm: 33, load_W: 5,
@@ -58,15 +58,27 @@ test('W9: a calibration stored before the metadata, and one made for another sen
     assert.strictEqual(originSentence(node({ rOrigin: 'factory', rDate: '' })), 'calibrated at the factory');
 });
 
-test('W9 (Q296): the Inspector line of a sensor from its Sensors node', () => {
-    assert.strictEqual(calibrationLine(node({ rGain: 0.044219, rOffset: -87.9264, rOrigin: 'user', rDate: '2026-12-11', rStatus: 'in use' })),
-        'gain 0.04422 · offset −87.93 · calibrated 11 Dec');
-    assert.strictEqual(calibrationLine(node()), 'gain 0.045 · offset −92.2 · Core defaults, never calibrated');
-    assert.strictEqual(calibrationLine(node({ rStatus: "made for another sensor: the devicetree's in use" })),
-        "gain 0.045 · offset −92.2 · made for another sensor: the devicetree's in use");
-    // A store waits for the restart: the status says so.
-    assert.strictEqual(calibrationLine(node({ rOrigin: 'unknown', rStatus: 'stored: in use after a restart' })),
-        "gain 0.045 · offset −92.2 · stored before calibration metadata: probably the factory's · stored: in use after a restart");
+test('W18 (#122, frame 66): a sensor\'s tile: four short cases, the numbers and sentences on hover', () => {
+    const dt = { gain: 0.045, offset: -92.203 };
+    const board = sensorTile('V1_LOW', dt, node({ rGain: 0.044219, rOffset: -87.9264, rOrigin: 'user', rDate: '2026-12-11', rStatus: 'in use' }), true);
+    assert.deepStrictEqual([board.state, board.origin, board.date], ['board', 'Board', '11/12']);
+    assert.strictEqual(board.hovers.gain, 'gain 0.04422 · Core default 0.045');
+    assert.strictEqual(board.hovers.offset, 'offset −87.93 · Core default −92.2');
+    assert.strictEqual(board.hovers.date, 'Calibrated 11 Dec');
+    assert.strictEqual(board.hovers.origin, 'Stored on this board, calibrated 11 Dec');
+    assert.strictEqual(board.hovers.tile, 'Click: calibrate V1_LOW with Calibrate sensors');
+    const core = sensorTile('V2_LOW', dt, node(), true);
+    assert.deepStrictEqual([core.state, core.origin, core.date, core.hovers.origin, core.hovers.date],
+        ['core', 'Core', '--/--', 'Core defaults, never calibrated', 'Never calibrated']);
+    assert.strictEqual(sensorTile('V2_LOW', dt, node({ rStatus: "made for another sensor: the devicetree's in use" }), true).hovers.origin,
+        "Made for another sensor: the devicetree's in use");
+    const off = sensorTile('V_HIGH', { gain: 0.029964, offset: 0 }, undefined, true);
+    assert.deepStrictEqual([off.state, off.origin, off.date, off.hovers.gain], ['off', '—', '--/--', 'gain 0.02996: not published by the board']);
+    const unlinked = sensorTile('V_HIGH', { gain: 0.029964, offset: 0 }, undefined, false);
+    assert.deepStrictEqual([unlinked.state, unlinked.origin, unlinked.hovers.origin], ['core', 'Core', "The devicetree's defaults: no board linked"]);
+    const unknown = sensorTile('V1_LOW', dt, node({ rOrigin: 'unknown', rStatus: 'stored: in use after a restart' }), true);
+    assert.deepStrictEqual([unknown.state, unknown.origin, unknown.date], ['board', 'Board', '--/--']);
+    assert.strictEqual(unknown.hovers.origin, "Stored before calibration metadata: probably the factory's\nStored: in use after a restart");
 });
 
 test('W10 bench session: the witness check names the tolerance the board gave (2 counts), and an offset-only correction says why', () => {

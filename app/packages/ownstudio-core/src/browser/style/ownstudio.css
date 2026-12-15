@@ -77,6 +77,25 @@ body {
 .ownstudio-lab-check-bad { background: #3a4744; color: #8ea29c; }
 .ownstudio-lab-check-bad[data-check-action] { cursor: pointer; }
 .ownstudio-lab-check:focus-visible { outline: 1px solid var(--theia-focusBorder); }
+/* W18 (#122, frame 66): the measurement block's sensors, two tiles per row, four cases each; grey the Core's defaults,
+   green calibrated on the board, dashed not published; the values on hover. */
+.ownstudio-sensor-head { display: flex; justify-content: space-between; align-items: center; margin: 10px 0 5px; font-size: 10.5px; font-weight: 600;
+    letter-spacing: .06em; text-transform: uppercase; opacity: .8; cursor: default; }
+.ownstudio-sensor-head b { color: #F0DC55; }
+.ownstudio-sensor-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 10px; }
+.ownstudio-sensor-tile { box-sizing: border-box; padding: 5px; border-radius: 6px; border: 1px solid var(--theia-panel-border, #33433f);
+    background: var(--theia-editor-background); display: grid; gap: 4px; cursor: pointer; min-width: 0; }
+.ownstudio-sensor-tile:hover, .ownstudio-sensor-tile:focus-visible { border-color: #F0DC55; outline: none; }
+.ownstudio-sensor-tile.ownstudio-sensor-off { grid-column: 1 / -1; cursor: default; }
+.ownstudio-sensor-tile.ownstudio-sensor-off:hover { border-color: var(--theia-panel-border, #33433f); }
+.ownstudio-sensor-name { font-family: var(--theia-code-font-family); font-size: 11px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ownstudio-sensor-cases { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.ownstudio-sensor-off .ownstudio-sensor-cases { grid-template-columns: repeat(4, 1fr); }
+.ownstudio-sensor-case { border-radius: 3px; padding: 1px 0; text-align: center; font-size: 10px; font-weight: 600; line-height: 1.4;
+    background: #3a4744; color: #b9c7c2; white-space: nowrap; overflow: hidden; cursor: default; user-select: none; }
+.ownstudio-sensor-case-date { font-family: var(--theia-code-font-family); }
+.ownstudio-sensor-board .ownstudio-sensor-case { background: #2f8a55; color: #fff; }
+.ownstudio-sensor-off .ownstudio-sensor-case { background: transparent; border: 1px dashed var(--theia-panel-border, #33433f); color: #8ea29c; }
 .ownstudio-procedure-item .ownstudio-dot { background: #2F9E60; }
 .ownstudio-procedure-item { display: flex; gap: 7px; align-items: flex-start; padding: 5px 0; font-size: 12px; }
 .ownstudio-procedure-item small { display: block; opacity: 0.65; }

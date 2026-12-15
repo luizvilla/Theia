@@ -8,7 +8,7 @@
 //    Conditions read with units and without the what-if sentence.
 // 3. One click, "Back to the board's value", puts 33 µH back: setup.yaml, the canvas (no violet) and a design dot.
 // 4. Inside the Twist: the power block shows board.yaml's output filter, and its Design button opens the Output
-//    filter sheet. The measurement block lists each sensor's gain and offset, and says they are the devicetree's.
+//    filter sheet. The measurement block draws each sensor's tile, its gain and offset on hover (W18), and says where they come from.
 // Never switches real power on: the board is the storyboard's fake Twist.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -188,11 +188,14 @@ await shot('v3-back.png');
 await app.doubleClickOn('.react-flow__node[data-id="board"]');
 check(await waitFor(`!!document.querySelector('.ownstudio-inside-view')`), 'double-clicking the Twist opens its inside');
 await app.clickOn('.ownstudio-inside-block[data-block="measurement"]');
-const sensors = await waitFor(`(() => { const t = document.querySelector('#ownstudio\\\\.inspector')?.textContent ?? ''; return /gain/.test(t) && t; })()`);
-const gains = (sensors || '').match(/gain [-−]?[0-9.e-]+ · offset [-−]?[0-9.e-]+/g) ?? [];
-check(gains.length >= 6, `the measurement block lists each sensor's gain and offset (${gains.length}: ${gains.slice(0, 2).join(' | ')})`);
+// W18 (#122): a tile per sensor, its gain and offset in the cases' hovers, where they come from in the heading's.
+const sensors = await waitFor(`(() => { const t = [...document.querySelectorAll('#ownstudio\\\\.inspector [data-sensor] [data-case]')];
+    return t.length && JSON.stringify({ hovers: t.map(c => c.dataset.hover), head: document.querySelector('#ownstudio\\\\.inspector [data-sensors-head]')?.dataset.hover }); })()`);
+const read = JSON.parse(sensors || '{"hovers":[]}');
+const gains = read.hovers.filter(h => /^gain [-−]?[0-9.e-]+/.test(h));
+check(gains.length >= 6, `the measurement block draws each sensor's tile, its gain on hover (${gains.length}: ${gains.slice(0, 2).join(' | ')})`);
 // W9: the board's calibration once linked, else the devicetree's with the reason.
-check(/the board's, read after its last upload or link|the devicetree's defaults: /.test(sensors || ''), '  and says where they come from');
+check(/the board's, read after its last upload or link|the devicetree's defaults: /.test(read.head || ''), '  and says where they come from');
 await shot('v3-inside-measurement.png');
 await app.clickOn('.ownstudio-inside-block[data-block="power"]');
 const power = await waitFor(`(() => { const t = document.querySelector('#ownstudio\\\\.inspector')?.textContent ?? ''; return /Output filter/.test(t) && t; })()`);

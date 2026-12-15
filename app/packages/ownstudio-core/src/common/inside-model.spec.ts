@@ -120,23 +120,25 @@ test('V3 (Q185): the power block shows the output filter from board.yaml', () =>
     assert.equal(insideModel(board()).blocks.find(block => block.id === 'power')!.details.some(row => row[0] === 'Output filter'), false);
 });
 
-test('V3 (Q266): the measurement block lists each sensor\'s gain, offset and origin', () => {
+test('V3 (Q266), W18: the measurement block draws each sensor as a tile; no board linked, the devicetree\'s', () => {
     const b = board();
     b.sensors = [
         { name: 'V_HIGH', adc: 'ADC_1', enabled: true, gain: 0.0306, offset: -0.0102 },
         { name: 'I_HIGH', adc: 'ADC_2', enabled: true, gain: 0.00533, offset: -10.5 },
         { name: 'TEMP', adc: 'ADC_3', enabled: false, gain: null, offset: null },
     ];
-    const rows = insideModel(b).blocks.find(block => block.id === 'measurement')!.details;
-    assert.deepEqual(rows.filter(row => row[0].startsWith('V_') || row[0].startsWith('I_') || row[0] === 'TEMP'), [
-        ['V_HIGH', 'gain 0.0306 · offset -0.0102'],
-        ['I_HIGH', 'gain 0.00533 · offset -10.5'],
-    ]);
-    assert.deepEqual(rows.find(row => row[0] === 'Calibration'),
-        ['Calibration', 'the devicetree\'s defaults: no board linked']);
+    const block = insideModel(b).blocks.find(block => block.id === 'measurement')!;
+    assert.deepEqual(block.details.map(row => row[0]), ['Function', 'Source']);
+    const sensors = block.sensors!;
+    assert.deepEqual(sensors.tiles.map(t => [t.name, t.state, t.origin, t.date]), [['V_HIGH', 'core', 'Core', '--/--'], ['I_HIGH', 'core', 'Core', '--/--']]);
+    assert.equal(sensors.tiles[0].hovers.gain, 'gain 0.0306 · Core default');
+    assert.equal(sensors.tiles[1].hovers.offset, 'offset −10.5 · Core default');
+    assert.equal(sensors.count, '0/2');
+    assert.equal(sensors.hover, "Calibration: the devicetree's defaults: no board linked.\n2 sensors on ADC_1 · ADC_2 · ADC_3.");
+    assert.equal(insideModel(b).blocks.find(block => block.id === 'power')!.sensors, undefined);
 });
 
-test('W9 (Q296): with a board linked, each sensor says the calibration it uses, read after the upload', () => {
+test('W9 (Q296), W18: with a board linked, each tile says the calibration it uses, read after the upload', () => {
     const b = board();
     b.sensors = [
         { name: 'V1_LOW', adc: 'ADC_1', enabled: true, gain: 0.045, offset: -92.203 },
@@ -150,14 +152,14 @@ test('W9 (Q296): with a board linked, each sensor says the calibration it uses, 
         V1_LOW: sensor({ rGain: 0.044219, rOffset: -87.9264, rOrigin: 'user', rDate: '2026-12-11', rStatus: 'in use' }),
         V2_LOW: sensor({ rStatus: "made for another sensor: the devicetree's in use" }),
     };
-    const rows = insideModel(b, linked).blocks.find(block => block.id === 'measurement')!.details;
-    assert.deepEqual(rows.filter(row => /_(LOW|HIGH)$/.test(row[0])), [
-        ['V1_LOW', 'gain 0.04422 · offset −87.93 · calibrated 11 Dec'],
-        ['V2_LOW', "gain 0.045 · offset −92.2 · made for another sensor: the devicetree's in use"],
-        ['V_HIGH', 'gain 0.03 · offset 0 · not published by the board'],
-    ]);
-    assert.deepEqual(rows.find(row => row[0] === 'Calibration'), ['Calibration', 'the board\'s, read after its last upload or link']);
-    const none = insideModel(b, null).blocks.find(block => block.id === 'measurement')!.details;
-    assert.deepEqual(none.find(row => row[0] === 'Calibration'),
-        ['Calibration', 'the devicetree\'s defaults: the board\'s firmware does not publish its calibration (no Sensors group)']);
+    const sensors = insideModel(b, linked).blocks.find(block => block.id === 'measurement')!.sensors!;
+    assert.deepEqual(sensors.tiles.map(t => [t.name, t.state, t.origin, t.date]),
+        [['V1_LOW', 'board', 'Board', '11/12'], ['V2_LOW', 'core', 'Core', '--/--'], ['V_HIGH', 'off', '—', '--/--']]);
+    assert.equal(sensors.tiles[0].hovers.gain, 'gain 0.04422 · Core default 0.045');
+    assert.equal(sensors.tiles[1].hovers.origin, "Made for another sensor: the devicetree's in use");
+    assert.equal(sensors.count, '1/2');
+    assert.match(sensors.hover, /^Calibration: the board's, read after its last upload or link\./);
+    const none = insideModel(b, null).blocks.find(block => block.id === 'measurement')!.sensors!;
+    assert.match(none.hover, /the board's firmware does not publish its calibration \(no Sensors group\)/);
+    assert.deepEqual(none.tiles.map(t => t.state), ['core', 'core', 'core']);
 });

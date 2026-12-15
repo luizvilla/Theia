@@ -102,6 +102,15 @@ export class CalibrationWidget extends ReactWidget {
         super.dispose();
     }
 
+    /** W18 (#122): chosen from outside (a tile in the Inspector): only while the sensors are shown and nothing runs,
+     *  and only a sensor the board offers (or before the board's sensors are read). */
+    pick(sensor: string): void {
+        const row = this.plan?.sensors.find(s => s.sensor === sensor);
+        if (this.step === 0 && !this.procedures.boardRun && (!this.plan || (row?.points && row.board))) {
+            this.choose(sensor);
+        }
+    }
+
     protected choose(sensor: string): void {
         this.chosen = sensor;
         this.syncFocus();
@@ -567,14 +576,18 @@ export class CalibrationContribution implements CommandContribution {
     @inject(ApplicationShell) protected readonly shell: ApplicationShell;
 
     registerCommands(registry: CommandRegistry): void {
-        registry.registerCommand(OPEN_CALIBRATION_COMMAND, { execute: () => this.open() });
+        registry.registerCommand(OPEN_CALIBRATION_COMMAND, { execute: (sensor?: string) => this.open(sensor) });
     }
 
-    async open(): Promise<void> {
-        const widget = await this.widgets.getOrCreateWidget(CALIBRATION_WIDGET_ID);
+    /** W18 (#122): a sensor's tile in the Inspector opens the tab with that sensor chosen. */
+    async open(sensor?: string): Promise<void> {
+        const widget = await this.widgets.getOrCreateWidget<CalibrationWidget>(CALIBRATION_WIDGET_ID);
         if (!widget.isAttached) {
             await this.shell.addWidget(widget, { area: 'main' });
         }
         await this.shell.activateWidget(widget.id);
+        if (typeof sensor === 'string') {
+            widget.pick(sensor);
+        }
     }
 }
