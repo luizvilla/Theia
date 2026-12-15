@@ -10,6 +10,7 @@ Local copies of the pages made during the step 5 grilling, each as HTML (open in
 | [slice-2-storyboards.html](slice-2-storyboards.html) · [png](slice-2-storyboards.png) | Slice 2, frames 17–25: editing, round-trip, what-if, prediction, checklists, table, two legs, wiring | |
 | [lab-target-storyboard.html](lab-target-storyboard.html) · [png](lab-target-storyboard.png) | The Lab's board and simulator checklists: a switch, two lists, or two folding cards (Q259, round 33) | |
 | [branch-lanes-storyboard.html](branch-lanes-storyboard.html) · [png](branch-lanes-storyboard.png) | Branch lanes drawn on the trial's own history, with icons and with labelled dots (Q276, round 34) | |
+| [inspector-cards-storyboard.html](inspector-cards-storyboard.html) · [png](inspector-cards-storyboard.png) | Frames 65–67: the inspector's sensor calibration as cards with gain, offset, origin and date cases, the detail on hover | |
 | [trial-2026-11-10-notes.md](trial-2026-11-10-notes.md) | Luiz's notes from the trial that started step 5 (screenshots stay in `/data/ownstudio/try/2026-11-10_173533/`) | |
 | [trial-2026-12-01-notes.md](trial-2026-12-01-notes.md) | Luiz's notes from the slice 1 retest, as he wrote them (screenshots stay in `/data/ownstudio/try/2026-12-01_130227/`) | |
 

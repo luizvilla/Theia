@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storyboard: the inspector's sensor calibration as cards</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Frames 65-67: the Measurement inspector (v10 frame 22) drawn as cards with small cases instead of sentences; the detail on hover. */
+:root{
+  --page:#e9eeec; --ink:#16211f; --muted:#5a6a64; --line:#cad5d0; --accent:#b89a00; --accent-soft:#f6eeb8;
+  --win-bg:#1a2321; --win-panel:#202b29; --win-line:#33433f; --win-ink:#e2ebe8; --win-muted:#8ea29c;
+  --green:#2e8b57; --green-ink:#eaf7ef; --grey:#3b4744; --grey-ink:#b9c7c2; --red:#8f2f2a; --yellow:#f0dc55;
+  --f-display:"Space Grotesk",system-ui,sans-serif; --f-body:Inter,system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root{--page:#0e1413;--ink:#e4edea;--muted:#91a39d;--line:#2c3a37;--accent:#f0dc55;--accent-soft:#3a3615;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 var(--f-body);padding:32px 16px 64px}
+.wrap{max-width:1500px;margin:0 auto;display:grid;gap:44px}
+h1,h2{font-family:var(--f-display);margin:0} h1{font-size:2rem} h2{font-size:1.25rem}
+p{margin:0;max-width:70ch}
+.eyebrow{font:600 .72rem/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lede{color:var(--muted);margin-top:8px}
+.frame{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start}
+@media (max-width:1100px){.frame{grid-template-columns:1fr}}
+.cap{display:grid;gap:10px;position:sticky;top:16px}
+.cap .num{font:700 2.2rem/1 var(--f-display);color:var(--accent)}
+.cap ul{margin:0;padding-left:18px;display:grid;gap:4px;font-size:.92rem}
+.chip{font:600 .7rem var(--f-mono);padding:3px 8px;border-radius:5px;background:var(--accent-soft);color:var(--ink);width:max-content}
+.scroll{overflow-x:auto;border-radius:10px}
+
+/* the stage: today's inspector beside the proposal, at the app's size and at twice the size */
+.stage{display:flex;gap:28px;align-items:flex-start;background:var(--win-bg);color:var(--win-ink);padding:18px;border-radius:10px;min-width:900px}
+.col{display:grid;gap:8px;align-content:start}
+.lbl{font:600 10px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--win-muted)}
+.today img{width:196px;display:block;border:1px solid var(--win-line);border-radius:4px}
+.zoom{zoom:1.6}
+
+/* the inspector panel */
+.insp{width:196px;background:#1b2523;border:1px solid var(--win-line);border-radius:4px;padding:10px 9px;font:11px/1.35 var(--f-body);display:grid;gap:7px}
+.insp .h{font:600 10.5px var(--f-body);letter-spacing:.06em;color:var(--win-ink)}
+.kv{display:flex;justify-content:space-between;gap:8px;color:var(--win-muted)} .kv b{font-weight:500;color:var(--win-ink)}
+.sec{display:flex;align-items:center;justify-content:space-between;font:600 9.5px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--win-muted);margin-top:3px}
+
+/* a card: the big button; .c: a small case inside it */
+.card{border-radius:6px;background:var(--win-panel);border:1px solid var(--win-line);padding:6px 6px 6px;display:grid;gap:5px;cursor:pointer;position:relative}
+.card:hover{border-color:var(--yellow)}
+.card .nm{font:600 10.5px var(--f-mono);color:var(--win-ink);display:flex;justify-content:space-between;align-items:center}
+.cs{display:grid;gap:3px}
+.c{border-radius:3px;padding:2px 0;text-align:center;font:600 9px/1.3 var(--f-body);background:var(--grey);color:var(--grey-ink);position:relative;cursor:default;white-space:nowrap}
+.c.ok{background:var(--green);color:var(--green-ink)}
+.c.off{background:transparent;border:1px dashed var(--win-line);color:var(--win-muted)}
+.c.date{font-family:var(--f-mono);font-weight:600}
+.row4{grid-template-columns:1fr 1.15fr 1fr 1fr}
+.grid2{grid-template-columns:1fr 1fr}
+.cards{display:grid;gap:5px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.tiles .card{padding:5px}
+.group{border-radius:7px;border:1px solid var(--win-line);background:#1f2a28;padding:6px;display:grid;gap:4px;cursor:pointer}
+.group:hover{border-color:var(--yellow)}
+.group .gh{display:flex;justify-content:space-between;align-items:center;font:600 10px var(--f-body);color:var(--win-ink)}
+.line{display:grid;grid-template-columns:56px 1fr;gap:4px;align-items:center;border-radius:4px;padding:2px 3px}
+.line:hover{background:#2a3734}
+.line .nm2{font:600 9.5px var(--f-mono);color:var(--win-ink)}
+.mini{display:grid;grid-template-columns:1fr 1.15fr 1fr 1fr;gap:2px}
+.mini .c{font-size:8px;padding:1px 0}
+.btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-top:4px}
+.btns span{border:1px solid var(--win-line);border-radius:3px;text-align:center;padding:2px 0;color:var(--win-ink)}
+
+/* the hover: what the app shows in its data-hover */
+[data-hover]:hover::after{content:attr(data-hover);position:absolute;z-index:20;left:50%;top:calc(100% + 4px);transform:translateX(-50%);width:max-content;max-width:190px;white-space:normal;text-align:left;
+  background:#0d1312;color:#e2ebe8;border:1px solid var(--yellow);border-radius:4px;padding:4px 6px;font:500 9.5px/1.35 var(--f-body);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.pinned{position:relative}
+.pin{position:absolute;z-index:5;background:#0d1312;color:#e2ebe8;border:1px solid var(--yellow);border-radius:4px;padding:4px 6px;font:500 9.5px/1.35 var(--f-body);width:max-content;max-width:170px}
+.legend{display:flex;gap:14px;align-items:center;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.legend .c{display:inline-block;padding:2px 8px;font-size:11px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">OwnStudio · inspector · 2026-12-15 · draft storyboard</div>
+  <h1>The sensor calibration as cards</h1>
+  <p class="lede">Today (v10 frame 22) each sensor is a sentence: "gain 0.045 · offset −92.2 · Core defaults, never calibrated".
+  Three ways to draw it as one big button per sensor with small cases inside: gain, offset, Core, --/--.
+  The numbers and sentences go into the hover: point at any case to read it.</p>
+  <div class="legend" style="margin-top:14px">
+    <span><span class="c">Core</span> grey: the Core's defaults</span>
+    <span><span class="c ok">Board</span> green: calibrated on this board</span>
+    <span><span class="c off">—</span> dashed: not published by the board</span>
+    <span>V1_LOW is drawn as calibrated on 09/12 to show the green state; today all six are grey.</span>
+  </div>
+</header>
+<div id="frames" style="display:grid;gap:40px"></div>
+</div>
+<script>
+(function(){
+  /* the values from v10 frame 22 (app/packages/ownstudio-core/src/common/calibration.ts gives the sentences) */
+  const S = [
+    {n:'V1_LOW', q:'V', g:'0.0452', o:'−91.8', cal:'09/12', when:'09 Dec 2026, 14:32'},
+    {n:'V2_LOW', q:'V', g:'0.045', o:'−92.2'},
+    {n:'V_HIGH', q:'V', g:'0.02996', o:'0'},
+    {n:'I1_LOW', q:'I', g:'0.005', o:'−10'},
+    {n:'I2_LOW', q:'I', g:'0.005', o:'−10'},
+    {n:'I_HIGH', q:'I', g:'0.005', o:'−10'},
+    {n:'ANALOG_COMM', q:'C', g:'1', o:'0', off:true},
+  ];
+  const hv = s => s.replace(/"/g, '&quot;');
+  const cases = s => s.off
+    ? `<span class="c off" data-hover="gain 1: not published by the board">gain</span><span class="c off" data-hover="offset 0: not published by the board">offset</span><span class="c off" data-hover="The board does not publish this one: nothing to calibrate">—</span><span class="c off date" data-hover="Not published">--/--</span>`
+    : `<span class="c${s.cal?' ok':''}" data-hover="${hv(`gain ${s.g}${s.cal?' (Core default 0.045)':' · Core default'}`)}">gain</span>`
+    + `<span class="c${s.cal?' ok':''}" data-hover="${hv(`offset ${s.o}${s.cal?' (Core default −92.2)':' · Core default'}`)}">offset</span>`
+    + (s.cal ? `<span class="c ok" data-hover="Calibrated on this board, stored in its memory">Board</span>`
+             : `<span class="c" data-hover="Core defaults: never calibrated on this board">Core</span>`)
+    + `<span class="c date${s.cal?' ok':''}" data-hover="${s.cal?'Calibrated '+s.when+' with Calibrate sensors':'Never calibrated'}">${s.cal||'--/--'}</span>`;
+  const cardHover = s => s.off ? 'Not published by the board' : 'Click: calibrate this sensor with Calibrate sensors';
+  const head = `<div class="h">MEASUREMENT</div>
+    <div class="kv" data-hover="Signal conditioning: 9 sensors on ADC_1 · ADC_2 · ADC_4 · ADC_3" style="position:relative"><span>Function</span><b>signal conditioning</b></div>
+    <div class="kv"><span>Source</span><b>twist_v1_4_2.overlay</b></div>
+    <div class="kv" data-hover="In simulation: V_LOW1, I_LOW1, V_HIGH ideal, 100 µs; not simulated: gain, offset, 12 bits" style="position:relative"><span>In simulation</span><b>simplified</b></div>`;
+  const foot = `<div class="btns"><span>Design</span><span>Code</span><span>Tests</span></div>`;
+  const calHead = `<div class="sec" data-hover="The board's calibration, read after its last upload or link" style="position:relative"><span>Calibration</span><span style="color:var(--yellow)">1/6</span></div>`;
+
+  /* A: one wide card per sensor, the four cases in a row */
+  const A = () => `<div class="insp">${head}${calHead}<div class="cards">${S.map(s => `
+    <div class="card" data-hover="${cardHover(s)}"><div class="nm">${s.n}</div><div class="cs row4">${cases(s)}</div></div>`).join('')}</div>${foot}</div>`;
+  /* B: two tiles per row, the cases two by two */
+  const B = () => `<div class="insp">${head}${calHead}<div class="tiles">${S.map(s => `
+    <div class="card" data-hover="${cardHover(s)}"${s.off?' style="grid-column:1/-1"':''}><div class="nm">${s.n}</div><div class="cs ${s.off?'row4':'grid2'}">${cases(s)}</div></div>`).join('')}</div>${foot}</div>`;
+  /* C: one big card per kind of sensor, a line per sensor inside */
+  const G = [['Voltages','V'],['Currents','I'],['Communication','C']];
+  const C = () => `<div class="insp">${head}${calHead}${G.map(([t,q]) => { const ss = S.filter(s => s.q === q); const done = ss.filter(s => s.cal).length;
+    return `<div class="group" data-hover="Click: calibrate the ${t.toLowerCase()} with Calibrate sensors" style="position:relative"><div class="gh"><span>${t}</span>${q==='C'?'<span class="c off" style="padding:0 6px">—</span>':`<span class="c${done===ss.length?' ok':''}" style="padding:0 6px">${done}/${ss.length}</span>`}</div>${ss.map(s => `
+      <div class="line"><span class="nm2">${s.n.replace('ANALOG_','A_')}</span><div class="mini">${cases(s)}</div></div>`).join('')}</div>`; }).join('')}${foot}</div>`;
+
+  const F = [
+    ['65', A, 'A · one card per sensor', 'Seven wide cards, one under the other; the four cases in a row inside each.',
+     ['The closest to today: the same order, the same names.', 'Easy to scan down: a grey column means never calibrated.', 'The tallest of the three.']],
+    ['66', B, 'B · two tiles per row', 'Square tiles, two per row; the cases two by two inside each.',
+     ['Half the height of A: the whole calibration shows without a scroll.', 'Reads as a gallery of buttons.', 'The names sit close together: V1_LOW beside V2_LOW.']],
+    ['67', C, 'C · one card per kind', 'One big card for the voltages, one for the currents, one for the communication; a line per sensor inside.',
+     ['The card\'s own case gives the count calibrated: 1/3, 0/3.', 'A click calibrates the whole kind at once.', 'The smallest cases of the three.']],
+  ];
+  document.getElementById('frames').innerHTML = F.map(([n, draw, title, lede, notes]) => `
+    <section class="frame"><div class="scroll"><div class="stage">
+      <div class="col today"><span class="lbl">Today · v10 frame 22</span><img src="inspector-cards/today-inspector.png" alt="Today's inspector: a sentence per sensor"></div>
+      <div class="col"><span class="lbl">${title.split(' · ')[0]} · the app's size</span>${draw()}</div>
+      <div class="col"><span class="lbl">${title.split(' · ')[0]} · ×1.6, point at a case</span><div class="zoom">${draw()}</div></div>
+    </div></div>
+    <aside class="cap"><div class="num">${n}</div><h2>${title}</h2><span class="chip">inspector · calibration</span>
+      <p style="color:var(--muted)">${lede}</p><ul>${notes.map(x => `<li>${x}</li>`).join('')}</ul>
+      <p style="color:var(--muted);font-size:.85rem">Hover on a case: its number or date. Hover on the card: what a click does.</p></aside></section>`).join('');
+})();
+</script>
+<script src="review-frames.js"></script>
+</body>
+</html>
