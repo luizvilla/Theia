@@ -6,6 +6,8 @@
 import { OPEN_SERIAL_LINK_COMMAND, SerialLinkModel } from './serial-link-widget.js';
 import { OPEN_CALIBRATION_COMMAND } from './calibration-widget.js';
 import { SettingRow } from '../common/setup-reading.js';
+import { SensorTiles } from '../common/inside-model.js';
+import { SensorTile } from '../common/calibration.js';
 import { RequirementRow, VERDICT_COLOUR, isStale, recordSentence, shortState } from '../common/requirement-badges.js';
 import { RequirementsModel } from './requirements-model.js';
 import { OpenerService, open } from '@theia/core/lib/browser/opener-service';
@@ -97,6 +99,8 @@ export interface InspectorNote { kind: 'remark' | 'refused'; text: string }
 @injectable()
 export class InspectorWidget extends WindowPanel {
     protected readonly slot = RIGHT_SLOTS[1];
+    @inject(CommandRegistry) protected readonly commands: CommandRegistry;
+    @inject(HoverService) protected readonly hoverService: HoverService;
     protected selection: string | undefined;
     protected subject: string | undefined;
     protected rows: InspectorRow[] = [];
@@ -236,12 +240,39 @@ export class InspectorWidget extends WindowPanel {
         </React.Fragment>;
     }
 
+    /** W18 (#122, frame 66): the measurement block's sensors, two tiles per row, each with four cases (gain, offset, origin,
+     *  date); their values in the hover, one hover at a time (a case's replaces its tile's). A click on a tile opens
+     *  Calibrate sensors on that sensor. */
+    protected renderSensors(sensors: SensorTiles): React.ReactNode {
+        // React calls the tile's enter before its case's, so the case's request, the last, is the one shown.
+        const hover = (text: string) => (e: React.MouseEvent<HTMLElement>) => {
+            this.hoverService.requestHover({ content: messageNode(e.currentTarget.ownerDocument, text), target: e.currentTarget, position: 'left' });
+        };
+        const cases: [keyof SensorTile['hovers'], (t: SensorTile) => string][] = [['gain', () => 'gain'], ['offset', () => 'offset'],
+            ['origin', t => t.origin], ['date', t => t.date]];
+        return <React.Fragment key='sensors'>
+            <div className='ownstudio-sensor-head' data-sensors-head data-hover={sensors.hover} onMouseEnter={hover(sensors.hover)}>
+                <span>Calibration</span><b data-sensors-count>{sensors.count}</b></div>
+            <div className='ownstudio-sensor-tiles'>{sensors.tiles.map(t =>
+                <div key={t.name} role='button' tabIndex={0} className={`ownstudio-sensor-tile ownstudio-sensor-${t.state}`} data-sensor={t.name}
+                    data-sensor-state={t.state} data-hover={t.hovers.tile} onMouseEnter={hover(t.hovers.tile)} onMouseOver={e => e.target === e.currentTarget && hover(t.hovers.tile)(e)}
+                    onClick={() => t.state !== 'off' && this.commands.executeCommand(OPEN_CALIBRATION_COMMAND.id, t.name)}
+                    onKeyDown={e => e.key === 'Enter' && t.state !== 'off' && this.commands.executeCommand(OPEN_CALIBRATION_COMMAND.id, t.name)}>
+                    <div className='ownstudio-sensor-name'>{t.name}</div>
+                    <div className='ownstudio-sensor-cases'>{cases.map(([key, text]) =>
+                        <span key={key} className={`ownstudio-sensor-case ownstudio-sensor-case-${key}`} data-case={key} data-hover={t.hovers[key]}
+                            onMouseEnter={hover(t.hovers[key])}>{text(t)}</span>)}</div>
+                </div>)}</div>
+        </React.Fragment>;
+    }
+
     protected render(): React.ReactNode {
         return <div className='ownstudio-panel-body' data-inspector-selection={this.selection ?? ''}>
             {this.selection && <div className='ownstudio-panel-head'>{this.selection}</div>}
             {this.rows.map(row => {
                 if (!Array.isArray(row)) {
-                    return 'requirement' in row ? this.renderRequirement(row.requirement) : this.renderSetting(row.setting);
+                    return 'requirement' in row ? this.renderRequirement(row.requirement) : 'sensors' in row ? this.renderSensors(row.sensors)
+                        : this.renderSetting(row.setting);
                 }
                 const [k, v, whatIf] = row;
                 const editor = this.editors.find(e => e.field === k);
@@ -268,7 +299,8 @@ export class InspectorWidget extends WindowPanel {
 
 export interface InspectorAction { label: string; run: () => void }
 /** A label and its value; a third text marks the value as a what-if (V3) and says what the board has. V5: a board setting with its origin. */
-export type InspectorRow = [string, string] | [string, string, string] | { setting: SettingRow } | { requirement: RequirementRow };
+export type InspectorRow = [string, string] | [string, string, string] | { setting: SettingRow } | { requirement: RequirementRow }
+    | { sensors: SensorTiles };
 
 @injectable()
 export class DesignPanelWidget extends WindowPanel {

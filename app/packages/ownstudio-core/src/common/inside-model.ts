@@ -2,7 +2,7 @@
 // The Twist's inside view as UI-ready data (plan U9). Geometry and connections
 // come from board.yaml; hardware values come from the setup Core's devicetree.
 import { BoardDefinition, InsideBlockDescription } from './setup-protocol.js';
-import { SensorNode, calibrationLine } from './calibration.js';
+import { SensorNode, SensorTile, sensorTile } from './calibration.js';
 import { eng } from './units.js';
 import { boardHardware } from './what-if.js';
 
@@ -12,7 +12,13 @@ export type InsideBlockId = typeof INSIDE_BLOCKS[number];
 export interface InsideBlock extends InsideBlockDescription {
     id: InsideBlockId;
     details: [string, string][];
+    /** W18 (#122): the measurement block's sensors as tiles, under a heading with the count calibrated. */
+    sensors?: SensorTiles;
 }
+
+/** W18 (frame 66): `count` the sensors calibrated on the board of those it publishes (1/6); `hover` where the
+ *  calibration comes from, and the sensors and their ADCs. */
+export interface SensorTiles { count: string; hover: string; tiles: SensorTile[] }
 
 export interface InsideModel {
     boardLabel: string;
@@ -25,7 +31,6 @@ export interface InsideModel {
 const sourceName = (path: string): string => path.split('/').pop() ?? path;
 const modulation = (value: string): string => value.replace(/UpDwn/i, 'up-down').replace(/_/g, ' ').toLowerCase();
 
-const number = (value: number): string => String(Number(value.toPrecision(3)));
 
 /** Q185: the power stage's output filter, from board.yaml's hardware section (the devicetree does not say). */
 function outputFilter(board: BoardDefinition): [string, string][] {
@@ -44,7 +49,24 @@ function calibrationSource(calibration: BoardCalibration): string {
             : "the board's, read after its last upload or link";
 }
 
-function details(id: InsideBlockId, board: BoardDefinition, calibration?: BoardCalibration): [string, string][] {
+/** W18 (#122): one tile per enabled sensor with a gain; the board's calibration when one is linked (Q266, W9). */
+function sensorTiles(board: BoardDefinition, calibration: BoardCalibration): SensorTiles {
+    const linked = !!calibration;
+    const tiles = board.sensors.filter(sensor => sensor.enabled && typeof sensor.gain === 'number')
+        .map(sensor => sensorTile(sensor.name, { gain: sensor.gain!, offset: sensor.offset ?? 0 }, calibration?.[sensor.name], linked,
+            calibrationSource(calibration)));
+    const published = tiles.filter(tile => tile.state !== 'off');
+    const adcs = [...new Set(board.sensors.map(sensor => sensor.adc).filter(Boolean))].join(' · ');
+    const enabled = board.sensors.filter(sensor => sensor.enabled).length;
+    const source = calibrationSource(calibration);
+    return {
+        count: `${published.filter(tile => tile.state === 'board').length}/${published.length}`,
+        hover: `Calibration: ${source}.\n${enabled} sensors on ${adcs}.`,
+        tiles,
+    };
+}
+
+function details(id: InsideBlockId, board: BoardDefinition): [string, string][] {
     const legs = board.legs.filter(leg => leg.enabled);
     const first = legs[0];
     const source = sourceName(board.overlay);
@@ -60,16 +82,6 @@ function details(id: InsideBlockId, board: BoardDefinition, calibration?: BoardC
         ];
         case 'measurement': return [
             ['Function', 'signal conditioning'],
-            ['Sensors', String(board.sensors.filter(sensor => sensor.enabled).length)],
-            ['ADCs', [...new Set(board.sensors.map(sensor => sensor.adc).filter(Boolean))].join(' · ')],
-            ...board.sensors.filter(sensor => sensor.enabled && typeof sensor.gain === 'number')
-                .map(sensor => {
-                    const devicetree = `gain ${number(sensor.gain!)} · offset ${number(sensor.offset ?? 0)}`;
-                    const node = calibration?.[sensor.name];
-                    // Q266, W9: the calibration belongs to the board; with a board linked, the board says which it uses.
-                    return [sensor.name, node ? calibrationLine(node) : calibration ? `${devicetree} · not published by the board` : devicetree] as [string, string];
-                }),
-            ['Calibration', calibrationSource(calibration)],
             ['Source', source],
         ];
         case 'feeder': return [
@@ -102,7 +114,7 @@ export function insideModel(board: BoardDefinition, calibration?: BoardCalibrati
         if (!block) {
             throw new Error(`The board description has no ${id} block.`);
         }
-        return { id, ...block, details: details(id, board, calibration) };
+        return { id, ...block, details: details(id, board), ...(id === 'measurement' ? { sensors: sensorTiles(board, calibration) } : {}) };
     });
     const known = new Set<string>(INSIDE_BLOCKS);
     const signals = raw.signals.map(([from, to, label]) => {
