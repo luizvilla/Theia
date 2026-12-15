@@ -61,6 +61,14 @@ def slice3a_stages(run, trial):
             return {"OWNSTUDIO_STORYBOARD_SENSORS": str(memory)}
         return before
 
+    def agent_home(folder, shots):
+        """K1: a fresh OwnStudio home per run (no agent installed), the stand-in for the agents' login commands."""
+        home = shots / "home"
+        shutil.rmtree(home, ignore_errors=True)
+        home.mkdir(parents=True)
+        return {"OWNSTUDIO_HOME": str(home), "OWNSTUDIO_AGENT_CLI": str(SHOTS / "fake-agent-cli.mjs"),
+                "OWNSTUDIO_STORYBOARD_AGENT_STATE": str(shots / "agent-state.json")}
+
     def prepared(script, serial_log=False):
         def before(folder, shots):
             prepare(script, folder)
@@ -117,6 +125,7 @@ def slice3a_stages(run, trial):
         ("w13", unit("w13", "W13 a serial capture and its tile", "serial-capture-w13-test.mjs",
                      before=prepared("serial-capture-w13-test.mjs", True))),
         ("w14", unit("w14", "W14 names across panels", "names-w14-test.mjs", before=prepared("names-w14-test.mjs"))),
+        ("k1", unit("k1", "K1 signing in to the agents without a terminal", "k1-signin-test.mjs", before=agent_home)),
         ("repair-107", repair_107),
         ("navigation", lambda: run.app("navigation", "navigation: every workbench, tab and level, then 500 clicks", "navigation-test.mjs",
                                        nav_copy("navigation"), "src/main.cpp", "500", timeout=1800)),

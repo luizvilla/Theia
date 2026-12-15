@@ -73,6 +73,8 @@ import { WindowTitleUpdater } from '@theia/core/lib/browser/window/window-title-
 import { OwnStudioWindowTitleUpdater } from './window-title.js';
 import { AgentInstallClientImpl, AgentInstallOffer, OwnStudioClaudeCodeChatAgent, OwnStudioCodexChatAgent } from './ai/agents.js';
 import { AGENT_INSTALL_SERVICE_PATH, AgentInstallService } from '../common/agent-install-protocol.js';
+import { AgentsBanner } from './ai/agents-banner.js';
+import { ChatBannerProvider } from '@theia/ai-chat-ui/lib/browser/chat-banner-provider';
 import { TimelineWidget } from './timeline-widget.js';
 import { LiveBarContribution, LiveBarWidget } from './live-bar-widget.js';
 import { TimelineModel } from './timeline-model.js';
@@ -152,6 +154,9 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
         ServiceConnectionProvider.createProxy<AgentInstallService>(ctx.container, AGENT_INSTALL_SERVICE_PATH, ctx.container.get(AgentInstallClientImpl))
     ).inSingletonScope();
     bind(AgentInstallOffer).toSelf().inSingletonScope();
+    // K1 (#133, frame 68): the agents and their sign-in at the top of the AI tab.
+    bind(AgentsBanner).toSelf().inSingletonScope();
+    bind(ChatBannerProvider).toService(AgentsBanner);
     rebind(ClaudeCodeChatAgent).to(OwnStudioClaudeCodeChatAgent).inSingletonScope();
     rebind(CodexChatAgent).to(OwnStudioCodexChatAgent).inSingletonScope();
     bind(ProcedureWidget).toSelf();

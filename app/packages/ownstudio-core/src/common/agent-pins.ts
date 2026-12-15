@@ -111,3 +111,12 @@ export function agentEntry(id: AgentId, target: AgentTarget): string | undefined
     const triple = CODEX_TRIPLES[platformKey(id, target)];
     return `node_modules/${packages[0].folder}/vendor/${triple}/bin/codex${target.platform === 'win32' ? '.exe' : ''}`;
 }
+
+/** K1 (#133): the agent's own command line, relative to its folder, for its login: Claude Code's native binary, Codex's binary. */
+export function agentCli(id: AgentId, target: AgentTarget): string | undefined {
+    const packages = agentPackages(id, target);
+    if (!packages) {
+        return undefined;
+    }
+    return id === 'claude' ? `node_modules/${packages[packages.length - 1].folder}/claude${target.platform === 'win32' ? '.exe' : ''}` : agentEntry(id, target);
+}
