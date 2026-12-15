@@ -836,3 +836,15 @@ From [Specify slice 4: setup skills and AI takeover](https://github.com/luizvill
 | Q370 | A fifth setup skill, grilling, adapted from Matt Pocock's for students and credited (MIT); AI takeover starts it by itself; a student may ask for it any time? | Yes | Yes. | slice 4 |
 | Q371 | "Takeover grilling" names that moment; "grilling" stays the skill's name? | Yes | Yes (Luiz proposed "AI takeover grill"). | glossary |
 | Q372 | Add skill… in the AI tab's skills row, from a folder on disk or a GitHub repository URL; copied into the setup as one timeline dot, shown with the others, its licence and source on hover; both agents read it; Claude Code's plugins and marketplaces stay outside OwnStudio? | Yes | Yes. Luiz asked how he would import skills such as Matt Pocock's. | slice 4 |
+
+## Round 52 (2026-12-16): specifying slice 4, last round
+
+| # | Question | Recommended | Answer | Where |
+|---|---|---|---|---|
+| Q365 (again) | Sign-in as drawn in frame 68? | Yes | Yes: "the storyboards are great". | K1 |
+| Q373 | The skills live in the setup's `.agents/skills/` (Codex reads it), in the history; OwnStudio copies them into `.claude/skills/` whenever they change, that copy ignored by git and rebuilt when the setup opens; a test checks that both pinned agents list all five? | Yes | Yes. | K2 |
+| Q374 | A stand-in agent for the window tests (as the fake Twist): it answers in the AI tab and calls OwnStudio's tools; real agents only in the hand-launched skill tests and the acceptance session? | Yes | Yes. | K1–K7 |
+| Q375 | Units K1 sign-in, K2 the five skills in the setup, K3 OwnStudio's tools for agents and the pointer, K4 Add skill…, K5 AI takeover, K6 the hand-launched skill tests, K7 acceptance (three clean runs with the stand-in agent, then a session with Luiz on the bench with a real agent)? | Yes | Yes. | plan: Slice 4 |
+| Q376 | ADR 0031 amended: code changes allowed in a takeover, each reversible through the timeline; the token stays inside OwnStudio's tools; the takeover starts with takeover grilling? | Yes | Yes. | ADR 0031 |
+
+Consequences: slice 4 is specified; units K1–K7 in [plan: Slice 4](plan.md#slice-4-setup-skills-and-ai-takeover), frames 68–73 ([storyboard](design/slice-4-storyboard.html)); [Signing in to an installed agent without a terminal](https://github.com/luizvilla/Theia/issues/49) is resolved by Q365 and built as K1.

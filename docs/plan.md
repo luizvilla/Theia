@@ -387,7 +387,7 @@ For slice 1, Luiz's retest of 2026-12-01 was his last full session (Q238): its r
 | 1 | The thread: shell and menus, language support, Start and boards, setups as Core clones, examples as branches, canvas and palette, inside view with a read-only inspector, build and flash with progress, Lab checklist and power token, capture procedure, interactive results, Core2 simulation and PulsimGui, overlay, Design sheets, timeline dots, AI integrations | The exit criterion |
 | 2 | Change a setting on the canvas or in the code and the other follows; then predict, simulate and measure the same step, and the Lab explains the differences ([slice 2](#slice-2)) | V14 (Q249) |
 | 3 | Blockly test sequences, Monitor mode and widgets, the Calibrate sensors procedure (Q266), instrument-driver hook, libraries dialog and submodules, remotes and forks | |
-| 4 | Skills, AI takeover | |
+| 4 | Skills, AI takeover | specified (rounds 48–52, K1–K7) |
 | 5 | Timing on the Spin: load gauge and Timing check ([ADR 0034](adr/0034-timing-check-and-load-gauge.md), units T1–T8 below) | T1–T8 done and the bench acceptance passed |
 | 6 | All of the Twist on the canvas: independent legs, boost, current mode, inverter (Q265) | after the trial |
 | 7 | Other boards: Ownverter, micro-verter, custom boards (Q265) | |
@@ -766,6 +766,20 @@ _History up to 2026-11-24, no longer updated: status is on the [dev map](https:/
 | E21 | examples | `4a180f7` | buck example: OwnStudio extras | Firmware for the Lab in the example; branch `ownstudio/buck-extras` |
 | E21 | Theia | `284fcdb` | lab: a setup build reports its identity to the board | The forced header defines the identity macros the firmware reports |
 | U19 | Theia | this commit | docs: slice 1 report and how to try it | Report with frames side by side, try-it for the nine steps, a fresh-trial script |
+
+## Slice 4: setup skills and AI takeover
+
+Specified in rounds 48–52 ([decision log](decision-log.md), [ADR 0031](adr/0031-ai-agents-and-takeover.md) amended 2026-12-16), drawn in [frames 68–73](design/slice-4-storyboard.html). The skills are copied into the setup (`.agents/skills/`, mirrored into `.claude/skills/`), the agent acts through OwnStudio's tools, and the AI takeover lets it change the code, build, flash and run for 30 minutes after takeover grilling, every step a timeline dot. Slice 1's rules hold for every unit: frames, navigation test, never power on in an automated test. Automated tests never use anyone's agent account: a **stand-in agent** answers in the AI tab and calls OwnStudio's tools (Q374); real agents only in K6's hand-launched skill tests and K7's session with Luiz. Each unit's window test shoots the real window at its frames, for Luiz to compare (Q369).
+
+| Unit | What | Done when | Frames | After |
+|---|---|---|---|---|
+| K1 | Signing in without a terminal ([#49](https://github.com/luizvilla/Theia/issues/49), Q365) | After an install, Sign in starts the agent's own browser login with the binary OwnStudio installed; the login kept in the agent's usual folder; "Signed in as …" with a hover; an expired login shows Sign in again and the chat waits; no API key field; tested with the stand-in agent's login states | 68 | |
+| K2 | The five setup skills in the setup | SDK calls, Twist, buck tuning, working in OwnStudio, grilling (adapted from Matt Pocock's, MIT, credited) shipped with the board, copied into a new setup's `.agents/skills/` and mirrored into `.claude/skills/` (ignored by git, rebuilt when the setup opens, Q373); `AGENTS.md` shrinks to the power rule and the index; the AI tab's skill buttons, what each covers on hover, a click opens it, "edited" on an edited one (Q357); a newer version offered in Settings › Updates, never over an edited one (Q355); every skill well formed and naming only Core functions that exist in the setup's Core (Q358); both pinned agents list all five | 68 | K1 |
+| K3 | OwnStudio's tools for agents, and the pointer | The AI tab's agents get build, simulate, read the last record and point, always; flash and run on the board refused outside a takeover ("ask the person to press Run", Q366); point outlines a part of the window from a fixed list of names (checklist lines, Run, the canvas's blocks, the timeline, each panel) with one sentence, gone at the next click (Q363); the working-in-OwnStudio skill lists the names | 73 | K2 |
+| K4 | Add skill… | From a folder on disk or a GitHub repository URL; copied into the setup as one dot, a button with the others, its licence and source on hover; both agents read it (Q372) | 68 | K2 |
+| K5 | AI takeover | The setting (off by default) and the button (only with a test sequence); takeover grilling started by the agent (Q370, Q371); the dialog (sequence, objective, 30 minutes, what the agent may do, the bench sentence); the token held by K3's tools; every build, flash and run of the agent a dot with an AI mark and its reason, a milestone at the end (Q360); revoked by Stop, time, a red line other than Firmware during the agent's own build, a bench or limits change (Q361); the amber status bar with countdown and Stop, Run reading "AI running: run N" (Q362) | 69–72 | K3 |
+| K6 | The hand-launched skill tests | One command drives OwnStudio on the virtual screen: per task a fresh copy of the example, the task typed into the AI tab, the result checked (builds, simulated overshoot, the right Core call, the pointer), one report per skill and agent compared with the last run; a flag for one skill or one agent; simulator only, no board (Q358, Q364) | — | K2, K3 |
+| K7 | Slice 4 acceptance | The automated runner: three clean runs in a row with the stand-in agent, the regression and navigation; K6 run once with Luiz's account; then one session with Luiz on the bench: sign in, a takeover tuning the buck with a real agent, power on only with Luiz present | all | K1–K6 |
 
 ## Slice 5: timing on the Spin (planned)
 

@@ -39,43 +39,16 @@ flowchart LR
   end
 
   subgraph S1["Milestone A · slice 1 accepted"]
-    N19["✓ #19 F20 checked<br/>on the bench"]:::done
-    N20["✓ #20 F14 leftovers"]:::done
-    N50["✓ #50 Cancelled token<br/>thrown on restore"]:::done
-    N21["✓ #21 Agent SDK<br/>licence"]:::done
-    N23["✓ #23 Power and<br/>agent shells"]:::done
-    N51["✓ #51 Claude Code sandboxed<br/>in the AI tab"]:::done
-    N52["✓ #52 No sandbox-escape<br/>advice"]:::done
-    N24["✓ #24 Pulsim<br/>exact-edges fix"]:::done
-    N46["✓ #46 Agent extensions<br/>installed by users"]:::done
-    N25["✓ #25 Slice 1 rulings"]:::done
-    N47["✓ #47 Agents installed<br/>on first use"]:::done
-    N49["👤 #49 Signing in<br/>without a terminal"]:::open
-    N55["✓ #55 Bench checklist<br/>for the retest"]:::done
-    N56["✓ #56 Says when it cannot<br/>watch files"]:::done
-    N26["✓ #26 Slice 1 retest:<br/>nine steps"]:::done
-    N57["✓ #57 Canvas edits<br/>and undo"]:::done
-    N58["✓ #58 Incremental builds"]:::done
-    N59["✓ #59 No stale editor<br/>after an example"]:::done
-    N60["✓ #60 Reports rendered"]:::done
-    N61["✓ #61 1.0 leftovers<br/>out of the Lab"]:::done
-    N62["✓ #62 Code workbench fixes"]:::done
-    N63["✓ #63 Inside view arrows"]:::done
-    N64["✓ #64 Wording and<br/>display fixes"]:::done
-    N65["✓ #65 Power token explained,<br/>simulator command"]:::done
-    N66["✓ #66 Timeline storyboard"]:::done
-    N67["✓ #67 Timeline icons<br/>and fork mark"]:::done
-    N68["✓ #68 Slice 1 acceptance:<br/>automated run"]:::done
+    S1_done["✓ Milestone A · slice 1 accepted<br/>27 tickets done"]:::done
   end
 
   subgraph Spec["Specifications"]
     N28["✓ #28 Specify slice 2"]:::done
     N29["✓ #29 Specify slice 3a<br/>the Lab"]:::done
     N85["✓ #85 Specify slice 3b<br/>libraries, sharing"]:::done
-    N30["👤 #30 Specify slice 4"]:::wip
+    N30["✓ #30 Specify slice 4"]:::done
     N104["👤 #104 Widgets for slow code:<br/>what modular brings"]:::open
     N97["✓ #97 Blockly for<br/>the firmware?"]:::done
-    F4["slice 4 build units"]:::fog
   end
 
   subgraph S2["Slice 2 · canvas and code, three curves"]
@@ -118,6 +91,16 @@ flowchart LR
     N115["🔨👤 #115 L7 Slice 3b acceptance"]:::blocked
   end
 
+  subgraph S4["Slice 4 · setup skills and AI takeover"]
+    N133["🔨 #133 K1 Signing in<br/>without a terminal"]:::open
+    N134["🔨 #134 K2 Five setup skills"]:::blocked
+    N135["🔨 #135 K3 Tools for agents,<br/>the pointer"]:::blocked
+    N136["🔨 #136 K4 Add skill…"]:::blocked
+    N137["🔨 #137 K5 AI takeover"]:::blocked
+    N138["🔨 #138 K6 Hand-launched<br/>skill tests"]:::blocked
+    N139["🔨👤 #139 K7 Slice 4 accepted"]:::blocked
+  end
+
   subgraph S5["Slice 5 · timing on the Spin"]
     N31["🔨 #31 T1 Spin API probes"]:::blocked
     N32["🔨 #32 T2 Timing check"]:::blocked
@@ -138,31 +121,8 @@ flowchart LR
 
   N18 --> N44
   N22 --> N27
-  N19 --> N26
-  N20 --> N26
-  N21 --> N25
-  N23 --> N26
-  N51 --> N26
-  N24 --> N26
-  N24 --> N53
-  N46 --> N25
-  N25 --> N47
-  N47 --> N49
-  N47 --> N26
-  N55 --> N26
-  N26 --> N28
-  N57 --> N68
-  N58 --> N68
-  N59 --> N68
-  N60 --> N68
-  N61 --> N68
-  N62 --> N68
-  N63 --> N68
-  N64 --> N68
-  N65 --> N68
-  N66 --> N67
-  N67 --> N68
-  N68 --> S2_done
+  S1_done --> N28
+  S1_done --> N53
   N28 --> N29
   N28 --> S2_done
   N29 --> N30
@@ -197,6 +157,16 @@ flowchart LR
   N113 --> N115
   N114 --> N115
   N116 --> N115
+  N133 --> N134
+  N134 --> N135
+  N134 --> N136
+  N135 --> N137
+  N135 --> N138
+  N136 --> N139
+  N137 --> N139
+  N138 --> N139
+  N139 --> N31
+  N139 --> N39
   N31 --> N32
   N32 --> N33_38
   N33_38 --> N98
@@ -207,17 +177,15 @@ flowchart LR
   N40 --> N43
   N53 --> N54
   N54 --> N41
-  D4 --> N19
-  D4 --> N20
+  D4 --> S1_done
   N27 -.-> FS
-  N46 -.-> N23
-  N46 -.-> N28
+  S1_done -.-> N28
   N28 -.-> S2_done
   S2_done -.-> N86
   N29 -.-> N86
   N29 -.-> N87
   N85 -.-> N109
-  N30 -.-> F4
+  N30 -.-> N133
   N88 -.-> N31
   N97 -.-> N98
   N41 -.-> FT

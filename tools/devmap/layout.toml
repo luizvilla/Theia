@@ -29,7 +29,7 @@ edges = [
     "N29 -.-> N86",
     "N29 -.-> N87",
     "N85 -.-> N109",
-    "N30 -.-> F4",
+    "N30 -.-> N133",
     "N88 -.-> N31",
     "N97 -.-> N98",
     "N41 -.-> FT",
@@ -115,7 +115,6 @@ nodes = [
     { id = "N30", tickets = [30], label = "Specify slice 4" },
     { id = "N104", tickets = [104], label = "Widgets for slow code:<br/>what modular brings" },
     { id = "N97", tickets = [97], label = "Blockly for<br/>the firmware?" },
-    { id = "F4", fog = "slice 4 build units" },
 ]
 
 [[group]]
@@ -187,6 +186,20 @@ nodes = [
     { id = "N114", tickets = [114], label = "L6 Edit a library,<br/>Propose to OwnTech" },
     { id = "N116", tickets = [116], label = "GitHub OAuth app<br/>(Luiz)" },
     { id = "N115", tickets = [115], label = "L7 Slice 3b acceptance" },
+]
+
+[[group]]
+id = "S4"
+title = "Slice 4 · setup skills and AI takeover"
+collapse_when_done = true
+nodes = [
+    { id = "N133", tickets = [133], label = "K1 Signing in<br/>without a terminal" },
+    { id = "N134", tickets = [134], label = "K2 Five setup skills" },
+    { id = "N135", tickets = [135], label = "K3 Tools for agents,<br/>the pointer" },
+    { id = "N136", tickets = [136], label = "K4 Add skill…" },
+    { id = "N137", tickets = [137], label = "K5 AI takeover" },
+    { id = "N138", tickets = [138], label = "K6 Hand-launched<br/>skill tests" },
+    { id = "N139", tickets = [139], label = "K7 Slice 4 accepted" },
 ]
 
 [[group]]
