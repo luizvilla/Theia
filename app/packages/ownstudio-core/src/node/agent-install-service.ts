@@ -6,6 +6,8 @@ import { AgentInstallClient, AgentInstallService, AgentInstallStatus } from '../
 import { SandboxStatus } from '../common/sandbox-offer.js';
 import { currentTarget, findAgent, installAgent } from './agent-installer.js';
 import { installSandboxTools, sandboxStatus } from './sandbox-check.js';
+import { AgentAuthStatus } from '../common/agent-auth.js';
+import { authStatus, cancelSignIn, signIn } from './agent-auth.js';
 
 /** One install per agent at a time, whichever window asked. */
 const running = new Map<AgentId, Promise<string>>();
@@ -50,5 +52,17 @@ export class AgentInstallServiceImpl implements AgentInstallService {
             return 'done';
         }
         return status.canInstall ? installSandboxTools(status.missing) : 'failed';
+    }
+
+    async authStatus(id: AgentId): Promise<AgentAuthStatus> {
+        return authStatus(id);
+    }
+
+    async signIn(id: AgentId): Promise<AgentAuthStatus> {
+        return signIn(id, status => this.client?.onAuth(status));
+    }
+
+    async cancelSignIn(id: AgentId): Promise<void> {
+        cancelSignIn(id);
     }
 }

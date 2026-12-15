@@ -15,13 +15,19 @@ import { AgentId } from '../../common/agent-pins.js';
 import { AgentInstallClient, AgentInstallProgress, AgentInstallService } from '../../common/agent-install-protocol.js';
 import { installOffer, installProgressText } from '../../common/agent-install-offer.js';
 import { sandboxOffer } from '../../common/sandbox-offer.js';
+import { AgentAuthStatus, signInFirst } from '../../common/agent-auth.js';
 
 @injectable()
 export class AgentInstallClientImpl implements AgentInstallClient {
     protected readonly progress = new Emitter<AgentInstallProgress>();
     readonly onDidProgress = this.progress.event;
+    protected readonly auth = new Emitter<AgentAuthStatus>();
+    readonly onDidAuth = this.auth.event;
     onProgress(progress: AgentInstallProgress): void {
         this.progress.fire(progress);
+    }
+    onAuth(status: AgentAuthStatus): void {
+        this.auth.fire(status);
     }
 }
 
@@ -35,6 +41,13 @@ export class AgentInstallOffer {
     async runOrOffer(id: AgentId, request: MutableChatRequestModel, run: () => Promise<void>): Promise<void> {
         const status = await this.service.status(id);
         if (status.installed) {
+            // K1 (#133): an agent nobody signed in to points at the AI tab's Sign in, instead of failing on a terminal login.
+            const auth = await this.service.authStatus(id).catch(() => undefined);
+            if (auth && !auth.unknown && (auth.state === 'signed-out' || auth.state === 'expired')) {
+                request.response.response.addContent(new MarkdownChatResponseContentImpl(signInFirst(id, auth.state)));
+                request.response.complete();
+                return;
+            }
             return run();
         }
         const offer = installOffer(status);
@@ -99,7 +112,7 @@ export class AgentInstallOffer {
         response.waitForInput();
     }
 
-    protected async install(id: AgentId, label: string): Promise<void> {
+    async install(id: AgentId, label: string): Promise<void> {
         const progress = await this.messages.showProgress({ text: `Installing ${label}` });
         const listener = this.client.onDidProgress(p => {
             if (p.id === id) {
