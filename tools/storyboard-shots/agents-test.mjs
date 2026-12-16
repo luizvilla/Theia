@@ -83,7 +83,14 @@ if (!home || installed()) {
         let text = '';
         for (let n = 0; n < 30 && !text.includes(`Install ${label}?`); n++) {
             await sleep(300);
-            text = await app.evaluate(`[...document.querySelectorAll('#chat-view-widget .theia-ChatNode')].pop()?.innerText ?? ''`);
+            // The chat draws only the messages in view: since K2 the AI tab's skills take room above it, and the
+            // offer can be just below the view. Scroll the chat to its end before reading its last message.
+            text = await app.evaluate(`(() => {
+                for (const e of document.querySelectorAll('#chat-view-widget *')) {
+                    if (e.scrollHeight > e.clientHeight + 4 && getComputedStyle(e).overflowY !== 'visible') { e.scrollTop = e.scrollHeight; }
+                }
+                return [...document.querySelectorAll('#chat-view-widget .theia-ChatNode')].pop()?.innerText ?? '';
+            })()`);
         }
         offers[id] = text.slice(0, 400);
         if (!text.includes(`${label} is not installed`)) failures.push(`${label}: no install offer (${JSON.stringify(text.slice(0, 200))})`);
