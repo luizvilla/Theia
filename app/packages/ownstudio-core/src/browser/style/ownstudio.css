@@ -824,4 +824,11 @@ p.ownstudio-refused, p.ownstudio-muted, p.ownstudio-problem[data-failed-case] { 
 .ownstudio-agent-wait { display: inline-block; width: 11px; height: 11px; margin-right: 5px; vertical-align: -1px; color: #F0DC55; }
 .ownstudio-agent-wait svg { width: 11px; height: 11px; }
 .ownstudio-agent-button { min-width: 0; padding: 2px 8px; margin: 0; font-size: 11px; white-space: nowrap; }
+.ownstudio-skills-head { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .6; margin-top: 2px; }
+.ownstudio-skills { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.ownstudio-skill { position: relative; border: 0; border-radius: 4px; padding: 4px 0; font-size: 11px; font-weight: 600; cursor: pointer;
+    background: var(--theia-button-secondaryBackground); color: var(--theia-button-secondaryForeground); }
+.ownstudio-skill:hover { background: var(--theia-button-secondaryHoverBackground); }
+.ownstudio-skill-mark { position: absolute; right: 3px; top: -6px; font: 700 8px var(--theia-code-font-family); background: #E0A23B; color: #1a1405;
+    border-radius: 2px; padding: 0 3px; }
 .ownstudio-agent-expired .ownstudio-agent-name small { color: #E0A23B; opacity: 1; }

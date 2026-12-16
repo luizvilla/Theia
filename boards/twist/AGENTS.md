@@ -24,34 +24,19 @@ to run and let the user do it. The simulator is always allowed:
 ownstudio-simulate
 ```
 
-## Where things are
+## Skills
 
-| Path | What | Who changes it |
-|---|---|---|
-| `src/main.cpp` | The firmware: `setup_routine()` configures the Twist, the tasks call the control | You, with the user |
-| `src/control.cpp`, `src/control.h` | The control law, hardware-free (`control_step()`); the simulator compiles the same file | You, with the user |
-| `ownstudio/setup.yaml` | The setup canvas (source, Twist, load and their values) | OwnStudio; do not edit while the app is open |
-| `ownstudio/design/*.py` | The Design sheets: readable formulas (`--json` for the app) | You may read and improve them |
-| `ownstudio/plant/` | The simulation model (`.pulsim`, opened with PulsimGui) and its C-Block wrapper | The user, through PulsimGui |
-| `ownstudio/records/` | Raw run records (not in git) | OwnStudio |
-| `ownstudio/reports/` | HTML reports of runs | OwnStudio |
-| `docs/`, `owntech/`, `zephyr/` | OwnTech Core: APIs (`docs/powerAPI.md`, `docs/spin_pwm.md`, `docs/task_introduction.md`…) and the board's devicetree | Read only |
+The setup's skills are in `.agents/skills/` (OwnStudio mirrors them into
+`.claude/skills/`). Load the one that fits before you start:
 
-The Core commit this setup started from is `core:` in `ownstudio/setup.yaml`.
-The Twist's pins, legs, frequencies and sensors are in its devicetree overlay,
-`zephyr/boards/shields/twist/twist_v1_4_2.overlay`; read values from there
-rather than guessing.
+| Skill | When |
+|---|---|
+| `owntech-sdk` | Writing or changing OwnTech calls in `src/main.cpp`; a build that fails on one |
+| `twist` | Anything that depends on the hardware: ports, sensors, ratings, wiring |
+| `buck-tuning` | Gains, step response, overshoot, ripple: Design sheets then simulator |
+| `ownstudio` | Where things are, in the folder and in the window; what OwnStudio does for you |
+| `grilling` | A vague request, or the start of an AI takeover: questions until the goal is measurable |
 
-## How to check your work
-
-- Build: `pio run` (PlatformIO, environment `USB`). The user uploads.
-- Control gains and filter values: `ownstudio-python ownstudio/design/control_loop.py`
-  and `ownstudio-python ownstudio/design/output_filter.py` print the margins and ripple.
-- Behaviour: run a procedure on the simulator (above); results go to
-  `ownstudio/records/`.
-
-## History
-
-OwnStudio commits at events (canvas changes, builds, runs, design changes) and
-shows them on its timeline. Commit your own work with a clear message when the
-user agrees; never rewrite history, force-push or delete branches.
+Build with `pio run` (environment `USB`). Commit your own work only when the
+user agrees, with a clear message; never rewrite history, force-push or
+delete branches.
