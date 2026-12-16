@@ -35,7 +35,15 @@ export function writeAgentCommands(dir: string, python: string, pythonPath = pro
     write('ownstudio-simulate', '# The setup\'s default capture on the simulator, in the current folder. Takes no arguments.\n'
         + '[ $# -eq 0 ] || { echo "ownstudio-simulate takes no arguments; run it in the setup\'s folder." >&2; exit 2; }\n'
         + `exec ${quote(python)} -m ownstudio_lab.procedure . default-capture --target simulator\n`);
+    // K3 (Q363, Q366): OwnStudio's tools, through the open window (ownstudio_lab.agent_tools); flash and run answer
+    // "ask the person to press Run" outside an AI takeover.
+    for (const tool of AGENT_TOOLS) {
+        write(`ownstudio-${tool}`, `exec ${quote(python)} -m ownstudio_lab.agent_tools ${tool} "$@"\n`);
+    }
 }
+
+/** K3: the tools the agents get besides ownstudio-simulate and ownstudio-python. */
+export const AGENT_TOOLS = ['build', 'record', 'point', 'flash', 'run'] as const;
 
 /** Writes them and puts them on PATH; not on Windows, where agents have no sandboxed shell. */
 export function addAgentCommandsToPath(env: NodeJS.ProcessEnv = process.env): void {

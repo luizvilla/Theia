@@ -79,4 +79,10 @@ test('#65: the agents\' commands run OwnStudio\'s Python; the simulator one take
     assert.equal(refused.status, 2);
     assert.match(refused.stderr, /takes no arguments/);
     assert.equal(execFileSync(path.join(dir, 'ownstudio-python'), ['a b'], { encoding: 'utf8' }).trim(), '/x/y|a b');
+    // K3: OwnStudio's tools, each through ownstudio_lab.agent_tools.
+    assert.equal(execFileSync(path.join(dir, 'ownstudio-point'), ['Firmware', 'Grey: another build.'], { encoding: 'utf8' }).trim(),
+        '/x/y|-m ownstudio_lab.agent_tools point Firmware Grey: another build.');
+    for (const tool of ['build', 'record', 'flash', 'run']) {
+        assert.equal(execFileSync(path.join(dir, `ownstudio-${tool}`), { encoding: 'utf8' }).trim(), `/x/y|-m ownstudio_lab.agent_tools ${tool}`);
+    }
 });

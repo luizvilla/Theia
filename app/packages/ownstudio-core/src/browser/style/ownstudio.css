@@ -832,3 +832,10 @@ p.ownstudio-refused, p.ownstudio-muted, p.ownstudio-problem[data-failed-case] { 
 .ownstudio-skill-mark { position: absolute; right: 3px; top: -6px; font: 700 8px var(--theia-code-font-family); background: #E0A23B; color: #1a1405;
     border-radius: 2px; padding: 0 3px; }
 .ownstudio-agent-expired .ownstudio-agent-name small { color: #E0A23B; opacity: 1; }
+
+/* K3 (Q363, frame 73): the agent points: a yellow outline and a one-sentence bubble, gone at the next click. */
+.ownstudio-pointer { position: fixed; z-index: 10000; pointer-events: none; box-sizing: border-box; border: 2px solid #F0DC55; border-radius: 6px;
+    box-shadow: 0 0 0 4px #f0dc5533, 0 0 18px #f0dc5588; }
+.ownstudio-pointer-bubble { position: fixed; z-index: 10001; pointer-events: none; max-width: 260px; padding: 6px 9px; border-radius: 6px;
+    background: #F0DC55; color: #1a1405; font-size: 12px; font-weight: 600; line-height: 1.4; box-shadow: 0 2px 10px #0006; }
+.ownstudio-pointer-bubble small { display: block; font-weight: 500; opacity: .75; }

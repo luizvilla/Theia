@@ -175,9 +175,9 @@ def design_sheets(repo, board_root=None):
     return {"directory": design["directory"], "sheets": list(design.get("sheets") or []), "installed": installed}
 
 
-# What a setup never commits: raw records, the mirror of its skills (K2), and the hooks
+# What a setup never commits: raw records, the mirror of its skills (K2), the agents' tool requests (K3), and the hooks
 # and backups Claude Code writes into the folder it works in (plan U17).
-SETUP_IGNORES = ("ownstudio/records/", ".claude/skills/", ".claude/hooks/", ".claude/settings.local.json", ".claude/.edit-baks/", "__pycache__/", "ownstudio/*.part")
+SETUP_IGNORES = ("ownstudio/records/", ".claude/skills/", ".claude/hooks/", ".claude/settings.local.json", ".claude/.edit-baks/", "__pycache__/", "ownstudio/*.part", "ownstudio/.requests/")
 
 
 def _copy_board_agents(dest, board_root, board, description):

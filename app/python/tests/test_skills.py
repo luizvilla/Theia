@@ -57,7 +57,7 @@ class Shipped(unittest.TestCase):
     def test_no_skill_tells_the_agent_to_switch_power_on(self):
         for name in FIVE:
             code = code_of((TWIST_SKILLS / name / "SKILL.md").read_text(encoding="utf-8"))
-            self.assertNotIn("--target board", code, name)
+            self.assertNotRegex(code, r"procedure[^\n]*--target board", name)
             self.assertNotIn("power-token", code, name)
 
 

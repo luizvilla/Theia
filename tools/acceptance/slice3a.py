@@ -134,6 +134,7 @@ def slice3a_stages(run, trial):
         ("k1", unit("k1", "K1 signing in to the agents without a terminal", "k1-signin-test.mjs", before=agent_home)),
         ("k2", unit("k2", "K2 the setup's skills: the AI tab's buttons, edited, Settings › Updates", "k2-skills-test.mjs",
                     before=skills_boards)),
+        ("k3", unit("k3", "K3 OwnStudio's tools for agents: point, build, record; flash and run refused", "k3-tools-test.mjs")),
         ("repair-107", repair_107),
         ("navigation", lambda: run.app("navigation", "navigation: every workbench, tab and level, then 500 clicks", "navigation-test.mjs",
                                        nav_copy("navigation"), "src/main.cpp", "500", timeout=1800)),
