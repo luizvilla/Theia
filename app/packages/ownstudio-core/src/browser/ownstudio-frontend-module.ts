@@ -55,6 +55,7 @@ import { SERIAL_LINK_WIDGET_ID, SerialLinkContribution, SerialLinkModel, SerialL
 import { SerialCaptureState } from './serial-capture.js';
 import { NameCheck } from './name-check.js';
 import { CALIBRATION_WIDGET_ID, CalibrationContribution, CalibrationWidget } from './calibration-widget.js';
+import { SAFETY_GALLERY_ID, SafetyGalleryContribution, SafetyGalleryWidget } from './safety-gallery-widget.js';
 import { FileWatchingContribution } from './file-watching-contribution.js';
 import { EXTENSIONS_LIMITS_ID, ExtensionsContribution, ExtensionsLimitsWidget, OwnStudioVSXExtensionsModel } from './extensions-contribution.js';
 import { VSXExtensionsModel } from '@theia/vsx-registry/lib/browser/vsx-extensions-model.js';
@@ -193,6 +194,11 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     bind(WidgetFactory).toDynamicValue(ctx => ({ id: CALIBRATION_WIDGET_ID, createWidget: () => ctx.container.get(CalibrationWidget) })).inSingletonScope();
     bind(CalibrationContribution).toSelf().inSingletonScope();
     bind(CommandContribution).toService(CalibrationContribution);
+    // W16 (#118): the Safety gallery, opened by the Experiment checklist's Safety button
+    bind(SafetyGalleryWidget).toSelf();
+    bind(WidgetFactory).toDynamicValue(ctx => ({ id: SAFETY_GALLERY_ID, createWidget: () => ctx.container.get(SafetyGalleryWidget) })).inSingletonScope();
+    bind(SafetyGalleryContribution).toSelf().inSingletonScope();
+    bind(CommandContribution).toService(SafetyGalleryContribution);
     bind(SafetyWidget).toSelf();
     bind(WidgetFactory).toDynamicValue(ctx => ({
         id: SAFETY_WIDGET_ID,

@@ -153,6 +153,9 @@ class ConsoleIO:
     def record(self, path, verdict):
         print(f"record: {path / 'record.md'} ({verdict})", flush=True)
 
+    def fault(self, text):
+        print(f"stopped by the board: {text}", file=sys.stderr, flush=True)
+
     def done(self, status, error=None):
         if error:
             print(f"ERROR: {error}", file=sys.stderr, flush=True)
@@ -206,6 +209,10 @@ class JsonIO:
     def record(self, path, verdict):
         self.emit({"event": "record", "path": str(path), "verdict": verdict})
 
+    def fault(self, text):
+        """W16 (frame 60): Core latched a fault during the run, in its own words."""
+        self.emit({"event": "fault", "text": str(text)})
+
     def done(self, status, error=None):
         message = {"event": "done", "status": status}
         if error:
@@ -229,6 +236,18 @@ def power_guard(power_on, allowed):
         if not allowed and power_on and group == power_on["group"] and values.get(power_on["name"]) == power_on["value"]:
             raise TargetError("switching the converter on needs a one-time token from OwnStudio's confirmation dialog")
     return guard
+
+
+def latched_fault(target):
+    """W16 (#118): Core's latched fault in its own words (Safety/rFault, Core-staging#190), or None: no fault, a
+    simulator, or a firmware without Core's Safety group."""
+    if getattr(target, "kind", None) != "board":
+        return None
+    try:
+        text = target.get("Safety").get("rFault")
+    except Exception:  # noqa: BLE001 - a firmware before Core's Safety group answers Not Found
+        return None
+    return None if not text or text == "no fault" else str(text)
 
 
 def twin_options(meta, conditions):
@@ -324,10 +343,25 @@ def run_procedure(mission, path, target_kind, io, board=None, allow_power=False,
         if target_kind == "simulator" and hasattr(io, "progress"):
             io.progress({"stage": "Building the control code for the simulator…"})
         target = open_target(target_kind, mission, board, guard=power_guard(power_on, allow_power), **(options or {}))
+    # W16: Core keeps the PWM off while a fault is latched: a run would only record 0 V. Say why instead.
+    fault = latched_fault(target)
+    if fault:
+        target.close()
+        raise ProcedureError(f"the board's safety is tripped and keeps the converter off: {fault}. "
+                             "Open Safety in the Experiment checklist and press Clear.")
     ctx = Context(mission, target, campaign, io, options)
     ctx.watch = list(watch or [])
     try:
         module.run(target, ctx)
+        fault = latched_fault(target)
+    except Exception:
+        fault = latched_fault(target)
+        if not fault:
+            raise
+        # the run broke because the board tripped (no capture, a wait never met): the trip is the reason
+        if hasattr(io, "fault"):
+            io.fault(fault)
+        raise ProcedureError(f"stopped by the board: {fault}") from None
     finally:
         if power_on:
             try:
@@ -335,7 +369,9 @@ def run_procedure(mission, path, target_kind, io, board=None, allow_power=False,
             except Exception:  # noqa: BLE001 - best effort, the target may be gone
                 pass
         target.close()
-    status = 1 if any(v == "FAIL" for _, v in ctx.records) else 0
+    status = 1 if fault or any(v == "FAIL" for _, v in ctx.records) else 0
+    if fault and hasattr(io, "fault"):
+        io.fault(fault)
     timeline_dot(mission, _title(module, mission), ctx.records, io)
     if twin and target_kind == "board" and ctx.records:
         run_twin(mission, module, ctx, io, twin_target)

@@ -21,6 +21,7 @@ import { NameState, STATE_SHORT, codeNames, nameState, renameProbes, stateSenten
 import { CanvasState } from './canvas-state.js';
 import { LIVE_PERIOD_MS, LiveValues, formatValue } from './live-values.js';
 import { BoardModel } from './board-model.js';
+import { readFault } from '../common/safety-fault.js';
 import { ProcedureModel } from './procedure-model.js';
 import { CanvasProbe } from '../common/canvas-model.js';
 import { WorkbenchId } from '../common/window-layout.js';
@@ -379,8 +380,10 @@ export class LiveBarWidget extends ReactWidget {
         const value = this.live.values.get(p.object);
         const outlined = this.monitored.includes(p.object);
         const forRun = this.forTheRun(p);
-        return <div key={p.object} className={`ownstudio-live-cell ownstudio-live-show-${show}${outlined ? ' ownstudio-live-monitored' : ''}`}
-            data-live-path={p.object} data-live-missing={missing} data-live-outlined={outlined} data-live-for-run={forRun}
+        // W16 (frame 58 ①): the tile of a measurement Core's latched fault names goes red; nothing else changes
+        const tripped = !!readFault(this.board.link?.safety)?.measurements.some(name => name === liveLabel(p.object));
+        return <div key={p.object} className={`ownstudio-live-cell ownstudio-live-show-${show}${outlined ? ' ownstudio-live-monitored' : ''}${tripped ? ' ownstudio-live-tripped' : ''}`}
+            data-live-path={p.object} data-live-tripped={tripped || undefined} data-live-missing={missing} data-live-outlined={outlined} data-live-for-run={forRun}
             data-live-show={show} data-live-state={state} title={missing ? this.reason(p, state) : `${p.object}: click for its settings in the Inspector`}
             onClick={() => this.canvas.selectProbe(p.object)}>
             <div className='ownstudio-live-label'>{state === 'gone' ? <s>{p.label}</s> : p.label}

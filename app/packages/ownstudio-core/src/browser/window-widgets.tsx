@@ -5,6 +5,7 @@
 // checklist in U11, the Design panel its sheets in U16.
 import { OPEN_SERIAL_LINK_COMMAND, SerialLinkModel } from './serial-link-widget.js';
 import { OPEN_CALIBRATION_COMMAND } from './calibration-widget.js';
+import { OPEN_SAFETY_GALLERY_COMMAND } from './safety-gallery-widget.js';
 import { SettingRow } from '../common/setup-reading.js';
 import { SensorTiles } from '../common/inside-model.js';
 import { SensorTile } from '../common/calibration.js';
@@ -414,10 +415,19 @@ export class LabPanelWidget extends WindowPanel {
             <div className='ownstudio-procedure-new' role='button' data-new-sequence
                 onClick={() => this.commands.executeCommand(NEW_SEQUENCE_COMMAND.id)}>New sequence</div>
             {this.list('experiment', 'Experiment checklist', experiment.map(check => <div key={check.id} role='button' tabIndex={0}
-                className={`ownstudio-lab-check ownstudio-lab-check-${check.ok ? 'ok' : 'bad'}`} data-check={check.id} data-ok={check.ok}
+                className={`ownstudio-lab-check ownstudio-lab-check-${check.ok ? 'ok' : 'bad'}${check.alarm ? ' ownstudio-lab-check-alarm' : ''}`}
+                data-check={check.id} data-ok={check.ok} data-alarm={check.alarm || undefined}
                 data-check-action={!check.ok && check.action ? check.action : undefined} data-hover={checkHover(check)}
                 onMouseEnter={e => this.hover(e.currentTarget, checkHover(check))}
-                onClick={e => { if (!check.ok && check.action) { e.stopPropagation(); this.commands.executeCommand(CHECK_ACTIONS[check.action].command); } }}>
+                onClick={e => {
+                    if (!check.ok && check.action) {
+                        e.stopPropagation();
+                        this.commands.executeCommand(CHECK_ACTIONS[check.action].command);
+                    } else if (check.id === 'safety') {
+                        e.stopPropagation();        // W16 (frame 58): Safety opens the gallery, where a trip is cleared
+                        this.commands.executeCommand(OPEN_SAFETY_GALLERY_COMMAND.id);
+                    }
+                }}>
                 {check.label}</div>), experiment.every(check => check.ok), board, 'board', 'Run on the board')}
             {this.list('simulation', 'Simulation checklist', simulation.map(check => <div key={check.id}
                 className={`ownstudio-lab-check ownstudio-lab-check-${check.ok ? 'ok' : 'bad'}`} data-check={check.id} data-ok={check.ok}

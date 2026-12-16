@@ -50,6 +50,8 @@ export interface ProcedureRun {
     valuesAt?: number;
     /** W8: what changed in the setup during the run (canvas, code, timeline), as sent to its record. */
     notes?: string[];
+    /** W16 (frame 60): the fault Core latched during the run, in its words: the run's result is that trip. */
+    fault?: string;
     /** W6: the calibration's events, in order (calibration.py). */
     calibration?: CalibrationEvent[];
 }
@@ -395,6 +397,7 @@ export class ProcedureModel {
             case 'record': run.records.push({ path: event.path, verdict: event.verdict }); break;
             case 'progress': { const { event: _kind, ...progress } = event; run.progress = progress; break; }
             case 'step': run.line = event.line; break;
+            case 'fault': run.fault = event.text; break;
             case 'monitor': run.monitored = [...new Set([...(run.monitored ?? []), ...event.objects])]; break;
             case 'calibration': { const { event: _kind, ...step } = event; (run.calibration ??= []).push(step as CalibrationEvent); break; }
             case 'values': {

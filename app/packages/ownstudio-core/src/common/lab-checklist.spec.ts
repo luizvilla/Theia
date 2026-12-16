@@ -142,7 +142,7 @@ test('W15: several items, one failing: the hover names it first; an action is a 
     const two: Canvas = { ...canvas, wires: [...canvas.wires, { from: { node: 'board', port: 'LOW2' }, to: { node: 'load', port: 'in' } }] };
     const safety = byId(ready({ canvas: two, outputs: { LOW1: { voltage: 0, current: 0, voltageMax: 70, currentMax: 7 } } })).safety;
     assert.equal(safety.ok, false);
-    assert.deepEqual(checkHover(safety).split('\n'), ['Not ready: LOW2.', 'LOW1 0 V, inside 70 V / 7 A.', 'LOW2 has no live voltage reading.']);
+    assert.deepEqual(checkHover(safety).split('\n'), ['Not ready: LOW2.', 'LOW1 0 V, inside 70 V / 7 A.', 'LOW2 has no live voltage reading.', 'Click: open Safety.']);
     const firmware = byId(ready({ firmware: 'differs', firmwareHash: 'd4c7e553', latestBuildHash: '8a0a099b', sourcesHash: '8a0a099b' })).firmware;
     assert.match(checkHover(firmware), /Click: Upload\.$/);
 });
@@ -150,4 +150,18 @@ test('W15: several items, one failing: the hover names it first; an action is a 
 test('W15 (frame 36): the power dialog\'s line of live readings', () => {
     assert.equal(readingsLine(labChecklist(ready({ outputs: { LOW1: { voltage: -0.4, current: 0, voltageMax: 70, currentMax: 7 } } }))),
         'HIGH 29.9 V, LOW1 −0.4 V');
+});
+
+test('W16 (frame 58): a fault Core latched turns Safety red with Core\'s words and how to clear it, before any power dialog', () => {
+    const fault = 'hardware trip: I1_LOW high limit (COMP3->FLT1); clear: PWM off, clearFault()';
+    const checks = labChecklist(ready({ safety: { fault, reboot: false } }));
+    const safety = byId(ready({ safety: { fault, reboot: false } })).safety;
+    assert.equal(safety.ok, false);
+    assert.equal(safety.sentence, 'I_LOW1 trip: hardware trip: I1_LOW high limit (COMP3->FLT1). Open Safety and press Clear.');
+    assert.equal(checks.find(check => !check.ok)!.id, 'safety');
+    assert.equal(safety.alarm, true);
+    assert.equal(byId(ready()).safety.alarm, undefined);
+    assert.deepEqual(checkHover(safety).split('\n')[0], 'Not ready: Safety.');
+    assert.equal(byId(ready({ safety: { fault: 'no fault', reboot: false } })).safety.ok, true);
+    assert.equal(byId(ready({ safety: null })).safety.ok, true);
 });

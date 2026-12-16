@@ -12,6 +12,7 @@ import { TestStates } from '../common/test-states.js';
 import type { InstrumentDriver } from '../common/instruments.js';
 import { ProcedureInfo } from '../common/procedure-protocol.js';
 import type { CalibrationPlan, SensorNode } from '../common/calibration.js';
+import type { SafetyClearAnswer } from '../common/safety-fault.js';
 
 interface Pending { resolve: (value: unknown) => void; reject: (error: Error) => void; }
 
@@ -105,6 +106,9 @@ export class BoardServiceImpl implements BoardService {
     }
     sensorRestore(sensor: string, previous: SensorNode): Promise<SensorNode> {
         return this.call('sensor_restore', { sensor, previous }) as Promise<SensorNode>;
+    }
+    safetyClear(): Promise<SafetyClearAnswer> {
+        return this.call('safety_clear') as Promise<SafetyClearAnswer>;
     }
     boardRestart(): Promise<Record<string, SensorNode>> {
         return this.call('board_restart') as Promise<Record<string, SensorNode>>;

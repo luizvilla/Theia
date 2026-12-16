@@ -840,3 +840,28 @@ p.ownstudio-refused, p.ownstudio-muted, p.ownstudio-problem[data-failed-case] { 
 .ownstudio-pointer-bubble { position: fixed; z-index: 10001; pointer-events: none; max-width: 260px; padding: 6px 9px; border-radius: 6px;
     background: #F0DC55; color: #1a1405; font-size: 12px; font-weight: 600; line-height: 1.4; box-shadow: 0 2px 10px #0006; }
 .ownstudio-pointer-bubble small { display: block; font-weight: 500; opacity: .75; }
+
+/* W16 (#118, frames 58-59): the Safety gallery: one button per measurement, red when Core's fault names it */
+.ownstudio-lab-check[data-check='safety'] { cursor: pointer; }
+.ownstudio-safety-grid { display: grid; grid-template-columns: repeat(3, 130px); gap: 10px; margin: 6px 0 14px; }
+.ownstudio-safety-measure {
+    padding: 10px 12px; border-radius: 7px; text-align: center; font: 600 13px var(--theia-code-font-family, monospace);
+    border: 1.5px solid #2f8a55; background: rgba(47, 138, 85, 0.2); cursor: default;
+}
+.ownstudio-safety-tripped { border-color: #ef6b5b; background: #7a2e27; color: #ffd9d4; }
+.ownstudio-safety-refused { border-color: #e0a526; background: #5a4512; color: #fbe7b5; }
+.ownstudio-safety-clearing { border-color: #f0dc55; background: #7a2e27; color: #ffd9d4; }
+.ownstudio-safety-clear { border: 1px solid #ef6b5b; }
+.ownstudio-safety-clear-refused { border-color: #e0a526; }
+.ownstudio-safety-reboot { color: #ef6b5b; font-weight: 600; }
+.ownstudio-safety-other { color: #ef6b5b; }
+/* the live bar's tile of a measurement Core's fault names, when the person put it there (frame 58 ①) */
+.ownstudio-live-cell.ownstudio-live-tripped { outline: 2px solid #ef6b5b; background: rgba(122, 46, 39, 0.33); }
+.ownstudio-live-cell.ownstudio-live-tripped .ownstudio-live-value { color: #ef6b5b; }
+/* the canvas link of the port that tripped (frame 58 ④) */
+.react-flow__edge.ownstudio-wire-tripped .react-flow__edge-path { stroke: #ef6b5b !important; stroke-width: 3.2; }
+.react-flow__edge.ownstudio-wire-tripped .react-flow__edge-textbg { fill: #ef6b5b; }
+.react-flow__edge.ownstudio-wire-tripped .react-flow__edge-text { fill: #16211f; font: 600 10px var(--theia-code-font-family, monospace); }
+/* a run stopped by the board (frame 60) */
+.ownstudio-run-tripped { color: #ef6b5b; font-weight: 600; }
+.ownstudio-lab-check.ownstudio-lab-check-alarm { background: #ef6b5b; color: #16211f; }

@@ -7,6 +7,7 @@
 import { FirmwareState } from './board-protocol.js';
 import { Canvas, partDef } from './canvas-model.js';
 import type { ProcedureNeed, ProcedureNeeds } from './procedure-protocol.js';
+import { SafetyState, faultSentence, readFault } from './safety-fault.js';
 
 export type LabCheckId = 'board' | 'firmware' | 'sources' | 'loads' | 'safety' | 'instruments' | 'procedure';
 
@@ -32,6 +33,8 @@ export interface LabCheck {
     items: LabItem[];
     /** F6 (Q178): the one action that fixes a failing check: a click on its button. */
     action?: LabCheckAction;
+    /** W16 (frame 58): the board tripped: the button goes red, calling to be pressed (Safety only). */
+    alarm?: boolean;
 }
 
 /** What a procedure that says nothing needs: the capture's (capture.py PROCEDURE["needs"]). */
@@ -72,6 +75,8 @@ export interface LabChecklistInput {
     procedure?: { title: string; valid: boolean; needs?: ProcedureNeeds };
     /** The board's link is held by a run (or an upload): the board cannot be checked now. */
     boardBusy?: 'run' | 'flash';
+    /** W16 (#118): Core's Safety group, as the link last read it. */
+    safety?: SafetyState | null;
 }
 
 const pass = (id: LabCheckId, label: string, sentence: string): LabCheck => ({ id, label, ok: true, sentence, items: [{ ok: true, sentence }] });
@@ -209,8 +214,9 @@ export function labChecklist(input: LabChecklistInput): LabCheck[] {
             sentence: need.kind ? `Set and connect a ${need.kind} on ${ports.join(' or ')}.` : `Set and connect a load on ${ports.join(' or ')}.` }];
     });
 
-    // Safety: every output wired on the canvas measured inside its limits.
-    // W16 (#118) adds the latched fault here as one more item, and the button opens the safety gallery (frames 58-60).
+    // Safety: every output wired on the canvas measured inside its limits, and (W16, #118) no fault latched by Core.
+    // The button opens the safety gallery (frames 58-60), where Clear is.
+    const fault = readFault(input.safety);
     const loadedPorts = (['LOW1', 'LOW2'] as const).filter(port => !!boardNode && !!wireAt(input.canvas, boardNode.id, port));
     const safety: LabItem[] = loadedPorts.map(port => {
         const live = input.outputs[port];
@@ -254,8 +260,12 @@ export function labChecklist(input: LabChecklistInput): LabCheck[] {
         ? pass('procedure', 'Procedure', `${input.procedure.title} · ready.`)
         : fail('procedure', 'Procedure', 'Choose a valid procedure that runs on the board.');
 
+    if (fault) {
+        safety.unshift({ ok: false, sentence: faultSentence(fault) });
+    }
+
     return [board, firmware, group('sources', 'Sources', sources), group('loads', 'Loads', loads),
-        group('safety', 'Safety', safety), group('instruments', 'Instruments', instruments), procedure];
+        { ...group('safety', 'Safety', safety), ...(fault ? { alarm: true } : {}) }, group('instruments', 'Instruments', instruments), procedure];
 }
 
 /** A button's hover (ADR 0039): each item by port, the failing ones named first; nothing to check: "none needed". */
@@ -271,6 +281,8 @@ export function checkHover(check: LabCheck): string {
     if (check.action) {
         const label = CHECK_ACTIONS[check.action].label;
         lines.push(`Click: ${label}${label.endsWith('…') ? '' : '.'}`);
+    } else if (check.id === 'safety' && !check.ok) {
+        lines.push('Click: open Safety.');     // W16: the gallery, where a trip is cleared
     }
     return lines.join('\n');
 }

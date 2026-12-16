@@ -90,6 +90,7 @@ export class LabChecklistModel {
                 needs: procedure.needs,
             } : undefined,
             boardBusy: this.board.busy ? this.board.busyFor : undefined,
+            safety: this.board.link?.safety,
         };
     }
 }
