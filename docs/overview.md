@@ -94,18 +94,18 @@ flowchart LR
   subgraph S4["Slice 4 · setup skills and AI takeover"]
     N133["🔨 #133 K1 Signing in<br/>without a terminal"]:::wip
     N134["🔨 #134 K2 Five setup skills"]:::wip
-    N135["🔨 #135 K3 Tools for agents,<br/>the pointer"]:::wip
+    N135["✓ #135 K3 Tools for agents,<br/>the pointer"]:::done
     N136["🔨 #136 K4 Add skill…"]:::wip
-    N137["🔨 #137 K5 AI takeover"]:::blocked
+    N137["🔨 #137 K5 AI takeover"]:::wip
     N138["🔨 #138 K6 Hand-launched<br/>skill tests"]:::blocked
     N139["🔨👤 #139 K7 Slice 4 accepted"]:::blocked
   end
 
   subgraph S5["Slice 5 · timing on the Spin"]
-    N31["🔨 #31 T1 Spin API probes"]:::blocked
-    N32["🔨 #32 T2 Timing check"]:::blocked
-    N33_38["🔨 #33–#38 T3–T8<br/>gauge, tab, CodeLens,<br/>dots, restore, agent recipe"]:::blocked
-    N98["🔨 #98 T9 Blocks view<br/>(pilot)"]:::blocked
+    N31["🔨 #31 T1 Spin API probes"]:::wip
+    N32["🔨 #32 T2 Timing check"]:::wip
+    N33_38["🔨 #33–#38 T3–T8<br/>gauge, tab, CodeLens,<br/>dots, restore, agent recipe"]:::wip
+    N98["🔨 #98 T9 Blocks view<br/>(pilot)"]:::wip
     N39["🔨 #39 Examples<br/>on ThingSet"]:::blocked
     N40["👤 #40 Slice 5 accepted<br/>on the bench"]:::blocked
   end
@@ -114,8 +114,8 @@ flowchart LR
     N41["👤 #41 Bench accuracy<br/>before students"]:::blocked
     N42["👤 #42 Trial protocol"]:::blocked
     N43["👤 #43 Tutorial on 2.0"]:::blocked
-    N53["🔨 #53 Simulator on<br/>Pulsim 2.1.0"]:::open
-    N54["🔨 #54 Python shipped<br/>with OwnStudio"]:::blocked
+    N53["🔨 #53 Simulator on<br/>Pulsim 2.1.0"]:::wip
+    N54["🔨 #54 Python shipped<br/>with OwnStudio"]:::wip
     FT["trial build work"]:::fog
   end
 
