@@ -147,6 +147,97 @@ class FakeSensors:
             self.path.write_text(json.dumps(self.state, indent=1))
 
 
+# W16 (#118): Core's sensor names in a fault's text (sensors.dtsi), and the comparator each one's hardware trip uses.
+TWIST_TRIPS = {"I1_LOW": ("rI1Low_A", 3, 1), "I2_LOW": ("rI2Low_A", 4, 2), "I_HIGH": ("rIHigh_A", 5, 3),
+               "V1_LOW": ("rV1Low_V", 1, 4), "V2_LOW": ("rV2Low_V", 2, 5), "V_HIGH": ("rVHigh_V", 7, 6)}
+NO_FAULT = "no fault"
+
+
+class FakeSafety:
+    """Core's latched fault behind its ThingSet group `Safety` (Core-staging#173, #190), for a fake Twist.
+
+    OWNSTUDIO_STORYBOARD_SAFETY names a JSON file that stands for the board's latch, shared by the bridge's fake
+    and each run's: {"fault": "I1_LOW"} latches a hardware trip of that sensor's high limit; "cause": true keeps it
+    there (a clear is refused, Core's "the cause is still there"); "reboot": true makes it a repeat fault that only a
+    reboot clears; "trips": {"I1_LOW": 1.0} trips a run when that measurement goes above the value. The texts are
+    Core's own (safety_supervision.c, safety_clear_text.c). Without the file, nothing ever trips."""
+
+    def __init__(self, path=None, switching=lambda: False):
+        path = path if path is not None else os.environ.get("OWNSTUDIO_STORYBOARD_SAFETY")
+        self.path = pathlib.Path(path) if path else None
+        self.switching = switching
+        self.result = ""
+        self.state = {}
+        self._load()
+
+    def _load(self):
+        if self.path and self.path.is_file():
+            self.state = json.loads(self.path.read_text() or "{}")
+
+    def _save(self):
+        if self.path:
+            self.path.write_text(json.dumps(self.state, indent=1))
+
+    @property
+    def latched(self):
+        self._load()
+        return bool(self.state.get("fault"))
+
+    def text(self):
+        """safety_supervision_describe(): the console's sentence, with Core's hint on how to clear it."""
+        self._load()
+        sensor = self.state.get("fault")
+        if not sensor:
+            return NO_FAULT
+        _, comp, flt = TWIST_TRIPS.get(sensor, ("", 0, 0))
+        hint = "; repeat fault after a clear: reboot required" if self.state.get("reboot") else "; clear: PWM off, clearFault()"
+        return f"hardware trip: {sensor} high limit (COMP{comp}->FLT{flt}){hint}"
+
+    def group(self):
+        return {"rFault": self.text(), "rClearRefusedUntilReboot": bool(self.latched and self.state.get("reboot")),
+                "rClearResult": self.result}
+
+    def get(self, name):
+        node = self.group()
+        return node[name] if name else node
+
+    def clear(self):
+        """!Safety/xClearFault: clearFault()'s code (0, -1 refused, -2 reboot only) and rClearResult's words."""
+        before = self.text()
+        if before == NO_FAULT:
+            code, self.result = 0, "no fault to clear"
+        elif self.switching():
+            code, self.result = -1, "refused: a PWM output is still enabled; turn the PWM off, then clear"
+        elif self.state.get("reboot"):
+            code, self.result = -2, f"refused until a reboot ({before}): reset or power-cycle the board"
+        elif self.state.get("cause"):
+            code, self.result = -1, f"refused: the cause is still there ({before}); bring it back inside its limit, then clear"
+        else:
+            code, self.result = 0, "cleared"
+            self.state.pop("fault", None)
+            self._save()
+        return code
+
+    def watch(self, measurements):
+        """A run's sample: latch a trip when a measurement goes above its "trips" value. True when it trips now."""
+        if self.latched:
+            return False
+        for sensor, limit in (self.state.get("trips") or {}).items():
+            item = TWIST_TRIPS[sensor][0]
+            if item in measurements and abs(float(measurements[item])) > float(limit):
+                self.state["fault"] = sensor
+                self._save()
+                return True
+        return False
+
+    def reset(self):
+        """A restart: Core keeps a latched fault in its backup registers, so it stays; a repeat fault's reboot
+        requirement is met, and the next clear may be accepted."""
+        self._load()
+        if self.state.pop("reboot", None) is not None:
+            self._save()
+
+
 class FakeBoard:
     serial_number = "FAKE"
     product = "fake board (simulator behind a ThingSet link)"
@@ -204,6 +295,7 @@ class SimulatedBoardLink:
                  offsets=None, sensors=None):
         self.harness = harness
         self.sensors = sensors if sensors is not None else FakeSensors(switching=self._switching)
+        self.safety = FakeSafety(switching=self._switching)        # W16
         self.period = period_s
         self.offsets = dict(offsets or {})      # sensor errors to play with: {"rV1Low_V": -0.1}
         self.scope = {"wArm": 0, "rState": IDLE, "rLength": length, "rPretrigger": pretrigger,
@@ -224,6 +316,8 @@ class SimulatedBoardLink:
             node = self.build
         elif group == "Sensors":
             return self.sensors.get(name)
+        elif group == "Safety":
+            return self.safety.get(name)
         else:
             node = dict(self.harness.get(group))
             if group == "Measurements":
@@ -250,6 +344,8 @@ class SimulatedBoardLink:
             return
         if group == "Converter" and self.scope["rState"] == ARMED:
             self._trigger_index, self.scope["rState"] = len(self._samples), RECORDING
+        if group == "Converter" and self.safety.latched:
+            values = {**values, "Mode": 0}      # W16: Core keeps the PWM off while a fault is latched
         self.harness.update(group, values)
 
     def execute(self, path):
@@ -259,9 +355,12 @@ class SimulatedBoardLink:
             self.sensors.store(path.split("/")[1])
         elif path.startswith("Sensors/") and path.endswith("/xForget"):
             self.sensors.forget(path.split("/")[1])
+        elif path == "Safety/xClearFault":
+            return self.safety.clear()
         elif path == "Device/xReset":
             self.harness.update("Converter", {"Mode": 0})
             self.sensors.reset()
+            self.safety.reset()
         else:
             raise FakeSensorError(f"Not Found: {path}")
 
@@ -285,6 +384,8 @@ class SimulatedBoardLink:
     def _sample(self):
         names = self.scope["rChannels"].split(",")
         values = {**self.get("Measurements"), **self.get("Converter")}
+        if self.safety.watch(values):
+            self.harness.update("Converter", {"Mode": 0})     # W16: the comparator trips: the PWM goes off at once
         self._samples.append([float(values.get(n, 0.0)) for n in names])
         length, pre = self.scope["rLength"], self.scope["rPretrigger"]
         if self.scope["rState"] == RECORDING and len(self._samples) - self._trigger_index >= length - pre:

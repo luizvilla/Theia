@@ -69,6 +69,8 @@ export type ProcedureEvent =
     | { event: 'monitor'; objects: string[] }
     /** W6: the calibration's progress, its correction and its witness point (calibration.py). */
     | ({ event: 'calibration' } & CalibrationEvent)
+    /** W16 (frame 60): Core latched a fault during the run, in its own words (Safety/rFault). */
+    | { event: 'fault'; text: string }
     | { event: 'done'; status: number; error?: string };
 
 export interface ProcedureStart {

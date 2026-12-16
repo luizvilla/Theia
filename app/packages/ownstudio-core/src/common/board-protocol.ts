@@ -6,6 +6,7 @@ import { TestStates } from './test-states.js';
 import { ProcedureInfo } from './procedure-protocol.js';
 import type { InstrumentDriver } from './instruments.js';
 import type { CalibrationPlan, SensorNode } from './calibration.js';
+import type { SafetyClearAnswer, SafetyState } from './safety-fault.js';
 
 export const BOARD_SERVICE_PATH = '/services/ownstudio-board';
 export const BoardService = Symbol('BoardService');
@@ -27,6 +28,8 @@ export interface LinkInfo {
     device: Record<string, string> | null;
     /** W9 (Q296): each Sensors/<name>, read with the link, so after every upload; null when the firmware has none. */
     sensors?: Record<string, SensorNode> | null;
+    /** W16 (#118): Core's Safety group, read with the link and at every status; null when the firmware has none. */
+    safety?: SafetyState | null;
 }
 
 export interface BoardStatus { boards: BoardInfo[]; link: LinkInfo | null; }
@@ -175,6 +178,8 @@ export interface BoardService {
     sensorRestore(sensor: string, previous: SensorNode): Promise<SensorNode>;
     /** W6: restart the board (a stored calibration is used from then on) and link again; its Sensors group. */
     boardRestart(): Promise<Record<string, SensorNode>>;
+    /** W16 (frame 59): the PWM off, then Core's clearFault(); its answer and the Safety group read again. */
+    safetyClear(): Promise<SafetyClearAnswer>;
     /** The installed board pack's board.yaml, or undefined if no pack has that name. */
     boardPack(name: string): Promise<{ path: string; text: string } | undefined>;
 }

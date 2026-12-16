@@ -22,6 +22,7 @@ import {
     Problem, SEQUENCE_PALETTE, editedPython, sequenceBoard, sequenceProblems, sequencePythonMap
 } from '../../common/sequence-steps.js';
 import { ProcedureInfo, statusClass, statusText } from '../../common/procedure-protocol.js';
+import { tripLabel } from '../../common/safety-fault.js';
 import { ProcedureModel } from '../procedure-model.js';
 import { PROCEDURE_WIDGET_ID } from '../procedure-widget.js';
 import { CanvasState } from '../canvas-state.js';
@@ -489,9 +490,12 @@ export class SequenceWidget extends BaseWidget {
             line.lastElementChild!.setAttribute('data-sequence-stop', '');
         } else {
             const verdicts = run.records.map(r => r.verdict);
-            const state = run.cancelled ? 'cancelled: nothing was filed' : statusText(run.done.status, verdicts);
+            const state = run.cancelled ? 'cancelled: nothing was filed' : run.fault ? tripLabel(run.fault) : statusText(run.done.status, verdicts);
             const verdict = document.createElement('b');
-            verdict.className = run.cancelled ? 'os-test-fail' : statusClass(run.done.status, verdicts);
+            verdict.className = run.cancelled ? 'os-test-fail' : run.fault ? 'ownstudio-run-tripped' : statusClass(run.done.status, verdicts);
+            if (run.fault) {
+                verdict.title = run.fault;      // W16 (frame 60): Core's words on hover
+            }
             verdict.textContent = state;
             line.append(`${where}: `, verdict, ` ${run.records.length ? `· ${run.records.map(r => r.verdict === 'RECORDED' ? 'recorded' : r.verdict).join(', ')} ` : ''}`);
             if (run.records.length) {

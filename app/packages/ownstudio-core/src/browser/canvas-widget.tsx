@@ -53,6 +53,7 @@ import { eng } from '../common/units.js';
 import { WhatIf, boardHardware, whatIfs } from '../common/what-if.js';
 import { DesignModel } from './design-model.js';
 import { BoardModel } from './board-model.js';
+import { MEASUREMENT_PORT, readFault } from '../common/safety-fault.js';
 import { TimelineModel } from './timeline-model.js';
 
 export const PART_MIME = 'application/ownstudio-part';
@@ -229,6 +230,14 @@ export class CanvasWidget extends ReactWidget {
         this.lists.onDidChange(() => this.tint());
         // W9 (Q296): the board's calibration is read after every upload or link: the measurement block follows it.
         this.board.onDidChange(() => this.calibrationChanged());
+        // W16 (frame 58 ④): the link of the port Core's latched fault names goes red
+        this.board.onDidChange(() => {
+            const key = this.board.link?.safety?.fault ?? '';
+            if (key !== this.shownFault) {
+                this.shownFault = key;
+                this.update();
+            }
+        });
         // F15: React Flow listens for its keys on the whole document and takes Monaco's new input
         // element (Electron 44's EditContext) for something other than a text field, so it ate
         // every Space typed in the AI prompt. Its keys act only while the canvas has the focus.
@@ -1289,6 +1298,7 @@ export class CanvasWidget extends ReactWidget {
     }
 
     protected shownCalibration: string | undefined;
+    protected shownFault = '';
 
     protected calibrationChanged(): void {
         const key = JSON.stringify(this.boardCalibration() ?? String(this.boardCalibration()));
@@ -1436,10 +1446,22 @@ export class CanvasWidget extends ReactWidget {
         if (this.level === 'inside' && this.inside) {
             return this.renderInside(label);
         }
-        const edges: Edge[] = this.canvas.wires.map((w, i) => ({
-            id: `w${i}`, source: w.from.node, sourceHandle: w.from.port, target: w.to.node, targetHandle: w.to.port, className: 'ownstudio-wire',
-            selected: !!this.selectedWire && sameWire(w, this.selectedWire), reconnectable: true, interactionWidth: 18,
-        }));
+        const fault = readFault(this.board.link?.safety);
+        const boardIds = this.canvas.nodes.filter(n => partDef(n.part)?.kind === 'board').map(n => n.id);
+        const tripped = (w: CanvasWire) => {
+            const end = boardIds.includes(w.from.node) ? w.from : boardIds.includes(w.to.node) ? w.to : undefined;
+            const names = end ? fault?.measurements.filter(name => MEASUREMENT_PORT[name] === end.port) ?? [] : [];
+            return names.length ? `${names.join(', ')} trip` : undefined;
+        };
+        const edges: Edge[] = this.canvas.wires.map((w, i) => {
+            const trip = tripped(w);
+            return {
+                id: `w${i}`, source: w.from.node, sourceHandle: w.from.port, target: w.to.node, targetHandle: w.to.port,
+                className: trip ? 'ownstudio-wire ownstudio-wire-tripped' : 'ownstudio-wire',
+                selected: !!this.selectedWire && sameWire(w, this.selectedWire), reconnectable: true, interactionWidth: 18,
+                ...(trip ? { label: trip, labelBgPadding: [6, 2] as [number, number], labelBgBorderRadius: 8, data: { tripped: trip } } : {}),
+            };
+        });
         return <div className={'ownstudio-canvas' + (this.stale ? ' ownstudio-code-stale' : '')} onDrop={this.onDrop} onDragEnter={this.onDragOver} onDragOver={this.onDragOver} data-node-count={this.canvas.nodes.length}
             data-canvas-level='setup' data-selected-block={this.selected ?? ''} data-code-stale={this.stale ? this.stale.line : undefined}>
             <ReactFlowProvider>

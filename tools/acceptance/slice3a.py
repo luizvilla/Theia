@@ -5,7 +5,7 @@
     tools/acceptance/slice3a.py [--runs 3] [--out DIR] [--only STAGE,...] [--report FILE]
 
 Each run is slice 2's acceptance (every stage of slice2.py: slice 1's, slice 2's thread and off-path pass), then each
-slice 3a unit's window test (W0, W2-W9, W11-W14) on a copy of Luiz's trial setup with the storyboard's fake Twist,
+slice 3a unit's window test (W0, W2-W9, W11-W14, W16) on a copy of Luiz's trial setup with the storyboard's fake Twist,
 then the navigation test. The runs stop at the first that is not accepted. Never switches power on and never links a
 real board: the bench session (calibrate V_LOW1, the capture sequence, the live bar during both, with power) is done
 with Luiz. Each run's copies are deleted once it is judged; logs, screenshots and report.md stay. Writes the summary
@@ -82,6 +82,11 @@ def slice3a_stages(run, trial):
         prepare("k4-add-skill-test.mjs", github)
         return {**extra, "OWNSTUDIO_GITHUB_ROOT": str(github)}
 
+    def safety_latch(folder, shots):
+        """W16: the fake Twist's latch (Core's Safety group), a hardware trip of I1_LOW latched before the link."""
+        latch = shots / "safety.json"
+        prepare("safety-w16-test.mjs", latch)
+        return {"OWNSTUDIO_STORYBOARD_SAFETY": str(latch)}
     def prepared(script, serial_log=False):
         def before(folder, shots):
             prepare(script, folder)
@@ -134,6 +139,8 @@ def slice3a_stages(run, trial):
         ("w9", unit("w9", "W9 each sensor's calibration as the board publishes it", "calibration-w9-test.mjs",
                     before=sensors("calibration-w9-test.mjs", False))),
         ("w11", unit("w11", "W11 the code reading", "code-reading-w11-test.mjs")),
+        ("w16", unit("w16", "W16 Core's latched safety fault: seen before Run, Clear, a run the board stops", "safety-w16-test.mjs",
+                     before=safety_latch)),
         ("w12", unit("w12", "W12 serial commands both ways", "serial-w12-test.mjs", before=prepared("serial-w3-test.mjs", True))),
         ("w13", unit("w13", "W13 a serial capture and its tile", "serial-capture-w13-test.mjs",
                      before=prepared("serial-capture-w13-test.mjs", True))),

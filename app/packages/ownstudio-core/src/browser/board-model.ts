@@ -9,6 +9,7 @@ import { MissionService } from './mission-service.js';
 import { SetupService } from '../common/setup-protocol.js';
 import { BuildService } from '../common/build-protocol.js';
 import { identityFile } from '../common/identity-files.js';
+import { SafetyClearAnswer } from '../common/safety-fault.js';
 
 export const POLL_MS = 2000;
 const RETRY_MS = 10000;
@@ -217,6 +218,16 @@ export class BoardModel {
 
     async read(path: string): Promise<unknown> {
         return this.service.get(path);
+    }
+
+    /** W16 (frame 59): Core clears its latched fault with the PWM off; the link takes the Safety group read again. */
+    async clearSafety(): Promise<SafetyClearAnswer> {
+        const answer = await this.service.safetyClear();
+        if (this.link) {
+            this.link = { ...this.link, safety: answer.safety };
+            this.onDidChangeEmitter.fire();
+        }
+        return answer;
     }
 
     watch(paths: string[], periodS: number): Promise<WatchCounts> {

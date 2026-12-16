@@ -31,6 +31,7 @@ sensor_store {sensor, gain, offset, date?}
 sensor_restore {sensor, previous}
                               a failed check: the old calibration back (or the devicetree's: xForget)
 board_restart                 !Device/xReset, then link again; the Sensors group
+safety_clear                  W16: the PWM off, then !Safety/xClearFault; Core's answer and the Safety group
 """
 import hashlib
 import json
@@ -81,6 +82,9 @@ class Bridge:
             here = next((b for b in boards if b.serial_number == self.linked["serial_number"]), None)
             if here is None or here.in_bootloader:
                 self.disconnect()
+        if self.linked and self.link is not None:
+            with self.lock:
+                self.linked["safety"] = self._safety(self.link)     # W16: a fault latched since the last look
         return {"boards": [b.to_json() for b in boards], "link": self.linked}
 
     def connect(self, serial_number):
@@ -100,7 +104,7 @@ class Bridge:
             build = self._try(lambda: link.get("Build"))
             self.linked = {"serial_number": serial_number, "product": board.product, "port": device,
                            "build": build, "device": self._try(lambda: link.get("Device")),
-                           "sensors": self._sensors(link)}
+                           "sensors": self._sensors(link), "safety": self._safety(link)}
         self._start_loop()
         return self.linked
 
@@ -400,6 +404,19 @@ class Bridge:
         with self.lock:
             return self._sensors(self._linked())
 
+    def safety_clear(self):
+        """W16 (frame 59): Core clears a latched fault only with the PWM off: Converter/Mode 0 first, then
+        !Safety/xClearFault. Gives clearFault()'s code (0 cleared, -1 refused, -2 reboot only), Core's words
+        (rClearResult) and the Safety group read again."""
+        with self.lock:
+            link = self._linked()
+            link.update("Converter", {"Mode": 0})
+            code = link.execute("Safety/xClearFault")
+            safety = self._safety(link)
+            if safety is None:
+                raise BridgeError("this firmware does not publish Core's Safety group: rebuild it with a newer Core")
+            return {"code": code, "result": link.get("Safety/rClearResult"), "safety": safety}
+
     def _read_group(self, group):
         with self.lock:
             if self.link is None:
@@ -448,6 +465,18 @@ class Bridge:
                 sensors[name] = {key: value for key, value in node.items() if not key.startswith("x")}
         return sensors
 
+    @classmethod
+    def _safety(cls, link):
+        """W16 (#118): Core's Safety group (Core-staging#190): the latched fault in Core's words, and whether only a
+        reboot clears it. None when the firmware has no Safety group (a Core before it)."""
+        try:
+            node = link.get("Safety")
+        except (ThingSetError, KeyError, OSError):
+            return None
+        if not isinstance(node, dict) or "rFault" not in node:
+            return None
+        return {"fault": str(node["rFault"]), "reboot": bool(node.get("rClearRefusedUntilReboot"))}
+
     @staticmethod
     def _try(read):
         try:
@@ -462,7 +491,7 @@ class Bridge:
                           "flash", "watch", "unwatch", "watching", "record", "stop_recording", "recording",
                           "identify_instrument", "serial_describe", "serial_reload", "serial_rename", "serial_forget", "serial_cancel_capture", "serial_open", "serial_send", "serial_mark", "serial_save",
                           "serial_close", "calibration_plan", "sensor_store", "sensor_restore",
-                          "board_restart"):
+                          "board_restart", "safety_clear"):
             return {"id": request.get("id"), "error": f"unknown method {method!r}"}
         try:
             result = getattr(self, method)(**params)
@@ -518,6 +547,8 @@ class _StoryboardLink:
         }
         from .fakes import FakeSensors
         self.sensors = FakeSensors(switching=lambda: bool(self.groups["Converter"].get("Mode")))   # W6
+        from .fakes import FakeSafety
+        self.safety = FakeSafety(switching=lambda: bool(self.groups["Converter"].get("Mode")))     # W16
         self.read_s, self.fail_every, self.sleep = read_ms / 1000.0, int(fail_every), sleep
         self.reads = 0
 
@@ -530,6 +561,8 @@ class _StoryboardLink:
         group, _, name = path.partition("/")
         if group == "Sensors":
             return self.sensors.get(name)
+        if group == "Safety":
+            return self.safety.get(name)
         values = self.rippled(group)
         return values[name] if name else values
 
@@ -560,9 +593,12 @@ class _StoryboardLink:
                 self.sensors.store(path.split("/")[1])
             elif path.startswith("Sensors/") and path.endswith("/xForget"):
                 self.sensors.forget(path.split("/")[1])
+            elif path == "Safety/xClearFault":
+                return self.safety.clear()
             elif path == "Device/xReset":
                 self.groups["Converter"]["Mode"] = 0
                 self.sensors.reset()
+                self.safety.reset()
             else:
                 raise FakeSensorError(f"Not Found: {path}")
         except FakeSensorError as err:
