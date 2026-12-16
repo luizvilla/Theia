@@ -28,6 +28,8 @@ from dataclasses import asdict, dataclass, replace
 
 import yaml
 
+from . import skills
+
 EVENT_TRAILER = "OwnStudio-Event"
 CORE_REMOTE = "core"                            # OwnTech's Core, as a setup's remote (L2)
 SETUP_FILE = "ownstudio/setup.yaml"
@@ -173,9 +175,9 @@ def design_sheets(repo, board_root=None):
     return {"directory": design["directory"], "sheets": list(design.get("sheets") or []), "installed": installed}
 
 
-# What a setup never commits: raw records, and the hooks and backups Claude Code
-# writes into the folder it works in (plan U17).
-SETUP_IGNORES = ("ownstudio/records/", ".claude/hooks/", ".claude/settings.local.json", ".claude/.edit-baks/", "__pycache__/", "ownstudio/*.part")
+# What a setup never commits: raw records, the mirror of its skills (K2), and the hooks
+# and backups Claude Code writes into the folder it works in (plan U17).
+SETUP_IGNORES = ("ownstudio/records/", ".claude/skills/", ".claude/hooks/", ".claude/settings.local.json", ".claude/.edit-baks/", "__pycache__/", "ownstudio/*.part")
 
 
 def _copy_board_agents(dest, board_root, board, description):
@@ -224,6 +226,9 @@ def create_setup(mirror, dest, board, name=None, ref=None, upstream=None, board_
         setup["design"] = design
     if board_root:
         _copy_board_agents(dest, board_root, board, description)
+        shipped = skills.copy_board_skills(dest, board_root, board, description)
+        if shipped:
+            setup["skills"] = shipped
     with open(os.path.join(dest, SETUP_FILE), "w", encoding="utf-8") as f:
         yaml.safe_dump(setup, f, sort_keys=False)
     ignore = os.path.join(dest, ".gitignore")
@@ -237,6 +242,7 @@ def create_setup(mirror, dest, board, name=None, ref=None, upstream=None, board_
         with open(ignore, "a", encoding="utf-8") as f:
             f.write(("" if not text or text.endswith("\n") else "\n") + "".join(f"{line}\n" for line in missing))
     commit_event(dest, "create", f"setup: {setup['name']} on the {board}")
+    skills.mirror(dest)
     return dest
 
 

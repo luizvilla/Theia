@@ -24,6 +24,8 @@ import { GitHubSignIn } from './github-sign-in.js';
 import { OPEN_TIMELINE_PREVIEW } from './timeline-widget.js';
 import { colleagueLine, coreLine, getThemSaid, librariesLine, UpdatesLine } from '../common/updates.js';
 import { TimelineModel } from './timeline-model.js';
+import { SkillsModel } from './ai/skills-model.js';
+import { skillLabel, skillsLine } from '../common/skills.js';
 import { UpdatesModel } from './updates-model.js';
 
 export const SETUP_SETTINGS_WIDGET_ID = 'ownstudio.setupSettings';
@@ -36,6 +38,7 @@ export class SetupSettingsWidget extends ReactWidget {
     @inject(OpenerService) protected readonly opener: OpenerService;
     @inject(TimelineModel) protected readonly timeline: TimelineModel;
     @inject(UpdatesModel) protected readonly updates: UpdatesModel;
+    @inject(SkillsModel) protected readonly skills: SkillsModel;
     @inject(CommandRegistry) protected readonly commands: CommandRegistry;
     @inject(GitHubSignIn) protected readonly signIn: GitHubSignIn;
     @inject(ClipboardService) protected readonly clipboard: ClipboardService;
@@ -50,7 +53,7 @@ export class SetupSettingsWidget extends ReactWidget {
     protected inviteNames = '';
     protected shareSaid: { text: string; tone?: 'warn' } | undefined;
     /** What the last Update said (one dot, a lane on the side). */
-    protected updateSaid: { line: 'core' | 'libraries' | 'colleague'; text: string; tone?: 'warn' } | undefined;
+    protected updateSaid: { line: 'core' | 'libraries' | 'colleague' | 'skills'; text: string; tone?: 'warn' } | undefined;
     /** L5: what the last Get them took, for "got 3 dots just now". */
     protected colleagueGot: { count: number; at: number } | undefined;
 
@@ -84,6 +87,7 @@ export class SetupSettingsWidget extends ReactWidget {
         this.toDispose.push(this.workspace.onWorkspaceChanged(() => void this.reload()));
         this.toDispose.push(this.timeline.onDidChange(() => void this.reload(false)));
         this.toDispose.push(this.updates.onDidChange(() => this.update()));
+        this.toDispose.push(this.skills.onDidChange(() => this.update()));
         this.toDispose.push(this.signIn.onDidChange(() => this.update()));
         const close = (e: MouseEvent) => {
             if (this.menu && !(e.target as HTMLElement).closest?.('[data-library-menu]')) { this.menu = undefined; this.update(); }
@@ -417,10 +421,45 @@ export class SetupSettingsWidget extends ReactWidget {
                     const r = await this.setups.updateLibraries(this.folder!);
                     return `Updated: ${r.moved.join(', ')}. One dot on the timeline.`;
                 }))}
+            {this.renderSkillsUpdate()}
             {this.renderColleague()}
             <div className='ownstudio-muted ownstudio-settings-note'>Never installed by itself. Each update is one dot on the timeline{
                 this.updates.status?.colleague ? '; Get them never changes your work' : ''}.</div>
         </>;
+    }
+
+    /** K2 (Q355): the board's newer skills; an edited skill is never replaced, only named in the hover. */
+    protected renderSkillsUpdate(): React.ReactNode {
+        if (!this.skills.skills?.length) { return undefined; }
+        const line = skillsLine(this.skills.skills);
+        const apply = async () => {
+            if (this.busy) { return; }
+            this.busy = 'skills';
+            this.updateSaid = undefined;
+            this.update();
+            try {
+                const r = await this.skills.update();
+                this.updateSaid = { line: 'skills', text: `Updated: ${r.moved.map(skillLabel).join(', ')}. One dot on the timeline.` };
+            } catch (error) {
+                this.updateSaid = { line: 'skills', text: error instanceof Error ? error.message : String(error), tone: 'warn' };
+            } finally {
+                this.busy = undefined;
+            }
+            await this.timeline.refresh();
+            this.update();
+        };
+        return <div className='ownstudio-settings-row' data-updates-line='skills'>
+            <div className='ownstudio-settings-row-text'>
+                <div className='ownstudio-settings-row-name'>Skills
+                    {line.hover && <span className={codicon('info') + ' ownstudio-settings-info'} data-updates-hover='skills' title={line.hover} />}
+                </div>
+                <div className='ownstudio-settings-row-line' data-updates-sub='skills'>{line.sub}</div>
+                {this.updateSaid?.line === 'skills' && <div className={'ownstudio-settings-said' + (this.updateSaid.tone ? '' : ' ownstudio-ok')}
+                    data-updates-said='skills'>{this.updateSaid.text}</div>}
+            </div>
+            {line.update && <button className='theia-button' data-updates-action='skills:update' disabled={!!this.busy} onClick={() => void apply()}>
+                {this.busy === 'skills' ? 'Working…' : 'Update'}</button>}
+        </div>;
     }
 
     protected async readSharing(): Promise<void> {

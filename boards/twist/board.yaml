@@ -73,6 +73,8 @@ design:
 # Instructions for the user's own coding agents (plan U17), copied to the root
 # of each setup as AGENTS.md (Codex) with a CLAUDE.md that imports it (Claude Code).
 agents: AGENTS.md
+# K2 (Q355–Q358): the setup skills, copied into each setup's .agents/skills/ and mirrored to .claude/skills/.
+skills: skills
 # V2 (Q286, SPEC §12): the examples that work from canvas to capture in this slice, as paths in
 # owntech-foundation/examples. Only these are listed and loaded; others join as their support arrives.
 examples:

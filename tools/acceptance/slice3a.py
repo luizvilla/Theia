@@ -69,6 +69,12 @@ def slice3a_stages(run, trial):
         return {"OWNSTUDIO_HOME": str(home), "OWNSTUDIO_AGENT_CLI": str(SHOTS / "fake-agent-cli.mjs"),
                 "OWNSTUDIO_STORYBOARD_AGENT_STATE": str(shots / "agent-state.json")}
 
+    def skills_boards(folder, shots):
+        """K2: the board's skills given to the trial copy, from a copy of the boards folder the test ships newer ones into."""
+        boards = shots / "boards"
+        prepare("k2-skills-test.mjs", folder, boards)
+        return {"OWNSTUDIO_BOARDS": str(boards)}
+
     def prepared(script, serial_log=False):
         def before(folder, shots):
             prepare(script, folder)
@@ -126,6 +132,8 @@ def slice3a_stages(run, trial):
                      before=prepared("serial-capture-w13-test.mjs", True))),
         ("w14", unit("w14", "W14 names across panels", "names-w14-test.mjs", before=prepared("names-w14-test.mjs"))),
         ("k1", unit("k1", "K1 signing in to the agents without a terminal", "k1-signin-test.mjs", before=agent_home)),
+        ("k2", unit("k2", "K2 the setup's skills: the AI tab's buttons, edited, Settings › Updates", "k2-skills-test.mjs",
+                    before=skills_boards)),
         ("repair-107", repair_107),
         ("navigation", lambda: run.app("navigation", "navigation: every workbench, tab and level, then 500 clicks", "navigation-test.mjs",
                                        nav_copy("navigation"), "src/main.cpp", "500", timeout=1800)),

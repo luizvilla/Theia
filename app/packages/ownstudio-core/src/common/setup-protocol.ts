@@ -7,6 +7,7 @@ import type { CodeRead } from './code-reading.js';
 export type StubResult = { ok: true; text: string; line: number } | { ok: false; reason: string };
 import type { SettingChange, SetupReading, WriteResult } from './setup-reading.js';
 import { DesignSheets } from './design-sheet.js';
+import type { SetupSkill, SkillsUpdate } from './skills.js';
 import type { SetupRequirements } from './requirement-badges.js';
 
 export const SETUP_SERVICE_PATH = '/services/ownstudio-setup';
@@ -172,6 +173,10 @@ export interface SetupService {
     switchBranch(folder: string, branch: string): Promise<void>;
     /** The setup's design sheets; a setup made before them gets its board's, committed (plan U16). */
     designSheets(folder: string): Promise<DesignSheets>;
+    /** K2: the setup's skills (ownstudio_lab.skills status), after mirroring them into .claude/skills/. */
+    skills(folder: string): Promise<SetupSkill[]>;
+    /** K2: the board's newer versions of the unedited skills, one update dot; edited ones come back in `kept`. */
+    updateSkills(folder: string, names?: string[]): Promise<SkillsUpdate>;
     /** W7: ownstudio/requirements.yaml judged from the records (ownstudio_lab.requirements); file false without one. */
     requirements(folder: string): Promise<SetupRequirements>;
     /** Runs ownstudio/design/<sheet>.py --json in the setup with these arguments; its JSON. */
