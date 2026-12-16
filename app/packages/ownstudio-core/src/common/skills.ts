@@ -13,7 +13,12 @@ export interface SetupSkill {
     update: boolean;
     license?: string;
     problem?: string;
+    /** K4: where an added skill came from, a folder or a GitHub address. */
+    from?: string;
 }
+
+/** K4: what adding a skill gives: the skill added, or the skills to choose from when the source holds several. */
+export type SkillAdded = { added: string; commit: string; licence: boolean } | { choose: { name: string; description: string }[] };
 
 export interface SkillsUpdate { moved: string[]; kept: string[]; commit: string | null }
 
@@ -32,6 +37,7 @@ export function skillLabel(name: string): string {
 export function skillHover(skill: SetupSkill): string {
     const lines = [skill.problem ? `This skill cannot be read: ${skill.problem}` : skill.description];
     if (skill.edited) { lines.push('Edited in this setup: updates never replace it.'); }
+    if (skill.from) { lines.push(`Added from ${skill.from}.`); }
     if (skill.license) { lines.push(`Its licence: ${skill.license}`); }
     lines.push(`Click to open ${skill.path}.`);
     return lines.join('\n');

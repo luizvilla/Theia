@@ -91,8 +91,8 @@ class NamesOnlyRealCoreCalls(unittest.TestCase):
         self.assertGreater(len(re.findall(r"\b(?:shield|spin|task)\.", code)), 8)
 
 
-class InTheSetup(unittest.TestCase):
-    """Q355, Q373: copied at creation, committed, mirrored for Claude Code, edits detected, updates kind."""
+class _Setup(unittest.TestCase):
+    """A setup made from a copy of the boards folder (so a board skill can change during a test)."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -108,6 +108,10 @@ class InTheSetup(unittest.TestCase):
 
     def status(self):
         return {s["name"]: s for s in skills.status(self.setup, str(self.boards))}
+
+
+class InTheSetup(_Setup):
+    """Q355, Q373: copied at creation, committed, mirrored for Claude Code, edits detected, updates kind."""
 
     def test_the_skills_are_in_the_first_commit_and_the_mirror_is_ignored(self):
         files = su.git(self.setup, "show", "--name-only", "--format=", "HEAD").split()
@@ -160,7 +164,7 @@ class InTheSetup(unittest.TestCase):
         self.assertIn("Newer.", pathlib.Path(self.setup, ".claude/skills/twist/SKILL.md").read_text())
         dots = su.timeline(self.setup)
         self.assertEqual(len(dots), before + 1)
-        self.assertEqual(dots[-1].event, "update")
+        self.assertEqual((dots[-1].event, dots[-1].summary), ("skill", "skill: twist updated"))
         status = self.status()
         self.assertFalse(status["twist"]["update"])
         self.assertFalse(status["twist"]["edited"])
@@ -183,6 +187,78 @@ class InTheSetup(unittest.TestCase):
     def test_a_broken_front_matter_is_listed_with_its_problem(self):
         pathlib.Path(self.setup, ".agents/skills/twist/SKILL.md").write_text("no front matter\n")
         self.assertIn("front matter", self.status()["twist"]["problem"])
+
+
+class Adding(_Setup):
+    """K4 (Q372): Add skill… from a folder or a GitHub address; one dot, its licence and source kept."""
+
+    SKILL = "---\nname: {name}\ndescription: {name} things. Use when testing.\n---\n# {name}\n"
+
+    def folder(self, *names, licence=None):
+        root = pathlib.Path(self.tmp.name, "mine")
+        for name in names:
+            (root / "skills" / name).mkdir(parents=True)
+            (root / "skills" / name / "SKILL.md").write_text(self.SKILL.format(name=name))
+        if licence:
+            (root / "LICENSE").write_text(licence)
+        return root
+
+    def test_one_skill_from_a_folder_is_one_dot_mirrored(self):
+        source = self.folder("lab-rules") / "skills" / "lab-rules"
+        before = len(su.timeline(self.setup))
+        out = skills.add(self.setup, str(source))
+        self.assertEqual((out["added"], out["licence"]), ("lab-rules", False))
+        dots = su.timeline(self.setup)
+        self.assertEqual(len(dots), before + 1)
+        self.assertEqual((dots[-1].event, dots[-1].summary), ("skill", "skill: lab-rules added"))
+        self.assertTrue(pathlib.Path(self.setup, ".claude/skills/lab-rules/SKILL.md").is_file())
+        self.assertFalse(su.is_dirty(self.setup))
+        item = self.status()["lab-rules"]
+        self.assertEqual((item["source"], item["from"], item["edited"], item["update"]), ("added", str(source), False, False))
+
+    def test_a_folder_of_several_asks_which_then_takes_the_repository_licence(self):
+        root = self.folder("lab-rules", "report-style", licence="MIT License\n\nCopyright (c) 2026 A Lab\n")
+        choose = skills.add(self.setup, str(root))
+        self.assertEqual([c["name"] for c in choose["choose"]], ["lab-rules", "report-style"])
+        self.assertFalse(pathlib.Path(self.setup, ".agents/skills/lab-rules").exists())
+        out = skills.add(self.setup, str(root), "report-style")
+        self.assertTrue(out["licence"])
+        self.assertIn("A Lab", pathlib.Path(self.setup, ".agents/skills/report-style/LICENSE").read_text())
+        self.assertEqual(self.status()["report-style"]["license"], ".agents/skills/report-style/LICENSE")
+
+    def test_from_github_through_the_stand_in(self):
+        from ownstudio_lab import standin
+        root = os.path.join(self.tmp.name, "github")
+        standin.make_repo(root, "mattpocock", "skills", {
+            "LICENSE": "MIT License\n\nCopyright (c) 2026 Matt Pocock\n",
+            "skills/productivity/grill-me/SKILL.md": self.SKILL.format(name="grill-me"),
+            "skills/engineering/tdd/SKILL.md": self.SKILL.format(name="tdd"),
+        })
+        os.environ["OWNSTUDIO_GITHUB_ROOT"] = root
+        self.addCleanup(os.environ.pop, "OWNSTUDIO_GITHUB_ROOT")
+        out = skills.add(self.setup, "https://github.com/mattpocock/skills/tree/main/skills/productivity/grill-me")
+        self.assertEqual(out["added"], "grill-me")
+        self.assertIn("Matt Pocock", pathlib.Path(self.setup, ".agents/skills/grill-me/LICENSE").read_text())
+        self.assertFalse(pathlib.Path(self.setup, ".agents/skills/grill-me/.git").exists())
+        whole = skills.add(self.setup, "github.com/mattpocock/skills")
+        self.assertEqual([c["name"] for c in whole["choose"]], ["tdd", "grill-me"])
+        with self.assertRaises(skills.SkillError) as missing:
+            skills.add(self.setup, "https://github.com/nobody/nothing")
+        self.assertIn("GitHub did not give nobody/nothing", str(missing.exception))
+
+    def test_refusals(self):
+        source = self.folder("twist") / "skills" / "twist"
+        for src, said in ((str(source), "already has a skill named twist"), ("/no/such/folder", "Not a folder on this computer"),
+                          (self.tmp.name + "/cache", "No skill there")):
+            with self.assertRaises(skills.SkillError) as caught:
+                skills.add(self.setup, src)
+            self.assertIn(said, str(caught.exception))
+        bad = pathlib.Path(self.tmp.name, "bad")
+        bad.mkdir()
+        (bad / "SKILL.md").write_text("---\nname: Bad Name\ndescription: x\n---\n")
+        with self.assertRaises(skills.SkillError) as caught:
+            skills.add(self.setup, str(bad))
+        self.assertIn("not a plain name", str(caught.exception))
 
 
 if __name__ == "__main__":

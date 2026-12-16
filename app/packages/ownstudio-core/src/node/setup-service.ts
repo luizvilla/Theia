@@ -21,7 +21,7 @@ import {
     FileWatching,
 } from '../common/setup-protocol.js';
 import { DesignSheets } from '../common/design-sheet.js';
-import type { SetupSkill, SkillsUpdate } from '../common/skills.js';
+import type { SetupSkill, SkillAdded, SkillsUpdate } from '../common/skills.js';
 import { fileURLToPath } from 'node:url';
 import { WiringDiagrams } from './wiring.js';
 import { normaliseCanvas } from '../common/canvas-model.js';
@@ -422,6 +422,10 @@ export class SetupServiceImpl implements SetupService {
 
     async updateSkills(folder: string, names: string[] = []): Promise<SkillsUpdate> {
         return await this.run('ownstudio_lab.skills', ['update', folder, this.boards, ...names]) as SkillsUpdate;
+    }
+
+    async addSkill(folder: string, source: string, pick?: string): Promise<SkillAdded> {
+        return await this.run('ownstudio_lab.skills', ['add', folder, source, ...(pick ? [pick] : [])]) as SkillAdded;
     }
 
     async runDesignSheet(folder: string, sheet: string, args: (string | number)[]): Promise<unknown> {

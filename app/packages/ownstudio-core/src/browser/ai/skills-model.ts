@@ -5,7 +5,7 @@ import { inject, injectable, postConstruct } from '@theia/core/shared/inversify'
 import { Emitter } from '@theia/core/lib/common';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
 import { SetupService } from '../../common/setup-protocol.js';
-import { SetupSkill, SkillsUpdate } from '../../common/skills.js';
+import { SetupSkill, SkillAdded, SkillsUpdate } from '../../common/skills.js';
 
 @injectable()
 export class SkillsModel {
@@ -49,6 +49,12 @@ export class SkillsModel {
             this.problem = error instanceof Error ? error.message : String(error);
         }
         this.onDidChangeEmitter.fire();
+    }
+
+    async add(source: string, pick?: string): Promise<SkillAdded> {
+        const out = await this.setups.addSkill(this.folder!, source, pick);
+        if ('added' in out) { await this.read(); }
+        return out;
     }
 
     async update(names?: string[]): Promise<SkillsUpdate> {
