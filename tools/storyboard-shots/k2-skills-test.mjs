@@ -37,7 +37,7 @@ yaml.safe_dump(data, open(path, "w"), sort_keys=False)
 ignore = open(setup + "/.gitignore").read() if __import__("os").path.exists(setup + "/.gitignore") else ""
 if ".claude/skills/" not in ignore.splitlines():
     open(setup + "/.gitignore", "a").write(("" if not ignore or ignore.endswith("\\n") else "\\n") + ".claude/skills/\\n")
-su.commit_event(setup, "update", "update: the board's skills")
+su.commit_event(setup, "skill", "skill: the board's skills")
 `, setup, boards], { env: { ...process.env, PYTHONPATH: path.join(root, 'app/python') }, stdio: 'inherit' });
     process.exit(0);
 }
@@ -129,7 +129,7 @@ const dots = Number(git(setup, 'rev-list', '--count', 'HEAD'));
 await app.clickOn('[data-updates-action="skills:update"]');
 const said = await until(() => app.evaluate(`document.querySelector('[data-updates-said="skills"]')?.textContent ?? ''`), x => !!x);
 check(said === 'Updated: Twist. One dot on the timeline.', `"${said}"`);
-check(Number(git(setup, 'rev-list', '--count', 'HEAD')) === dots + 1 && /update: skill twist/.test(git(setup, 'log', '-1', '--format=%s')), 'one update dot');
+check(Number(git(setup, 'rev-list', '--count', 'HEAD')) === dots + 1 && /^skill: twist updated$/.test(git(setup, 'log', '-1', '--format=%s').trim()), 'one update dot');
 check(/A newer note from OwnTech/.test(fs.readFileSync(path.join(setup, '.agents/skills/twist/SKILL.md'), 'utf8'))
     && /A newer note from OwnTech/.test(fs.readFileSync(path.join(mirror, 'twist/SKILL.md'), 'utf8')), 'Twist is the newer one, in the mirror too');
 check(/Our lab: never above 0.003/.test(fs.readFileSync(buck, 'utf8')) && !/A newer note/.test(fs.readFileSync(buck, 'utf8')), 'Buck tuning keeps its edit');

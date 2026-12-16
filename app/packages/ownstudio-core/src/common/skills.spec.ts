@@ -22,6 +22,8 @@ test('K2: the hover says what it covers, whether it is edited, its licence, and 
     assert.match(hover, /licence: \.agents\/skills\/grilling\/LICENSE/);
     assert.match(hover, /Click to open \.agents\/skills\/grilling\/SKILL\.md/);
     assert.match(skillHover(skill('x', { problem: 'no front matter' })), /cannot be read: no front matter/);
+    assert.match(skillHover(skill('grill-me', { source: 'added', from: 'https://github.com/mattpocock/skills' })), /Added from https:\/\/github\.com\/mattpocock\/skills\./);
+    assert.strictEqual(skillLabel('grill-me'), 'Grill me');
 });
 
 test('K2: Update only for unedited skills; an edited one is kept and named in the hover', () => {

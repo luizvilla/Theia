@@ -11,8 +11,13 @@ A skill whose folder no longer has its shipped hash is **edited**: the person's 
 change. A board skill whose hash differs from the shipped one has an **update**; an update
 replaces an unedited skill as one timeline dot and never touches an edited one.
 
+A skill the person adds (K4, Q372) comes from a folder on this computer or a GitHub address; it is copied
+with the licence beside it (or the repository's), recorded as ``skills: {name: {source}}`` and committed as
+one ``skill`` dot.
+
     python -m ownstudio_lab.skills status <setup> [boards root]
     python -m ownstudio_lab.skills update <setup> <boards root> [name ...]
+    python -m ownstudio_lab.skills add <setup> <folder or GitHub address> [name, when it holds several]
 """
 from __future__ import annotations
 
@@ -22,13 +27,18 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 
 import yaml
 
 SKILLS_DIR = ".agents/skills"
 MIRROR_DIR = ".claude/skills"
 SETUP_FILE = "ownstudio/setup.yaml"
-_IGNORED = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store")
+_IGNORED = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", ".git")
+NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+# https://github.com/<owner>/<repo>, optionally /tree/<ref>/<folder> as GitHub's own page for a folder shows it.
+GITHUB_ADDRESS = re.compile(r"^(?:https://)?github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?(?:/tree/([^/]+)(?:/(.+?))?)?/?$")
+LICENCES = ("LICENSE", "LICENSE.md", "LICENSE.txt", "LICENCE", "LICENCE.md", "COPYING")
 
 
 class SkillError(Exception):
@@ -148,6 +158,8 @@ def status(repo, board_root=None, mirror_too=True):
                 "path": os.path.relpath(skill_md, repo).replace(os.sep, "/"),
                 "source": "board" if shipped is not None else "added",
                 "edited": edited, "update": update}
+        if entry and entry.get("source"):
+            item["from"] = str(entry["source"])
         if problem:
             item["problem"] = problem
         if os.path.isfile(os.path.join(folder, name, "LICENSE")):
@@ -184,22 +196,102 @@ def update(repo, board_root, names=None):
     setup["skills"] = recorded
     with open(os.path.join(repo, SETUP_FILE), "w", encoding="utf-8") as f:
         yaml.safe_dump(setup, f, sort_keys=False)
-    dot = commit_event(repo, "update", f"update: skill{'s' if len(moved) > 1 else ''} {', '.join(moved)}")
+    dot = commit_event(repo, "skill", f"skill: {', '.join(moved)} updated")
     mirror(repo)
     return {"moved": moved, "kept": kept, "commit": dot.commit}
 
 
+def _skill_folders(base):
+    """Every folder under ``base`` holding a SKILL.md, nearest first."""
+    found = []
+    for root, dirs, files in os.walk(base):
+        dirs[:] = sorted(d for d in dirs if d not in (".git", "__pycache__", "node_modules"))
+        if "SKILL.md" in files:
+            found.append(root)
+    return sorted(found, key=lambda p: (p.count(os.sep), p))
+
+
+def _licence_for(folder, top):
+    """The skill's own licence file, else the nearest one above it up to ``top`` (a repository's root)."""
+    here = os.path.abspath(folder)
+    top = os.path.abspath(top)
+    while True:
+        for name in LICENCES:
+            if os.path.isfile(os.path.join(here, name)):
+                return os.path.join(here, name)
+        if here == top or os.path.dirname(here) == here:
+            return None
+        here = os.path.dirname(here)
+
+
+def add(repo, source, pick=None):
+    """Add a skill from a folder or a GitHub address; ``{"choose": [...]}`` when the source holds several and none is picked."""
+    from .setups import commit_event
+
+    source = source.strip()
+    with tempfile.TemporaryDirectory() as tmp:
+        address = GITHUB_ADDRESS.match(source)
+        if address:
+            from .libraries import remote_git, SetupError
+            owner, name, ref, sub = address.groups()
+            clone = os.path.join(tmp, "clone")
+            try:
+                remote_git("clone", "--quiet", "--depth", "1", *(["--branch", ref] if ref else []),
+                           f"https://github.com/{owner}/{name}.git", clone)
+            except SetupError as e:
+                raise SkillError(f"GitHub did not give {owner}/{name}: {e}")
+            top, base = clone, os.path.join(clone, sub) if sub else clone
+            if not os.path.isdir(base):
+                raise SkillError(f"No folder {sub} in {owner}/{name}.")
+        elif os.path.isdir(source):
+            top = base = source
+        else:
+            raise SkillError("Not a folder on this computer, nor a GitHub address (https://github.com/<owner>/<repository>).")
+        found = _skill_folders(base)
+        if not found:
+            raise SkillError("No skill there: a skill is a folder with a SKILL.md.")
+        metas = [(folder, front_matter(os.path.join(folder, "SKILL.md"))) for folder in found]
+        if pick:
+            metas = [(f, m) for f, m in metas if m["name"] == pick]
+            if not metas:
+                raise SkillError(f"No skill named {pick} there.")
+        elif len(metas) > 1:
+            return {"choose": [{"name": m["name"], "description": m["description"]} for _, m in metas]}
+        folder, meta = metas[0]
+        name = meta["name"]
+        if not NAME.match(name) or len(name) > 64:
+            raise SkillError(f"The skill's name {name!r} is not a plain name (lower case, digits and dashes).")
+        target = os.path.join(repo, SKILLS_DIR, name)
+        if os.path.exists(target):
+            raise SkillError(f"This setup already has a skill named {name}.")
+        shutil.copytree(folder, target, ignore=_IGNORED)
+        licence = _licence_for(folder, top)
+        if licence and not any(os.path.isfile(os.path.join(target, n)) for n in LICENCES):
+            shutil.copy2(licence, os.path.join(target, "LICENSE"))
+    setup = _read_setup(repo)
+    recorded = dict(setup.get("skills") or {})
+    recorded[name] = {"source": source}
+    setup["skills"] = recorded
+    with open(os.path.join(repo, SETUP_FILE), "w", encoding="utf-8") as f:
+        yaml.safe_dump(setup, f, sort_keys=False)
+    dot = commit_event(repo, "skill", f"skill: {name} added")
+    mirror(repo)
+    return {"added": name, "commit": dot.commit, "licence": bool(licence)}
+
+
 def main(argv):
-    if len(argv) < 3 or argv[1] not in ("status", "update"):
+    if len(argv) < 3 or argv[1] not in ("status", "update", "add"):
         print(__doc__, file=sys.stderr)
         return 2
     cmd, args = argv[1], argv[2:]
     try:
         if cmd == "status":
             out = status(args[0], args[1] if len(args) > 1 else None)
+        elif cmd == "add":
+            out = add(args[0], args[1], args[2] if len(args) > 2 else None)
         else:
             out = update(args[0], args[1], args[2:] or None)
-    except (SkillError, OSError, IndexError) as e:
+    except (SkillError, OSError, IndexError, yaml.YAMLError) as e:
         json.dump({"error": str(e)}, sys.stdout)
         print()
         return 1

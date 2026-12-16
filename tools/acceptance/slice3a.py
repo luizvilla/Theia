@@ -75,6 +75,13 @@ def slice3a_stages(run, trial):
         prepare("k2-skills-test.mjs", folder, boards)
         return {"OWNSTUDIO_BOARDS": str(boards)}
 
+    def skills_github(folder, shots):
+        """K4: the board's skills in the trial copy (as K2), and a stand-in GitHub holding mattpocock/skills."""
+        extra = skills_boards(folder, shots)
+        github = shots / "github"
+        prepare("k4-add-skill-test.mjs", github)
+        return {**extra, "OWNSTUDIO_GITHUB_ROOT": str(github)}
+
     def prepared(script, serial_log=False):
         def before(folder, shots):
             prepare(script, folder)
@@ -135,6 +142,8 @@ def slice3a_stages(run, trial):
         ("k2", unit("k2", "K2 the setup's skills: the AI tab's buttons, edited, Settings › Updates", "k2-skills-test.mjs",
                     before=skills_boards)),
         ("k3", unit("k3", "K3 OwnStudio's tools for agents: point, build, record; flash and run refused", "k3-tools-test.mjs")),
+        ("k4", unit("k4", "K4 Add skill… from GitHub (the stand-in): a choice, one dot, its source and licence", "k4-add-skill-test.mjs",
+                    before=skills_github)),
         ("repair-107", repair_107),
         ("navigation", lambda: run.app("navigation", "navigation: every workbench, tab and level, then 500 clicks", "navigation-test.mjs",
                                        nav_copy("navigation"), "src/main.cpp", "500", timeout=1800)),

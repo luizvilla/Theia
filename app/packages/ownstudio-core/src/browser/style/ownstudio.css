@@ -829,6 +829,7 @@ p.ownstudio-refused, p.ownstudio-muted, p.ownstudio-problem[data-failed-case] { 
 .ownstudio-skill { position: relative; border: 0; border-radius: 4px; padding: 4px 0; font-size: 11px; font-weight: 600; cursor: pointer;
     background: var(--theia-button-secondaryBackground); color: var(--theia-button-secondaryForeground); }
 .ownstudio-skill:hover { background: var(--theia-button-secondaryHoverBackground); }
+.ownstudio-skill-add { background: transparent; border: 1px dashed var(--theia-panel-border); font-weight: 500; opacity: .8; }
 .ownstudio-skill-mark { position: absolute; right: 3px; top: -6px; font: 700 8px var(--theia-code-font-family); background: #E0A23B; color: #1a1405;
     border-radius: 2px; padding: 0 3px; }
 .ownstudio-agent-expired .ownstudio-agent-name small { color: #E0A23B; opacity: 1; }

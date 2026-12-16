@@ -19,11 +19,13 @@ export const EVENT_STYLE: Record<string, { colour: string; label: string; icon: 
     library: { colour: '#9fd0f5', label: 'library', icon: 'M-5 -5V5M-2 -5V5M1 -4L5 4' },
     update: { colour: '#6bb3e3', label: 'OwnTech Core update', icon: 'M0 -5V2M-3 -1L0 2L3 -1M-5 5H5' },
     share: { colour: '#5cc489', label: 'shared on GitHub', icon: 'M-4 4A6 6 0 0 1 2 -2M-1 -4H3V0' },
+    // K2, K4: a skill added or updated (the agents' instructions in .agents/skills/)
+    skill: { colour: '#7fd1c1', label: 'skill', icon: 'M0 -5L1.5 -1.5L5 0L1.5 1.5L0 5L-1.5 1.5L-5 0L-1.5 -1.5Z' },
 };
 
 /** "design: L 47 µH" → "L 47 µH": the event is already shown by the dot. */
 export function dotLabel(dot: TimelineDot): string {
-    const text = dot.summary.replace(/^(canvas|design|milestone|simulation|example|setup|code|shared):\s*/i, '');
+    const text = dot.summary.replace(/^(canvas|design|milestone|simulation|example|setup|code|shared|skill):\s*/i, '');
     return text.length > 28 ? `${text.slice(0, 27)}…` : text;
 }
 
