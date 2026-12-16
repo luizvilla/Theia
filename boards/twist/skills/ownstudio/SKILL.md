@@ -44,6 +44,25 @@ rather than guessing.
 - It writes `ownstudio/setup.yaml` while the window is open. Do not edit it then; ask the person to change the canvas.
 - It keeps raw records in `ownstudio/records/` and reports in `ownstudio/reports/`. Read them; do not edit them.
 
+## Your tools in OwnStudio
+
+| Command | What it does |
+|---|---|
+| `ownstudio-simulate` | The default capture on the simulator; its record goes to `ownstudio/records/` |
+| `ownstudio-build` | The same build as the Build button, in the window: one dot on the timeline; a failure prints the compiler's last lines |
+| `ownstudio-record` | The newest run record (`--target board` or `simulator`, `--list` for the last ten) |
+| `ownstudio-point "<name>" "<sentence>" ["<second line>"]` | A yellow outline on a part of the window with your sentence; gone at the person's next click |
+| `ownstudio-flash`, `ownstudio-run` | Only during an AI takeover the person started; otherwise "ask the person to press Run" |
+
+The names `ownstudio-point` takes (`ownstudio-point --names` lists those on screen now):
+
+- the panels: Design, Code, Lab, Parts, Inspector, AI, Canvas, Terminal, Build output, Timeline;
+- the Run buttons: Run on the board (or Run), Run on the simulator;
+- the Lab's checklist lines by their label (Firmware, Bench…), and "Simulation <label>" for the simulation checklist;
+- the canvas's blocks by their label (DC source, Twist 1.4.2, Resistor, Resistor 2…).
+
+Point when the person asks where something is or why a button is grey: one outline, one sentence, then wait.
+
 ## Helping the person learn
 
 - Name the part of the window first, then the button: "In the Lab, press Run on the simulator".

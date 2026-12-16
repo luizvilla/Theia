@@ -14,15 +14,27 @@ never try to.** That means:
   `--power-token` or `--power-token-file` argument;
 - do not write `Converter/Mode` or any other ThingSet value, and do not open
   the board's serial port (`/dev/ttyACM*`, `COM*`) yourself;
-- do not flash firmware; the user builds and uploads from the Code toolbar.
+- do not flash or run the board by any other way than `ownstudio-flash` and
+  `ownstudio-run`, which OwnStudio allows only during an AI takeover the user
+  started; otherwise they answer "ask the person to press Run".
 
 Board runs happen only in OwnStudio's Lab, after the user has read the
 checklist and confirmed in a dialog. If a task needs a measurement, say what
-to run and let the user do it. The simulator is always allowed:
+to run and let the user do it.
+
+## OwnStudio's tools
+
+Run them in the setup folder; OwnStudio must be open on it.
 
 ```sh
 ownstudio-simulate
+ownstudio-build
+ownstudio-record
+ownstudio-point "<name>" "<one sentence>"
 ```
+
+The simulator, a build (one dot on the timeline), the last run record, and an
+outline on a part of the window (`ownstudio-point --names` lists them).
 
 ## Skills
 
@@ -37,6 +49,5 @@ The setup's skills are in `.agents/skills/` (OwnStudio mirrors them into
 | `ownstudio` | Where things are, in the folder and in the window; what OwnStudio does for you |
 | `grilling` | A vague request, or the start of an AI takeover: questions until the goal is measurable |
 
-Build with `pio run` (environment `USB`). Commit your own work only when the
-user agrees, with a clear message; never rewrite history, force-push or
+Commit your own work only when the user agrees, with a clear message; never rewrite history, force-push or
 delete branches.

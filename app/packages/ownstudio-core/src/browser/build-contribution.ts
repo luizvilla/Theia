@@ -116,8 +116,15 @@ export class BuildContribution implements CommandContribution, KeybindingContrib
 
     protected get output(): OutputChannel { return this.outputs.getChannel('Build output'); }
 
+    /** K3: the last lines a build printed, for an agent whose build failed. */
+    protected recent: string[] = [];
+
     protected receive(event: BuildEvent): void {
         this.output.appendLine(event.text);
+        if (event.phase !== 'index') {
+            this.recent.push(stripAnsi(event.text));
+            this.recent.splice(0, Math.max(0, this.recent.length - 200));
+        }
         if (event.phase === 'index') {
             return;     // F5: the background index writes to Build output, never into another action's progress
         }
@@ -161,6 +168,26 @@ export class BuildContribution implements CommandContribution, KeybindingContrib
             this.busy = false;
             this.changed.fire();
         }
+    }
+
+    /** K3 (Q366): an agent's ownstudio-build: the same build as the Build button, in this window, with its answer. */
+    async buildForAgent(): Promise<{ ok: boolean; text: string }> {
+        if (this.busy) {
+            return { ok: false, text: 'A build or an upload is already running in OwnStudio: wait for it, then build again.' };
+        }
+        let answer = { ok: false, text: 'No setup is open in OwnStudio.' };
+        this.recent = [];
+        await this.perform('Building the setup for the AI agent', true, async folder => {
+            try {
+                const result = await this.build(folder);
+                answer = { ok: true, text: `Build ${result.identity.source_hash} finished in ${Math.round(result.duration_ms / 1000)} s: one build dot on the timeline.` };
+            } catch (error) {
+                const message = error instanceof Error ? error.message : String(error);
+                answer = { ok: false, text: [`The build failed: ${message}`, '', ...this.recent.slice(-60)].join('\n').trimEnd() };
+                throw error;
+            }
+        });
+        return answer;
     }
 
     protected async build(folder: string): Promise<BuildResult> {

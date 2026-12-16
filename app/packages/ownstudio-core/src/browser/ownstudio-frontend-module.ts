@@ -75,6 +75,9 @@ import { AgentInstallClientImpl, AgentInstallOffer, OwnStudioClaudeCodeChatAgent
 import { AGENT_INSTALL_SERVICE_PATH, AgentInstallService } from '../common/agent-install-protocol.js';
 import { AgentsBanner } from './ai/agents-banner.js';
 import { SkillsModel } from './ai/skills-model.js';
+import { WindowPointer } from './ai/pointer.js';
+import { TakeoverState } from './ai/takeover-state.js';
+import { AgentToolsHandler } from './ai/agent-tools.js';
 import { ChatBannerProvider } from '@theia/ai-chat-ui/lib/browser/chat-banner-provider';
 import { TimelineWidget } from './timeline-widget.js';
 import { LiveBarContribution, LiveBarWidget } from './live-bar-widget.js';
@@ -157,6 +160,11 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     bind(AgentInstallOffer).toSelf().inSingletonScope();
     // K1 (#133, frame 68): the agents and their sign-in at the top of the AI tab.
     bind(SkillsModel).toSelf().inSingletonScope();
+    // K3: OwnStudio's tools for agents, answered by this window; the pointer.
+    bind(WindowPointer).toSelf().inSingletonScope();
+    bind(TakeoverState).toSelf().inSingletonScope();
+    bind(AgentToolsHandler).toSelf().inSingletonScope();
+    bind(FrontendApplicationContribution).toService(AgentToolsHandler);
     bind(AgentsBanner).toSelf().inSingletonScope();
     bind(ChatBannerProvider).toService(AgentsBanner);
     rebind(ClaudeCodeChatAgent).to(OwnStudioClaudeCodeChatAgent).inSingletonScope();
