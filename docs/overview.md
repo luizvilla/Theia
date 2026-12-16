@@ -94,7 +94,7 @@ flowchart LR
   subgraph S4["Slice 4 · setup skills and AI takeover"]
     N133["🔨 #133 K1 Signing in<br/>without a terminal"]:::wip
     N134["🔨 #134 K2 Five setup skills"]:::wip
-    N135["🔨 #135 K3 Tools for agents,<br/>the pointer"]:::blocked
+    N135["🔨 #135 K3 Tools for agents,<br/>the pointer"]:::wip
     N136["🔨 #136 K4 Add skill…"]:::blocked
     N137["🔨 #137 K5 AI takeover"]:::blocked
     N138["🔨 #138 K6 Hand-launched<br/>skill tests"]:::blocked
