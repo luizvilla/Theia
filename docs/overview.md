@@ -62,7 +62,7 @@ flowchart LR
     N89["✓ #89 W3 Serial link,<br/>classic examples"]:::done
     N90["✓ #90 W4 Blockly sequences"]:::done
     N91["✓ #91 W5 Instrument drivers"]:::done
-    N95["⏳🔨👤 #95 W9 Calibration metadata<br/>in Core (PR)"]:::stale
+    N95["✓ #95 W9 Calibration metadata<br/>in Core (PR)"]:::done
     N92["✓ #92 W6 Calibrate sensors"]:::done
     N93["✓ #93 W7 Requirement badges"]:::done
     N94["✓ #94 W8 The run guard"]:::done
