@@ -78,6 +78,15 @@ export class TimingModel {
         }
     }
 
+    /** A new dialog starts from five waiting steps, unless a check is running. */
+    prepare(): void {
+        if (!this.running) {
+            this.steps = this.freshSteps();
+            this.walking = undefined;
+            this.error = undefined;
+        }
+    }
+
     async stop(): Promise<void> {
         await this.service.stop();
     }

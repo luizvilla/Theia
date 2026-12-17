@@ -102,6 +102,7 @@ import { TIMING_SERVICE_PATH, TimingService } from '../common/timing-protocol.js
 import { TimingClientImpl, TimingModel } from './timing-model.js';
 import { TIMING_WIDGET_ID, TimingWidget } from './timing-widget.js';
 import { TimingContribution } from './timing-contribution.js';
+import { TimingLensContribution } from './timing-lens-contribution.js';
 import { CanvasState } from './canvas-state.js';
 import { PulsimGuiContribution } from './pulsimgui-contribution.js';
 import { MenuCommandsContribution } from './menu-commands-contribution.js';
@@ -167,6 +168,9 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     bind(CommandContribution).toService(TimingContribution);
     bind(TabBarToolbarContribution).toService(TimingContribution);
     bind(FrontendApplicationContribution).toService(TimingContribution);
+    bind(TimingLensContribution).toSelf().inSingletonScope();
+    bind(CommandContribution).toService(TimingLensContribution);
+    bind(FrontendApplicationContribution).toService(TimingLensContribution);
     bind(LoadGaugeContribution).toSelf().inSingletonScope();
     bind(FrontendApplicationContribution).toService(LoadGaugeContribution);
 

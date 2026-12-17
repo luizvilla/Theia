@@ -135,6 +135,7 @@ export class TimingContribution implements CommandContribution, TabBarToolbarCon
         if (this.dialog?.isVisible) {
             return;
         }
+        this.model.prepare();
         this.dialog = new TimingDialog(this.model);
         void this.dialog.open();
     }
