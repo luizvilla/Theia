@@ -75,6 +75,15 @@ class Tools(unittest.TestCase):
         self.assertEqual(out.stdout, "")
         self.assertIn("ask the person to press Run", out.stderr)
 
+    def test_the_timing_check_is_asked_of_the_window_and_its_verdicts_printed(self):
+        """T8: ownstudio-timing needs no takeover and no power; the window runs the check and answers with the verdicts."""
+        seen = self.window(lambda r: {"ok": True, "text": "✓ fits: Worst tick 41.9 µs (RUN).\n\n.b-RUN ✓ worst tick 41.9 µs ≤ 80 µs budget"})
+        out = self.cli("timing")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn(".b-RUN ✓", out.stdout)
+        self.assertEqual([(r["tool"], r["args"]) for r in seen()], [("timing", [])])
+        self.assertEqual(at.ANSWER_WITHIN_S["timing"], 15 * 60)
+
     def test_no_window_on_this_setup_says_so_and_removes_the_request(self):
         with self.assertRaises(at.ToolError) as caught:
             at.ask(self.root, "build", taken_within=0.3)

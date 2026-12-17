@@ -53,10 +53,11 @@ rather than guessing.
 | `ownstudio-record` | The newest run record (`--target board` or `simulator`, `--list` for the last ten) |
 | `ownstudio-point "<name>" "<sentence>" ["<second line>"]` | A yellow outline on a part of the window with your sentence; gone at the person's next click |
 | `ownstudio-flash`, `ownstudio-run` | Only during an AI takeover the person started; otherwise "ask the person to press Run" |
+| `ownstudio-timing` | A Timing check, as Board › Timing check: no power; prints the verdict lines, the step from the last run and the report (recipe in `AGENTS.md`) |
 
 The names `ownstudio-point` takes (`ownstudio-point --names` lists those on screen now):
 
-- the panels: Design, Code, Lab, Parts, Inspector, AI, Canvas, Terminal, Build output, Timeline;
+- the panels: Design, Code, Lab, Parts, Inspector, AI, Canvas, Terminal, Build output, Timing, Timeline;
 - the Run buttons: Run on the board (or Run), Run on the simulator;
 - the Lab's checklist lines by their label (Firmware, Bench…), and "Simulation <label>" for the simulation checklist;
 - the canvas's blocks by their label (DC source, Twist 1.4.2, Resistor, Resistor 2…).

@@ -2,11 +2,11 @@
 // K3 (#135, Q363, Q366): the requests an agent's OwnStudio tools send the window (ownstudio_lab.agent_tools), and
 // the answers. The command prints the text; a refused tool exits with the code.
 
-export type AgentTool = 'build' | 'names' | 'point' | 'flash' | 'run';
+export type AgentTool = 'build' | 'names' | 'point' | 'flash' | 'run' | 'timing';
 export interface AgentToolRequest { id: string; tool: AgentTool; args: string[] }
 export interface AgentToolAnswer { ok: boolean; text: string; code?: number }
 
-const TOOLS: AgentTool[] = ['build', 'names', 'point', 'flash', 'run'];
+const TOOLS: AgentTool[] = ['build', 'names', 'point', 'flash', 'run', 'timing'];
 
 /** What the agent is told outside an AI takeover: the board runs when the person presses Run. */
 export const OUTSIDE_TAKEOVER = 'Not now: the board is flashed and run only by the person, or by you during an AI takeover. '

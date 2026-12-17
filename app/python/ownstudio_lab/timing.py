@@ -254,7 +254,7 @@ def criteria(report: dict, states: list[str], budget: float | None, previous: di
                     slower.append(f"{section['name']} ({name}) {old['mean_us']:.1f} → {section['mean_us']:.1f} µs")
         out.append({"id": ".d", "verdict": "FAIL" if slower else "PASS",
                     "text": ("slower than the last run: " + "; ".join(slower)) if slower
-                    else "no section above the last run by more than 10 % + 50 cycles"})
+                    else f"no section above the last run by more than 10 % + {cycles / mhz:.1f} µs"})     # verdicts in µs, never cycles (T8)
     means = [((measured.get(s) or {}).get("total") or {}).get("mean_us") for s in states]
     means = [m for m in means if m is not None]
     if means:

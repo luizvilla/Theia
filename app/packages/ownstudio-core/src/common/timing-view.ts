@@ -129,3 +129,33 @@ export function sectionRows(record: TimingRecord, name: string): Array<[string, 
     rows.push(['Run', `${record.identity.commit ?? ''} · ${record.date.slice(11, 16)}`]);
     return rows;
 }
+
+/**
+ * T8 (frame T-9): what an agent's ownstudio-timing prints: the verdict first, the criteria's lines, the slowest named
+ * sections, the step from the run before for each state, and the report to open. Verdicts, not cycles.
+ */
+export function agentReport(record: TimingRecord, compared: TimingRecord | undefined, folder: string): string {
+    const pill = verdictPill(record);
+    const mark = (v: string) => v === 'PASS' ? '✓' : v === 'FAIL' ? '✕' : '·';
+    const lines = [`${pill.text}: ${record.headline}`, ''];
+    lines.push(...record.criteria.map(c => `${c.id} ${mark(c.verdict)} ${c.text}`));
+    const named = record.states.flatMap(state => (record.segments[state] ?? [])
+        .filter(s => s.group === 'user' && s.name !== 'rest of task').map(s => ({ state, ...s })))
+        .sort((a, b) => b.mean_us - a.mean_us);
+    const seen = new Set<string>();
+    const top = named.filter(s => !seen.has(s.name) && seen.add(s.name)).slice(0, 3);
+    if (top.length) {
+        lines.push('', 'Slowest sections: ' + top.map(s => `${s.name} ${s.mean_us.toFixed(1)} µs (${s.state})`).join(', '));
+    }
+    if (compared) {
+        lines.push('', `Step from the run at ${compared.date.replace('T', ' ').slice(0, 16)} (${mark(compared.verdict)}):`);
+        for (const state of record.states.filter(s => record.segments[s] && compared.segments[s])) {
+            const now = stateMean(record.segments[state]), before = stateMean(compared.segments[state]);
+            const step = now - before;
+            lines.push(`  ${state}: mean ${now.toFixed(1)} µs, ${step < 0 ? '−' : '+'}${Math.abs(step).toFixed(1)} µs (was ${before.toFixed(1)})`);
+        }
+    }
+    const relative = record.path.startsWith(folder) ? record.path.slice(folder.length).replace(/^[\\/]+/, '') : record.path;
+    lines.push('', `Report: ${relative}/report.html`, 'Your firmware is back on the board; the run is a dot on the timeline.');
+    return lines.join('\n');
+}

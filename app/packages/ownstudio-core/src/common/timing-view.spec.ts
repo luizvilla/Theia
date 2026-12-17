@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TimingRecord } from './timing-protocol.js';
-import { DETAILED_PX_PER_US, axisUs, barRects, stateMean, subline, tableMarkdown, tableRows, verdictPill } from './timing-view.js';
+import { DETAILED_PX_PER_US, agentReport, axisUs, barRects, stateMean, subline, tableMarkdown, tableRows, verdictPill } from './timing-view.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const record = JSON.parse(fs.readFileSync(path.join(here, 'testdata', 'timing-record.json'), 'utf8')) as TimingRecord;
@@ -47,4 +47,20 @@ test('T4: the table has a row per section and the whole tick, and copies as Mark
     assert.equal(md[1], '| --- | ---: | ---: | ---: |');
     const seg = (state: string) => record.segments[state].find(x => x.name === 'observer')!;
     assert.equal(md[5], `| observer | ${seg('IDLE').mean_us.toFixed(1)} | ${seg('RUN').mean_us.toFixed(1)} | ${seg('RUN').worst_us!.toFixed(1)} |`);
+});
+
+test('T8: what an agent reads: the verdict, the criteria, the slowest sections, the step, the report (frame T-9)', () => {
+    const before = structuredClone(record);
+    before.date = '2026-12-17T10:02:00';
+    before.verdict = 'PASS';
+    before.segments.RUN.find(s => s.name === 'observer')!.mean_us = 15.0;
+    const text = agentReport(record, before, '/setup');
+    const lines = text.split('\n');
+    assert.equal(lines[0], '✕ over budget: RUN: worst tick 111.2 µs, 31.2 µs over the 80 µs budget.');
+    assert.ok(lines.includes('.b-RUN ✕ worst tick 111.2 µs > 80 µs budget, 31.2 µs over'), text);
+    assert.ok(lines.includes('.a ✓ every state reached (IDLE, RUN)'), text);
+    assert.ok(lines.includes('Slowest sections: observer 71.1 µs (RUN), pi_loop 11.2 µs (RUN)'), text);
+    const run = stateMean(record.segments.RUN), was = stateMean(before.segments.RUN);
+    assert.ok(lines.includes(`  RUN: mean ${run.toFixed(1)} µs, +${(run - was).toFixed(1)} µs (was ${was.toFixed(1)})`), text);
+    assert.ok(lines.includes('Report: ownstudio/reports/timing/2026-12-17_101500_abc1234/report.html'), text);
 });

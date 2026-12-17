@@ -8,7 +8,8 @@ import {
 import { AbstractDialog } from '@theia/core/lib/browser/dialogs';
 import { TabBarToolbarContribution, TabBarToolbarRegistry } from '@theia/core/lib/browser/shell/tab-bar-toolbar';
 import { TIMING_STEPS } from '../common/timing-protocol.js';
-import { STEP_WORDS } from '../common/timing-view.js';
+import { STEP_WORDS, agentReport } from '../common/timing-view.js';
+import { AgentToolAnswer } from '../common/agent-tools.js';
 import { TimingModel } from './timing-model.js';
 import { TIMING_CHECK_COMMAND, TIMING_COMPARE_COMMAND, TIMING_RESTORE_COMMAND, TIMING_WIDGET_ID, TimingWidget } from './timing-widget.js';
 import { BoardModel } from './board-model.js';
@@ -105,6 +106,28 @@ export class TimingContribution implements CommandContribution, TabBarToolbarCon
     protected dialog: TimingDialog | undefined;
     protected lastWasRestore = false;
     protected offering = false;
+
+    /** T8 (frame T-9): an agent's ownstudio-timing: the person's own check, in this window, the dialog showing its steps;
+     *  the answer is the verdict lines, the step from the run before and the report. No power: the TIMING image inhibits PWM. */
+    async checkForAgent(): Promise<AgentToolAnswer> {
+        if (this.model.running) {
+            return { ok: false, text: 'A Timing check is already running in OwnStudio: wait for it, then read it with ownstudio-timing again.', code: 1 };
+        }
+        if (!this.board.link) {
+            return { ok: false, text: 'No board is linked in OwnStudio: ask the person to plug in the Twist (no power is needed).', code: 1 };
+        }
+        const finished = new Promise<{ record?: string; error?: string }>(resolve => {
+            const listener = this.model.onDidFinish(event => { listener.dispose(); resolve(event); });
+        });
+        this.openDialog();
+        void this.model.run();
+        const { record, error } = await finished;
+        const folder = await this.model.folder();
+        if (!record || !this.model.record || !folder) {
+            return { ok: false, text: `The Timing check did not finish: ${error ?? 'no record'}`, code: 1 };
+        }
+        return { ok: true, text: agentReport(this.model.record, this.model.compared, folder) + (error ? `\nWarning: ${error}` : '') };
+    }
 
     /** T7: the TIMING image is still on the board: power runs are blocked until the user's firmware is back. */
     protected async offerRestore(): Promise<void> {

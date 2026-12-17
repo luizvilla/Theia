@@ -12,6 +12,7 @@ import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service
 import { SetupService } from '../../common/setup-protocol.js';
 import { AgentToolAnswer, AgentToolRequest, OUTSIDE_TAKEOVER, readRequest } from '../../common/agent-tools.js';
 import { BuildContribution } from '../build-contribution.js';
+import { TimingContribution } from '../timing-contribution.js';
 import { WindowPointer } from './pointer.js';
 import { TakeoverState } from './takeover-state.js';
 
@@ -25,6 +26,7 @@ export class AgentToolsHandler implements FrontendApplicationContribution {
     @inject(WorkspaceService) protected readonly workspace: WorkspaceService;
     @inject(SetupService) protected readonly setups: SetupService;
     @inject(BuildContribution) protected readonly builds: BuildContribution;
+    @inject(TimingContribution) protected readonly timing: TimingContribution;
     @inject(WindowPointer) protected readonly pointer: WindowPointer;
     @inject(TakeoverState) protected readonly takeover: TakeoverState;
 
@@ -102,6 +104,8 @@ export class AgentToolsHandler implements FrontendApplicationContribution {
                 return this.pointer.point(request.args[0], request.args[1], request.args[2]);
             case 'build':
                 return this.builds.buildForAgent();
+            case 'timing':
+                return this.timing.checkForAgent();
             case 'flash':
             case 'run':
                 if (!this.takeover.active) {
