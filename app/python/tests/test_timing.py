@@ -220,3 +220,38 @@ class TheCheck(SetupCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheLoadGauge(SetupCase):
+    """T3: the bridge reads the firmware's Load group with the link and at every status."""
+    def link(self):
+        from ownstudio_lab.bridge import _StoryboardLink
+        return _StoryboardLink("hash", 29.9, setup=self.s)
+
+    def test_the_load_group_is_read_as_four_numbers(self):
+        from ownstudio_lab.bridge import Bridge
+        load = Bridge._load(self.link())
+        self.assertEqual(set(load), {"max_us", "mean_us", "lost", "gap_us"})
+        self.assertLess(load["mean_us"], load["max_us"])
+
+    def test_a_change_in_the_code_moves_the_storyboards_load(self):
+        from ownstudio_lab.bridge import Bridge
+        link = self.link()
+        link.update("Converter", {"Mode": 1})
+        slow = Bridge._load(link)["max_us"]
+        self.edit("double x_hat", "float x_hat")
+        fast = Bridge._load(link)["max_us"]
+        self.assertGreater(slow, 80.0)       # frame T-2: 86 %, over budget
+        self.assertLess(fast, 60.0)          # frame T-7: green again
+
+    def test_a_firmware_without_load_reads_as_none(self):
+        from ownstudio_lab.bridge import Bridge
+        from ownstudio_lab.bridge import _StoryboardLink
+        self.assertIsNone(Bridge._load(_StoryboardLink("hash", 29.9)))
+
+    def test_the_storyboard_board_says_which_image_it_holds(self):
+        link = self.link()
+        manifest = self.s / "m.json"
+        manifest.write_text(json.dumps({"timing": True, "build": {"commit": "abc", "source_hash": "1234"}}))
+        timing.fake_flash(self.s, manifest)
+        self.assertEqual(link.get("Build/rSourceHash"), "1234+timing")

@@ -97,6 +97,7 @@ import { LabChecklistModel } from './lab-checklist-model.js';
 import { SimulationChecklistModel } from './simulation-checklist-model.js';
 import { LabListModel } from './lab-list-model.js';
 import { LabChecklistContribution } from './lab-checklist-contribution.js';
+import { LoadGaugeContribution } from './load-gauge-contribution.js';
 import { CanvasState } from './canvas-state.js';
 import { PulsimGuiContribution } from './pulsimgui-contribution.js';
 import { MenuCommandsContribution } from './menu-commands-contribution.js';
@@ -151,6 +152,8 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     bind(FrontendApplicationContribution).toService(RunGuard);
     bind(LabChecklistContribution).toSelf().inSingletonScope();
     bind(FrontendApplicationContribution).toService(LabChecklistContribution);
+    bind(LoadGaugeContribution).toSelf().inSingletonScope();
+    bind(FrontendApplicationContribution).toService(LoadGaugeContribution);
 
     // The user's own agents (SPEC §12, plan U17), without the modes that skip approval or the sandbox.
     // #47: installed on first use, from the AI tab.

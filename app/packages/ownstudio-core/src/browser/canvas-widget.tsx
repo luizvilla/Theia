@@ -38,6 +38,7 @@ import { BoardCalibration, INSIDE_VIEW, InsideBlockId, InsideModel, insideLayout
 import { BoardDefinition, SetupService } from '../common/setup-protocol.js';
 import { CodeState, SAVE_FIRST, refusedWhileStale, staleSentence } from '../common/code-reading.js';
 import { CodeReadingModel } from './code-reading-model.js';
+import { GAUGE_COLOUR, Gauge, loadGauge } from '../common/load-gauge.js';
 import {
     LineEdit, SettingChange, SettingRow, SetupReading, controllerRows, driverRows, editsStillApply, invertLineEdits, powerRows, settingChange
 } from '../common/setup-reading.js';
@@ -236,6 +237,18 @@ export class CanvasWidget extends ReactWidget {
             if (key !== this.shownFault) {
                 this.shownFault = key;
                 this.update();
+            }
+        });
+        // T3 (frames T-1, T-2): the Controller's load badge follows the board's Load group
+        this.board.onDidChange(() => {
+            const gauge = this.loadGauge();
+            const key = `${gauge.level} ${gauge.badge}`;
+            if (key !== this.shownLoad) {
+                this.shownLoad = key;
+                this.update();
+                if (this.level === 'inside' && this.insideSelection === 'controller') {
+                    this.showInside('controller');
+                }
             }
         });
         // F15: React Flow listens for its keys on the whole document and takes Monaco's new input
@@ -1299,6 +1312,12 @@ export class CanvasWidget extends ReactWidget {
 
     protected shownCalibration: string | undefined;
     protected shownFault = '';
+    protected shownLoad = '';
+
+    /** T3: the critical task's load against the period the code states. */
+    protected loadGauge(): Gauge {
+        return loadGauge(this.board.link?.load, this.reading?.period.value, !!this.board.link);
+    }
 
     protected calibrationChanged(): void {
         const key = JSON.stringify(this.boardCalibration() ?? String(this.boardCalibration()));
@@ -1337,7 +1356,12 @@ export class CanvasWidget extends ReactWidget {
             this.inspector.select(block.label, [...required, ...details, ...settings], [...back, ...this.actions({ id: 'output_filter', label: 'Output filter' })],
                 editors);
         } else if (id === 'controller') {
-            this.inspector.select(block.label, [...required, ...settings, ...block.details], this.actions(), editors);
+            // T3 (frame T-1): the load, live from the board, after the control period
+            const gauge = this.loadGauge();
+            const load = this.board.link?.load;
+            const live: InspectorRow[] = load ? [['Load, worst', `${load.max_us.toFixed(1)} µs${gauge.percent !== undefined ? ` · ${gauge.percent} %` : ''}`],
+                ['Lost periods', String(load.lost)]] : this.board.link ? [['Load', 'no data from this firmware']] : [];
+            this.inspector.select(block.label, [...required, ...settings, ...live, ...block.details], this.actions(), editors);
         } else {
             // W18 (#122): the measurement block's sensors as tiles, last.
             const sensors: InspectorRow[] = block.sensors ? [{ sensors: block.sensors }] : [];
@@ -1402,7 +1426,9 @@ export class CanvasWidget extends ReactWidget {
                 {layout.blocks.map(rect => {
                     const block = model.blocks.find(b => b.id === rect.id)!;
                     const chip = chips?.[rect.id];
-                    const badge = badges[rect.id];
+                    const gauge = rect.id === 'controller' && !chip ? this.loadGauge() : undefined;
+                    const badge = gauge?.badge ? { text: gauge.badge, colour: GAUGE_COLOUR[gauge.level], state: gauge.level, count: 0, stale: false, load: gauge.hover }
+                        : badges[rect.id];
                     const chipWidth = chip ? chip.text.length * 7 + 16 : badge ? badge.text.length * 7 + 16 : 0;
                     return <g key={rect.id} data-block={rect.id} role='button' data-fidelity={chip?.fidelity ?? ''} data-chip={chip?.text ?? ''}
                         className={'ownstudio-inside-block' + (this.insideSelection === rect.id ? ' selected' : '')}
@@ -1417,7 +1443,15 @@ export class CanvasWidget extends ReactWidget {
                             <text x={rect.x + rect.width - 8 - chipWidth / 2} y={rect.y + rect.height / 2 + 4} textAnchor='middle'
                                 style={{ fill: '#16211f', font: "600 11px 'JetBrains Mono', monospace" }}>{chip.text}</text>
                         </g>}
-                        {badge && <g className='ownstudio-inside-chip ownstudio-requirement-badge' data-requirement-badge={badge.text}
+                        {badge && 'load' in badge && <g className='ownstudio-inside-chip ownstudio-load-badge' data-load-badge={badge.text}
+                            data-load-level={badge.state}>
+                            <title>{badge.load}</title>
+                            <rect x={rect.x + rect.width - 8 - chipWidth} y={rect.y + rect.height / 2 - 9} width={chipWidth} height={18} rx={9}
+                                style={{ fill: badge.colour, stroke: 'none' }} />
+                            <text x={rect.x + rect.width - 8 - chipWidth / 2} y={rect.y + rect.height / 2 + 4} textAnchor='middle'
+                                style={{ fill: '#16211f', font: "600 11px 'JetBrains Mono', monospace" }}>{badge.text}</text>
+                        </g>}
+                        {badge && !('load' in badge) && <g className='ownstudio-inside-chip ownstudio-requirement-badge' data-requirement-badge={badge.text}
                             data-requirement-state={badge.state} data-requirement-stale={badge.stale ? 'true' : undefined}>
                             <title>{`${badge.count} requirement${badge.count > 1 ? 's' : ''}${badge.stale ? ', the setup changed since a record' : ''}`}</title>
                             <rect x={rect.x + rect.width - 8 - chipWidth} y={rect.y + rect.height / 2 - 9} width={chipWidth} height={18} rx={9}

@@ -151,6 +151,8 @@ def slice3a_stages(run, trial):
         ("k3", unit("k3", "K3 OwnStudio's tools for agents: point, build, record; flash and run refused", "k3-tools-test.mjs")),
         ("k4", unit("k4", "K4 Add skill… from GitHub (the stand-in): a choice, one dot, its source and licence", "k4-add-skill-test.mjs",
                     before=skills_github)),
+        # slice 5 (T2–T9): the timing units, on the fake Twist and its fake TIMING firmware
+        ("t3", unit("t3", "T3 the load gauge: green, a change makes it red, the hover, the Controller's badge", "t3-load-gauge-test.mjs")),
         ("repair-107", repair_107),
         ("navigation", lambda: run.app("navigation", "navigation: every workbench, tab and level, then 500 clicks", "navigation-test.mjs",
                                        nav_copy("navigation"), "src/main.cpp", "500", timeout=1800)),

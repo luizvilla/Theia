@@ -85,6 +85,7 @@ class Bridge:
         if self.linked and self.link is not None:
             with self.lock:
                 self.linked["safety"] = self._safety(self.link)     # W16: a fault latched since the last look
+                self.linked["load"] = self._load(self.link)         # T3: the critical task's load since the last look
         return {"boards": [b.to_json() for b in boards], "link": self.linked}
 
     def connect(self, serial_number):
@@ -104,7 +105,8 @@ class Bridge:
             build = self._try(lambda: link.get("Build"))
             self.linked = {"serial_number": serial_number, "product": board.product, "port": device,
                            "build": build, "device": self._try(lambda: link.get("Device")),
-                           "sensors": self._sensors(link), "safety": self._safety(link)}
+                           "sensors": self._sensors(link), "safety": self._safety(link),
+                           "load": self._load(link)}
         self._start_loop()
         return self.linked
 
@@ -484,6 +486,19 @@ class Bridge:
         except ThingSetError:
             return None
 
+    @staticmethod
+    def _load(link):
+        """T3 (ADR 0034): the firmware's built-in load objects (group Load): the worst and mean critical-task run since
+        the last read, lost periods (cumulative) and the longest gap, in µs. None when the firmware has no Load group."""
+        try:
+            node = link.get("Load")
+        except (ThingSetError, KeyError, OSError):
+            return None
+        if not isinstance(node, dict) or "rMaxTick_us" not in node:
+            return None
+        return {"max_us": node.get("rMaxTick_us"), "mean_us": node.get("rMeanTick_us"),
+                "lost": node.get("rLostPeriods"), "gap_us": node.get("rMaxGap_us")}
+
     def handle(self, request):
         method = request.get("method")
         params = request.get("params") or {}
@@ -536,7 +551,7 @@ class _StoryboardLink:
     The groups carry the names a Twist's firmware publishes (fakes.TWIST_GROUPS). For the reading
     loop's off-path runs: OWNSTUDIO_STORYBOARD_READ_MS delays every read (a real group read takes
     14 ms), OWNSTUDIO_STORYBOARD_READ_FAIL_EVERY=n makes every n-th read fail with no answer."""
-    def __init__(self, source_hash, high, serial="STORYBOARD", read_ms=0.0, fail_every=0, sleep=time.sleep):
+    def __init__(self, source_hash, high, serial="STORYBOARD", read_ms=0.0, fail_every=0, sleep=time.sleep, setup=None):
         self.groups = {
             "Build": {"rCommit": "storyboard", "rDirty": False, "rSourceHash": source_hash},
             "Device": {"cManufacturer": "OwnTech Technologies", "cType": "TWIST", "cHardwareVersion": "v1.4.2",
@@ -551,6 +566,17 @@ class _StoryboardLink:
         self.safety = FakeSafety(switching=lambda: bool(self.groups["Converter"].get("Mode")))     # W16
         self.read_s, self.fail_every, self.sleep = read_ms / 1000.0, int(fail_every), sleep
         self.reads = 0
+        self.setup = setup
+
+    def load(self):
+        """T3: the fake firmware's Load group, from the setup's code as it is now (the fake TIMING firmware's numbers
+        for the present Mode), so a change in the code moves the gauge (frames T-1, T-2)."""
+        from .timing import FakeTimingFirmware
+        fake = FakeTimingFirmware(self.setup)
+        fake.groups["Converter"]["Mode"] = self.groups["Converter"].get("Mode", 0)
+        state = fake._state("live", 1)
+        return {"rMaxTick_us": state["total"]["worst_us"], "rMeanTick_us": state["total"]["mean_us"],
+                "rLostPeriods": 0, "rMaxGap_us": 100.4}
 
     def get(self, path, timeout=None):
         self.reads += 1
@@ -563,6 +589,14 @@ class _StoryboardLink:
             return self.sensors.get(name)
         if group == "Safety":
             return self.safety.get(name)
+        if group == "Load" and self.setup is not None and not os.environ.get("OWNSTUDIO_STORYBOARD_NO_LOAD"):
+            values = self.load()
+            return values[name] if name else values
+        if group == "Build" and self.setup is not None:
+            from .timing import _fake_board_state
+            held = _fake_board_state(self.setup).get("build")
+            if held:
+                return held[name] if name else dict(held)
         values = self.rippled(group)
         return values[name] if name else values
 
@@ -660,7 +694,8 @@ def _storyboard_bridge(emit):
                   open_link=lambda board: (f"storyboard-{board.serial_number}", _StoryboardLink(
                       source_hash, high, board.serial_number,
                       read_ms=float(os.environ.get("OWNSTUDIO_STORYBOARD_READ_MS", "0")),
-                      fail_every=int(os.environ.get("OWNSTUDIO_STORYBOARD_READ_FAIL_EVERY", "0")))),
+                      fail_every=int(os.environ.get("OWNSTUDIO_STORYBOARD_READ_FAIL_EVERY", "0")),
+                      setup=setup if (setup / "src").is_dir() else None)),
                   emit=emit, open_console=lambda board, description: _fake_console(description, high))
 
 

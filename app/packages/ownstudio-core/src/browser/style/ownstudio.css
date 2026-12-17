@@ -865,3 +865,10 @@ p.ownstudio-refused, p.ownstudio-muted, p.ownstudio-problem[data-failed-case] { 
 /* a run stopped by the board (frame 60) */
 .ownstudio-run-tripped { color: #ef6b5b; font-weight: 600; }
 .ownstudio-lab-check.ownstudio-lab-check-alarm { background: #ef6b5b; color: #16211f; }
+
+/* T3 (frames T-1, T-2): the load gauge; never colour alone, the words say it too */
+#theia-statusBar .ownstudio-load-ok, #theia-statusBar .ownstudio-load-ok * { color: #5cc489 !important; }
+#theia-statusBar .ownstudio-load-near, #theia-statusBar .ownstudio-load-near * { color: #e0a526 !important; }
+#theia-statusBar .ownstudio-load-over { background: #7a2e27 !important; border-radius: 3px; }
+#theia-statusBar .ownstudio-load-over, #theia-statusBar .ownstudio-load-over * { color: #ffd9d4 !important; }
+#theia-statusBar .ownstudio-load-none, #theia-statusBar .ownstudio-load-none * { color: #8ea29c !important; }
