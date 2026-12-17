@@ -12,7 +12,7 @@ const parts = {
 
 test('K3: the fixed kinds: panels, the timeline, Run, checklist lines, canvas blocks', () => {
     const names = pointerTargets(parts).map(t => t.name);
-    assert.deepStrictEqual(names, ['Design', 'Code', 'Lab', 'Parts', 'Inspector', 'AI', 'Canvas', 'Terminal', 'Build output', 'Timeline',
+    assert.deepStrictEqual(names, ['Design', 'Code', 'Lab', 'Parts', 'Inspector', 'AI', 'Canvas', 'Terminal', 'Build output', 'Timing', 'Timeline',
         'Run on the board', 'Run on the simulator', 'Bench', 'Firmware', 'Simulation Plant', 'DC source', 'Twist 1.4.2', 'Resistor', 'Resistor 2']);
 });
 

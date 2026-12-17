@@ -112,7 +112,7 @@ The converter exchanges energy with the **environment** through **power ports**,
 | File | New setup…, Open setup…, Open recent ▸, Open from GitHub…, Examples ▸ (the board's examples), Save, Save all, Export ▸ (report, wiring diagram), Preferences, Quit |
 | Edit | Undo, Redo, Cut, Copy, Paste, Find, Replace |
 | Setup | Add part ▸, Settings…, Check setup, Wiring diagram, Simulation sheet, Open in PulsimGui |
-| Board | Select board…, Boards manager…, Build, Flash, Build and flash, Board info |
+| Board | Select board…, Boards manager…, Build, Flash, Build and flash, Timing check, Board info |
 | Lab | Run procedure, Stop, Run on the simulator, New procedure, AI takeover (only when enabled), Reports |
 | History | Milestone…, Restore…, New branch…, Pull, Push, Remotes…, Propose upstream… |
 | View | Design, Code, Lab, Parts, Inspector, AI, Extensions, Canvas, Timeline, Terminal, Zoom ▸ |

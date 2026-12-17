@@ -669,7 +669,8 @@ def run_check(setup, emit, steps: Steps | None = None, periods=DEFAULT_PERIODS, 
         emit({"event": "step", "step": "walk", "state": "done", "text": f"{len(states)} states, {periods} periods each"})
         step = "read"
         emit({"event": "step", "step": "read", "state": "done", "text": "Report read over ThingSet"})
-    except Exception as err:  # noqa: BLE001 - every failure still tries to put the firmware back
+    except (Exception, KeyboardInterrupt) as err:  # noqa: BLE001 - every failure, and Stop, still put the firmware back
+        err = err if str(err) else TimingError("stopped")
         emit({"event": "step", "step": step, "state": "failed", "text": str(err)})
         if link is not None:
             link.close()

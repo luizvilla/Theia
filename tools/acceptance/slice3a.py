@@ -153,6 +153,8 @@ def slice3a_stages(run, trial):
                     before=skills_github)),
         # slice 5 (T2–T9): the timing units, on the fake Twist and its fake TIMING firmware
         ("t3", unit("t3", "T3 the load gauge: green, a change makes it red, the hover, the Controller's badge", "t3-load-gauge-test.mjs")),
+        ("t4", unit("t4", "T4 the Timing check: the dialog's steps, the Timing tab's bars, Detailed, Table, the Inspector",
+                    "t4-timing-tab-test.mjs", env={"OWNSTUDIO_STORYBOARD_TIMING_PACE": "1.2"})),
         ("repair-107", repair_107),
         ("navigation", lambda: run.app("navigation", "navigation: every workbench, tab and level, then 500 clicks", "navigation-test.mjs",
                                        nav_copy("navigation"), "src/main.cpp", "500", timeout=1800)),

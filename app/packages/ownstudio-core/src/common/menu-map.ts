@@ -84,6 +84,7 @@ export const MENU_MAP: Menu[] = [
             { label: 'Build', command: 'ownstudio.setup.build' },
             { label: 'Flash', command: 'ownstudio.setup.upload' },
             { label: 'Build and flash', command: 'ownstudio.setup.buildUpload' },
+            { label: 'Timing check', command: 'ownstudio.timing.check' },
             '-',
             { label: 'Board info', command: 'ownstudio.board.info' },
         ],

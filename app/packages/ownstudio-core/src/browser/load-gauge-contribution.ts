@@ -39,6 +39,7 @@ export class LoadGaugeContribution implements FrontendApplicationContribution {
             // one line per number (a plain string's line breaks are lost in the hover)
             tooltip: new MarkdownStringImpl(gauge.hover.split('\n').join('  \n')),
             className: `ownstudio-load ownstudio-load-${gauge.level}`,
+            command: gauge.level === 'none' ? undefined : 'ownstudio.timing.check',     // T-2: what takes the time?
             alignment: StatusBarAlignment.RIGHT, priority: 997,
         });
     }

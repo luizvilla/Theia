@@ -872,3 +872,53 @@ p.ownstudio-refused, p.ownstudio-muted, p.ownstudio-problem[data-failed-case] { 
 #theia-statusBar .ownstudio-load-over { background: #7a2e27 !important; border-radius: 3px; }
 #theia-statusBar .ownstudio-load-over, #theia-statusBar .ownstudio-load-over * { color: #ffd9d4 !important; }
 #theia-statusBar .ownstudio-load-none, #theia-statusBar .ownstudio-load-none * { color: #8ea29c !important; }
+
+/* T4 (frames T-3, T-4, T-5): the Timing tab and the Timing check's dialog */
+.ownstudio-timing { overflow: auto; }
+.ownstudio-timing-empty { padding: 12px; display: flex; gap: 12px; align-items: center; color: var(--theia-descriptionForeground); }
+.ownstudio-timing-body { padding: 8px 12px; display: grid; gap: 6px; }
+.ownstudio-timing-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ownstudio-timing-head .theia-button { min-width: 0; padding: 2px 10px; margin: 0; }
+.ownstudio-timing-head .ownstudio-timing-on { outline: 1px solid var(--theia-focusBorder); }
+.ownstudio-timing-spacer { flex: 1; }
+.ownstudio-timing-sub { color: #8ea29c; }
+.ownstudio-timing-pill { padding: 1px 8px; border-radius: 9px; font-weight: 600; white-space: nowrap; }
+.ownstudio-timing-ok { background: #1f5a3a; color: #d4f5e2; }
+.ownstudio-timing-over, .ownstudio-timing-failed { background: #7a2e27; color: #ffd9d4; }
+.ownstudio-timing-scroll { overflow-x: auto; border: 1px solid var(--theia-panel-border); border-radius: 6px; background: #16211f; }
+.ownstudio-timing-bars text { font-family: 'JetBrains Mono', monospace; }
+.ownstudio-timing-grid { stroke: #2a3734; }
+.ownstudio-timing-tick { fill: #8ea29c; font-size: 9px; }
+.ownstudio-timing-mark { stroke: #e2ebe8; stroke-width: 1.2; stroke-dasharray: 4 3; }
+.ownstudio-timing-marklabel { fill: #e2ebe8; font-size: 9px; }
+.ownstudio-timing-state { fill: #e2ebe8; font-size: 10.5px; font-weight: 600; }
+.ownstudio-timing-seglabel { fill: #fff; font-size: 9px; pointer-events: none; }
+.ownstudio-timing-worstlabel { fill: #e2ebe8; font-size: 9.5px; font-weight: 600; }
+.ownstudio-timing-worstlabel.over { fill: #ef6b5b; }
+.ownstudio-timing-before { fill: #8ea29c; font-size: 9px; }
+.ownstudio-timing-delta { font-size: 10px; font-weight: 700; }
+.ownstudio-timing-delta.better { fill: #5cc489; }
+.ownstudio-timing-delta.worse { fill: #ef6b5b; }
+.ownstudio-timing-segment { cursor: pointer; }
+.ownstudio-timing-segment.selected rect { stroke: #f4d35e; stroke-width: 1.5; }
+.ownstudio-timing-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 10.5px; }
+.ownstudio-timing-legend span { display: inline-flex; gap: 5px; align-items: center; }
+.ownstudio-timing-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.ownstudio-timing-legend i.ownstudio-timing-worst-key { width: 3px; height: 12px; background: #fff; border-radius: 0; }
+.ownstudio-timing-table { border-collapse: collapse; font: 11px 'JetBrains Mono', monospace; width: 100%; }
+.ownstudio-timing-table th { color: var(--theia-descriptionForeground); font-weight: normal; }
+.ownstudio-timing-table td, .ownstudio-timing-table th { padding: 3px 8px; border-bottom: 1px solid var(--theia-panel-border); text-align: right; }
+.ownstudio-timing-table td:first-child, .ownstudio-timing-table th:first-child { text-align: left; }
+.ownstudio-timing-table td i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+.ownstudio-timing-table tr { cursor: pointer; }
+.ownstudio-timing-dialog .dialogContent { min-width: 430px; display: grid; gap: 8px; }
+.ownstudio-timing-steps { display: grid; gap: 6px; }
+.ownstudio-timing-stepline { display: flex; gap: 8px; align-items: flex-start; }
+.ownstudio-timing-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 4px; flex: none; background: #5d6e69; }
+.ownstudio-timing-step-running .ownstudio-timing-dot { background: #f4d35e; }
+.ownstudio-timing-step-done .ownstudio-timing-dot { background: #5cc489; }
+.ownstudio-timing-step-failed .ownstudio-timing-dot { background: #ef6b5b; }
+.ownstudio-timing-progress { height: 6px; border-radius: 3px; background: #0e1413; overflow: hidden; }
+.ownstudio-timing-progress i { display: block; height: 100%; background: #5cc489; transition: width .3s; }
+.ownstudio-timing-note { color: var(--theia-descriptionForeground); }
+.ownstudio-timing-note[data-timing-error="true"] { color: #ef6b5b; }

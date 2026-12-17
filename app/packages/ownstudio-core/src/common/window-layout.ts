@@ -5,7 +5,7 @@
 
 export type WorkbenchId = 'design' | 'code' | 'lab';
 export type RightTabId = 'parts' | 'inspector' | 'ai';
-export type BottomTabId = 'canvas' | 'terminal' | 'build-output';
+export type BottomTabId = 'canvas' | 'terminal' | 'build-output' | 'timing';
 
 export interface WindowSlot<Id extends string> {
     id: Id;
@@ -54,6 +54,8 @@ export const BOTTOM_SLOTS: WindowSlot<BottomTabId>[] = [
     { id: 'canvas', label: 'Canvas', icon: 'canvas', widgetId: 'ownstudio.canvas', tooltip: 'The setup canvas, tinted by workbench' },
     { id: 'terminal', label: 'Terminal', icon: 'term', widgetId: 'terminal-0', tooltip: 'A terminal in the setup folder' },
     { id: 'build-output', label: 'Build output', icon: 'build', widgetId: 'outputView', tooltip: 'What the build and the upload print' },
+    // T4 (frame T-4): the newest Timing check
+    { id: 'timing', label: 'Timing', icon: 'timing', widgetId: 'ownstudio.timing', tooltip: 'Timing: the newest Timing check, one bar per state' },
 ];
 
 export interface StatusAction { id: string; label: string; codicon: string; command: string; tooltip: string }

@@ -98,6 +98,10 @@ import { SimulationChecklistModel } from './simulation-checklist-model.js';
 import { LabListModel } from './lab-list-model.js';
 import { LabChecklistContribution } from './lab-checklist-contribution.js';
 import { LoadGaugeContribution } from './load-gauge-contribution.js';
+import { TIMING_SERVICE_PATH, TimingService } from '../common/timing-protocol.js';
+import { TimingClientImpl, TimingModel } from './timing-model.js';
+import { TIMING_WIDGET_ID, TimingWidget } from './timing-widget.js';
+import { TimingContribution } from './timing-contribution.js';
 import { CanvasState } from './canvas-state.js';
 import { PulsimGuiContribution } from './pulsimgui-contribution.js';
 import { MenuCommandsContribution } from './menu-commands-contribution.js';
@@ -152,6 +156,17 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     bind(FrontendApplicationContribution).toService(RunGuard);
     bind(LabChecklistContribution).toSelf().inSingletonScope();
     bind(FrontendApplicationContribution).toService(LabChecklistContribution);
+    bind(TimingClientImpl).toSelf().inSingletonScope();
+    bind(TimingService).toDynamicValue(ctx =>
+        ServiceConnectionProvider.createProxy<TimingService>(ctx.container, TIMING_SERVICE_PATH, ctx.container.get(TimingClientImpl))
+    ).inSingletonScope();
+    bind(TimingModel).toSelf().inSingletonScope();
+    bind(TimingWidget).toSelf().inSingletonScope();
+    bind(WidgetFactory).toDynamicValue(ctx => ({ id: TIMING_WIDGET_ID, createWidget: () => ctx.container.get(TimingWidget) })).inSingletonScope();
+    bind(TimingContribution).toSelf().inSingletonScope();
+    bind(CommandContribution).toService(TimingContribution);
+    bind(TabBarToolbarContribution).toService(TimingContribution);
+    bind(FrontendApplicationContribution).toService(TimingContribution);
     bind(LoadGaugeContribution).toSelf().inSingletonScope();
     bind(FrontendApplicationContribution).toService(LoadGaugeContribution);
 
