@@ -21,11 +21,22 @@ export const EVENT_STYLE: Record<string, { colour: string; label: string; icon: 
     share: { colour: '#5cc489', label: 'shared on GitHub', icon: 'M-4 4A6 6 0 0 1 2 -2M-1 -4H3V0' },
     // K2, K4: a skill added or updated (the agents' instructions in .agents/skills/)
     skill: { colour: '#7fd1c1', label: 'skill', icon: 'M0 -5L1.5 -1.5L5 0L1.5 1.5L0 5L-1.5 1.5L-5 0L-1.5 -1.5Z' },
+    // T6: a Timing check, a stopwatch, green or red by its verdict (dotStyle)
+    timing: { colour: '#8ea29c', label: 'Timing check', icon: 'M-4.5 1A4.5 4.5 0 1 0 4.5 1A4.5 4.5 0 1 0 -4.5 1M0 1V-1.5M-1.5 -5.5H1.5M0 -5.5V-3.5' },
 };
+
+/** A dot's style: a timing dot is green when its check passed, red when it failed (T6, frame T-7). */
+export function dotStyle(dot: TimelineDot): { colour: string; label: string; icon: string } {
+    const style = EVENT_STYLE[dot.event] ?? EVENT_STYLE.code;
+    if (dot.event === 'timing' && dot.verdict) {
+        return { ...style, colour: dot.verdict === 'PASS' ? '#5cc489' : '#ef6b5b', label: `Timing check ${dot.verdict === 'PASS' ? '✓' : '✕'}` };
+    }
+    return style;
+}
 
 /** "design: L 47 µH" → "L 47 µH": the event is already shown by the dot. */
 export function dotLabel(dot: TimelineDot): string {
-    const text = dot.summary.replace(/^(canvas|design|milestone|simulation|example|setup|code|shared|skill):\s*/i, '');
+    const text = dot.summary.replace(/^(canvas|design|milestone|simulation|example|setup|code|shared|skill|timing check):\s*/i, '');
     return text.length > 28 ? `${text.slice(0, 27)}…` : text;
 }
 
@@ -81,12 +92,12 @@ export function burstText(shown: ShownDot, line: TimelineDot[]): string {
 
 /** The hover text of an event: what, when, and which branches leave there. */
 export function shownTitle(shown: ShownDot, line: TimelineDot[]): string {
-    const label = EVENT_STYLE[shown.last.event]?.label ?? shown.last.event;
+    const label = EVENT_STYLE[shown.last.event] ? dotStyle(shown.last).label : shown.last.event;
     const when = new Date(shown.last.date).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
     const count = shown.dots.length;
     const minutes = Math.max(1, Math.round((new Date(shown.last.date).getTime() - new Date(shown.dots[0].date).getTime()) / 60_000));
     return [
-        count > 1 ? `${label} · ${count} changes in ${minutes} min` : `${label} · ${shown.last.summary.replace(/^\w+:\s*/, '')}`,
+        count > 1 ? `${label} · ${count} changes in ${minutes} min` : `${label} · ${shown.last.summary.replace(/^(timing check|\w+):\s*/, '')}`,
         count > 1 ? burstText(shown, line) : '',
         shown.forks.length ? `a branch leaves here: ${shown.forks.join(', ')}` : '',
         `${when} · ${shown.last.commit.slice(0, 7)} · click to preview`,

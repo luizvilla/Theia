@@ -157,6 +157,8 @@ def slice3a_stages(run, trial):
                     "t4-timing-tab-test.mjs", env={"OWNSTUDIO_STORYBOARD_TIMING_PACE": "1.2"})),
         ("t5", unit("t5", "T5 the CodeLens above OWN_TIMING lines: the newest record's values, a click opens the section, the step after a fix",
                     "t5-codelens-test.mjs")),
+        ("t6", unit("t6", "T6 timing dots: a red then a green stopwatch, the runs paired with the step, Compare with…, a restored dot's record",
+                    "t6-timing-dots-test.mjs")),
         ("repair-107", repair_107),
         ("navigation", lambda: run.app("navigation", "navigation: every workbench, tab and level, then 500 clicks", "navigation-test.mjs",
                                        nav_copy("navigation"), "src/main.cpp", "500", timeout=1800)),

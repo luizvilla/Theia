@@ -194,7 +194,7 @@ export type WiringShown = { ok: true; template: string; title: string; from: str
 export interface TimelineLane { name: string; from: string; hidden: boolean; dots: TimelineDot[]; by?: string; ghost?: boolean }
 
 /** L5 (Q341): by, the colleague who made it, when not the person's own. */
-export interface TimelineDot { commit: string; event: string; summary: string; date: string; by?: string | null }
+export interface TimelineDot { commit: string; event: string; summary: string; date: string; by?: string | null; verdict?: string | null }
 export interface SetupHead { head: string; branch: string | null }
 export interface TimelineStrip extends SetupHead {
     restored_from: string | null;

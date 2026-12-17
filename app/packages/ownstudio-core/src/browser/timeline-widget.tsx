@@ -18,7 +18,7 @@ import { TimelineModel } from './timeline-model.js';
 import { TimelineDot } from '../common/setup-protocol.js';
 import { avatarColour } from '../common/gallery.js';
 import { initial } from '../common/setup-settings.js';
-import { EVENT_STYLE, LaneRow, STRIP_HEIGHTS, ShownDot, laneRows, shownDots, shownTitle } from '../common/timeline.js';
+import { LaneRow, STRIP_HEIGHTS, ShownDot, dotStyle, laneRows, shownDots, shownTitle } from '../common/timeline.js';
 
 /** One event's width on the strip. */
 const DOT_W = 30;
@@ -131,7 +131,7 @@ export class TimelineWidget extends ReactWidget {
 
     protected renderDot(shown: ShownDot, index: number, count: number, line?: TimelineDot[]): React.ReactNode {
         const strip = this.model.strip!;
-        const style = EVENT_STYLE[shown.last.event] ?? EVENT_STYLE.code;
+        const style = dotStyle(shown.last);
         const has = (commit: string | undefined) => !!commit && shown.dots.some(d => d.commit === commit);
         const head = has(strip.head);
         const classes = ['ownstudio-timeline-dot', `ownstudio-dot-${shown.last.event}`];
@@ -140,7 +140,7 @@ export class TimelineWidget extends ReactWidget {
         if (shown.forks.length) { classes.push('ownstudio-timeline-fork'); }
         const by = shown.last.by ?? undefined;     // Q341: a dot someone else made carries their initial
         const title = shownTitle(shown, line ?? strip.dots) + (by ? `\nby ${by}` : '');
-        return <button key={shown.last.commit} className={classes.join(' ')} data-commit={shown.last.commit} data-event={shown.last.event}
+        return <button key={shown.last.commit} className={classes.join(' ')} data-commit={shown.last.commit} data-event={shown.last.event} data-verdict={shown.last.verdict ?? undefined}
             data-count={shown.dots.length} data-forks={shown.forks.join(' ')} title={title} aria-label={title} onClick={() => this.pick(shown.last.commit)}>
             <svg viewBox='-15 -15 30 30' width='30' height='30' aria-hidden='true'>
                 {index > 0 && <line className='ownstudio-timeline-link' x1='-15' y1='0' x2='-10' y2='0' />}

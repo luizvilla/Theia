@@ -31,6 +31,7 @@ import yaml
 from . import skills
 
 EVENT_TRAILER = "OwnStudio-Event"
+VERDICT_TRAILER = "OwnStudio-Verdict"     # T6: a timing dot's verdict
 CORE_REMOTE = "core"                            # OwnTech's Core, as a setup's remote (L2)
 SETUP_FILE = "ownstudio/setup.yaml"
 RESTORED_FROM = "ownstudio-restored-from"      # in .git: the branch a restore left
@@ -260,6 +261,7 @@ class Dot:
     date: str
     branch: str | None = None
     by: str | None = None       # L5 (Q341): the GitHub name of the colleague who made it, when not the person's own
+    verdict: str | None = None  # T6: a timing dot's PASS or FAIL (its OwnStudio-Verdict trailer)
 
 
 def _identity_env(repo):
@@ -340,7 +342,8 @@ def timeline(repo, ref="HEAD", limit=None):
     Control or a terminal): a "code" dot with its message. Core's history before the first dot has no dots.
     With ``limit``, an untrailered commit is only a dot when an event dot is older than it within the limit."""
     sep, end = "\x1f", "\x1e"
-    fmt = sep.join(["%H", "%s", f"%(trailers:key={EVENT_TRAILER},valueonly,separator=%x2C)", "%cI"]) + end
+    fmt = sep.join(["%H", "%s", f"%(trailers:key={EVENT_TRAILER},valueonly,separator=%x2C)", "%cI",
+                    f"%(trailers:key={VERDICT_TRAILER},valueonly,separator=%x2C)"]) + end
     # L2: Core's own commits, merged in by a Core update, are not the setup's dots (the update dot stands for them).
     args = ["log", f"--format={fmt}", ref, "--not", f"--remotes={CORE_REMOTE}"] + ([f"-n{limit}"] if limit else [])
     dots = []
@@ -348,8 +351,8 @@ def timeline(repo, ref="HEAD", limit=None):
         entry = entry.strip("\n")
         if not entry:
             continue
-        commit, summary, event, date = entry.split(sep)
-        dots.append(Dot(commit=commit, event=event.strip(), summary=summary, date=date))
+        commit, summary, event, date, verdict = entry.split(sep)
+        dots.append(Dot(commit=commit, event=event.strip(), summary=summary, date=date, verdict=verdict.strip() or None))
     dots.reverse()
     first = next((i for i, d in enumerate(dots) if d.event), len(dots))
     theirs = _colleague_commits(repo)

@@ -5,6 +5,7 @@ import { PreferenceService } from '@theia/core/lib/common/preferences';
 import { WorkspaceService } from '@theia/workspace/lib/browser';
 import { TIMING_STEPS, TimingClient, TimingEvent, TimingRecord, TimingService, TimingStep } from '../common/timing-protocol.js';
 import { BoardModel } from './board-model.js';
+import { TimelineModel } from './timeline-model.js';
 
 @injectable()
 export class TimingClientImpl implements TimingClient {
@@ -23,6 +24,7 @@ export class TimingModel {
     @inject(BoardModel) protected readonly board: BoardModel;
     @inject(WorkspaceService) protected readonly workspace: WorkspaceService;
     @inject(PreferenceService) protected readonly preferences: PreferenceService;
+    @inject(TimelineModel) protected readonly timeline: TimelineModel;
 
     running = false;
     steps: Record<TimingStep, { state: StepState; text: string }> = this.freshSteps();
@@ -43,6 +45,18 @@ export class TimingModel {
     @postConstruct()
     protected init(): void {
         this.client.onEvent(event => void this.receive(event));
+        // T6: restoring a dot (or leaving it) brings back the records the setup had there: the newest is shown.
+        let head: string | undefined;
+        this.timeline.onDidChange(() => {
+            const now = this.timeline.strip?.head;
+            if (now && now !== head) {
+                const first = head === undefined;
+                head = now;
+                if (!first && !this.running) {
+                    void this.refresh();
+                }
+            }
+        });
         void this.refresh();
     }
 

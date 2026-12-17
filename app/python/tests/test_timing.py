@@ -166,6 +166,9 @@ class TheCheck(SetupCase):
         log = git(self.s, "log", "-1", "--format=%s%n%b")
         self.assertIn("OwnStudio-Event: timing", log)
         self.assertIn("OwnStudio-Verdict: FAIL", log)
+        from ownstudio_lab import setups
+        dot = setups.timeline(self.s)[-1]           # T6: the dot is a timing dot, red
+        self.assertEqual((dot.event, dot.verdict), ("timing", "FAIL"))
         steps = [(e["step"], e["state"]) for e in self.events if e["event"] == "step"]
         self.assertEqual(steps, [("build", "running"), ("build", "done"), ("flash", "running"), ("flash", "done"),
                                  ("walk", "running"), ("walk", "done"), ("read", "running"), ("read", "done"), ("restore", "running"), ("restore", "done")])
