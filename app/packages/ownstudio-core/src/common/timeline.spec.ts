@@ -52,3 +52,11 @@ test('#67: nothing merges across a build, an upload, a run or a simulation, over
     assert.equal(shownDots([at('design', 'design: L 1 µH', '10:00:00'), at('design', 'design: Kp 1, Ti 2 s in control.cpp', '10:00:05')]).length, 2);
     assert.equal(shownDots([at('canvas', 'canvas: a', '10:00:00'), at('design', 'design: L 2 µH', '10:00:05')]).length, 2);
 });
+
+test('K5 (Q360): a step of an AI takeover says the agent\'s reason on hover', () => {
+    const dot = { commit: 'a1b2c3d4e5', event: 'build', summary: 'Build 1a2b3c4 ✓', date: '2026-12-17T01:00:00+01:00', ai: 'Kp 0.03 → 0.02: overshoot 12 %' };
+    const title = shownTitle({ dots: [dot], last: dot, forks: [] }, [dot]);
+    assert.match(title, /\nAI · Kp 0\.03 → 0\.02: overshoot 12 %\n/);
+    const own = { ...dot, ai: null };
+    assert.doesNotMatch(shownTitle({ dots: [own], last: own, forks: [] }, [own]), /AI ·/);
+});

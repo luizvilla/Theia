@@ -106,6 +106,8 @@ export interface SetupService {
     writeCanvas(folder: string, canvas: unknown): Promise<void>;
     /** Commits the setup as one timeline dot (U5's events). */
     commitEvent(folder: string, event: string, summary: string, exclude?: string[]): Promise<void>;
+    /** K5 (Q360): the agent's reason marks the next dots (AI mark); undefined ends the marking. */
+    takeoverMark(folder: string, reason?: string): Promise<void>;
     /** F2: the plant file is as OwnStudio last wrote it from the canvas (not a PulsimGui save). */
     isOwnPlantWrite(folder: string): Promise<boolean>;
     /** V14: setup.yaml's canvas when the file is not the one OwnStudio last wrote (git, an agent, an editor); else undefined. */
@@ -194,7 +196,8 @@ export type WiringShown = { ok: true; template: string; title: string; from: str
 export interface TimelineLane { name: string; from: string; hidden: boolean; dots: TimelineDot[]; by?: string; ghost?: boolean }
 
 /** L5 (Q341): by, the colleague who made it, when not the person's own. */
-export interface TimelineDot { commit: string; event: string; summary: string; date: string; by?: string | null }
+/** ai: K5 (Q360), the agent's reason for a dot made during an AI takeover. */
+export interface TimelineDot { commit: string; event: string; summary: string; date: string; by?: string | null; ai?: string | null }
 export interface SetupHead { head: string; branch: string | null }
 export interface TimelineStrip extends SetupHead {
     restored_from: string | null;

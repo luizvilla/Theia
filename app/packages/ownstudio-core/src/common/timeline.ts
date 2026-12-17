@@ -88,6 +88,7 @@ export function shownTitle(shown: ShownDot, line: TimelineDot[]): string {
     return [
         count > 1 ? `${label} · ${count} changes in ${minutes} min` : `${label} · ${shown.last.summary.replace(/^\w+:\s*/, '')}`,
         count > 1 ? burstText(shown, line) : '',
+        shown.last.ai ? `AI · ${shown.last.ai}` : '',
         shown.forks.length ? `a branch leaves here: ${shown.forks.join(', ')}` : '',
         `${when} · ${shown.last.commit.slice(0, 7)} · click to preview`,
     ].filter(Boolean).join('\n');

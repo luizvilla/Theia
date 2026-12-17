@@ -31,6 +31,10 @@ import yaml
 from . import skills
 
 EVENT_TRAILER = "OwnStudio-Event"
+# K5 (#137, Q360): while the window holds an AI takeover, this file in the git folder holds the agent's reason for its
+# next step; every dot committed meanwhile carries it as an ``OwnStudio-AI`` trailer: the timeline's AI mark.
+AI_TRAILER = "OwnStudio-AI"
+TAKEOVER_MARK = "ownstudio-takeover"
 CORE_REMOTE = "core"                            # OwnTech's Core, as a setup's remote (L2)
 SETUP_FILE = "ownstudio/setup.yaml"
 RESTORED_FROM = "ownstudio-restored-from"      # in .git: the branch a restore left
@@ -260,6 +264,7 @@ class Dot:
     date: str
     branch: str | None = None
     by: str | None = None       # L5 (Q341): the GitHub name of the colleague who made it, when not the person's own
+    ai: str | None = None       # K5 (Q360): the agent's reason, for a dot made during an AI takeover
 
 
 def _identity_env(repo):
@@ -296,6 +301,9 @@ def commit_event(repo, event, summary, extra_trailers=None, exclude=()):
         branch_made = _branch_from_restore(repo)
     git(repo, "add", "--all", "--", ".", *(f":(exclude){p}" for p in exclude))
     trailers = [f"{EVENT_TRAILER}: {event}"] + [f"{k}: {v}" for k, v in (extra_trailers or {}).items()]
+    reason = _takeover_reason(repo)
+    if reason and event != "milestone":
+        trailers.append(f"{AI_TRAILER}: {reason}")
     message = summary + "\n\n" + "\n".join(trailers) + "\n"
     git(repo, "commit", "--quiet", "--allow-empty", "--no-verify", "-m", message, env=_identity_env(repo))
     return Dot(commit=git(repo, "rev-parse", "HEAD").strip(), event=event, summary=summary,
@@ -333,6 +341,29 @@ def _colleague_commits(repo):
     return dict.fromkeys(out, src["owner"])
 
 
+def takeover_mark(repo, reason):
+    """K5: the window marks the agent's next steps with ``reason`` during an AI takeover; None (or blank) clears it."""
+    path = os.path.join(_git_dir(repo), TAKEOVER_MARK)
+    reason = " ".join(str(reason or "").split())[:200] or None
+    if reason:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(reason)
+    else:
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+    return reason
+
+
+def _takeover_reason(repo):
+    try:
+        with open(os.path.join(_git_dir(repo), TAKEOVER_MARK), encoding="utf-8") as f:
+            return " ".join(f.read().split()) or None
+    except FileNotFoundError:
+        return None
+
+
 def timeline(repo, ref="HEAD", limit=None):
     """The dots of ``ref``'s history, oldest first: commits that carry an OwnStudio event.
 
@@ -340,7 +371,8 @@ def timeline(repo, ref="HEAD", limit=None):
     Control or a terminal): a "code" dot with its message. Core's history before the first dot has no dots.
     With ``limit``, an untrailered commit is only a dot when an event dot is older than it within the limit."""
     sep, end = "\x1f", "\x1e"
-    fmt = sep.join(["%H", "%s", f"%(trailers:key={EVENT_TRAILER},valueonly,separator=%x2C)", "%cI"]) + end
+    fmt = sep.join(["%H", "%s", f"%(trailers:key={EVENT_TRAILER},valueonly,separator=%x2C)", "%cI",
+                    f"%(trailers:key={AI_TRAILER},valueonly,separator=%x2C)"]) + end
     # L2: Core's own commits, merged in by a Core update, are not the setup's dots (the update dot stands for them).
     args = ["log", f"--format={fmt}", ref, "--not", f"--remotes={CORE_REMOTE}"] + ([f"-n{limit}"] if limit else [])
     dots = []
@@ -348,8 +380,8 @@ def timeline(repo, ref="HEAD", limit=None):
         entry = entry.strip("\n")
         if not entry:
             continue
-        commit, summary, event, date = entry.split(sep)
-        dots.append(Dot(commit=commit, event=event.strip(), summary=summary, date=date))
+        commit, summary, event, date, ai = entry.split(sep)
+        dots.append(Dot(commit=commit, event=event.strip(), summary=summary, date=date, ai=ai.strip() or None))
     dots.reverse()
     first = next((i for i, d in enumerate(dots) if d.event), len(dots))
     theirs = _colleague_commits(repo)
@@ -658,6 +690,7 @@ def main(argv):
     mirror <upstream> <mirror>
     create <mirror> <dest> <board> [name] [boards root] [Core's URL, the core remote]
     event <setup> <event> <summary>
+    takeover <setup> [reason]       (K5: mark the AI takeover's next dots; no reason clears)
     timeline <setup> [ref]
     restore <setup> <commit> [preview commit]
     back <setup> [preview commit]
@@ -685,6 +718,8 @@ def main(argv):
                                           name=args[3] if len(args) > 3 else None,
                                           board_root=args[4] if len(args) > 4 else None,
                                           upstream=args[5] if len(args) > 5 else None)}
+        elif cmd == "takeover":
+            out = {"reason": takeover_mark(args[0], args[1] if len(args) > 1 else None)}
         elif cmd == "event":
             out = asdict(commit_event(args[0], args[1], args[2], exclude=args[3:]))
         elif cmd == "timeline":

@@ -238,6 +238,10 @@ export class SetupServiceImpl implements SetupService {
         await this.run('ownstudio_lab.setups', ['event', folder, event, summary, ...exclude]);
     }
 
+    async takeoverMark(folder: string, reason?: string): Promise<void> {
+        await this.run('ownstudio_lab.setups', ['takeover', folder, ...(reason ? [reason] : [])]);
+    }
+
     async readSetup(folder: string): Promise<SetupReading> {
         const main = path.join(folder, 'src', 'main.cpp');
         return fs.existsSync(main) ? readSetup(fs.readFileSync(main, 'utf8')) : emptyReading(false);
