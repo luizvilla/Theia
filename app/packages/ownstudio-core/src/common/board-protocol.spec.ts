@@ -16,6 +16,7 @@ test('firmware state compares source hashes', () => {
     assert.equal(firmwareState(build('unknown'), mission('unknown')), 'unknown');
     assert.equal(firmwareState(null, mission('aa')), 'unknown');
     assert.equal(firmwareState(build('aa'), undefined), 'unknown');
+    assert.equal(firmwareState(build('timing:aa'), mission('aa', 'aa')), 'timing', 'T7: a TIMING image is never the sources');
 });
 
 test('board names come from the USB product', () => {

@@ -27,6 +27,8 @@ export class TimingModel {
     @inject(TimelineModel) protected readonly timeline: TimelineModel;
 
     running = false;
+    /** T7: the run is only "Put my firmware back". */
+    restoring = false;
     steps: Record<TimingStep, { state: StepState; text: string }> = this.freshSteps();
     walking: { state: string; index: number; count: number } | undefined;
     error: string | undefined;
@@ -77,6 +79,7 @@ export class TimingModel {
             return;
         }
         this.running = true;
+        this.restoring = false;
         this.steps = this.freshSteps();
         this.walking = undefined;
         this.error = undefined;
@@ -101,6 +104,27 @@ export class TimingModel {
         }
     }
 
+    /** T7: the board still holds the TIMING image: flash the user's firmware back (the restore step only). */
+    async restoreFirmware(): Promise<void> {
+        const folder = await this.folder();
+        if (!folder || this.running) {
+            return;
+        }
+        this.running = true;
+        this.restoring = true;
+        this.steps = this.freshSteps();
+        this.error = undefined;
+        this.filed = undefined;
+        this.changed.fire();
+        const serial = this.board.target ?? this.board.link?.serial_number;
+        this.resume = await this.board.release('flash');
+        try {
+            await this.service.restore(folder, this.python, serial);
+        } catch (error) {
+            await this.receive({ event: 'done', status: 2, error: error instanceof Error ? error.message : String(error) });
+        }
+    }
+
     async stop(): Promise<void> {
         await this.service.stop();
     }
@@ -114,6 +138,7 @@ export class TimingModel {
             this.filed = event.path;
         } else if (event.event === 'done') {
             this.running = false;
+            this.restoring = false;
             this.error = event.error;
             const resume = this.resume;
             this.resume = undefined;

@@ -159,6 +159,8 @@ def slice3a_stages(run, trial):
                     "t5-codelens-test.mjs")),
         ("t6", unit("t6", "T6 timing dots: a red then a green stopwatch, the runs paired with the step, Compare with…, a restored dot's record",
                     "t6-timing-dots-test.mjs")),
+        ("t7", unit("t7", "T7 the TIMING image left on the board: Stop puts the firmware back, amber match, Lab refuses, Put my firmware back",
+                    "t7-timing-image-test.mjs", env={"OWNSTUDIO_STORYBOARD_TIMING_PACE": "1.5"})),
         ("repair-107", repair_107),
         ("navigation", lambda: run.app("navigation", "navigation: every workbench, tab and level, then 500 clicks", "navigation-test.mjs",
                                        nav_copy("navigation"), "src/main.cpp", "500", timeout=1800)),

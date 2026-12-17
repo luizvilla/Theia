@@ -116,6 +116,7 @@ body {
 .ownstudio-timeline-line { width: 80px; height: 2px; background: currentColor; opacity: 0.3; }
 
 #theia-statusBar .ownstudio-board-warning, #theia-statusBar .ownstudio-board-warning * { color: var(--ownstudio-persimmon) !important; }
+#theia-statusBar .ownstudio-board-timing, #theia-statusBar .ownstudio-board-timing * { color: #e0a526 !important; }
 
 /* Workbench placeholder views */
 .ownstudio-workbench-body { padding: 32px 48px; max-width: 760px; }
@@ -368,6 +369,7 @@ body.theia-dark .ownstudio-start-body h1 { color: var(--ownstudio-yellow); }
 .ownstudio-node-rows b { font: 500 10.5px var(--theia-code-font-family, monospace); }
 .ownstudio-node-ports { color: #8ea29c; font-size: 9.5px; margin-top: 18px; }
 .ownstudio-node-firmware { margin-top: 4px; color: var(--ownstudio-yellow); font: 9px var(--theia-code-font-family, monospace); }
+.ownstudio-node-firmware-timing { color: #e0a526; font-weight: 600; }
 .ownstudio-node .ownstudio-port { width: 11px; height: 11px; background: #f08a4b; border: 1.6px solid #f08a4b; }
 .ownstudio-node .ownstudio-port-open { background: transparent; }
 .ownstudio-canvas .react-flow__edge-path, .ownstudio-canvas .react-flow__connection-path { stroke: #f08a4b; stroke-width: 2.6; }

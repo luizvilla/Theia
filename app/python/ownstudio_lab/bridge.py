@@ -690,7 +690,9 @@ def _storyboard_bridge(emit):
     # F8: OWNSTUDIO_STORYBOARD_BOARDS=SPIN-A,SPIN-B stands in for several Spins plugged in at once.
     serials = [s for s in os.environ.get("OWNSTUDIO_STORYBOARD_BOARDS", "STORYBOARD").split(",") if s]
     boards = [Board(serial, product, {"1.2": f"storyboard-{serial}"}) for serial in serials]
-    return Bridge(find=lambda: list(boards),
+    # T7: .pio/ownstudio/storyboard-unplugged stands in for the USB cable pulled: no board while it exists.
+    unplugged = setup / ".pio" / "ownstudio" / "storyboard-unplugged"
+    return Bridge(find=lambda: [] if unplugged.exists() else list(boards),
                   open_link=lambda board: (f"storyboard-{board.serial_number}", _StoryboardLink(
                       source_hash, high, board.serial_number,
                       read_ms=float(os.environ.get("OWNSTUDIO_STORYBOARD_READ_MS", "0")),

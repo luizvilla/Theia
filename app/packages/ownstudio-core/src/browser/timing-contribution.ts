@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 // T4 (frame T-3): the Timing check's button, menu line, dialog and progress; the Timing tab opens on its record.
 import { inject, injectable } from '@theia/core/shared/inversify';
-import { CommandContribution, CommandRegistry, MessageService } from '@theia/core/lib/common';
+import { CommandContribution, CommandRegistry, CommandService, MessageService } from '@theia/core/lib/common';
 import {
     ApplicationShell, FrontendApplicationContribution, QuickInputService, StatusBar, StatusBarAlignment, Widget, WidgetManager
 } from '@theia/core/lib/browser';
@@ -10,7 +10,8 @@ import { TabBarToolbarContribution, TabBarToolbarRegistry } from '@theia/core/li
 import { TIMING_STEPS } from '../common/timing-protocol.js';
 import { STEP_WORDS } from '../common/timing-view.js';
 import { TimingModel } from './timing-model.js';
-import { TIMING_CHECK_COMMAND, TIMING_COMPARE_COMMAND, TIMING_WIDGET_ID, TimingWidget } from './timing-widget.js';
+import { TIMING_CHECK_COMMAND, TIMING_COMPARE_COMMAND, TIMING_RESTORE_COMMAND, TIMING_WIDGET_ID, TimingWidget } from './timing-widget.js';
+import { BoardModel } from './board-model.js';
 
 /** Says what the check does before anything happens, then shows each step as it goes (frame T-3). */
 export class TimingDialog extends AbstractDialog<void> {
@@ -97,13 +98,52 @@ export class TimingContribution implements CommandContribution, TabBarToolbarCon
     @inject(ApplicationShell) protected readonly shell: ApplicationShell;
     @inject(StatusBar) protected readonly statusBar: StatusBar;
     @inject(MessageService) protected readonly messages: MessageService;
+    @inject(BoardModel) protected readonly board: BoardModel;
+    @inject(CommandService) protected readonly commands: CommandService;
     @inject(QuickInputService) protected readonly quick: QuickInputService;
 
     protected dialog: TimingDialog | undefined;
+    protected lastWasRestore = false;
+    protected offering = false;
+
+    /** T7: the TIMING image is still on the board: power runs are blocked until the user's firmware is back. */
+    protected async offerRestore(): Promise<void> {
+        if (this.offering) {
+            return;
+        }
+        this.offering = true;
+        try {
+            const answer = await this.messages.warn('The board holds the TIMING image: a Timing check stopped before it put your firmware back. '
+                + 'Power runs are blocked until it is back.', TIMING_RESTORE_COMMAND.label, 'Later');
+            if (answer === TIMING_RESTORE_COMMAND.label && this.board.firmware === 'timing') {
+                await this.commands.executeCommand(TIMING_RESTORE_COMMAND.id);
+            }
+        } finally {
+            this.offering = false;
+        }
+    }
 
     onStart(): void {
         this.model.onDidChange(() => this.status());
+        // T7 (frame T-8): a board that still holds the TIMING image, on its next connection: offer to put the firmware back.
+        let held = false;
+        this.board.onDidChange(() => {
+            const now = !!this.board.link && this.board.firmware === 'timing';
+            if (now && !held && !this.model.running) {
+                void this.offerRestore();
+            }
+            held = now;
+        });
         this.model.onDidFinish(async ({ record, error }) => {
+            if (this.lastWasRestore) {        // T7: the restore alone
+                this.lastWasRestore = false;
+                if (error) {
+                    this.messages.error(`Put my firmware back: ${error}`);
+                } else {
+                    this.messages.info('Your firmware is back on the board.');
+                }
+                return;
+            }
             if (record) {
                 this.dialog?.close();
                 await this.open();
@@ -116,6 +156,10 @@ export class TimingContribution implements CommandContribution, TabBarToolbarCon
     registerCommands(registry: CommandRegistry): void {
         registry.registerCommand(TIMING_CHECK_COMMAND, {
             execute: () => this.openDialog(),
+        });
+        registry.registerCommand(TIMING_RESTORE_COMMAND, {
+            execute: () => { this.lastWasRestore = true; return this.model.restoreFirmware(); },
+            isEnabled: () => !this.model.running,
         });
         registry.registerCommand(TIMING_COMPARE_COMMAND, {
             execute: () => this.compare(),

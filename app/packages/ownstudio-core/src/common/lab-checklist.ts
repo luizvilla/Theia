@@ -52,11 +52,12 @@ export interface LivePort {
 }
 
 /** What a failed check offers to do about it, as a button beside its sentence. */
-export type LabCheckAction = 'upload' | 'build-upload' | 'select-board';
+export type LabCheckAction = 'upload' | 'build-upload' | 'select-board' | 'timing-restore';
 export const CHECK_ACTIONS: Record<LabCheckAction, { command: string; label: string }> = {
     'upload': { command: 'ownstudio.setup.upload', label: 'Upload' },
     'build-upload': { command: 'ownstudio.setup.buildUpload', label: 'Build and upload' },
     'select-board': { command: 'ownstudio.board.select', label: 'Select board…' },
+    'timing-restore': { command: 'ownstudio.timing.restore', label: 'Put my firmware back' },
 };
 
 export interface LabChecklistInput {
@@ -102,6 +103,9 @@ export function firmwareCheck(input: LabChecklistInput): LabCheck {
     }
     if (!input.boardProduct) {
         return fail('firmware', 'Firmware', 'Connect the board to read its firmware.');
+    }
+    if (input.firmware === 'timing') {      // T7 (frame T-8): no power run on a TIMING image
+        return { ...fail('firmware', 'Firmware', "TIMING image on the board, not this setup's firmware. Put it back first."), action: 'timing-restore' };
     }
     if (!board || input.firmware === 'unknown') {
         return { ...fail('firmware', 'Firmware', builtNow

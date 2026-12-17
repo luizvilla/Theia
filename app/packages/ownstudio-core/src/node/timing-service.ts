@@ -24,10 +24,18 @@ export class TimingServiceImpl implements TimingService {
     }
 
     async run(folder: string, python?: string, board?: string): Promise<void> {
+        return this.start('run', folder, python, board);
+    }
+
+    async restore(folder: string, python?: string, board?: string): Promise<void> {
+        return this.start('restore', folder, python, board);
+    }
+
+    protected async start(command: 'run' | 'restore', folder: string, python?: string, board?: string): Promise<void> {
         if (this.child) {
             throw new Error('A Timing check is already running.');
         }
-        const args = ['-m', 'ownstudio_lab.timing', 'run', folder, '--json', ...(board ? ['--board', board] : [])];
+        const args = ['-m', 'ownstudio_lab.timing', command, folder, '--json', ...(board ? ['--board', board] : [])];
         const child = spawn(this.python(python), args, { cwd: folder, env: { ...process.env, PYTHONUNBUFFERED: '1' } });
         this.child = child;
         let done = false;

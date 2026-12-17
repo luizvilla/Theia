@@ -59,6 +59,8 @@ export interface TimingClient {
 export interface TimingService {
     /** Starts a check of the setup in `folder`; its events come to the client. */
     run(folder: string, python?: string, board?: string): Promise<void>;
+    /** T7: puts the user's firmware back on a board left with the TIMING image; events as run's (the restore step, done). */
+    restore(folder: string, python?: string, board?: string): Promise<void>;
     stop(): Promise<void>;
     /** The newest record, or null. */
     latest(folder: string, python?: string): Promise<TimingRecord | null>;

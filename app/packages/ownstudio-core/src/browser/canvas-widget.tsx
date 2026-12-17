@@ -137,7 +137,8 @@ function PartNode({ data, selected }: NodeProps<Node<PartData>>): React.ReactEle
                         : <b>{shown}{w && ` ≠ ${eng(w.board, w.unit)}`}</b>}</div>;
             })}
             {def.kind === 'board' && <div className='ownstudio-node-ports'><span>HIGH</span><span>LOW1 · LOW2</span></div>}
-            {def.kind === 'board' && data.firmware && <div className='ownstudio-node-firmware'>{data.firmware}</div>}
+            {def.kind === 'board' && data.firmware && <div className={'ownstudio-node-firmware' + (data.firmware === 'TIMING image' ? ' ownstudio-node-firmware-timing' : '')}
+                data-firmware={data.firmware}>{data.firmware}</div>}
         </div>
         {data.tags && [...left.map((p, i) => [p.id, at(i, left.length)]), ...right.map((p, i) => [p.id, at(i, right.length)])]
             .filter(([id]) => data.tags![id]).map(([id, top]) => <PortTags key={id} port={id} tags={data.tags![id]} top={top} data={data} />)}
@@ -243,6 +244,11 @@ export class CanvasWidget extends ReactWidget {
         this.board.onDidChange(() => {
             const gauge = this.loadGauge();
             const key = `${gauge.level} ${gauge.badge}`;
+            const timingImage = this.board.firmware === 'timing';
+            if (timingImage !== this.shownTimingImage) {      // T7: the Twist's firmware row says TIMING image
+                this.shownTimingImage = timingImage;
+                this.syncNodes();
+            }
             if (key !== this.shownLoad) {
                 this.shownLoad = key;
                 this.update();
@@ -648,7 +654,7 @@ export class CanvasWidget extends ReactWidget {
             const def = partDef(n.part);
             return def ? [{
                 id: n.id, type: 'part', position: { x: n.x ?? 0, y: n.y ?? 0 }, selected: n.id === this.selected,
-                data: { def, values: n.values ?? {}, firmware: this.firmware, whatIf: def.kind === 'board' ? this.whatIfs(n.values) : undefined,
+                data: { def, values: n.values ?? {}, firmware: this.board.firmware === 'timing' ? 'TIMING image' : this.firmware, whatIf: def.kind === 'board' ? this.whatIfs(n.values) : undefined,
                     wired: this.canvas.wires.flatMap(w => [w.from, w.to]).filter(end => end.node === n.id).map(end => end.port),
                     editing: this.editing?.node === n.id ? { key: this.editing.key, refused: this.editing.refused } : undefined,
                     ...(def.kind === 'board' && this.workbench === 'lab'
@@ -1313,6 +1319,7 @@ export class CanvasWidget extends ReactWidget {
     protected shownCalibration: string | undefined;
     protected shownFault = '';
     protected shownLoad = '';
+    protected shownTimingImage = false;
 
     /** T3: the critical task's load against the period the code states. */
     protected loadGauge(): Gauge {

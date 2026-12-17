@@ -181,6 +181,13 @@ export class BoardContribution implements CommandContribution, FrontendApplicati
             if (state === 'matches') {
                 text = `$(plug) ${name} · $(check) firmware matches`;
                 tooltip = `${name} on ${link.port}. ${running}\nThe ${kind}'s sources are the same.`;
+            } else if (state === 'timing') {
+                // T7 (frame T-8): amber, in words; a click puts the user's firmware back.
+                text = `$(plug) ${name} · $(watch) TIMING image`;
+                tooltip = `${name} on ${link.port}. It holds the TIMING image: a Timing check stopped before it put your firmware back. `
+                    + 'Its outputs are inhibited and power runs are blocked.\nClick to put your firmware back.';
+                command = 'ownstudio.timing.restore';
+                className += ' ownstudio-board-timing';
             } else {
                 const why = {
                     prebuilt: this.board.setup ? "It runs the setup's last build, but the sources have changed since." : "It runs the mission's pre-built firmware, but the sources have changed since.",

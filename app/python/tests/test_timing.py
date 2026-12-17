@@ -174,7 +174,7 @@ class TheCheck(SetupCase):
                                  ("walk", "running"), ("walk", "done"), ("read", "running"), ("read", "done"), ("restore", "running"), ("restore", "done")])
         board = json.loads((self.s / timing.STORYBOARD_FIRMWARE).read_text())
         self.assertFalse(board["timing"])          # the firmware match is the user's at the end
-        self.assertNotIn("+timing", board["build"]["rSourceHash"])
+        self.assertFalse(board["build"]["rSourceHash"].startswith(timing.TIMING_PREFIX))
 
     def test_the_figure_leads_the_report_page(self):
         _, folder = self.check()
@@ -204,6 +204,32 @@ class TheCheck(SetupCase):
         self.assertIsNotNone(folder)        # the measurement is filed anyway
         self.assertTrue(json.loads((self.s / timing.STORYBOARD_FIRMWARE).read_text())["timing"])
         self.assertEqual(self.events[-1]["error"], "your firmware is not back on the board")
+
+    def test_a_board_left_with_the_timing_image_is_put_back_on_demand(self):
+        """T7: the cable pulled (here: the restore failed); the next connection's "Put my firmware back"."""
+        with mock.patch.dict(os.environ, {"OWNSTUDIO_STORYBOARD_TIMING_FAIL": "restore"}):
+            self.check()
+        board = json.loads((self.s / timing.STORYBOARD_FIRMWARE).read_text())
+        self.assertTrue(board["build"]["rSourceHash"].startswith(timing.TIMING_PREFIX))
+        events = []
+        with mock.patch.dict(os.environ, {"OWNSTUDIO_STORYBOARD_BOARD": "1"}):
+            self.assertEqual(timing.restore_firmware(self.s, events.append), 0)
+        board = json.loads((self.s / timing.STORYBOARD_FIRMWARE).read_text())
+        self.assertFalse(board["timing"])
+        self.assertFalse(board["build"]["rSourceHash"].startswith(timing.TIMING_PREFIX))
+        self.assertEqual([(e["step"], e["state"]) for e in events if e["event"] == "step"], [("restore", "running"), ("restore", "done")])
+
+    def test_the_timing_image_reports_its_own_identity(self):
+        """T7: the TIMING image's rSourceHash is never the sources' own, and fits the examples' 16 characters."""
+        own = self.s / ".pio" / "ownstudio"
+        own.mkdir(parents=True)
+        (own / "build_identity.py").write_text('header = os.path.join(env.subst("$PROJECT_DIR"), ".pio", "ownstudio", "build_identity.h")\n')
+        script = timing._timing_identity(self.s, {"commit": "9c1d7a2", "dirty": False, "source_hash": "0123456789abcdef"})
+        self.assertIn('".pio", "ownstudio", "timing", "build_identity.h"', script.read_text())
+        header = (own / "timing" / "build_identity.h").read_text()
+        self.assertIn('#define BUILD_SOURCE_HASH "timing:012345678"', header)
+        self.assertEqual(len(timing.timing_hash("0123456789abcdef")), 16)
+        self.assertIn('\\"source_hash\\":\\"timing:012345678\\"', header)
 
     def test_a_core_without_a_timing_env_is_named(self):
         result = mock.Mock(returncode=1, stdout="Error: Unknown environment names 'TIMING'. Valid names are 'USB'", stderr="")
@@ -257,4 +283,4 @@ class TheLoadGauge(SetupCase):
         manifest = self.s / "m.json"
         manifest.write_text(json.dumps({"timing": True, "build": {"commit": "abc", "source_hash": "1234"}}))
         timing.fake_flash(self.s, manifest)
-        self.assertEqual(link.get("Build/rSourceHash"), "1234+timing")
+        self.assertEqual(link.get("Build/rSourceHash"), "timing:1234")

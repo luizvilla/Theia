@@ -400,7 +400,7 @@ export class SerialLinkWidget extends ReactWidget {
      *  the board yet" while the board runs older code (dashed); a captured channel that left the code is struck through. */
     protected channelChips(code: string[], captured: string[] | undefined): React.ReactNode {
         const firmware = this.board.firmware;
-        const flashed = firmware !== 'prebuilt' && firmware !== 'differs';
+        const flashed = firmware !== 'prebuilt' && firmware !== 'differs' && firmware !== 'timing';
         const chips = code.map(name => {
             const state: NameState = !captured || captured.includes(name) ? 'shown' : flashed ? 'not-published' : 'not-flashed';
             return <span key={name} className={`ownstudio-serial-chip ownstudio-serial-chip-${state}`} data-serial-channel={name} data-serial-channel-state={state}

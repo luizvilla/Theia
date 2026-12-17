@@ -17,6 +17,8 @@ import { InspectorWidget } from './window-widgets.js';
 export const TIMING_WIDGET_ID = 'ownstudio.timing';
 export const TIMING_CHECK_COMMAND = { id: 'ownstudio.timing.check', category: 'OwnStudio', label: 'Timing check' };
 export const TIMING_COMPARE_COMMAND = { id: 'ownstudio.timing.compare', category: 'OwnStudio', label: 'Compare with…' };
+/** T7: a board left with the TIMING image gets the user's firmware back. */
+export const TIMING_RESTORE_COMMAND = { id: 'ownstudio.timing.restore', category: 'OwnStudio', label: 'Put my firmware back' };
 
 type View = 'overview' | 'detailed' | 'table';
 
