@@ -13,6 +13,7 @@ import type { InstrumentDriver } from '../common/instruments.js';
 import { ProcedureInfo } from '../common/procedure-protocol.js';
 import type { CalibrationPlan, SensorNode } from '../common/calibration.js';
 import type { SafetyClearAnswer } from '../common/safety-fault.js';
+import { ownstudioPython } from './bundled-tools.js';
 
 interface Pending { resolve: (value: unknown) => void; reject: (error: Error) => void; }
 
@@ -29,7 +30,7 @@ export class BoardServiceImpl implements BoardService {
     protected mcumgr = process.env.OWNSTUDIO_MCUMGR || '';
 
     static defaultPython(): string {
-        return process.env.OWNSTUDIO_PYTHON || 'python3';
+        return ownstudioPython();
     }
     protected bridge: ChildProcessWithoutNullStreams | undefined;
     protected pending = new Map<number, Pending>();

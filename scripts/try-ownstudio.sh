@@ -5,29 +5,22 @@
 #
 # Everything goes to /data/ownstudio/try/<date-time>/: OwnStudio's home (your
 # setups, the Core mirror), the app profile, and notes.md for your remarks.
-# It stops before starting anything when the app's Python has the wrong Pulsim, or
+# It stops before starting anything when the shipped Python cannot be made, or
 # when this computer has no room left for OwnStudio to watch files. It prints the
 # address of the bench checklist, with the commit under test and this trial in it.
 # Nothing touches ~/OwnStudio or an earlier trial. Build the app first:
 #   (cd app && npm run build)
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# One Python for the board bridge, the simulator and PulsimGui (app/python/.venv).
-export OWNSTUDIO_PYTHON="${OWNSTUDIO_PYTHON:-$here/app/python/.venv/bin/python}"
-
-# The plant runs at 100 ns, which is right only with exact PWM edges: stock Pulsim 2.0.0 gives
-# wrong curves there, with no warning. Pulsim 2.1.0 joins this list with ticket #53.
-pulsim="$("$OWNSTUDIO_PYTHON" -c 'import importlib.metadata as m; print(m.version("pulsim"))' 2>/dev/null || echo missing)"
-case "$pulsim" in
-    2.0.0+exactedges) ;;
-    *)  echo "Pulsim in $OWNSTUDIO_PYTHON is $pulsim; the trial needs 2.0.0+exactedges (wrong curves otherwise). Run" >&2
-        echo "  uv pip install --python $OWNSTUDIO_PYTHON --no-deps --reinstall-package pulsim /data/ownstudio/pulsim" >&2
-        exit 1 ;;
-esac
+# #54: one Python for the board bridge, the simulator and PulsimGui: the one OwnStudio ships, from
+# app/python/requirements.lock (Pulsim 2.1.0, exact gate edges), as a user gets it. OWNSTUDIO_PYTHON, when set,
+# is a developer's override and is used instead.
+"$here/scripts/download-python.sh"
+python="${OWNSTUDIO_PYTHON:-$here/app/applications/electron/tools/python/bin/python3}"
 
 # OwnStudio learns of a new branch, a new file or a PulsimGui save by watching files. With the user's
 # inotify limits used up (VS Code, Nextcloud), it starts and simply never notices: say so instead.
-if ! "$OWNSTUDIO_PYTHON" "$here/scripts/check-file-watching.py" "$here/app/node_modules"; then
+if ! "$python" "$here/scripts/check-file-watching.py" "$here/app/node_modules"; then
     exit 1
 fi
 
@@ -88,7 +81,7 @@ commit="$(git -C "$here" rev-parse --short HEAD)"
 checklist="http://127.0.0.1:${OWNSTUDIO_CHECKLIST_PORT:=8955}/bench-checklist.html"
 served() { curl -s --max-time 2 "$checklist" | cmp -s - "$here/docs/bench-checklist.html"; }
 if ! served; then
-    "$OWNSTUDIO_PYTHON" -m http.server "$OWNSTUDIO_CHECKLIST_PORT" --bind 127.0.0.1 --directory "$here/docs" >/dev/null 2>&1 &
+    "$python" -m http.server "$OWNSTUDIO_CHECKLIST_PORT" --bind 127.0.0.1 --directory "$here/docs" >/dev/null 2>&1 &
     for _ in 1 2 3 4 5 6 7 8 9 10; do served && break; sleep 0.3; done
 fi
 if served; then

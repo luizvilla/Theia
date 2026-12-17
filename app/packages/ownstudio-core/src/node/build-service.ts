@@ -9,6 +9,7 @@ import {
     ansi, BuildClient, BuildIdentity, BuildPhase, BuildResult, BuildService, DAMAGED_MODULES, SerialCommand, onlyColours, stripAnsi
 } from '../common/build-protocol.js';
 import { COMPILING, DamagedModule, damagedModule, INSTALLING, repairModule } from './zephyr-modules.js';
+import { ownstudioPython } from './bundled-tools.js';
 
 const exec = promisify(execFile);
 /** F5: the inputs that change compile flags; editing code does not. */
@@ -120,7 +121,8 @@ export class BuildServiceImpl implements BuildService {
     protected client: BuildClient | undefined;
 
     protected get pio(): string { return process.env.OWNSTUDIO_PIO || 'pio'; }
-    protected get python(): string { return process.env.OWNSTUDIO_BUILD_PYTHON || process.env.OWNSTUDIO_PYTHON || 'python3'; }
+    // OWNSTUDIO_BUILD_PYTHON: a test's stand-in for the flash tool (tools/storyboard-shots' fake-flash), not a second Python.
+    protected get python(): string { return process.env.OWNSTUDIO_BUILD_PYTHON || ownstudioPython(); }
 
     setClient(client: BuildClient | undefined): void { this.client = client; }
 
@@ -148,7 +150,7 @@ export class BuildServiceImpl implements BuildService {
      */
     protected async syncLibraries(folder: string): Promise<void> {
         try {
-            const { stdout } = await exec(process.env.OWNSTUDIO_PYTHON || 'python3', ['-m', 'ownstudio_lab.libraries', 'sync', folder], { env: { ...process.env, PYTHONUNBUFFERED: '1' } });
+            const { stdout } = await exec(ownstudioPython(), ['-m', 'ownstudio_lab.libraries', 'sync', folder], { env: { ...process.env, PYTHONUNBUFFERED: '1' } });
             const dropped = (JSON.parse(stdout) as { dropped?: string[] }).dropped ?? [];
             if (dropped.length) {
                 this.emit('build', `Libraries at another commit than the setup's pin, fetched again: ${dropped.join(', ')}`);

@@ -1,0 +1,2 @@
+# The shipped Python builds ownstudio_lab itself (pip install --no-build-isolation): its build backend.
+setuptools

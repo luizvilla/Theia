@@ -7,14 +7,36 @@ import * as os from 'os';
 import * as path from 'path';
 
 /** Where the shipped tools are: OWNSTUDIO_TOOLS, or tools/ beside the Electron app. */
-export function bundledToolsDir(): string | undefined {
+export function bundledToolsDir(env: NodeJS.ProcessEnv = process.env): string | undefined {
+    return toolsDirCandidates(env).find(dir => fs.existsSync(dir));
+}
+
+function toolsDirCandidates(env: NodeJS.ProcessEnv): string[] {
     const main = process.argv.find(a => /[\\/]lib[\\/]backend[\\/]main\.js$/.test(a));
-    const candidates = [
-        process.env.OWNSTUDIO_TOOLS,
+    return [
+        env.OWNSTUDIO_TOOLS,
         main && path.resolve(path.dirname(main), '..', '..', 'tools'),
         path.resolve(process.cwd(), 'tools'),
-    ];
-    return candidates.find((dir): dir is string => !!dir && fs.existsSync(dir));
+    ].filter((dir): dir is string => !!dir);
+}
+
+/** #54: the Python scripts/download-python.sh puts in a tools folder, with Pulsim, PulsimGui and ownstudio_lab. */
+export function shippedPython(tools: string): string {
+    return process.platform === 'win32'
+        ? path.join(tools, 'python', 'python.exe') : path.join(tools, 'python', 'bin', 'python3');
+}
+
+/**
+ * #54 (Q233): the Python the four services (board, procedure, setup, build) and the agents' commands run.
+ * OWNSTUDIO_PYTHON when a developer sets it; else the one OwnStudio ships. Never the machine's python3: a missing
+ * shipped Python gives the place it should be, so the error names it.
+ */
+export function ownstudioPython(env: NodeJS.ProcessEnv = process.env): string {
+    if (env.OWNSTUDIO_PYTHON) {
+        return env.OWNSTUDIO_PYTHON;
+    }
+    const pythons = toolsDirCandidates(env).map(shippedPython);
+    return pythons.find(python => fs.existsSync(python)) ?? pythons[0] ?? shippedPython(path.resolve('tools'));
 }
 
 /**
@@ -52,7 +74,7 @@ export function addAgentCommandsToPath(env: NodeJS.ProcessEnv = process.env): vo
     }
     const dir = path.join(env.OWNSTUDIO_HOME || path.join(os.homedir(), 'OwnStudio'), '.agents', 'bin');
     try {
-        writeAgentCommands(dir, env.OWNSTUDIO_PYTHON || 'python3', env.PYTHONPATH);
+        writeAgentCommands(dir, ownstudioPython(env), env.PYTHONPATH);
         const current = (env.PATH ?? '').split(path.delimiter);
         if (!current.includes(dir)) {
             env.PATH = [dir, ...current].filter(Boolean).join(path.delimiter);
@@ -66,7 +88,8 @@ export function addAgentCommandsToPath(env: NodeJS.ProcessEnv = process.env): vo
 export function addBundledToolsToPath(env: NodeJS.ProcessEnv = process.env): string[] {
     const dir = bundledToolsDir();
     const bins = [
-        ...(dir ? fs.readdirSync(dir).map(name => path.join(dir, name, 'bin')) : []),
+        // #54: not the shipped Python, which the services call by its path: the user's python3 stays theirs.
+        ...(dir ? fs.readdirSync(dir).filter(name => name !== 'python').map(name => path.join(dir, name, 'bin')) : []),
         // clangd's --query-driver reads the ARM toolchain's own headers through its compiler.
         path.join(env.PLATFORMIO_CORE_DIR ?? path.join(os.homedir(), '.platformio'), 'packages', 'toolchain-gccarmnoneeabi', 'bin'),
     ].filter(bin => fs.existsSync(bin));

@@ -24,6 +24,7 @@ import { DesignSheets } from '../common/design-sheet.js';
 import type { SetupSkill, SkillAdded, SkillsUpdate } from '../common/skills.js';
 import { fileURLToPath } from 'node:url';
 import { WiringDiagrams } from './wiring.js';
+import { ownstudioPython } from './bundled-tools.js';
 import { normaliseCanvas } from '../common/canvas-model.js';
 
 // ES module: where this file is (the bundle, for the backend).
@@ -41,7 +42,7 @@ const CORE_UPSTREAM = 'https://github.com/owntech-foundation/Core.git';
 @injectable()
 export class SetupServiceImpl implements SetupService {
 
-    protected get python(): string { return process.env.OWNSTUDIO_PYTHON || 'python3'; }
+    protected get python(): string { return ownstudioPython(); }
     protected get home(): string { return process.env.OWNSTUDIO_HOME || path.join(os.homedir(), 'OwnStudio'); }
     protected get boards(): string { return process.env.OWNSTUDIO_BOARDS || path.resolve(__dirname, '../../../../../boards'); }
     protected get examples(): string { return process.env.OWNSTUDIO_EXAMPLES || path.join(this.home, '.cache', 'examples'); }

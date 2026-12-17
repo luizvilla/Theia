@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 // OwnStudio backend module: the board link, the procedure runner and setups.
+import * as path from 'path';
+import { fileURLToPath } from 'url';
 import { ContainerModule } from '@theia/core/shared/inversify';
 import { ConnectionHandler, RpcConnectionHandler } from '@theia/core/lib/common/messaging';
 import { BOARD_SERVICE_PATH, BoardClient } from '../common/board-protocol.js';
@@ -23,6 +25,11 @@ useInstalledAgents();
 // V9: the simulator and the Design sheets read setup_routine() with this reader, run by the app's own Node
 // (Electron's, with ELECTRON_RUN_AS_NODE); ownstudio_lab.setup_code finds lib/node/read-setup-cli.js itself.
 process.env.OWNSTUDIO_NODE ??= process.execPath;
+// #54: the shipped Python holds ownstudio_lab in its own site-packages, away from this source tree: it is told
+// where the reader and the boards are (from lib/backend, or lib/node, both four folders below app/).
+const app = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
+process.env.OWNSTUDIO_SETUP_READER ??= path.join(app, 'packages', 'ownstudio-core', 'lib', 'node', 'read-setup-cli.js');
+process.env.OWNSTUDIO_BOARDS ??= path.join(app, '..', 'boards');
 
 export default new ContainerModule(bind => {
     // One bridge per frontend connection (one per window).

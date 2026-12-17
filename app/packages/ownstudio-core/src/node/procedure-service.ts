@@ -8,6 +8,7 @@ import * as path from 'path';
 import { randomUUID } from 'crypto';
 import { ProcedureClient, ProcedureEvent, ProcedureService, ProcedureStart } from '../common/procedure-protocol.js';
 import { PowerTokenStore } from './power-token.js';
+import { ownstudioPython } from './bundled-tools.js';
 
 /**
  * Spawns `python -m ownstudio_lab.procedure MISSION PROCEDURE --target T --json`
@@ -31,7 +32,7 @@ export class ProcedureServiceImpl implements ProcedureService {
 
     async start(o: ProcedureStart): Promise<number> {
         const runId = this.nextId++;
-        const python = o.python || process.env.OWNSTUDIO_PYTHON || 'python3';
+        const python = o.python || ownstudioPython();
         const args = ['-m', 'ownstudio_lab.procedure', o.mission, o.procedure, '--target', o.target, '--json'];
         if (o.board) {
             args.push('--board', o.board);

@@ -4,7 +4,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { addBundledToolsToPath } from './bundled-tools.js';
+import { addBundledToolsToPath, ownstudioPython, shippedPython } from './bundled-tools.js';
 import { codeToolsStale, writeClangdConfig } from './build-service.js';
 
 test('F5: shipped tools and the ARM toolchain go on PATH, once, before what was there', () => {
@@ -19,6 +19,43 @@ test('F5: shipped tools and the ARM toolchain go on PATH, once, before what was 
         assert.deepEqual(added, [path.join(root, 'tools', 'clangd', 'bin'), path.join(root, 'pio', 'packages', 'toolchain-gccarmnoneeabi', 'bin')]);
         assert.equal(env.PATH, [...added, '/usr/bin'].join(path.delimiter));
         assert.deepEqual(addBundledToolsToPath(env), [], 'a second call adds nothing');
+    } finally {
+        process.env.OWNSTUDIO_TOOLS = before;
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('#54: OwnStudio\'s Python is OWNSTUDIO_PYTHON, else the shipped one, never the machine\'s python3', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ownstudio-python-'));
+    const tools = path.join(root, 'tools');
+    const shipped = process.platform === 'win32'
+        ? path.join(tools, 'python', 'python.exe') : path.join(tools, 'python', 'bin', 'python3');
+    try {
+        fs.mkdirSync(path.dirname(shipped), { recursive: true });
+        fs.writeFileSync(shipped, '');
+        assert.equal(ownstudioPython({ OWNSTUDIO_TOOLS: tools }), shipped, 'the shipped Python');
+        assert.equal(ownstudioPython({ OWNSTUDIO_TOOLS: tools, OWNSTUDIO_PYTHON: '/dev/venv/bin/python' }), '/dev/venv/bin/python',
+            'a developer\'s override wins');
+        assert.equal(ownstudioPython({ OWNSTUDIO_TOOLS: tools, OWNSTUDIO_PYTHON: '' }), shipped, 'an empty override is no override');
+        fs.rmSync(shipped);
+        const missing = ownstudioPython({ OWNSTUDIO_TOOLS: tools });
+        assert.notEqual(missing, 'python3', 'no fallback to the machine\'s python3');
+        assert.equal(missing, shipped, 'the place it should be, so the error names it');
+        assert.equal(shippedPython(tools), shipped);
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('#54: the shipped Python does not go on PATH: the user\'s python3 stays theirs', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ownstudio-tools-'));
+    fs.mkdirSync(path.join(root, 'tools', 'clangd', 'bin'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'tools', 'python', 'bin'), { recursive: true });
+    const before = process.env.OWNSTUDIO_TOOLS;
+    process.env.OWNSTUDIO_TOOLS = path.join(root, 'tools');
+    try {
+        const env: NodeJS.ProcessEnv = { PATH: '/usr/bin', PLATFORMIO_CORE_DIR: path.join(root, 'pio') };
+        assert.deepEqual(addBundledToolsToPath(env), [path.join(root, 'tools', 'clangd', 'bin')]);
     } finally {
         process.env.OWNSTUDIO_TOOLS = before;
         fs.rmSync(root, { recursive: true, force: true });

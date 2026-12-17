@@ -18,7 +18,7 @@ export const boardPreferenceSchema: PreferenceSchema = {
             type: 'string',
             default: '',
             description: 'Python executable with the ownstudio_lab package installed. It runs the board link, procedures and tests. ' +
-                'Empty: the OWNSTUDIO_PYTHON environment variable, else python3.',
+                'Empty: the OWNSTUDIO_PYTHON environment variable, else the Python OwnStudio ships.',
         },
         'ownstudio.mcumgr': {
             type: 'string',

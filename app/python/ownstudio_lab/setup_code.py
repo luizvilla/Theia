@@ -148,7 +148,10 @@ def board_defaults(mission: pathlib.Path, plant_pwm: dict) -> dict:
     """The board's defaults: its devicetree's when the setup has it (Core's overlay), else the plant's PWM values."""
     try:
         from .board_definition import read_board
-        board = read_board(str(HERE.parents[2] / "boards" / "twist" / "board.yaml"), str(mission))
+        from .examples import board_dirs
+        # #54: OWNSTUDIO_BOARDS first: in the shipped Python this file is not in the source tree.
+        description = next(path for path in (pathlib.Path(d) / "twist" / "board.yaml" for d in board_dirs()) if path.is_file())
+        board = read_board(str(description), str(mission))
         return {"frequency_hz": board.default_frequency_hz,
                 "dead_time_ns": {leg: list(board.leg(leg).dead_time_ns) for leg in LEGS},
                 "phase_shift_deg": {leg: board.leg(leg).phase_shift_deg for leg in LEGS}}
