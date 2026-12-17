@@ -63,7 +63,7 @@ export class TakeoverState {
     protected startedMs = 0;
     protected deadlineMs = 0;
     protected bench = '';
-    /** Q361: Firmware may be red between the agent's own build and its flash. */
+    /** Q361: Firmware may be red from the agent's own build until the board reports that build after its flash. */
     protected firmwareExempt = false;
     /** An agent step (build, flash, run) is going on: the board is busy, the checklist is read after it. */
     protected stepping = false;
@@ -193,7 +193,11 @@ export class TakeoverState {
         if (!this.active || this.stepping) {
             return;
         }
-        const red = redLine(this.checklist.checks(this.procedures.experimentProcedure), this.firmwareExempt);
+        const checks = this.checklist.checks(this.procedures.experimentProcedure);
+        if (checks.find(c => c.id === 'firmware')?.ok) {
+            this.firmwareExempt = false;    // the board runs the agent's build: Firmware counts again
+        }
+        const red = redLine(checks, this.firmwareExempt);
         if (red) {
             void this.end({ kind: 'red', label: red.label, sentence: red.sentence });
         }
@@ -248,8 +252,7 @@ export class TakeoverState {
                 case 'flash': {
                     const answer = await this.builds.flashForAgent();
                     if (answer.ok) {
-                        this.flashes++;
-                        this.firmwareExempt = false;
+                        this.flashes++;     // Firmware stays exempt until the board reports the new build (lookAtChecklist)
                     }
                     return answer;
                 }

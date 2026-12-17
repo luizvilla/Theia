@@ -91,6 +91,7 @@ const state = () => app.evaluate(`JSON.stringify((() => {
         run: text(q('[data-run-list="experiment"]')), runTakeover: q('[data-takeover-run]')?.dataset.takeoverRun ?? null,
         status: text(q('.ownstudio-takeover-status')), stop: !!q('.ownstudio-takeover-stop'),
         chat: text(chat), dialog: dialog && dialog.offsetParent !== null ? text(dialog) : '',
+        bench: text(q('.ownstudio-takeover-bench')),
         rows: [...document.querySelectorAll('[data-takeover-row]')].map(e => [e.dataset.takeoverRow, text(e)]),
         aiDots: [...document.querySelectorAll('.ownstudio-timeline-dot.ownstudio-timeline-ai')].map(e => e.dataset.ai),
     };
@@ -99,7 +100,7 @@ const scrollChat = () => app.evaluate(`(() => { for (const e of document.querySe
 /** Clicks the first visible button or option whose text starts with `label` in `scope`. */
 const press = (scope, label) => app.evaluate(`(() => {
     const all = [...document.querySelectorAll(${JSON.stringify(scope)} + ' button, ' + ${JSON.stringify(scope)} + ' [role="button"], ' + ${JSON.stringify(scope)} + ' .theia-button')];
-    const b = all.find(e => e.offsetParent !== null && e.textContent.trim().startsWith(${JSON.stringify(label)}));
+    const b = all.filter(e => e.offsetParent !== null && !e.disabled && e.textContent.trim().startsWith(${JSON.stringify(label)})).pop();
     if (!b) return false;
     b.scrollIntoView({ block: 'nearest' }); b.click(); return true;
 })()`);
@@ -144,7 +145,8 @@ s = await answer();
 const rows = Object.fromEntries(s.rows);
 check(rows.sequence === 'Step response' && rows.objective === 'overshoot ≤ 5 %, settling ≤ 2 ms' && rows.for === '30 minutes'
     && rows.may === 'edit the code, build, flash, run', `the dialog's rows (${JSON.stringify(s.rows)})`);
-check(/The power token stops mistakes, not programs\. Your guard is the bench/.test(s.dialog) && !/checkbox/.test(s.dialog), 'the bench sentence, as text (frame 70)');
+check(/^The power token stops mistakes, not programs\. Your guard is the bench/.test(s.bench) && !await app.evaluate(`!!document.querySelector('.ownstudio-takeover-dialog input')`),
+    `the bench sentence, as text, no tick box (frame 70: ${s.bench})`);
 await shot('k5-02-dialog.png');
 
 // 4. Start: the takeover runs.
