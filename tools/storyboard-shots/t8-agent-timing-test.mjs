@@ -2,7 +2,7 @@
 // T8 (#38, frame T-9): the agent runs the Timing check, and reads verdicts, not cycles.
 //
 // K3's way (no agent account): the agent's command, ownstudio-timing, is run from a shell in the setup while the window is open.
-// 1 The recipe: the Twist's AGENTS.md (copied into every new setup) and the ownstudio skill name ownstudio-timing and how to read it.
+// 1 The recipe: the Twist's AGENTS.md (copied into every new setup) names ownstudio-timing; the ownstudio skill has the recipe.
 // 2 ownstudio-timing on the observer in double: the window shows the check's dialog as for the person; the command prints
 //   "✕ over budget", the criteria's lines (.b-RUN ✕), the slowest section, the report (which leads with the figure); a timing dot.
 // 3 double → float, ownstudio-timing again: "✓ fits" and the step of each state, equal to the difference of the two records.
@@ -56,9 +56,10 @@ const mean = segs => segs.reduce((a, s) => a + s.mean_us, 0);
 // 1. The recipe.
 const agents = fs.readFileSync(path.join(ROOT, 'boards', 'twist', 'AGENTS.md'), 'utf8');
 const skill = fs.readFileSync(path.join(ROOT, 'boards', 'twist', 'skills', 'ownstudio', 'SKILL.md'), 'utf8');
-check(/## Timing check/.test(agents) && /ownstudio-timing/.test(agents) && /no\s+power is needed/.test(agents)
-    && /\.b-<STATE>/.test(agents) && /Change one thing at a time/.test(agents) && /quote them as printed/.test(agents),
-    'AGENTS.md carries the Timing check recipe: run, read the verdicts, one change, rerun, quote');
+check(/ownstudio-timing/.test(agents) && /no power needed/.test(agents) && /recipe is in the `ownstudio` skill/.test(agents),
+    'AGENTS.md names ownstudio-timing and points to its recipe');
+check(/## Timing check/.test(skill) && /no\s+power is needed/.test(skill) && /\.b-<STATE>/.test(skill) && /Change one thing at a time/.test(skill)
+    && /quote them as printed/.test(skill), 'the ownstudio skill carries the recipe: run, read the verdicts, one change, rerun, quote');
 check(/`ownstudio-timing`/.test(skill), 'the ownstudio skill lists ownstudio-timing');
 
 // 2. In double.

@@ -579,6 +579,8 @@ class _StoryboardLink:
                 "rLostPeriods": 0, "rMaxGap_us": 100.4}
 
     def get(self, path, timeout=None):
+        if path.partition("/")[0] == "Load" and (self.setup is None or os.environ.get("OWNSTUDIO_STORYBOARD_NO_LOAD")):
+            raise KeyError(path)        # no Load group: answered at once, not a read (the reading loop's counts stay its own)
         self.reads += 1
         if self.read_s:
             self.sleep(self.read_s)

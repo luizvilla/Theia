@@ -36,33 +36,8 @@ ownstudio-timing
 
 The simulator, a build (one dot on the timeline), the last run record, an
 outline on a part of the window (`ownstudio-point --names` lists them), and a
-Timing check.
-
-## Timing check: does the critical task fit its budget?
-
-`ownstudio-timing` runs the person's Board › Timing check: it builds a TIMING
-image of the code as it is, flashes it with the PWM outputs inhibited (no
-power is needed, and none is switched on), measures each state of the
-critical task, reads the report, then puts the person's firmware back. It
-takes about two minutes and leaves a timing dot on the timeline.
-
-1. Run `ownstudio-timing` once before changing anything: that is the baseline.
-2. Read the verdict lines, not the cycles: `.a` every state reached, `.b-<STATE>`
-   the worst tick within the budget (80 % of the control period), `.c` no lost
-   period, `.d` no section slower than in the last run by more than 10 %.
-   The slowest sections are named; mark more with
-   `{ OWN_TIMING("name"); … }` around a block of `loop_critical_task()`.
-3. Change one thing at a time (for example `double` to `float`: the Spin's
-   Cortex-M4F computes `float` in hardware and `double` in software), and
-   keep what the code computes the same.
-4. Run `ownstudio-timing` again: it prints the step of each state from the run
-   before. Keep the change if it helped; check with `ownstudio-simulate` that
-   the behaviour did not change.
-5. Tell the person the verdict lines and the step, quote them as printed, and
-   give the report's path (`ownstudio/reports/timing/…/report.html`).
-
-If it says the board holds the TIMING image, ask the person to click "Put my
-firmware back". Never run a check while the person is running the board.
+Timing check (no power needed; its recipe is in the `ownstudio` skill: read the
+verdict lines, change one thing, rerun, quote the lines and the step).
 
 ## Skills
 
