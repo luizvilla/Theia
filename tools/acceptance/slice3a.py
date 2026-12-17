@@ -174,6 +174,10 @@ def one_run(out, trial, only):
     accepted = bool(run.stages) and all(ok for _, _, _, ok, _ in run.stages) and (bool(only) or not missing)
     commit = subprocess.run(["git", "-C", str(ROOT), "describe", "--always", "--dirty"], capture_output=True, text=True).stdout.strip()
     slice1.report(run, table, commit, accepted, os.getloadavg())
+    # the app's own log of a failed run, kept beside the stage logs (the scratch folder goes)
+    if not accepted:
+        for log in (out / "scratch").glob("shots-*/app.log"):
+            shutil.copy(log, out / f"app-{log.parent.name}.log")
     for folder in (out / "copies", out / "scratch", out / "home"):
         shutil.rmtree(folder, ignore_errors=True)
     return run, accepted, missing, commit

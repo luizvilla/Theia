@@ -108,6 +108,8 @@ export interface SetupService {
     commitEvent(folder: string, event: string, summary: string, exclude?: string[]): Promise<void>;
     /** K5 (Q360): the agent's reason marks the next dots (AI mark); undefined ends the marking. */
     takeoverMark(folder: string, reason?: string): Promise<void>;
+    /** K3/K5: a request or answer file of the agents' tools, written aside then renamed: never read half written. */
+    writeWhole(file: string, text: string): Promise<void>;
     /** F2: the plant file is as OwnStudio last wrote it from the canvas (not a PulsimGui save). */
     isOwnPlantWrite(folder: string): Promise<boolean>;
     /** V14: setup.yaml's canvas when the file is not the one OwnStudio last wrote (git, an agent, an editor); else undefined. */

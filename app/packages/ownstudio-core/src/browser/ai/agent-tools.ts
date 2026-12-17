@@ -87,14 +87,9 @@ export class AgentToolsHandler implements FrontendApplicationContribution {
         const answer = request ? await this.answer(request).catch(error => ({ ok: false, text: error instanceof Error ? error.message : String(error) }))
             : { ok: false, text: 'OwnStudio could not read this request.' };
         const id = request?.id ?? file.path.name;
-        try {
-            // written aside, then moved: the command never reads half an answer
-            const part = file.parent.resolve(`${id}.answer.part`);
-            await this.files.write(part, JSON.stringify(answer));
-            await this.files.move(part, file.parent.resolve(`${id}.answer.json`), { overwrite: true });
-        } catch {
-            // The command reads and deletes its answer at once, sometimes before Theia's write has looked at the file it wrote.
-        }
+        // written aside then renamed, on the disk itself: the command never reads half an answer, and a failure is told
+        await this.setups.writeWhole(file.parent.resolve(`${id}.answer.json`).path.fsPath(), JSON.stringify(answer))
+            .catch(error => console.error(`agent tool ${request?.tool ?? '?'}: its answer could not be written`, error));
     }
 
     protected async answer(request: AgentToolRequest): Promise<AgentToolAnswer> {

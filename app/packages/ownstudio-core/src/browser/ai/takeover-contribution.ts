@@ -15,6 +15,7 @@ import {
 import { CLAUDE_CHAT_AGENT_ID } from '@theia/ai-claude-code/lib/browser/claude-code-chat-agent';
 import { CODEX_CHAT_AGENT_ID } from '@theia/ai-codex/lib/browser/codex-chat-agent';
 import { AgentInstallService } from '../../common/agent-install-protocol.js';
+import { SetupService } from '../../common/setup-protocol.js';
 import { takeoverPrompt } from '../../common/takeover.js';
 import { ProcedureModel } from '../procedure-model.js';
 import { TAKEOVER_STOP_COMMAND, TakeoverAgent, TakeoverState } from './takeover-state.js';
@@ -33,6 +34,7 @@ const AI_CHAT_TOGGLE = 'aiChat:toggle';
 export class StandInAgent implements ChatAgent {
     @inject(FileService) protected readonly files: FileService;
     @inject(WorkspaceService) protected readonly workspace: WorkspaceService;
+    @inject(SetupService) protected readonly setups: SetupService;
 
     readonly id = STAND_IN_AGENT_ID;
     readonly name = STAND_IN_AGENT_ID;
@@ -118,8 +120,7 @@ export class StandInAgent implements ChatAgent {
         const id = `standin-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
         const folder = root.resolve('ownstudio/.requests');
         const answer = folder.resolve(`${id}.answer.json`);
-        await this.files.createFolder(folder).catch(() => undefined);
-        await this.files.write(folder.resolve(`${id}.json`), JSON.stringify({ id, tool, args, pid: 0 }));
+        await this.setups.writeWhole(folder.resolve(`${id}.json`).path.fsPath(), JSON.stringify({ id, tool, args, pid: 0 }));
         const deadline = Date.now() + 30 * 60_000;
         while (Date.now() < deadline) {
             if (await this.files.exists(answer)) {
