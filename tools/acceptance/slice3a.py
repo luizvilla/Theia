@@ -150,7 +150,7 @@ def slice3a_stages(run, trial):
                     before=skills_boards)),
         ("k3", unit("k3", "K3 OwnStudio's tools for agents: point, build, record; flash and run refused", "k3-tools-test.mjs")),
         ("k5", unit("k5", "K5 AI takeover with the stand-in agent: grilling, the dialog, the AI dots, the milestone, Stop, a bench change",
-                    "k5-takeover-test.mjs", env={"OWNSTUDIO_STORYBOARD_AGENT": "1"}, before=prepared("k5-takeover-test.mjs"), timeout=1800)),
+                    "k5-takeover-test.mjs", env={"OWNSTUDIO_STORYBOARD_AGENT": "1", "OWNSTUDIO_STORYBOARD_FLASH_SETS_BUILD": "1"}, before=prepared("k5-takeover-test.mjs"), timeout=1800)),
         ("k4", unit("k4", "K4 Add skill… from GitHub (the stand-in): a choice, one dot, its source and licence", "k4-add-skill-test.mjs",
                     before=skills_github)),
         ("repair-107", repair_107),

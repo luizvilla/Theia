@@ -42,7 +42,7 @@ if (process.argv[2] === 'prepare') {
     const { toWorkspaceState } = await import(path.join(lib, 'sequence.js'));
     const sequence = block('seq', { record: 'step-response', title: 'Step response' }, [
         block('set', { name: 'reference', value: '12 V' }),
-        block('power', {}, [block('wait', { time: '200 ms' })]),
+        block('power', {}, [block('wait', { time: '200 ms' }), block('check', { signal: 'V_LOW1', value: '12 V', tolerance: '5 %' })]),
     ]);
     fs.mkdirSync(path.join(setup, 'ownstudio/procedures'), { recursive: true });
     fs.writeFileSync(path.join(setup, SEQUENCE), JSON.stringify(toWorkspaceState(sequence), undefined, 1) + '\n');
@@ -107,19 +107,28 @@ const press = (scope, label) => app.evaluate(`(() => {
 const trailers = () => git('log', '--format=%(trailers:key=OwnStudio-AI,valueonly)%x1f%s%x1e', '-n', '40').split('\x1e').map(e => e.trim()).filter(Boolean)
     .map(e => { const [ai, subject] = e.split('\x1f'); return { ai: ai.trim(), subject: subject?.trim() }; });
 
+// the chat keeps earlier takeovers' questions: wait for a new one, and for its buttons, before pressing
+const count = (text, pattern) => (text.match(pattern) ?? []).length;
+let asked = 0;
+const buttonsFor = label => () => app.evaluate(`[...document.querySelectorAll('#chat-view-widget button, #chat-view-widget [role="button"], #chat-view-widget .theia-button')]
+    .filter(e => e.offsetParent !== null && !e.disabled && e.textContent.trim().startsWith(${JSON.stringify(label)})).length`);
 /** Press AI takeover, answer both questions with the recommended answers, wait for the dialog. */
 const handOver = async () => {
     await app.evaluate(`document.querySelector('[data-workbench="lab"], #ownstudio-workbench-lab')?.click(); true`);
     await sleep(500);
+    asked = count((await state()).chat, /Q1 of 2/g);
     check(await app.evaluate(`(() => { const b = document.querySelector('[data-takeover-start]'); if (!b || b.disabled) return false; b.scrollIntoView({ block: 'nearest' }); b.click(); return true; })()`), 'AI takeover pressed');
-    let s = await until(async () => { await scrollChat(); return state(); }, x => /Q1 of 2/.test(x.chat));
+    let s = await until(async () => { await scrollChat(); return state(); }, x => count(x.chat, /Q1 of 2/g) > asked);
     check(/Before I take over, two questions/.test(s.chat) && /Q1 of 2 · overshoot/.test(s.chat) && /5 % at most \(recommended\)/.test(s.chat),
         'the agent asks first, its recommended answer first (frame 69)');
     return s;
 };
 const answer = async () => {
+    const q2 = count((await state()).chat, /Q2 of 2/g);
+    await until(buttonsFor('5 % at most'), n => n > 0, 15000);
     check(await press('#chat-view-widget', '5 % at most'), 'Q1 answered with the recommended answer');
-    let s = await until(async () => { await scrollChat(); return state(); }, x => /Q2 of 2/.test(x.chat));
+    let s = await until(async () => { await scrollChat(); return state(); }, x => count(x.chat, /Q2 of 2/g) > q2);
+    await until(buttonsFor('2 ms'), n => n > 0, 15000);
     check(await press('#chat-view-widget', '2 ms'), 'Q2 answered');
     s = await until(state, x => /Hand the board to Stand-in agent\?/.test(x.dialog), 20000);
     return s;
@@ -170,11 +179,12 @@ check(/stand-in agent: round 2, Kp 0\.018/.test(fs.readFileSync(path.join(setup,
 s = await until(state, x => x.aiDots.length >= 4 && !x.status, 15000);
 check(s.aiDots.length >= 4 && !s.status && /Run on the board/.test(s.run) && s.button, `the strip shows the AI marks (${s.aiDots.length}); the status bar and Run are back`);
 await app.evaluate(`(() => { const d = [...document.querySelectorAll('.ownstudio-timeline-dot.ownstudio-timeline-ai')].pop(); d?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); return true; })()`);
-const hover = await app.evaluate(`[...document.querySelectorAll('.ownstudio-timeline-dot.ownstudio-timeline-ai')].pop()?.title ?? ''`);
+const hover = await until(() => app.evaluate(`[...document.querySelectorAll('.ownstudio-timeline-dot.ownstudio-timeline-ai')].pop()?.title ?? ''`),
+    h => /\nAI · run 2 with Kp 0\.018\n/.test(h), 15000);
 check(/\nAI · run 2 with Kp 0\.018\n/.test(hover), `a dot's hover gives the reason (${hover.replace(/\n/g, ' | ')})`);
 await shot('k5-04-milestone.png');
 const after = tool('flash');
-check(after.code === 4 && /The AI takeover is over: ended by the agent/.test(after.err), `flash after the end is refused (${after.err.slice(0, 70)}…)`);
+check(after.code === 4 && /The AI takeover is over: ended by the agent/.test(after.err), `flash after the end is refused (${(/Traceback/.test(after.err) ? after.err.split('\n').slice(-3).join(' | ') : after.err).slice(0, 300)})`);
 
 // 6. Stop.
 await handOver();

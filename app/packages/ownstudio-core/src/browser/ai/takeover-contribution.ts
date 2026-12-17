@@ -70,6 +70,9 @@ export class StandInAgent implements ChatAgent {
                 const answer = await this.ask(tool, ['--reason', reason]);
                 this.say(request, `${tool}: ${answer.text.split('\n')[0]}`);
                 if (!answer.ok) {
+                    // as an agent following the skill would: hand the board back, saying why
+                    const end = await this.ask('takeover', ['--end', `stopped: ${tool} failed`]);
+                    this.say(request, end.text);
                     request.response.complete();
                     return;
                 }

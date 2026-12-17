@@ -63,8 +63,10 @@ export class TakeoverState {
     protected startedMs = 0;
     protected deadlineMs = 0;
     protected bench = '';
-    /** Q361: Firmware may be red from the agent's own build until the board reports that build after its flash. */
-    protected firmwareExempt = false;
+    /** Q361: Firmware may be red from the agent's own code change or build until the board reports its build after
+     * its flash: exempt from Start (the agent edits the code first), counted again once a flash is followed by ok. */
+    protected firmwareExempt = true;
+    protected flashedSinceBuild = false;
     /** An agent step (build, flash, run) is going on: the board is busy, the checklist is read after it. */
     protected stepping = false;
     protected boardRun: ProcedureRun | undefined;
@@ -161,7 +163,8 @@ export class TakeoverState {
         this.run = 0;
         this.builds_ = 0;
         this.flashes = 0;
-        this.firmwareExempt = false;
+        this.firmwareExempt = true;
+        this.flashedSinceBuild = false;
         this.startedMs = Date.now();
         this.deadlineMs = this.startedMs + TAKEOVER_MINUTES * 60_000;
         this.bench = benchSignature(this.canvas.model);
@@ -194,7 +197,7 @@ export class TakeoverState {
             return;
         }
         const checks = this.checklist.checks(this.procedures.experimentProcedure);
-        if (checks.find(c => c.id === 'firmware')?.ok) {
+        if (this.flashedSinceBuild && checks.find(c => c.id === 'firmware')?.ok) {
             this.firmwareExempt = false;    // the board runs the agent's build: Firmware counts again
         }
         const red = redLine(checks, this.firmwareExempt);
@@ -246,6 +249,7 @@ export class TakeoverState {
                     if (answer.ok) {
                         this.builds_++;
                         this.firmwareExempt = true;
+                        this.flashedSinceBuild = false;
                     }
                     return answer;
                 }
@@ -253,6 +257,7 @@ export class TakeoverState {
                     const answer = await this.builds.flashForAgent();
                     if (answer.ok) {
                         this.flashes++;     // Firmware stays exempt until the board reports the new build (lookAtChecklist)
+                        this.flashedSinceBuild = true;
                     }
                     return answer;
                 }
@@ -280,6 +285,11 @@ export class TakeoverState {
         this.run++;
         this.onDidChangeEmitter.fire();
         const widget = await this.sequences.open(root.resolve(sequence.path));
+        const notReady = await widget.ready();
+        if (notReady) {
+            this.run--;
+            return { ok: false, text: notReady, code: 4 };
+        }
         await widget.run('board', { takeover: true });
         const run = this.procedures.runOf(root.resolve(sequence.path).toString());
         if (!run || run.target !== 'board') {

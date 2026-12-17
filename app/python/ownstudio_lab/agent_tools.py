@@ -74,10 +74,15 @@ def ask(root, tool, args=(), taken_within=TAKEN_WITHIN_S, answer_within=None, po
         if time.monotonic() > deadline:
             raise ToolError(f"OwnStudio took the request but did not answer in time ({tool}).", 3)
         time.sleep(poll)
-    try:
-        out = json.loads(answer.read_text(encoding="utf-8"))
-    finally:
-        answer.unlink(missing_ok=True)
+    for attempt in range(20):           # an answer written in place by an older window may still be half there
+        try:
+            out = json.loads(answer.read_text(encoding="utf-8"))
+            break
+        except ValueError:
+            if attempt == 19:
+                raise ToolError(f"OwnStudio's answer could not be read ({tool}).", 3)
+            time.sleep(poll)
+    answer.unlink(missing_ok=True)
     return out
 
 

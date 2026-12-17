@@ -288,3 +288,28 @@ class StoryboardSourceHash(unittest.TestCase):
             self.assertEqual(br.storyboard_source_hash(setup), first)
             (setup / "src" / "main.cpp").write_text("int main() { return 1; }\n")
             self.assertNotEqual(br.storyboard_source_hash(setup), first)
+
+    def test_after_a_fake_flash_the_board_reports_the_flashed_build_and_not_a_later_edit(self):
+        """K5: an agent's build, then its flash, makes Firmware match on the storyboard board."""
+        import os
+        import subprocess
+        import tempfile
+        from ownstudio_lab import bridge as br
+        with tempfile.TemporaryDirectory() as tmp:
+            setup = pathlib.Path(tmp)
+            (setup / "src").mkdir()
+            main = setup / "src" / "main.cpp"
+            main.write_text("int main() {}\n")
+            subprocess.run(["git", "init", "-q", str(setup)], check=True)
+            link = br._StoryboardLink(br._storyboard_hash(setup), 29.9, setup=setup)
+            before = link.get("Build/rSourceHash")
+            main.write_text("int main() { return 1; }\n")
+            self.assertEqual(link.get("Build/rSourceHash"), before, "no flash yet: the old build")
+            mark = setup / br.STORYBOARD_FLASHED
+            mark.parent.mkdir(parents=True)
+            mark.write_text("flashed\n")
+            flashed = link.get("Build/rSourceHash")
+            self.assertEqual(flashed, br.storyboard_source_hash(setup))
+            self.assertNotEqual(flashed, before)
+            main.write_text("int main() { return 2; }\n")
+            self.assertEqual(link.get("Build/rSourceHash"), flashed, "an edit after the flash is not on the board")

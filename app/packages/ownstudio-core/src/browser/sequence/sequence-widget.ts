@@ -435,6 +435,19 @@ export class SequenceWidget extends BaseWidget {
      * W4 round 3 (frames 27, 34): the generated procedure is written where records go (git-ignored, so the
      * blocks stay the source), then run by the runner as any procedure: the power dialog asks on the board.
      */
+    /** K5: once the blocks are read, the Python to run, or why there is none (the takeover runs a sequence it just opened). */
+    async ready(timeout = 15000): Promise<string | undefined> {
+        for (const end = Date.now() + timeout; Date.now() < end; await new Promise(r => setTimeout(r, 200))) {
+            if (this.python) {
+                return undefined;
+            }
+            if (this.problems.length) {
+                return `"${this.sequenceTitle || this.uri.path.name}" cannot run yet: ${this.problems.map(p => p.sentence).join('; ')}`;
+            }
+        }
+        return `"${this.uri.path.name}" did not load its blocks in time.`;
+    }
+
     async run(target: 'board' | 'simulator', extras?: RunExtras): Promise<void> {
         if (!this.python || this.procedures.runningOn(target)) {
             return;

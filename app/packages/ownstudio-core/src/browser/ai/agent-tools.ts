@@ -88,7 +88,10 @@ export class AgentToolsHandler implements FrontendApplicationContribution {
             : { ok: false, text: 'OwnStudio could not read this request.' };
         const id = request?.id ?? file.path.name;
         try {
-            await this.files.write(file.parent.resolve(`${id}.answer.json`), JSON.stringify(answer));
+            // written aside, then moved: the command never reads half an answer
+            const part = file.parent.resolve(`${id}.answer.part`);
+            await this.files.write(part, JSON.stringify(answer));
+            await this.files.move(part, file.parent.resolve(`${id}.answer.json`), { overwrite: true });
         } catch {
             // The command reads and deletes its answer at once, sometimes before Theia's write has looked at the file it wrote.
         }
