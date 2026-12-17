@@ -865,3 +865,19 @@ p.ownstudio-refused, p.ownstudio-muted, p.ownstudio-problem[data-failed-case] { 
 /* a run stopped by the board (frame 60) */
 .ownstudio-run-tripped { color: #ef6b5b; font-weight: 600; }
 .ownstudio-lab-check.ownstudio-lab-check-alarm { background: #ef6b5b; color: #16211f; }
+
+/* K5 (#137, frames 69–72): the AI takeover in amber, apart from Run (red), the checks (green) and what-if (violet). */
+.ownstudio-lab-takeover { width: 100%; margin-top: 6px; background: #e0a83a; color: #1a1405; font-weight: 600; }
+.ownstudio-lab-takeover:disabled { opacity: .55; }
+.ownstudio-lab-run.ownstudio-run-takeover, .ownstudio-lab-run.ownstudio-run-takeover:disabled { background: #e0a83a; color: #1a1405; opacity: .9; }
+.ownstudio-takeover-spin { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border: 2px solid rgba(26,20,5,.3);
+    border-top-color: #1a1405; border-radius: 50%; animation: ownstudio-takeover-spin 1s linear infinite; vertical-align: -1px; }
+@keyframes ownstudio-takeover-spin { to { transform: rotate(360deg); } }
+#theia-statusBar .ownstudio-takeover-status { background: #e0a83a; color: #1a1405; font-weight: 600; }
+#theia-statusBar .ownstudio-takeover-stop { background: #b5832a; }
+.ownstudio-takeover-dialog { display: grid; gap: 10px; max-width: 420px; }
+.ownstudio-takeover-rows { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; }
+.ownstudio-takeover-rows span { color: var(--theia-descriptionForeground); }
+.ownstudio-takeover-bench { border-left: 3px solid #e0a83a; padding: 4px 8px; }
+.ownstudio-timeline-ai-mark circle { fill: #e0a83a; }
+.ownstudio-timeline-ai-mark text { fill: #1a1405; font: 700 5.5px sans-serif; }

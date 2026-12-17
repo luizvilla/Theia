@@ -22,7 +22,7 @@ import { BuildContribution } from '../build-contribution.js';
 import { CanvasState } from '../canvas-state.js';
 import { LabChecklistModel } from '../lab-checklist-model.js';
 import { ProcedureModel, ProcedureRun } from '../procedure-model.js';
-import { SequenceOpener } from '../sequence/sequence-open.js';
+import { SequenceOpenHandler } from '../sequence/sequence-open.js';
 
 export const TAKEOVER_STOP_COMMAND = { id: 'ownstudio.takeover.stop', label: 'Stop the AI takeover' };
 const STATUS_ID = 'ownstudio.takeover';
@@ -41,7 +41,7 @@ export class TakeoverState {
     @inject(LabChecklistModel) protected readonly checklist: LabChecklistModel;
     @inject(CanvasState) protected readonly canvas: CanvasState;
     @inject(BuildContribution) protected readonly builds: BuildContribution;
-    @inject(SequenceOpener) protected readonly sequences: SequenceOpener;
+    @inject(SequenceOpenHandler) protected readonly sequences: SequenceOpenHandler;
     @inject(StatusBar) protected readonly statusBar: StatusBar;
     @inject(PreferenceService) protected readonly preferences: PreferenceService;
     @inject(ContextKeyService) protected readonly contextKeys: ContextKeyService;

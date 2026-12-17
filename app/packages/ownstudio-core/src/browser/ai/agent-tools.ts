@@ -10,7 +10,7 @@ import { FrontendApplicationContribution } from '@theia/core/lib/browser';
 import { FileService } from '@theia/filesystem/lib/browser/file-service';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
 import { SetupService } from '../../common/setup-protocol.js';
-import { AgentToolAnswer, AgentToolRequest, OUTSIDE_TAKEOVER, readRequest } from '../../common/agent-tools.js';
+import { AgentToolAnswer, AgentToolRequest, OUTSIDE_TAKEOVER, readRequest, reasonOf } from '../../common/agent-tools.js';
 import { BuildContribution } from '../build-contribution.js';
 import { WindowPointer } from './pointer.js';
 import { TakeoverState } from './takeover-state.js';
@@ -101,13 +101,18 @@ export class AgentToolsHandler implements FrontendApplicationContribution {
             case 'point':
                 return this.pointer.point(request.args[0], request.args[1], request.args[2]);
             case 'build':
-                return this.builds.buildForAgent();
+                // K5: during a takeover the agent's build is a step of it (its dot carries the AI mark and reason)
+                return this.takeover.active ? this.takeover.perform('build', reasonOf(request.args)) : this.builds.buildForAgent();
             case 'flash':
             case 'run':
                 if (!this.takeover.active) {
-                    return { ok: false, text: OUTSIDE_TAKEOVER, code: 4 };
+                    return { ok: false, text: this.takeover.ended ? (await this.takeover.perform(request.tool)).text : OUTSIDE_TAKEOVER, code: 4 };
                 }
-                return this.takeover.perform(request.tool);
+                return this.takeover.perform(request.tool, reasonOf(request.args));
+            case 'takeover':
+                return request.args[0] === '--end'
+                    ? this.takeover.end({ kind: 'done', result: request.args.slice(1).join(' ').trim() })
+                    : this.takeover.propose(request.args.join(' ').trim());
         }
     }
 }
