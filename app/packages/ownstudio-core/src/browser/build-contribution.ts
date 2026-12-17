@@ -105,10 +105,13 @@ export class BuildContribution implements CommandContribution, KeybindingContrib
             [SERIAL_COMMAND, 14],
         ] as const;
         for (const [command, priority] of items) {
+            // Clean and Serial go to the toolbar's "…" menu: with Timing check, six buttons squeezed the file tabs
+            const rare = command === CLEAN_COMMAND || command === SERIAL_COMMAND;
             registry.registerItem({
                 id: `toolbar.${command.id}`, command: command.id, text: command.label,
                 tooltip: command === UPLOAD_COMMAND || command === BUILD_UPLOAD_COMMAND
-                    ? `${command.label}: replaces the board's firmware; this cannot be undone, only uploaded again from an older dot` : command.label, group: 'navigation', priority, onDidChange: this.changed.event,
+                    ? `${command.label}: replaces the board's firmware; this cannot be undone, only uploaded again from an older dot` : command.label,
+                group: rare ? '1_setup' : 'navigation', priority, onDidChange: this.changed.event,
                 isVisible: (widget?: Widget) => !!widget?.id.startsWith('code-editor-opener:'),
             });
         }
