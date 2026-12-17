@@ -924,3 +924,29 @@ p.ownstudio-refused, p.ownstudio-muted, p.ownstudio-problem[data-failed-case] { 
 .ownstudio-timing-progress i { display: block; height: 100%; background: #5cc489; transition: width .3s; }
 .ownstudio-timing-note { color: var(--theia-descriptionForeground); }
 .ownstudio-timing-note[data-timing-error="true"] { color: #ef6b5b; }
+
+/* T9 (ADR 0036): the Blocks view of the critical task, read-only */
+.ownstudio-blocks { padding: 8px 10px; overflow: auto; font-size: 12px; }
+.ownstudio-blocks-budget { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.ownstudio-blocks-bar { position: relative; flex: 1; height: 10px; border-radius: 5px; background: #2b3735; overflow: hidden; }
+.ownstudio-blocks-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #5cc489; }
+.ownstudio-blocks-budget-over .ownstudio-blocks-bar i { background: #ef6b5b; }
+.ownstudio-blocks-bar b { position: absolute; top: 0; bottom: 0; width: 2px; background: #e2ebe8; }
+.ownstudio-blocks-budget-none span { color: #8ea29c; }
+.ownstudio-blocks-budget-over span { color: #ef6b5b; }
+.ownstudio-block { margin: 3px 0; padding: 4px 8px; border-radius: 4px; cursor: pointer; display: block; }
+.ownstudio-block > span, .ownstudio-block-head { display: flex; justify-content: space-between; gap: 8px; }
+.ownstudio-block-us { color: #e2ebe8; opacity: .85; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ownstudio-block-core { background: #22302d; border-left: 4px solid #5d6e69; cursor: default; display: flex; justify-content: space-between; }
+.ownstudio-block-task { margin: 6px 0; padding: 4px 6px 6px; border: 1px solid #3a4a46; border-radius: 6px; background: #1b2523; }
+.ownstudio-block-task-head { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 4px; }
+.ownstudio-block-api { background: #2d5f8a; color: #fff; }
+.ownstudio-block-cpp { background: #3a4442; color: #c9d3d0; font-family: var(--theia-code-font-family, monospace); font-size: 11px; }
+.ownstudio-block-cpp > span { white-space: pre-wrap; word-break: break-word; }
+.ownstudio-block-branch { background: #7a5a1e; padding: 0; }
+.ownstudio-block-branch .ownstudio-block-head { padding: 4px 8px; font-weight: 600; color: #fff; }
+.ownstudio-block-inner { margin-left: 14px; padding: 2px 4px 4px; background: #1b2523; min-height: 8px; }
+.ownstudio-block-section { background: #a8345f; padding: 0; }
+.ownstudio-block-section > .ownstudio-block-head { padding: 4px 8px; color: #fff; font-weight: 600; }
+.ownstudio-block.selected { outline: 2px solid #f0dc55; }
+.ownstudio-blocks-empty { color: #8ea29c; padding: 12px; }

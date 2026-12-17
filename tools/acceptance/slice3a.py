@@ -163,6 +163,8 @@ def slice3a_stages(run, trial):
                     "t7-timing-image-test.mjs", env={"OWNSTUDIO_STORYBOARD_TIMING_PACE": "1.5"})),
         ("t8", unit("t8", "T8 the agent's ownstudio-timing: the recipe, the verdict lines, the report, the step after a change",
                     "t8-agent-timing-test.mjs", env={"OWNSTUDIO_STORYBOARD_TIMING_PACE": "0.5"})),
+        ("t9", unit("t9", "T9 the Blocks view (pilot): View as blocks, every line in a block, the times adding up, a click selects, it follows the code",
+                    "t9-blocks-view-test.mjs")),
         ("repair-107", repair_107),
         ("navigation", lambda: run.app("navigation", "navigation: every workbench, tab and level, then 500 clicks", "navigation-test.mjs",
                                        nav_copy("navigation"), "src/main.cpp", "500", timeout=1800)),

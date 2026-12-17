@@ -103,6 +103,7 @@ import { TimingClientImpl, TimingModel } from './timing-model.js';
 import { TIMING_WIDGET_ID, TimingWidget } from './timing-widget.js';
 import { TimingContribution } from './timing-contribution.js';
 import { TimingLensContribution } from './timing-lens-contribution.js';
+import { BLOCKS_WIDGET_ID, BlocksWidget } from './blocks-widget.js';
 import { CanvasState } from './canvas-state.js';
 import { PulsimGuiContribution } from './pulsimgui-contribution.js';
 import { MenuCommandsContribution } from './menu-commands-contribution.js';
@@ -169,6 +170,8 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     bind(TabBarToolbarContribution).toService(TimingContribution);
     bind(FrontendApplicationContribution).toService(TimingContribution);
     bind(TimingLensContribution).toSelf().inSingletonScope();
+    bind(BlocksWidget).toSelf().inSingletonScope();
+    bind(WidgetFactory).toDynamicValue(ctx => ({ id: BLOCKS_WIDGET_ID, createWidget: () => ctx.container.get(BlocksWidget) })).inSingletonScope();
     bind(CommandContribution).toService(TimingLensContribution);
     bind(FrontendApplicationContribution).toService(TimingLensContribution);
     bind(LoadGaugeContribution).toSelf().inSingletonScope();
