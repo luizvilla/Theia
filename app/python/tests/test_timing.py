@@ -168,7 +168,7 @@ class TheCheck(SetupCase):
         self.assertIn("OwnStudio-Verdict: FAIL", log)
         steps = [(e["step"], e["state"]) for e in self.events if e["event"] == "step"]
         self.assertEqual(steps, [("build", "running"), ("build", "done"), ("flash", "running"), ("flash", "done"),
-                                 ("walk", "running"), ("walk", "done"), ("read", "done"), ("restore", "running"), ("restore", "done")])
+                                 ("walk", "running"), ("walk", "done"), ("read", "running"), ("read", "done"), ("restore", "running"), ("restore", "done")])
         board = json.loads((self.s / timing.STORYBOARD_FIRMWARE).read_text())
         self.assertFalse(board["timing"])          # the firmware match is the user's at the end
         self.assertNotIn("+timing", board["build"]["rSourceHash"])

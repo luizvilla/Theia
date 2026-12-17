@@ -159,8 +159,9 @@ def read_report(link, chunk_limit=10000) -> dict:
     return report
 
 
-def walk(link, states, periods=DEFAULT_PERIODS, sleep=time.sleep, timeout_s=30.0, on_state=None) -> dict:
-    """Clear the report, then for each state: write its objects, measure ``periods`` periods, wait for "done"."""
+def walk(link, states, periods=DEFAULT_PERIODS, sleep=time.sleep, timeout_s=30.0, on_state=None, on_read=None) -> dict:
+    """Clear the report, then for each state: write its objects, measure ``periods`` periods, wait for "done";
+    then read the report (``on_read`` is called before)."""
     layout = link.get("Timing/rLayout")
     if layout != LAYOUT:
         raise TimingError(f"the board answers Timing layout {layout}, not {LAYOUT}")
@@ -184,6 +185,8 @@ def walk(link, states, periods=DEFAULT_PERIODS, sleep=time.sleep, timeout_s=30.0
     for group in {g for state in states for g in state["writes"]}:
         if group == "Converter":
             link.update("Converter", {"Mode": 0})       # leave the firmware idle, as it started
+    if on_read:
+        on_read()
     return read_report(link)
 
 
@@ -580,6 +583,9 @@ class Steps:
     def build(self):
         return build_timing(self.setup, self.log)
 
+    def walking(self, state):
+        """Called at each state of the walk and before the read (None)."""
+
     def flash(self, manifest):
         from . import flash
         flash.flash(manifest, self.serial, os.environ.get("OWNSTUDIO_MCUMGR"), log=self.log)
@@ -611,6 +617,11 @@ class FakeSteps(Steps):
         super().__init__(setup, serial, log)
         self.pace = float(os.environ.get("OWNSTUDIO_STORYBOARD_TIMING_PACE", "0"))
         self.fail = os.environ.get("OWNSTUDIO_STORYBOARD_TIMING_FAIL", "")
+
+    def walking(self, state):
+        """Each state of the walk, then None for the read: the storyboard's pace shows them one by one."""
+        if self.pace:
+            time.sleep(self.pace)
 
     def _step(self, name):
         if self.pace:
@@ -664,10 +675,18 @@ def run_check(setup, emit, steps: Steps | None = None, periods=DEFAULT_PERIODS, 
         step = "walk"
         emit({"event": "step", "step": "walk", "state": "running", "text": "Walking the states " + " · ".join(s["name"] for s in states)})
         link, board = steps.link()
-        report = walk(link, states, periods,
-                      on_state=lambda name, i, n: emit({"event": "walk", "state": name, "index": i, "count": n}))
-        emit({"event": "step", "step": "walk", "state": "done", "text": f"{len(states)} states, {periods} periods each"})
-        step = "read"
+        def on_state(name, i, n):
+            emit({"event": "walk", "state": name, "index": i, "count": n})
+            steps.walking(name)
+
+        def on_read():
+            nonlocal step
+            emit({"event": "step", "step": "walk", "state": "done", "text": f"{len(states)} states, {periods} periods each"})
+            step = "read"
+            emit({"event": "step", "step": "read", "state": "running", "text": "Reading the report over ThingSet"})
+            steps.walking(None)
+
+        report = walk(link, states, periods, on_state=on_state, on_read=on_read)
         emit({"event": "step", "step": "read", "state": "done", "text": "Report read over ThingSet"})
     except (Exception, KeyboardInterrupt) as err:  # noqa: BLE001 - every failure, and Stop, still put the firmware back
         err = err if str(err) else TimingError("stopped")

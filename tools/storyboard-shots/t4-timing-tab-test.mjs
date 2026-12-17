@@ -99,7 +99,7 @@ const record = fs.existsSync(recordFile) ? JSON.parse(fs.readFileSync(recordFile
 check(!!record && view.record.startsWith(path.join(setup, 'ownstudio', 'reports', 'timing')), `the record is in the setup (${view.record})`);
 check(view.visible && view.view === 'overview', 'the Timing tab is in front, Overview');
 check(view.verdict === 'FAIL' && view.pill === '✕ over budget', `the pill: "${view.pill}"`);
-check(!!record && view.headline === record.headline && /^RUN: worst tick \d+\.\d µs, \d+\.\d µs over the 80 µs budget$/.test(view.headline), `the headline (${view.headline})`);
+check(!!record && view.headline === record.headline && /^RUN: worst tick \d+\.\d µs, \d+\.\d µs over the 80 µs budget\.?$/.test(view.headline), `the headline (${view.headline})`);
 check(/observer/.test(view.sub), `the line beside it names the slowest section (${view.sub})`);
 check(view.marks.some(m => /^budget 80 µs$/.test(m)) && view.marks.some(m => /^period 100 µs$/.test(m)), `budget and period marked (${view.marks.join(', ')})`);
 check(/Task API/i.test(view.legend) && /not probed/i.test(view.legend), `the legend (${view.legend})`);
