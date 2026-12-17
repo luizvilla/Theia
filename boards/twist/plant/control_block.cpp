@@ -16,10 +16,20 @@
  * V9 (Q255): the control period is setup_routine()'s (task.createCritical),
  * given by the runner through ownstudio_cblock_configure() before Pulsim
  * starts the block; 100 µs when nobody gives one.
+ *
+ * Pulsim 2.1 resumes a run (resume_from) only when the block can save and
+ * restore its state: pulsim_cblock_save / pulsim_cblock_restore copy the
+ * wrapper's Context.  The statics of the setup's control.cpp are not in it:
+ * a resumed run continues from them as the library holds them, which is the
+ * state the previous segment left, because the runner only resumes from its
+ * own last snapshot.  A new run (not a resume) calls pulsim_cblock_init
+ * again, so control_init() runs again; a static that control_init() does
+ * not set keeps its value.
  */
 #include "control.h"
 
 #include <concepts>
+#include <cstring>
 #include <new>
 
 namespace {
@@ -64,6 +74,21 @@ void *pulsim_cblock_init(int n_in, int n_out)
 void pulsim_cblock_term(void *state)
 {
     delete static_cast<Context *>(state);
+}
+
+long pulsim_cblock_save(void *state, void *buf, long cap)
+{
+    if (!state) return -1;
+    const long size = static_cast<long>(sizeof(Context));
+    if (buf && cap >= size) std::memcpy(buf, state, sizeof(Context));
+    return size;
+}
+
+long pulsim_cblock_restore(void *state, const void *buf, long n)
+{
+    if (!state || !buf || n != static_cast<long>(sizeof(Context))) return 1;
+    std::memcpy(state, buf, sizeof(Context));
+    return 0;
 }
 
 void pulsim_cblock_step(const double *in, int n_in, double *out, int n_out,

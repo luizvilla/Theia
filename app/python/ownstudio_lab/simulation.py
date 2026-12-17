@@ -29,7 +29,8 @@ from .setup_code import LEGS, SetupCodeError, Settings, board_defaults, read_rea
 
 CONTROL_PERIOD_S = 100e-6
 DEFAULT_REFERENCE_V = 12.0
-PULSIM_RELEASE = "2.0.0"
+PULSIM_RELEASE = "2.1.0"     # #53 (Q230): upstream Pulsim, pinned exactly; it lands the gate edges itself
+DAMAGED = "OwnStudio's simulator is damaged: reinstall OwnStudio."
 
 
 PROGRESS_EVERY_S = 2e-3     # F4: simulated time between two progress reports
@@ -44,17 +45,19 @@ class SimulationError(RuntimeError):
 
 
 def _runtime():
+    # Q234: no path without exact gate edges. At the 100 ns step they change the answer, so any other
+    # Pulsim (missing, the fork, another release) stops the run instead of giving a quietly wrong curve.
     try:
         import pulsim as p
         from pulsimgui.models.component import ComponentType
         from pulsimgui.models.project import Project
         from pulsimgui.utils.net_utils import build_node_alias_map, build_node_map
     except ModuleNotFoundError as err:
-        raise SimulationError(
-            "the simulator needs pulsim==2.0.0 and pulsimgui==1.1.1 in OwnStudio's Python environment"
-        ) from err
-    if p.__version__.split("+")[0] != PULSIM_RELEASE or not hasattr(p, "add_c_block"):
-        raise SimulationError(f"the Twist plant needs pulsim=={PULSIM_RELEASE}, found {p.__version__}")
+        raise SimulationError(f"{DAMAGED} ({err.name} is missing from its Python)") from err
+    options = inspect.signature(p.simulate).parameters
+    if (p.__version__ != PULSIM_RELEASE or not hasattr(p, "add_c_block")
+            or not {"discontinuity_restart", "enable_substep_state_correction"} <= options.keys()):
+        raise SimulationError(f"{DAMAGED} (it needs Pulsim {PULSIM_RELEASE}, found {p.__version__})")
     return p, Project, ComponentType, build_node_map, build_node_alias_map
 
 
@@ -243,7 +246,7 @@ def _control_sources(mission: pathlib.Path, config: dict) -> tuple[list, list]:
         if not include.is_dir():
             raise SimulationError(f"the plant's host include directory is missing: {include}")
         include_dirs.add(include.resolve())
-    sources = [wrapper.resolve(), control.resolve()]
+    sources = [wrapper.resolve(), control.resolve(), RESUME_DEFAULTS]
     text = control.read_text()
     for header in re.findall(r'^\s*#\s*include\s*"([^"]+)"', text, re.MULTILINE):
         local = control.parent / header
@@ -255,6 +258,13 @@ def _control_sources(mission: pathlib.Path, config: dict) -> tuple[list, list]:
         if sibling.is_file() and sibling.resolve() not in sources:
             sources.append(sibling.resolve())
     return sources, sorted(include_dirs)
+
+
+# #53: Pulsim 2.1 resumes a native C-Block only through pulsim_cblock_save / _restore. The board's wrapper
+# has them; a setup made before keeps its own copy of the wrapper, without them: these weak ones stand in.
+# They save nothing: the block's state stays in the loaded library, and the runner resumes only from its
+# own last snapshot, so there is nothing to put back.
+RESUME_DEFAULTS = pathlib.Path(__file__).with_name("cblock_resume.cpp")
 
 
 # Every call of the control code is found when the C-Block is linked, not when the simulator loads it.
@@ -447,6 +457,22 @@ class TwistModel:
             raise SimulationError("control_step must have seven measurement/reference inputs and one duty output per leg")
 
 
+EDGE_GUARD_S = 1e-12     # #53: an edge this close after a step is the one the step's mask already shows
+
+
+class Gate:
+    """The harness's gates as Pulsim 2.1 takes them: the mask at ``t``, and the next edge after ``t``."""
+
+    def __init__(self, harness):
+        self.harness = harness
+
+    def __call__(self, t):
+        return self.harness._switch_fn(t)
+
+    def next_edge_after(self, t):
+        return self.harness._next_edge(t)
+
+
 class Harness:
     """A setup's native C-Block and Twist circuit behind the Target interface."""
 
@@ -542,20 +568,9 @@ class Harness:
         self.i_v_low2 = self._index[f"V({low2})"] if two else None
         self.i_i_l2 = self._index[f"I({l2})"] if two else None
         self.reference_row = self._index["Is(Reference)"]
+        # The reference command reaches the block through the Reference source's row: one cached vector per
+        # electrical step, given to simulate() (Pulsim 2.1's C-Block handle has no b_extra_fn of its own).
         self._extra = [0.0] * len(names)
-        # The duty output is a GUI/control signal, not an electrical source in
-        # this hardware adapter. Reuse the block's injector for the reference
-        # command and return one cached vector per electrical step.
-        self.block.b_extra_fn = self._block_extra
-        block_observer = self.block.step_observer
-
-        def observed_block(t, x):
-            previous = self.block.n_fires
-            block_observer(t, x)
-            if self.block.n_fires != previous:
-                self.ticks.append((float(t), self.command))
-
-        self.block.step_observer = observed_block
         # V8: each leg switched (its output on the load) has its gates, its duty and its phase.
         self.period = 1.0 / self.q["switching_freq_Hz"]
         phases = dict(settings.phase_shift_deg)
@@ -574,7 +589,8 @@ class Harness:
         self.step_sw = self.b.switch_index_of("S_step")
         self.mask = p.SwitchStateMask(self.b.graph.num_switches)
         self.dead = self.q["dead_time_s"]
-        self.exact_edges = "edge_fn" in inspect.signature(p.simulate).parameters
+        self.exact_edges = True     # #53 (Q234): _runtime() refuses a Pulsim without them
+        self.gate = Gate(self)
         self.store_every = int(store_every)
 
         self.mode, self.reference, self.load_step = 0, DEFAULT_REFERENCE_V, False
@@ -589,6 +605,8 @@ class Harness:
         self.trace_i2: list[np.ndarray] = []
         self.ticks: list[tuple[float, float]] = []
         self.edge_times: list[float] = []
+        self._fires = 0             # the block's ticks seen by _observe in this simulate() call
+        self.n_fires = 0            # control steps since the start: Pulsim 2.1's block.n_fires counts one call only
 
     @property
     def command(self) -> float:
@@ -653,10 +671,12 @@ class Harness:
                 self.on_progress(t)
         on = self.mode == 1
         period = self.period
+        # #53: the mask is the one just after t + EDGE_GUARD_S, as _next_edge skips the edges before it.
+        t += EDGE_GUARD_S
         for leg in self.switching:
             # Each leg takes its duty at the start of its own period, shifted by its phase (V8).
             local = t - leg["offset"]
-            k = int(math.floor(local / period + 1e-6))
+            k = int(math.floor(local / period))
             if k != leg["k"]:
                 leg["k"], leg["applied"] = k, self.leg_command(leg["leg"])
             phase = local - k * period
@@ -671,28 +691,44 @@ class Harness:
         self.mask.set(self.step_sw, self.load_step)
         return self.mask
 
-    def _edge_fn(self, t0, t1):
+    def _next_edge(self, t):
+        """The first gate edge strictly after ``t``, for Pulsim's split of the fixed step; inf when off.
+
+        A period not yet started takes the duty the controller holds now. An edge closer to ``t`` than
+        EDGE_GUARD_S is taken as already passed: an edge on the step grid (the period's start, a duty of
+        0.30 at 5 µs) then comes back a hair after the grid point, the mask there already shows it, and
+        Pulsim's split of the step would put it a second time inside the step (#53: 0.6 V low at 30 V in).
+        """
         if self.mode != 1:
             return math.inf
         earliest = math.inf
         period = self.period
+        after = t + EDGE_GUARD_S
         for leg in self.switching:
             offset, k_applied, rise, fall = leg["offset"], leg["k"], leg["rise"], leg["fall"]
-            k = int(math.floor((t0 - offset) / period + 1e-6))
+            k = int(math.floor((after - offset) / period))
             for kk in (k, k + 1, k + 2):
                 start = kk * period + offset
-                if start > t1:
+                if start >= earliest:
                     break
                 duty = leg["applied"] if kk == k_applied else self.leg_command(leg["leg"])
                 on = start + duty * period
-                found = (start if t0 < start < t1 else start + rise if t0 < start + rise < t1
-                         else on if t0 < on < t1 else on + fall if t0 < on + fall < t1 else None)
+                found = next((edge for edge in (start, start + rise, on, on + fall) if edge > after), None)
                 if found is not None:
                     earliest = found if found < earliest else earliest
                     break
-        if earliest < math.inf:
+        if earliest < math.inf and (not self.edge_times or self.edge_times[-1] != earliest):
             self.edge_times.append(earliest)
         return earliest
+
+    def _observe(self, t, _x):
+        # The tick record (#53: Pulsim 2.1's C-Block handle has no step_observer to wrap): a new block tick
+        # since the last step is one control step, with the duty it gave.
+        fires = self.block.n_fires
+        if fires != self._fires:
+            self.n_fires += fires - self._fires
+            self._fires = fires
+            self.ticks.append((float(t), self.command))
 
     def _block_extra(self, _t):
         return self._extra
@@ -703,11 +739,13 @@ class Harness:
         end = self.t + float(seconds)
         self._extra[self.reference_row] = -self.reference
         kwargs = {"resume_from": self.snapshot} if self.snapshot is not None else {"initial_state": self.x}
-        if self.exact_edges:
-            kwargs["edge_fn"] = self._edge_fn
+        self._fires = 0             # n_fires counts this simulate() call's ticks
+        # #53: the fixed-step engine splits each step at the gate edges Gate.next_edge_after gives.
         result = self.p.simulate(
             self.b, t_start=self.t, t_end=end, dt=self.q["step_s"], engine="pwl",
-            switch_fn=self._switch_fn, store_every=self.store_every, **kwargs)
+            discontinuity_restart=True, enable_substep_state_correction=True,
+            switch_fn=self.gate, b_extra_fn=self._block_extra, step_observer=self._observe,
+            store_every=self.store_every, **kwargs)
         self.snapshot = result.final_snapshot
         states = np.asarray(result.states)
         self.trace_t.append(np.asarray(result.times))

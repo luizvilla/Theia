@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1
 """U13: a board-copied Pulsim project runs the setup's native control C-Block."""
 import importlib.util
+import json
 import os
 import pathlib
 import shutil
@@ -11,11 +12,11 @@ import textwrap
 import unittest
 from unittest import mock
 
+import numpy as np
 import yaml
 
 from ownstudio_lab.gui import backend
 from ownstudio_lab.simulation import Harness, SimulationError, load_project, project_values, sync_plant_values
-from ownstudio_lab.target import load_harness
 
 
 RUNTIME = importlib.util.find_spec("pulsim") and importlib.util.find_spec("pulsimgui")
@@ -229,51 +230,108 @@ class NativePlant(unittest.TestCase):
         finally:
             harness.close()
 
-    def test_native_block_drives_the_plant_and_exact_edges_are_not_quantized(self):
+    def test_native_block_drives_the_plant(self):
         harness = Harness(self.setup, store_every=40)
         try:
             harness.update("Converter", {"wVoltageRef_V": 12.0, "Mode": 1})
             harness.advance(0.001)
             wave = harness.capture()
-            self.assertGreater(harness.block.n_fires, 5)
+            self.assertGreater(harness.n_fires, 5)
             self.assertGreater(wave["rV1Low_V"][-1], 0.0)
             self.assertTrue(harness.identity()["native_cblock"])
-            if harness.exact_edges:
-                dt = harness.q["step_s"]
-                off_grid = [edge for edge in harness.edge_times if abs(edge / dt - round(edge / dt)) > 1e-5]
-                self.assertTrue(off_grid, "the C-Block duty edge was rounded to the fixed-step grid")
+            self.assertTrue(harness.identity()["exact_pwm_edges"])
+            self.assertEqual(len(wave["duty"]), harness.n_fires, "one tick record per control step")
         finally:
             harness.close()
 
-    @unittest.skipUnless(os.environ.get("OWNSTUDIO_STEP4_MISSION"),
-                         "set OWNSTUDIO_STEP4_MISSION to compare against the accepted step-4 harness")
+    def _open_loop(self, duty: float, seconds: float = 0.004, segments: int = 1) -> tuple[float, dict]:
+        """LOW1's mean over the last 1 ms with the C-Block giving ``duty`` as it is (30 V in, 12 Ω, the plant's 100 ns step)."""
+        (self.setup / "src" / "control.cpp").write_text(textwrap.dedent("""
+            #include "control.h"
+            void control_init(float) {}
+            float control_step(float reference, const Measurements &) { return reference; }
+            """))
+        harness = Harness(self.setup, v_in=30.0, load_ohm=12.0, store_every=1,
+                          build_dir=tempfile.mkdtemp(dir=self.tmp.name))
+        try:
+            self.assertAlmostEqual(harness.q["step_s"], 100e-9)
+            harness.update("Converter", {"wVoltageRef_V": duty, "Mode": 1})
+            for _ in range(segments):
+                harness.advance(seconds / segments)
+            wave = harness.capture()
+        finally:
+            harness.close()
+        t, v = wave["t"], wave["rV1Low_V"]
+        last = t >= t[-1] - 1e-3
+        return float(np.trapezoid(v[last], t[last]) / (t[last][-1] - t[last][0])), wave
+
+    def test_duty_slope_through_the_c_block(self):
+        # #53 (Q237, #12): the duty is not quantized by the 100 ns step (2 % of the 5 µs period). A buck's LOW1
+        # moves by V_in per unit of duty: 30 V in, D = 0.30 to 0.32 gives 0.6 V (#24's table: 29.98 V per unit;
+        # Pulsim without exact edges: 0). D = 0.3049 puts the duty edge between two grid points.
+        low, _ = self._open_loop(0.30)
+        between, _ = self._open_loop(0.3049)
+        high, _ = self._open_loop(0.32)
+        slope = (high - low) / 0.02
+        print(f"\n  LOW1 {low:.4f} / {between:.4f} / {high:.4f} V at D = 0.30 / 0.3049 / 0.32: dV/dD {slope:.2f} V", end="")
+        self.assertAlmostEqual(slope, 30.0, delta=0.02 * 30.0)
+        # A duty between two grid points lands where it falls, not on the grid point below.
+        self.assertAlmostEqual((between - low) / 0.0049, 30.0, delta=0.02 * 30.0)
+
+    def test_segments_end_where_one_run_does(self):
+        # #53: a run in four advance() calls resumes Pulsim (resume_from) with the C-Block's saved state,
+        # and ends where a run in one call does.
+        one, whole = self._open_loop(0.3049, seconds=0.002)
+        four, parts = self._open_loop(0.3049, seconds=0.002, segments=4)
+        self.assertEqual(len(whole["duty"]), len(parts["duty"]))
+        self.assertAlmostEqual(float(whole["rV1Low_V"][-1]), float(parts["rV1Low_V"][-1]), delta=1e-6)
+        self.assertAlmostEqual(one, four, delta=1e-6)
+
+    def test_a_pulsim_other_than_the_pinned_release_is_refused(self):
+        # #53 (Q234): no path without exact edges: another Pulsim stops the run.
+        import pulsim
+        with mock.patch.object(pulsim, "__version__", "2.0.0+exactedges"):
+            with self.assertRaisesRegex(SimulationError, "OwnStudio's simulator is damaged: reinstall OwnStudio"):
+                Harness(self.setup)
+
+    @unittest.skipUnless(os.environ.get("OWNSTUDIO_STEP4_MISSION") and os.environ.get("OWNSTUDIO_STEP4_PYTHON"),
+                         "set OWNSTUDIO_STEP4_MISSION, and OWNSTUDIO_STEP4_PYTHON to a Python with the step-4 "
+                         "harness's Pulsim 2.0.0, to compare against the accepted step-4 harness")
     def test_step_response_matches_the_step4_harness(self):
+        # #53: the step-4 plant pins Pulsim 2.0.0 (its own 25 ns behaviour): it runs in its own Python.
         baseline = pathlib.Path(os.environ["OWNSTUDIO_STEP4_MISSION"])
         shutil.copy2(baseline / "firmware" / "control.cpp", self.setup / "src")
         shutil.copy2(baseline / "firmware" / "control.h", self.setup / "src")
         control_library = os.environ.get("OWNSTUDIO_CONTROL_LIBRARY")
         if not control_library:
             self.skipTest("set OWNSTUDIO_CONTROL_LIBRARY to the pinned control_library checkout")
+        env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "PYTHONPATH")}
+        env.update(OWNSTUDIO_CONTROL_LIBRARY=control_library, PYTHONDONTWRITEBYTECODE="1")
+        run = subprocess.run([os.environ["OWNSTUDIO_STEP4_PYTHON"], "-I", str(pathlib.Path(__file__).with_name("step4_baseline.py")),
+                              str(baseline), "4"], capture_output=True, text=True, env=env, timeout=900)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        old = json.loads(run.stdout.strip().splitlines()[-1])
         with mock.patch.dict(os.environ, {"OWNSTUDIO_CONTROL_LIBRARY": control_library}):
-            old = load_harness(baseline, v_in=40.0, load_ohm=12.0, step_load_ohm=24.0, store_every=4)
-            new = Harness(self.setup, v_in=40.0, load_ohm=12.0, step_load_ohm=24.0, store_every=4)
+            # The same plant on both sides: this fixture's Twist has 44 µH, the step-4 plant 33 µH. With 44 µH the
+            # switching ripple is 42.2 mV instead of 56.3 mV, and BUCK-STEP-01d missed by 0.8 mV (#53's known risk).
+            new = Harness(self.setup, v_in=40.0, load_ohm=12.0, step_load_ohm=24.0, store_every=4,
+                          inductance_H=old["q"]["inductance_H"], capacitance_F=old["q"]["ceramic_capacitance_F"])
             try:
-                for harness in (old, new):
-                    harness.update("Converter", {"wVoltageRef_V": 12.0, "Mode": 1})
-                    harness.advance(0.060)
-                    harness.environment("load_step", True)
-                    harness.advance(0.040)
-                    harness.update("Converter", {"Mode": 0})
-                old_wave, new_wave = old.capture(), new.capture()
+                new.update("Converter", {"wVoltageRef_V": 12.0, "Mode": 1})
+                new.advance(0.060)
+                new.environment("load_step", True)
+                new.advance(0.040)
+                new.update("Converter", {"Mode": 0})
+                new_wave = new.capture()
                 procedure_path = baseline / "tests" / "procedures" / "step_response.py"
                 spec = importlib.util.spec_from_file_location("step4_response", procedure_path)
                 procedure = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(procedure)
-                old_cases = procedure.evaluate(old.q, old_wave["t"], old_wave["rV1Low_V"])
                 new_cases = procedure.evaluate(new.q, new_wave["t"], new_wave["rV1Low_V"])
                 tolerances = {"BUCK-STEP-01a": 0.05, "BUCK-STEP-01b": 0.10,
                               "BUCK-STEP-01c": 0.25, "BUCK-STEP-01d": 15.0}
-                for accepted, actual in zip(old_cases, new_cases):
+                print(f"\n  step 4 on Pulsim {old['pulsim']}, C-Block on Pulsim {new.p.__version__}", end="")
+                for accepted, actual in zip(old["cases"], new_cases):
                     self.assertEqual(accepted["id"], actual["id"])
                     print(f"\n  {actual['id']}: step 4 {accepted['measured']:.6g}, "
                           f"C-Block {actual['measured']:.6g} {actual['unit']}", end="")
@@ -314,7 +372,7 @@ class NativePlant(unittest.TestCase):
             harness.environment("load_step", True)
             harness.advance(0.006)
             wave = harness.capture()
-            return [float(v) for v in wave["rV1Low_V"]], harness.block.n_fires
+            return [float(v) for v in wave["rV1Low_V"]], harness.n_fires
         finally:
             harness.close()
 
