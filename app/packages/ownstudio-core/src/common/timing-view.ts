@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 // What the Timing tab draws (frames T-4, T-5, T-7), as pure functions: the bars, the legend, the table, the verdict.
 import { TimingRecord, TimingSegment, TimingStep } from './timing-protocol.js';
+import type { FirmwareState } from './board-protocol.js';
 
 /** ADR 0034's legend, in bar order. */
 export const TIMING_LEGEND: Array<{ group: TimingSegment['group']; label: string; colour: string }> = [
@@ -158,4 +159,24 @@ export function agentReport(record: TimingRecord, compared: TimingRecord | undef
     const relative = record.path.startsWith(folder) ? record.path.slice(folder.length).replace(/^[\\/]+/, '') : record.path;
     lines.push('', `Report: ${relative}/report.html`, 'Your firmware is back on the board; the run is a dot on the timeline.');
     return lines.join('\n');
+}
+
+/**
+ * Why a Timing check cannot start on this board, or undefined. The check puts back the setup's last build at its end,
+ * so the board must run that build now ('matches', or 'prebuilt': the last build, sources edited since): otherwise
+ * the check would leave other firmware on the board than the one it found.
+ */
+export function timingRefusal(firmware: FirmwareState, linked: boolean): string | undefined {
+    if (!linked) {
+        return 'Connect the board first.';
+    }
+    switch (firmware) {
+        case 'matches':
+        case 'prebuilt':
+            return undefined;
+        case 'timing':
+            return 'The board still holds the TIMING image: put your firmware back first (Board › Put my firmware back).';
+        default:
+            return 'The board does not run your last build, so the check could not put it back at its end: upload your firmware first.';
+    }
 }

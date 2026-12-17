@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TimingRecord } from './timing-protocol.js';
-import { DETAILED_PX_PER_US, agentReport, axisUs, barRects, stateMean, subline, tableMarkdown, tableRows, verdictPill } from './timing-view.js';
+import { DETAILED_PX_PER_US, agentReport, timingRefusal, axisUs, barRects, stateMean, subline, tableMarkdown, tableRows, verdictPill } from './timing-view.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const record = JSON.parse(fs.readFileSync(path.join(here, 'testdata', 'timing-record.json'), 'utf8')) as TimingRecord;
@@ -63,4 +63,13 @@ test('T8: what an agent reads: the verdict, the criteria, the slowest sections, 
     const run = stateMean(record.segments.RUN), was = stateMean(before.segments.RUN);
     assert.ok(lines.includes(`  RUN: mean ${run.toFixed(1)} µs, +${(run - was).toFixed(1)} µs (was ${was.toFixed(1)})`), text);
     assert.ok(lines.includes('Report: ownstudio/reports/timing/2026-12-17_101500_abc1234/report.html'), text);
+});
+
+test('T2: a check starts only on a board that runs the last build, which it puts back at its end', () => {
+    assert.equal(timingRefusal('matches', true), undefined);
+    assert.equal(timingRefusal('prebuilt', true), undefined);
+    assert.match(timingRefusal('differs', true) ?? '', /^The board does not run your last build/);
+    assert.match(timingRefusal('unknown', true) ?? '', /upload your firmware first/);
+    assert.match(timingRefusal('timing', true) ?? '', /Put my firmware back/);
+    assert.equal(timingRefusal('matches', false), 'Connect the board first.');
 });

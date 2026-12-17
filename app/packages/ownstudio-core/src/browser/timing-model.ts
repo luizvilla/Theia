@@ -4,6 +4,7 @@ import { Emitter } from '@theia/core/lib/common';
 import { PreferenceService } from '@theia/core/lib/common/preferences';
 import { WorkspaceService } from '@theia/workspace/lib/browser';
 import { TIMING_STEPS, TimingClient, TimingEvent, TimingRecord, TimingService, TimingStep } from '../common/timing-protocol.js';
+import { timingRefusal } from '../common/timing-view.js';
 import { BoardModel } from './board-model.js';
 import { TimelineModel } from './timeline-model.js';
 
@@ -76,6 +77,14 @@ export class TimingModel {
     async run(): Promise<void> {
         const folder = await this.folder();
         if (!folder || this.running) {
+            return;
+        }
+        const refusal = timingRefusal(this.board.firmware, !!this.board.link);
+        if (refusal) {
+            this.steps = this.freshSteps();
+            this.error = refusal;
+            this.changed.fire();
+            this.finished.fire({ status: 2, error: refusal });
             return;
         }
         this.running = true;

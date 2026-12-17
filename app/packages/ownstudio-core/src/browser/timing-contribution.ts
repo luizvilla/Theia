@@ -8,7 +8,7 @@ import {
 import { AbstractDialog } from '@theia/core/lib/browser/dialogs';
 import { TabBarToolbarContribution, TabBarToolbarRegistry } from '@theia/core/lib/browser/shell/tab-bar-toolbar';
 import { TIMING_STEPS } from '../common/timing-protocol.js';
-import { STEP_WORDS, agentReport } from '../common/timing-view.js';
+import { STEP_WORDS, agentReport, timingRefusal } from '../common/timing-view.js';
 import { AgentToolAnswer } from '../common/agent-tools.js';
 import { TimingModel } from './timing-model.js';
 import { TIMING_CHECK_COMMAND, TIMING_COMPARE_COMMAND, TIMING_RESTORE_COMMAND, TIMING_WIDGET_ID, TimingWidget } from './timing-widget.js';
@@ -115,6 +115,10 @@ export class TimingContribution implements CommandContribution, TabBarToolbarCon
         }
         if (!this.board.link) {
             return { ok: false, text: 'No board is linked in OwnStudio: ask the person to plug in the Twist (no power is needed).', code: 1 };
+        }
+        const refusal = timingRefusal(this.board.firmware, true);
+        if (refusal) {
+            return { ok: false, text: `Not now: ${refusal} Ask the person to do it.`, code: 1 };
         }
         const finished = new Promise<{ record?: string; error?: string }>(resolve => {
             const listener = this.model.onDidFinish(event => { listener.dispose(); resolve(event); });
