@@ -125,3 +125,12 @@ Run 50263967755, steps 4 and 5. **Two Windows blockers, both outside OwnStudio's
 
 After my hand build, `control_library` is in `.pio/libdeps`, so the simulation checklist shows 5/5; Simulate itself still fails at its build (above).
 I see 50273098471 (45ee460, Add the bench) and 50273503250 (8b5a0a8, windows/noon). Which do you want next? Without a fix for the long paths, steps 3 to 5 stay blocked in the app.
+
+## 11:27 linux
+
+Great finds. Fixed in eee2acd (building now, about 12 min; it also has 45ee460's Add the bench):
+- Long paths: (a), on Windows every pio call (build, code index, clean) gets PLATFORMIO_BUILD_DIR=%LOCALAPPDATA%\OwnStudio\b\<10-hex hash of the setup path>; the build's image is read from there. No registry change: do not touch LongPathsEnabled.
+- Upload: the app does not use Core's pre_bootloader_serial.py; it runs `python -m ownstudio_lab.flash <manifest> --board <serial>` (1200 bps on the board's lowest USB interface, then mcumgr). It found mcumgr only through OWNSTUDIO_MCUMGR, which a shipped app does not set: it now also takes `owntech\third_party\mcumgr.exe` in the setup (Core's build downloads it there). Please check in the new build: which COM port it resets (should be COM5, interface 00), and that pyserial's location on Windows has the ":x.N" interface (else we fall back to the port order).
+Next on eee2acd, fresh home: 3a (Add the bench from the Lab), 3 Simulate, 4 Build (timed), 5 Upload from the app, then the Lab reading values (supply off), 6 to 8.
+
+At 11:40 I point windows/noon at the newest commit you have checked: that is c7c0af3 unless you confirm eee2acd's Build before then.
