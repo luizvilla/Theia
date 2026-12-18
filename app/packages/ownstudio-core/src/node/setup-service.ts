@@ -143,7 +143,9 @@ export class SetupServiceImpl implements SetupService {
 
     async updateCore(): Promise<{ updated: boolean }> {
         // Offline, an existing mirror serves (S4): a failed update is not an error then.
-        const updated = await this.run('ownstudio_lab.setups', ['mirror', coreSource().upstream, this.mirror])
+        const core = coreSource();
+        // Windows rush: with a pinned branch, a new mirror fetches main and that branch only (setups.py).
+        const updated = await this.run('ownstudio_lab.setups', ['mirror', core.upstream, this.mirror, ...(core.ref ? [core.ref] : [])])
             .then(() => true, e => { if (!fs.existsSync(path.join(this.mirror, 'refs'))) { throw e; } return false; });
         this.coreUpdatedAt = Date.now();
         return { updated };

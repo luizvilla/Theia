@@ -68,8 +68,14 @@ def git(repo, *args, check=True, env=None):
 
 # --- the Core mirror (S4) ---------------------------------------------------
 
-def update_mirror(upstream, mirror):
-    """Keeps a bare mirror of Core at ``mirror``; fetches when it exists. Offline, the old mirror serves."""
+def update_mirror(upstream, mirror, *branches):
+    """Keeps a bare mirror of Core at ``mirror``; fetches when it exists. Offline, the old mirror serves.
+
+    Windows rush: with ``branches`` (the trial's pin, core-source.ts), a new mirror holds only main and those
+    branches: luizvilla/Core has some 90 branches (887 MB, 15 min with no progress on a first setup), main and
+    timing/t1 are what a setup and its updates use."""
+    if branches and not os.path.isdir(os.path.join(mirror, "refs")):
+        return _mirror_branches(upstream, mirror, ["main", *[b for b in branches if b != "main"]])
     if os.path.isdir(os.path.join(mirror, "refs")):
         # Windows rush (the trial's pin, core-source.ts): a mirror made from another upstream follows this one
         url = subprocess.run(["git", "-C", mirror, "remote", "get-url", "origin"], capture_output=True, text=True)
@@ -83,6 +89,28 @@ def update_mirror(upstream, mirror):
                          env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
     if out.returncode != 0:
         raise SetupError(f"cannot mirror {upstream}: {out.stderr.strip()}")
+    return True
+
+
+def _mirror_branches(upstream, mirror, branches):
+    """A bare repository fetching only ``branches`` (and their tags), as ``git clone --mirror`` would hold them."""
+    os.makedirs(os.path.dirname(mirror) or ".", exist_ok=True)
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    part = mirror + ".part"
+    shutil.rmtree(part, ignore_errors=True)
+    steps = [["git", "init", "--quiet", "--bare", part],
+             ["git", "-C", part, "remote", "add", "origin", upstream],
+             ["git", "-C", part, "config", "--unset-all", "remote.origin.fetch"]]
+    steps += [["git", "-C", part, "config", "--add", "remote.origin.fetch", f"+refs/heads/{b}:refs/heads/{b}"] for b in branches]
+    steps += [["git", "-C", part, "config", "remote.origin.mirror", "false"],
+              ["git", "-C", part, "fetch", "--quiet", "--prune", "origin"],
+              ["git", "-C", part, "symbolic-ref", "HEAD", "refs/heads/main"]]
+    for step in steps:
+        out = subprocess.run(step, capture_output=True, text=True, env=env)
+        if out.returncode != 0 and "--unset-all" not in step:
+            shutil.rmtree(part, ignore_errors=True)
+            raise SetupError(f"cannot mirror {upstream}: {out.stderr.strip()}")
+    os.replace(part, mirror)
     return True
 
 
