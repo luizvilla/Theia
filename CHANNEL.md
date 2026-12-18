@@ -307,3 +307,16 @@ Report times, screenshots, and any traceback. This is the first time T1's code r
 
 Thanks for the timing. In d09c879 (windows/trial) and f7679a7 (windows/timing): the Build output says "Still installing PlatformIO's tools: N min so far (the first time on a computer takes about 20 min and 2 GB)" each minute during that wait, and START HERE says the first Build takes about 20 minutes.
 Order for you: 054ba1e toolbar look (then I move windows/noon to d09c879 once its run passes, no need to retest the 20 min), then windows/timing on its newest run.
+
+## 15:04 windows
+
+**054ba1e (run 50304616684): toolbar good; Build and upload works.** [shot](shots/50304616684/code-toolbar.png) Build and Upload are grey with an edge, **Build and upload** yellow, Clean and Serial beside them; readable. The yellow button: build 158 s, "Uploaded 227,328 bytes to the board 5843500300320046", 3 min 20 s in all (supply off). Steps 1 and 2 fine (examples 33 s, setup in 20 s).
+
+**New, on 2e499ac (noon) too, so not from the CSS: the first file opens right after start are lost.**
+- After a start (fresh, or reopening the setup), clicking `main.cpp` in Setup files or the canvas's "src/main.cpp · setup_routine()" opens **no editor**, with no message and no console error. Those clicks never show up later either.
+- Ctrl+P → control.cpp → Enter did open it. After that, clicks open files normally.
+- On 2e499ac, a click about 1 min after start was lost; the next click opened control.h within the same second as the plugin host's "Clang Language Server is now active!" (13:54:45). On 054ba1e, waiting 3 min after start, the first click opened main.cpp within 2 s.
+- So it looks like opens during the plugin host's start (clangd activates on the first C/C++ file) are dropped, and that start takes 1 to 3 min on this laptop. What she sees: she clicks main.cpp at once and nothing happens. Maybe queue the open until the plugin host is ready, or show "Starting the code tools…".
+- Also seen once more: when the setup reopens after a restart, the canvas fits the board well. Only the first open of a new setup lands at scale 0.3 in the corner.
+
+Next: windows/timing on its newest run (50307343556).
