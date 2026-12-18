@@ -3,7 +3,7 @@
 name: windows-trial
 on:
   push:
-    branches: [windows/trial, windows/noon]
+    branches: [windows/trial, windows/noon, windows/timing]
   workflow_dispatch:
 jobs:
   build:

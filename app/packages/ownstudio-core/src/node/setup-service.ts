@@ -25,13 +25,13 @@ import type { SetupSkill, SkillAdded, SkillsUpdate } from '../common/skills.js';
 import { fileURLToPath } from 'node:url';
 import { WiringDiagrams } from './wiring.js';
 import { ownstudioPython } from './bundled-tools.js';
+import { coreSource } from './core-source.js';
 import { normaliseCanvas } from '../common/canvas-model.js';
 import { FeedbackNote, feedbackFolderName, feedbackMarkdown } from '../common/feedback.js';
 
 // ES module: where this file is (the bundle, for the backend).
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const CORE_UPSTREAM = 'https://github.com/owntech-foundation/Core.git';
 /**
  * Windows rush: OwnTech's examples as OwnStudio reads them (control.cpp per leg, ADR 0018), pinned before the
  * examples that need Core's calibration metadata (sensors_objects.cpp): fetched on the first start of a machine
@@ -45,7 +45,7 @@ const EXAMPLES_PIN = '1af7955';
  * OWNSTUDIO_HOME (setups and caches, default ~/OwnStudio), OWNSTUDIO_BOARDS
  * (board descriptions, default the repository's boards/, from the bundled backend in app/applications/electron/lib/backend), OWNSTUDIO_EXAMPLES
  * (a clone of OwnTech's examples, default <home>/.cache/examples),
- * OWNSTUDIO_CORE_UPSTREAM (what the Core mirror follows).
+ * OWNSTUDIO_CORE_UPSTREAM (what the Core mirror follows; core-source.ts, the trial's pin to timing/t1).
  */
 @injectable()
 export class SetupServiceImpl implements SetupService {
@@ -143,7 +143,7 @@ export class SetupServiceImpl implements SetupService {
 
     async updateCore(): Promise<{ updated: boolean }> {
         // Offline, an existing mirror serves (S4): a failed update is not an error then.
-        const updated = await this.run('ownstudio_lab.setups', ['mirror', process.env.OWNSTUDIO_CORE_UPSTREAM || CORE_UPSTREAM, this.mirror])
+        const updated = await this.run('ownstudio_lab.setups', ['mirror', coreSource().upstream, this.mirror])
             .then(() => true, e => { if (!fs.existsSync(path.join(this.mirror, 'refs'))) { throw e; } return false; });
         this.coreUpdatedAt = Date.now();
         return { updated };
@@ -158,7 +158,10 @@ export class SetupServiceImpl implements SetupService {
         for (let n = 2; fs.existsSync(dest); n++) {
             dest = `${base}-${n}`;
         }
-        const out = await this.run('ownstudio_lab.setups', ['create', this.mirror, dest, board, name, this.boards, process.env.OWNSTUDIO_CORE_UPSTREAM || CORE_UPSTREAM]) as { setup: string };
+        // Windows rush, the trial's pin: the new setup checks out coreSource().ref (timing/t1), see core-source.ts
+        const core = coreSource();
+        const out = await this.run('ownstudio_lab.setups', ['create', this.mirror, dest, board, name, this.boards, core.upstream,
+            ...(core.ref ? [core.ref] : [])]) as { setup: string };
         return out.setup;
     }
 
@@ -602,7 +605,7 @@ export class SetupServiceImpl implements SetupService {
             await this.updateCore();
         }
         return await this.run('ownstudio_lab.gallery', ['open', card.owner, card.repo, card.branch, this.mirror,
-            process.env.OWNSTUDIO_CORE_UPSTREAM || CORE_UPSTREAM, card.invitation ?? '']) as { setup: string; branch: string; remote: string };
+            coreSource().upstream, card.invitation ?? '']) as { setup: string; branch: string; remote: string };
     }
 
     async loadExample(folder: string, example: string): Promise<ExampleLoaded> {

@@ -483,6 +483,46 @@ class CommandLine(unittest.TestCase):
             self.assertEqual(cli("back", dest)["branch"], "my-buck")
 
 
+class TrialCorePin(unittest.TestCase):
+    """Windows rush, the trial's pin (core-source.ts): a new setup starts from Core's timing/t1 branch."""
+
+    def test_a_new_setup_checks_out_the_branch_the_app_names(self):
+        import json
+        import sys
+        with tempfile.TemporaryDirectory() as root:
+            upstream = fake_core(root)
+            work = os.path.join(root, "core-work")
+            run(work, "git", "checkout", "--quiet", "-b", "timing/t1")
+            with open(os.path.join(work, "platformio.ini"), "a") as f:
+                f.write("[env:TIMING]\n")
+            run(work, "git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-am", "T1")
+            run(work, "git", "push", "--quiet", upstream, "timing/t1")
+            py = [sys.executable, "-m", "ownstudio_lab.setups"]
+            cli = lambda *a: json.loads(run(os.path.dirname(os.path.dirname(__file__)), *py, *a))
+            mirror = os.path.join(root, "m.git")
+            cli("mirror", upstream, mirror)
+            dest = cli("create", mirror, os.path.join(root, "s"), "twist", "My buck", "", upstream, "timing/t1")["setup"]
+            with open(os.path.join(dest, "platformio.ini")) as f:
+                self.assertIn("[env:TIMING]", f.read())
+            t1 = run(work, "git", "rev-parse", "HEAD").strip()
+            with open(os.path.join(dest, su.SETUP_FILE)) as f:
+                self.assertEqual(yaml.safe_load(f)["core"], t1)
+            self.assertEqual(su.current_branch(dest), "my-buck")
+            plain = cli("create", mirror, os.path.join(root, "p"), "twist", "Plain", "", upstream)["setup"]
+            with open(os.path.join(plain, "platformio.ini")) as f:
+                self.assertNotIn("TIMING", f.read())
+
+    def test_a_mirror_of_another_upstream_follows_the_new_one(self):
+        with tempfile.TemporaryDirectory() as root:
+            for side in ("old", "new"):
+                os.makedirs(os.path.join(root, side))
+            old, new = fake_core(os.path.join(root, "old")), fake_core(os.path.join(root, "new"))
+            mirror = os.path.join(root, "m.git")
+            su.update_mirror(old, mirror)
+            self.assertTrue(su.update_mirror(new, mirror))
+            self.assertEqual(run(root, "git", "-C", mirror, "remote", "get-url", "origin").strip(), new)
+
+
 class RestorePerformance(unittest.TestCase):
     """S7: 200 restores on a setup of 1 000 commits with 3 libraries, each under 2 s."""
 

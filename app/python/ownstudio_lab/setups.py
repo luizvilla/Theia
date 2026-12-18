@@ -71,6 +71,10 @@ def git(repo, *args, check=True, env=None):
 def update_mirror(upstream, mirror):
     """Keeps a bare mirror of Core at ``mirror``; fetches when it exists. Offline, the old mirror serves."""
     if os.path.isdir(os.path.join(mirror, "refs")):
+        # Windows rush (the trial's pin, core-source.ts): a mirror made from another upstream follows this one
+        url = subprocess.run(["git", "-C", mirror, "remote", "get-url", "origin"], capture_output=True, text=True)
+        if url.returncode == 0 and url.stdout.strip() != upstream:
+            subprocess.run(["git", "-C", mirror, "remote", "set-url", "origin", upstream], capture_output=True, text=True)
         out = subprocess.run(["git", "-C", mirror, "remote", "update", "--prune"], capture_output=True, text=True,
                              env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
         return out.returncode == 0
@@ -692,7 +696,7 @@ def main(argv):
     """python -m ownstudio_lab.setups <command> ... ; prints JSON.
 
     mirror <upstream> <mirror>
-    create <mirror> <dest> <board> [name] [boards root] [Core's URL, the core remote]
+    create <mirror> <dest> <board> [name] [boards root] [Core's URL, the core remote] [Core's branch]
     event <setup> <event> <summary>
     takeover <setup> [reason]       (K5: mark the AI takeover's next dots; no reason clears)
     timeline <setup> [ref]
@@ -721,7 +725,8 @@ def main(argv):
             out = {"setup": create_setup(args[0], args[1], args[2],
                                           name=args[3] if len(args) > 3 else None,
                                           board_root=args[4] if len(args) > 4 else None,
-                                          upstream=args[5] if len(args) > 5 else None)}
+                                          upstream=args[5] if len(args) > 5 else None,
+                                          ref=args[6] if len(args) > 6 else None)}  # Windows rush: the trial's timing/t1
         elif cmd == "takeover":
             out = {"reason": takeover_mark(args[0], args[1] if len(args) > 1 else None)}
         elif cmd == "event":
