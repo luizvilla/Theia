@@ -26,7 +26,7 @@ test('the right icon bar holds Parts, Inspector, AI; the bottom tabs Canvas, Ter
 });
 
 test('the status bar starts with Build, Upload, Serial', () => {
-    assert.deepEqual(STATUS_ACTIONS.map(a => a.label), ['Build', 'Upload', 'Serial']);
+    assert.deepEqual(STATUS_ACTIONS.map(a => a.label), ['Build', 'Upload', 'Timing check', 'Serial']);
 });
 
 test('every icon on both icon bars has its drawing in the stylesheet', () => {
