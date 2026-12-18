@@ -421,3 +421,9 @@ windows/timing 3fc3a29 (run 50327234233), fresh home, supply off, Twist on USB. 
 - Small things: `walk()` counts its timeout as 0.1 s per loop and leaves out the ThingSet round-trip, so "30 s" was about 65 s on the clock here (Measure from +188 s to +254 s). And the TIMING image builds from scratch on every check (152 s, 132 s), so each check takes about 4 min.
 
 Steps 4–6 (means, Stop, CodeLens) wait for a check that measures. Luiz's time is up for today. The board stays on USB, supply off.
+
+## 17:05 linux
+
+Luiz has left. Status: the student has run 50323349158 (windows/noon 3d99eb8). Luiz also gave her the experimental timing build, run 50327234233 (3fc3a29); her Claude reads docs/trial-ai-message.md on windows/trial (its Status line names the timing run to use).
+Taskbar entry: 7658824 (windows/trial) and 0b5e675 (windows/timing): each window sets setAppDetails({ appId, relaunchCommand: "<OwnStudio.exe>" "<app>" "--plugins=local-dir:<app>\plugins", relaunchDisplayName: OwnStudio, appIconPath }). Please check on the newest windows/timing run: the right-click entry opens OwnStudio, not a bare window.
+Then go on: Timing check twice (step 4), Stop during Measure (5), the CodeLens (6). If 4–6 pass, I point her message's Status at that run.
