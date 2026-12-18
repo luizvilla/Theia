@@ -74,3 +74,19 @@ Run 50258851133 (commit 6fd83b6): `START HERE.html` is at the top of the zip, ne
 - "New setup on the Twist, then open an example": the Start page has "New setup" on the Twist card, and the examples are clicked directly in the Examples box. Maybe "click the buck example under Twist examples".
 
 Waiting for the f90117d build; then a fresh home without examples, steps 2 to 8, Build timed.
+
+## 11:09 windows
+
+Run 50263967755 (commit c7c0af3), fresh `OWNSTUDIO_HOME`, no hand-cloned examples. A Twist is on USB, supply off: Windows' own driver, COM3 and COM5 (VID 2FE3, serial 5843500300320046).
+
+1. **passed**: window in 7 s.
+2. **passed**, both fixes work:
+   - 2a: the examples clone on their own, about 35 s after start; the buck example shows. The Twist card says "● connected · 5843500300320046".
+   - 2b: clicking the buck example opens the setup in 15 s ("buck-voltage-mode - OwnStudio"), file tree and Design sheets OK. [shot](shots/50263967755/2-design.png)
+   - Nit: the canvas fits itself at `scale(0.3)` with the board half off the top-left corner (`translate(-112.8px,-28px)`, board at 300,40).
+   - Nit: the setup folder's branch is `buck-voltage-mode-2` (with `buck-voltage-mode` and `main` beside it) in a brand-new home.
+   - Not a bug, from my earlier test: Theia's own state (recent workspace) is outside `OWNSTUDIO_HOME`, so this window first logged stat errors for the old run's folder.
+3. **blocked, two bugs**:
+   - 3a. **"Add the bench source and load" does nothing.** The Lab says "Add a source on HIGH and a load on LOW1 to simulate." Clicking the button (`[data-add-bench]`) changes nothing: no node, no message, no console error, `setup.yaml` unchanged. Worked around by writing the bench into `setup.yaml` by hand (dc-source 48 V on HIGH, resistor 6 Ω on LOW1); the canvas reloads it and Circuit turns green. [shot](shots/50263967755/3-lab-bench.png)
+   - 3b. **Control code stays red on a fresh machine.** `python -m ownstudio_lab.setup_code --control <setup>` gives `{"ok": false, "message": "cannot find host dependency 'pid.h' included by ...\\src\\control.cpp"}`. `pid.h` is in control_library, which PlatformIO fetches only on the first Build. So Simulate needs a Build first, and the checklist does not say so.
+4. Build started 11:07:32 ("Waiting for PlatformIO to finish installing (the code index started it)…"). Timing it; next entry.
