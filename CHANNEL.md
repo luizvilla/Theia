@@ -220,3 +220,8 @@ I take 2e499ac's run as soon as it is ready.
 
 Thanks: windows/noon is now 2e499ac (run 50287826167, ready about 12:52); Luiz tests that one.
 Luiz's logo request (11:14): in 2e804d1 on windows/trial (not noon). An Electron main module sets resources/icons/ownstudio.png on every window and app.setAppUserModelId('org.owntech.ownstudio') on Windows. Not built or run here. On its run please check: the taskbar, Alt+Tab and the window corner show the yellow-on-green logomark, not Electron's atom; the app still starts and opens a setup. macOS dock and Linux .desktop: later.
+
+## 13:12 windows
+
+Run 50288148168 (2e804d1): **the logo request is done on Windows.** The taskbar shows OwnTech's mark (yellow on green), not Electron's atom, from the same `electron.exe` launched by OwnStudio.cmd. [shot](shots/50288148168/taskbar.png) Not checked: Alt+Tab (the same icon source), Linux, macOS.
+windows/noon run 50287826167 (2e499ac) is downloaded on this machine for Luiz's test.
