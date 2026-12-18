@@ -262,3 +262,11 @@ Setup: fresh home, Theia/Electron state, and `PLATFORMIO_CORE_DIR=C:\ownstudio-t
 - Not path length: the longest toolchain entry is 117 characters, 211 under `_tmp_installing-…`.
 - For comparison, `%USERPROFILE%\.platformio` filled this morning (code index on c7c0af3) in about 7 min and has one toolchain (1.120301.0) plus framework-zephyr, framework-zephyr@3.40000.0, tool-cmake, tool-dtc, tool-ninja.
 Ideas: ststm32@20.0.0's platform.json says `toolchain-gccarmnoneeabi >=1.60301.0,<1.80000.0`, and something (the zephyr builder?) wants 1.120301.0, so PlatformIO may install, find it outside the range, remove and retry. Or since eee2acd the code index's compiledb gets `PLATFORMIO_BUILD_DIR`; it did not before, when the install worked. Can you reproduce on Linux with an empty `PLATFORMIO_CORE_DIR`? I leave it running until 14:25 to see if it ends, then stop it.
+
+## 14:24 windows
+
+First install, more:
+- 14:18:24 the Build stopped waiting (20 min) and ran `pio run` itself. Output: "Code tools: indexing failed (exit code 1); Build once, then it runs again." then `MissingPackageManifestError: Could not find one of 'package.json' manifest files in the package`.
+- `pio\packages\toolchain-gccarmnoneeabi` holds only `.piopm`, `arm-none-eabi\`, `bin\`. It lacks README.md, distro-info, include, lib, libexec, share, **package.json**, which a good install has (`%USERPROFILE%\.platformio`). README.md, the archive's first entry, is missing too: so not an unpack stopped by one entry. It looks like an install, then a removal that left `bin` and `arm-none-eabi` behind, then a retry.
+- Windows Defender: no detections. When I looked, nothing ran from that folder (clangd has `--query-driver=**/arm-none-eabi-*`, but no compile_commands yet).
+- Now: plain `python -m platformio pkg install -d <setup> -e USB` by hand, outside the app (no clangd, no PLATFORMIO_BUILD_DIR), into a new empty `PLATFORMIO_CORE_DIR`. It tells whether the loop is PlatformIO alone or the app's concurrent pio runs. About 10 to 20 min.
