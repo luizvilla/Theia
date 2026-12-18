@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slice 5 · the choices made alone in T2–T9, for review</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* The choices T2–T9 made without Luiz (docs/plan.md, "Choices made alone"), each on a screenshot of the app taken
+   by its window test on the fake Twist (stages t3–t9 of tools/acceptance/slice3a.py, run on t9/blocks-view f16ccdc).
+   The orange frames mark where the choice shows. Review mode: review-frames.js (button at the bottom right). */
+:root{--page:#e9eeec;--ink:#16211f;--muted:#5a6a64;--line:#cad5d0;--accent:#b89a00;--accent-soft:#f6eeb8;--mark:#ff6112;
+  --f-display:"Space Grotesk",system-ui,sans-serif;--f-body:Inter,system-ui,sans-serif;--f-mono:"JetBrains Mono",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root{--page:#0e1413;--ink:#e4edea;--muted:#91a39d;--line:#2c3a37;--accent:#f0dc55;--accent-soft:#3a3615;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 var(--f-body);padding:32px 16px 64px}
+main{max-width:1240px;margin:0 auto}
+h1,h2{font-family:var(--f-display);margin:0}h1{font-size:2rem}h2{font-size:1.2rem}
+.eyebrow{font:600 .72rem/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lede{color:var(--muted);margin:8px 0 24px;max-width:860px}
+section.frame{display:grid;grid-template-columns:minmax(0,720px) 1fr;gap:24px;align-items:start;padding:24px 0;border-top:1px solid var(--line)}
+.scroll{overflow:auto}
+.shot{position:relative;width:704px;height:396px;border-radius:6px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.shot img{width:704px;height:396px;display:block}
+.mark{position:absolute;border:3px solid var(--mark);border-radius:6px;box-shadow:0 0 0 2px rgba(0,0,0,.55),0 0 12px rgba(255,97,18,.6);pointer-events:none}
+.mark b{position:absolute;top:-14px;left:-14px;width:24px;height:24px;border-radius:50%;background:var(--mark);color:#fff;font:700 13px/24px var(--f-display);text-align:center}
+.mock{width:704px;height:396px;border-radius:6px;background:#17332e;display:grid;place-items:center;padding:30px}
+.mock .note{background:#252526;color:#e2ebe8;border:1px solid #454545;border-radius:6px;padding:14px 16px;font:13px/1.5 system-ui,"Segoe UI",sans-serif;max-width:520px;display:flex;gap:10px}
+.mock .note .i{color:#f0a020;font-weight:700}
+.cap{display:grid;gap:10px}
+.cap .num{font:700 2.2rem/1 var(--f-display);color:var(--accent)}
+.chip{font:600 .7rem var(--f-mono);padding:3px 8px;border-radius:5px;background:var(--accent-soft);width:max-content}
+.cap dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:6px 12px;font-size:.93rem}
+.cap dt{font:600 .72rem/1.9 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.cap dd{margin:0}
+.found{border-left:3px solid var(--mark);padding:4px 10px;font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+<p class="eyebrow">Slice 5 · timing · for Luiz's review</p>
+<h1>The choices made alone in T2–T9</h1>
+<p class="lede">One frame per choice, on the screenshot its window test took on the fake Twist (branch <code>t9/blocks-view</code>, f16ccdc). The orange frame marks where it shows. Each says what was chosen, the other way, and why. A click on a screenshot opens it at full size. Agree or not with Review (bottom right), then send back the downloaded <code>review-*.md</code>.</p>
+<div id="frames"></div>
+</main>
+<script>
+(() => {
+  // [x, y, w, h] in the 1280 × 720 screenshot.
+  const F = [
+    { unit: 'T2', title: 'Which states the check walks', img: 't4-01-dialog.png', marks: [[452, 316, 290, 20]],
+      chosen: 'IDLE and RUN, switched by <code>Converter/Mode</code>, 10 000 ticks each.',
+      other: 'Ask in the dialog each time, or read the states from the code.',
+      why: 'The Twist examples have exactly these two. A setup that needs others lists them in <code>ownstudio/timing.yaml</code> (<code>states: [{name, writes}]</code>, and a <code>budget_us</code>).',
+      found: 'Seen on this screenshot: the dialog cuts its first line ("nothing else chang…"). To fix.' },
+    { unit: 'T2 · T8', title: 'One check, for the person and for the agent', img: 't8-01-agent-runs.png', marks: [[430, 240, 422, 240], [1088, 700, 132, 20]],
+      chosen: 'One Python command (<code>ownstudio_lab.timing</code>) does the whole check. Board › Timing check and the agent\'s <code>ownstudio-timing</code> both run it through the window: the person sees the same dialog and the status bar says "Timing check · build".',
+      other: 'The agent runs its own check in its shell, out of sight.',
+      why: 'One path to test; the person sees what the agent does; the run is a dot on the timeline either way.' },
+    { unit: 'T2', title: 'A Core without the TIMING image', mock: 'This Core has no TIMING build (env:TIMING): update Core, then run the Timing check again.',
+      chosen: 'The check stops at once and names the cause: "update Core".',
+      other: 'Build what it can and measure nothing, or add the TIMING env to the setup by itself.',
+      why: 'The TIMING build lives in Core (T1, luizvilla/Core timing/t1); OwnStudio does not write Core\'s files.' },
+    { unit: 'T2', title: 'Your firmware back: from your last build', mock: 'The board does not run your last build, so the check could not put it back at its end: upload your firmware first.',
+      chosen: 'At its end the check flashes the setup\'s last build. So it starts only when the board runs that build ("firmware matches"); otherwise it asks for an upload first (this refusal was added after a review).',
+      other: 'Read back what the board held before and put that back.',
+      why: 'MCUboot keeps no copy we can read back today; tomorrow\'s bench says whether its trial slot makes this simpler.' },
+    { unit: 'T3', title: 'The load gauge reads every 2 s', img: 't3-02-red.png', marks: [[1044, 698, 176, 22], [832, 567, 446, 110]],
+      chosen: 'Read with the board status, every 2 s: the worst tick of the last 2 s, in the status bar; the four numbers in the hover.',
+      other: 'About 10 Hz in the reading loop, as ADR 0034 said.',
+      why: 'The firmware keeps the worst since the last read, so a slower read loses no worst tick; the reading loop stays for what the person watches.' },
+    { unit: 'T3', title: 'The gauge only with a board linked', img: 't3-01-green.png', marks: [[1132, 698, 90, 22]],
+      chosen: '"load 25 %" in green appears only while a board is linked (amber near the budget, red over it).',
+      other: 'Always there, "load · no data" without a board.',
+      why: 'GUI minimal: no board, nothing to say.' },
+    { unit: 'T3', title: 'On the Controller, the load takes the badge', img: 't3-01-green.png', marks: [[708, 574, 116, 28], [1042, 238, 182, 38]],
+      chosen: 'The Controller block in the Twist\'s inside view carries "load 25 %" where a requirement badge would be; the Inspector adds "Load, worst" and "Lost periods".',
+      other: 'Two badges on the Controller.',
+      why: 'One badge a block; the Controller\'s requirement is the timing.' },
+    { unit: 'T4', title: 'The legend\'s colours', img: 't4-03-overview.png', marks: [[254, 556, 580, 18]],
+      chosen: 'The mid shades of ADR 0034\'s four hues, the ones that passed the colour validator on the three tints; "not probed" in grey, "worst tick" in white.',
+      other: 'The darker shades (they fall under 3:1 on all three tints).',
+      why: 'Readable on Design, Code and Lab; the names are in the legend and the table anyway.' },
+    { unit: 'T4', title: 'The dialog closes by itself', img: 't4-03-overview.png', marks: [[254, 440, 712, 24]],
+      chosen: 'When the record is there, the dialog closes and the Timing tab opens on it: the pill ("✕ over budget"), the headline, the bars.',
+      other: 'The dialog stays with "Done" and "Show the result".',
+      why: 'One click less; the result is what was asked for.' },
+    { unit: 'T5', title: 'The CodeLens: "open in Timing" in the hover', img: 't5-01-lens.png', marks: [[344, 112, 448, 18]],
+      chosen: 'The lens reads "⏱ observer · mean 146.0 µs · worst 153.5 µs · 192 % of budget". "Open in Timing" is in its hover; a click opens the section in the Timing tab.',
+      other: 'The frame\'s text, with "open in Timing" in the line.',
+      why: 'GUI minimal: the line carries the numbers, the verbose part goes to the hover.' },
+    { unit: 'T5', title: 'Which state the lens shows', img: 't5-01-lens.png', marks: [[560, 112, 232, 18]],
+      chosen: 'The state where the section\'s worst is highest (here RUN); the hover names it.',
+      other: 'Always RUN, or one number per state.',
+      why: 'The worst state is the one that breaks the budget; one number keeps the line short.' },
+    { unit: 'T6', title: 'Timing dots on the timeline', img: 't6-02-paired.png', marks: [[642, 632, 30, 26], [734, 632, 28, 26]],
+      chosen: 'Each check is a stopwatch dot in the verdict\'s colour (red ✕, green ✓); the timeline\'s ring stays as for every dot; the label drops "timing check:".',
+      other: 'A neutral stopwatch with a coloured ring.',
+      why: 'As other events\' icons: the icon says what, its colour says how it went.' },
+    { unit: 'T7', title: 'The TIMING image\'s name', img: 't7-02-timing-image.png', marks: [[728, 698, 196, 22], [530, 512, 104, 16]],
+      chosen: 'A TIMING image reports <code>timing:</code> + 9 characters of the sources\' hash; the status bar and the Twist on the canvas say "TIMING image" in amber.',
+      other: 'The sources\' hash + "+timing".',
+      why: 'The board keeps 16 characters (<code>build_source_hash[17]</code>): "+timing" does not fit.' },
+    { unit: 'T7', title: 'A notice, not a dialog', img: 't7-02-timing-image.png', marks: [[764, 528, 502, 80]],
+      chosen: 'When a board comes back holding the TIMING image: a notice, "Put my firmware back" or "Later". Later leaves the amber state and the red Lab line.',
+      other: 'The frame\'s dialog, which blocks the window.',
+      why: 'Nothing is powered and power runs are blocked anyway: no need to stop the person.' },
+    { unit: 'T8', title: 'The agent\'s tool', img: 't8-01-agent-runs.png', marks: [[1088, 700, 132, 20]],
+      chosen: '<code>ownstudio-timing</code>, a command in the agent\'s shell (as K3\'s tools), with no takeover: it switches nothing on, the TIMING image inhibits PWM, the person sees it run.',
+      other: 'An MCP server; or only during an AI takeover.',
+      why: 'Same as K3: a command every agent can run; the check is safe without power.' },
+    { unit: 'T9', title: 'The Blocks view', img: 't9-02-times.png', marks: [[646, 68, 386, 332]],
+      chosen: 'Drawn in HTML in Blockly\'s manner (not Blockly itself); it follows a save, not a build; a user function such as <code>control_step()</code> stays a grey C++ block.',
+      other: 'Blockly; redraw after each build; open user functions as blocks.',
+      why: 'Read-only in this pilot (the editor is slice 6); a build of unchanged code changes nothing it shows; only the Power API has named blocks so far.' },
+  ];
+  const S = 704 / 1280;
+  const shot = f => f.img
+    ? `<div class="shot"><a href="t-choices/${f.img}" target="_blank" title="Full size"><img src="t-choices/${f.img}" alt=""></a>${f.marks.map(([x, y, w, h], i) =>
+        `<div class="mark" style="left:${x * S}px;top:${y * S}px;width:${w * S}px;height:${h * S}px"><b>${String.fromCharCode(97 + i)}</b></div>`).join('')}</div>`
+    : `<div class="mock"><div class="note"><span class="i">!</span><span>${f.mock}</span></div></div>`;
+  document.getElementById('frames').innerHTML = F.map((f, i) => `
+    <section class="frame"><div class="scroll">${shot(f)}</div>
+    <aside class="cap"><div class="num">${i + 1}</div><h2>${f.title}</h2><span class="chip">${f.unit}</span>
+    <dl><dt>Chosen</dt><dd>${f.chosen}</dd><dt>Other way</dt><dd>${f.other}</dd><dt>Why</dt><dd>${f.why}</dd></dl>
+    ${f.found ? `<div class="found">${f.found}</div>` : ''}${f.img ? '' : '<div class="found">No screen of its own: the sentence it shows.</div>'}
+    </aside></section>`).join('');
+})();
+</script>
+<script src="review-frames.js"></script>
+</body>
+</html>
