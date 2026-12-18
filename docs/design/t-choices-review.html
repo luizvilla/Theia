@@ -47,11 +47,10 @@ section.frame{display:grid;grid-template-columns:minmax(0,720px) 1fr;gap:24px;al
 (() => {
   // [x, y, w, h] in the 1280 × 720 screenshot.
   const F = [
-    { unit: 'T2', title: 'Which states the check walks', img: 't4-01-dialog.png', marks: [[452, 316, 290, 20]],
-      chosen: 'IDLE and RUN, switched by <code>Converter/Mode</code>, 10 000 ticks each.',
+    { unit: 'T2', title: 'Which states the check walks', img: 't4-01-dialog.png', marks: [[452, 330, 136, 18]],
+      chosen: 'IDLE and RUN, switched by <code>Converter/Mode</code>, 10 000 ticks each (the line\'s hover).',
       other: 'Ask in the dialog each time, or read the states from the code.',
-      why: 'The Twist examples have exactly these two. A setup that needs others lists them in <code>ownstudio/timing.yaml</code> (<code>states: [{name, writes}]</code>, and a <code>budget_us</code>).',
-      found: 'Seen on this screenshot: the dialog cuts its first line ("nothing else chang…"). To fix.' },
+      why: 'The Twist examples have exactly these two. A setup that needs others lists them in <code>ownstudio/timing.yaml</code> (<code>states: [{name, writes}]</code>, and a <code>budget_us</code>).' },
     { unit: 'T2 · T8', title: 'One check, for the person and for the agent', img: 't8-01-agent-runs.png', marks: [[430, 240, 422, 240], [1088, 700, 132, 20]],
       chosen: 'One Python command (<code>ownstudio_lab.timing</code>) does the whole check. Board › Timing check and the agent\'s <code>ownstudio-timing</code> both run it through the window: the person sees the same dialog and the status bar says "Timing check · build".',
       other: 'The agent runs its own check in its shell, out of sight.',

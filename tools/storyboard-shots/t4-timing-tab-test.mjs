@@ -60,8 +60,8 @@ check(!!await waitFor(`!!document.querySelector('.ownstudio-timing-dialog [data-
 let s = await steps();
 check(s.map(x => x.step).join(',') === 'build,flash,walk,read,restore' && s.every(x => x.state === 'waiting'),
     `five steps, all waiting (${s.map(x => `${x.step}:${x.state}`).join(' ')})`);
-const note = await app.evaluate(`document.querySelector('.ownstudio-timing-note')?.textContent ?? ''`);
-check(/no power is needed/.test(note) && /firmware comes back/.test(note), `the note says no power and firmware back (${note})`);
+const note = await app.evaluate(`(() => { const n = document.querySelector('.ownstudio-timing-note'); return (n?.textContent ?? '') + ' | ' + (n?.title ?? ''); })()`);
+check(/^No power needed · about 2 min \| .*firmware comes back/.test(note), `the note says no power, its hover firmware back (${note})`);
 await shot('t4-01-dialog.png');
 
 // 2. Start: the steps go one by one; the status bar follows.
@@ -80,7 +80,7 @@ for (const end = Date.now() + 60000; Date.now() < end; await sleep(200)) {
     if (!s.length) { break; }
 }
 check(['build', 'flash', 'walk', 'read', 'restore'].every(x => seen.has(x)), `each step ran in turn (${[...seen].join(', ')})`);
-check(/^Walk the states state (IDLE|RUN) \d\/2$/.test(walkText), `the walk names the state (${walkText})`);
+check(/^Measure state (IDLE|RUN) \d\/2$/.test(walkText), `the walk names the state (${walkText})`);
 check(/Timing check · /.test(status), `the status bar said so while it ran (${status})`);
 
 // 3. The Timing tab on the record (frame T-4).

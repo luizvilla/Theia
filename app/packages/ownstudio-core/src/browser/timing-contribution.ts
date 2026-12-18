@@ -8,7 +8,7 @@ import {
 import { AbstractDialog } from '@theia/core/lib/browser/dialogs';
 import { TabBarToolbarContribution, TabBarToolbarRegistry } from '@theia/core/lib/browser/shell/tab-bar-toolbar';
 import { TIMING_STEPS } from '../common/timing-protocol.js';
-import { STEP_WORDS, agentReport, timingRefusal } from '../common/timing-view.js';
+import { STEP_WORDS, TIMING_NOTE, agentReport, timingRefusal } from '../common/timing-view.js';
 import { AgentToolAnswer } from '../common/agent-tools.js';
 import { TimingModel } from './timing-model.js';
 import { TIMING_CHECK_COMMAND, TIMING_COMPARE_COMMAND, TIMING_RESTORE_COMMAND, TIMING_WIDGET_ID, TimingWidget } from './timing-widget.js';
@@ -78,14 +78,15 @@ export class TimingDialog extends AbstractDialog<void> {
                 text = m.steps[step].text;
             }
             words.append(b, ` ${text}`);
+            row.title = STEP_WORDS[step].hover;
             row.append(dot, words);
             return row;
         }));
         const done = TIMING_STEPS.filter(s => m.steps[s].state === 'done').length;
         (this.bar.firstChild as HTMLElement).style.width = `${Math.round(done / TIMING_STEPS.length * 100)}%`;
         this.bar.style.display = begun ? '' : 'none';
-        this.note.textContent = m.error ? m.error : begun ? (m.running ? 'About 1 min 40 s in all' : 'Done.')
-            : 'A TIMING image is flashed, PWM outputs stay off, no power is needed; your firmware comes back at the end. About 1 min 40 s.';
+        this.note.textContent = m.error ? m.error : begun ? (m.running ? 'About 2 min in all' : 'Done.') : TIMING_NOTE.text;
+        this.note.title = m.error || begun ? '' : TIMING_NOTE.hover;
         this.note.dataset.timingError = m.error ? 'true' : '';
         this.start.style.display = begun ? 'none' : '';
         this.stopButton.textContent = m.running ? 'Stop' : begun ? 'Close' : 'Cancel';

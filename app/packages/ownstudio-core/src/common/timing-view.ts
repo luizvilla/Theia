@@ -97,13 +97,17 @@ export function tableMarkdown(record: TimingRecord): string {
 }
 
 /** The dialog's five steps (frame T-3), in words. */
-export const STEP_WORDS: Record<TimingStep, { title: string; text: string }> = {
-    build: { title: 'Build', text: 'the TIMING image of this code (probes on, nothing else changed)' },
-    flash: { title: 'Flash', text: 'it over USB · PWM outputs inhibited · no power needed' },
-    walk: { title: 'Walk the states', text: 'IDLE · RUN, 10 000 ticks each' },
-    read: { title: 'Read', text: 'the report over ThingSet, check it against the budget and the last run' },
-    restore: { title: 'Put your firmware back', text: 'and confirm the firmware match' },
+/** The dialog's steps: a word and a few more on the line; the rest in the line's hover (GUI minimal). */
+export const STEP_WORDS: Record<TimingStep, { title: string; text: string; hover: string }> = {
+    build: { title: 'Build', text: 'timing image', hover: 'The TIMING image of this code: the probes on, nothing else changed.' },
+    flash: { title: 'Flash', text: 'PWM off', hover: 'Over USB. The PWM outputs stay inhibited: no power is needed.' },
+    walk: { title: 'Measure', text: 'IDLE, RUN', hover: 'Each state for 10 000 ticks.' },
+    read: { title: 'Read', text: 'vs budget', hover: 'The report over ThingSet, checked against the budget and the last run.' },
+    restore: { title: 'Restore', text: 'your firmware', hover: 'Your last build goes back on the board, and the firmware match is checked.' },
 };
+
+/** The dialog's note before Start, and its hover. */
+export const TIMING_NOTE = { text: 'No power needed · about 2 min', hover: 'A TIMING image is flashed with the PWM outputs off; your firmware comes back at the end.' };
 
 /** A section's Inspector rows (frame T-4): its means per state, worst, share of the budget, the run. */
 export function sectionRows(record: TimingRecord, name: string): Array<[string, string]> {
