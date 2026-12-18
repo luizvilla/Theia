@@ -164,3 +164,29 @@ export async function chooseMenu(app, top, ...labels) {
     }
     return true;
 }
+
+/**
+ * Board › Build and flash on the fake board, then waits until the status bar says "firmware matches". A Timing check
+ * starts only on a board that runs the setup's last build (timingRefusal), so a test that edits the code flashes it
+ * first. Needs OWNSTUDIO_STORYBOARD_FLASH_SETS_BUILD=1: the fake upload then leaves its mark in the setup and the fake
+ * board reports the setup's build. Returns the status bar's firmware words, or '' when the flash did not happen.
+ */
+export async function buildAndFlash(app, setup, timeoutMs = 90000) {
+    const { statSync } = await import('node:fs');
+    const mark = `${setup}/.pio/ownstudio/storyboard-flashed`;
+    const flashedAt = () => { try { return statSync(mark).mtimeMs; } catch { return 0; } };
+    const before = flashedAt();
+    await app.evaluate(`document.querySelectorAll('.theia-notification-list-item .codicon-close').forEach(b => b.click()); true`);
+    if (!await chooseMenu(app, 'Board', 'Build and flash')) { return ''; }
+    const end = Date.now() + timeoutMs;
+    while (flashedAt() === before) {
+        if (Date.now() > end) { return ''; }
+        await sleep(300);
+    }
+    const words = `[...document.querySelectorAll('#theia-statusBar .element')].map(e => e.textContent.trim()).find(t => /firmware/.test(t)) ?? ''`;
+    for (; Date.now() < end; await sleep(300)) {
+        const text = await app.evaluate(words).catch(() => '');
+        if (/firmware matches/.test(text)) { return text; }
+    }
+    return '';
+}

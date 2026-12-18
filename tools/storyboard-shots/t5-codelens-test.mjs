@@ -8,11 +8,11 @@
 // 4 double → float, another check: the lens follows the newest record, with the step from the run before
 //   (equal to the difference of the two records).
 //
-// Usage: OWNSTUDIO_STORYBOARD_BOARD=1 run.sh <port> <setup copy> tools/storyboard-shots/t5-codelens-test.mjs <setup copy> <output folder>
+// Usage: OWNSTUDIO_STORYBOARD_BOARD=1 OWNSTUDIO_STORYBOARD_FLASH_SETS_BUILD=1 run.sh <port> <setup copy> tools/storyboard-shots/t5-codelens-test.mjs <setup copy> <output folder>
 // The fake Twist only: never a real board; nothing here powers anything.
 import fs from 'node:fs';
 import path from 'node:path';
-import { connect, waitForWindow, sleep, chooseMenu } from './cdp.mjs';
+import { connect, waitForWindow, sleep, chooseMenu, buildAndFlash } from './cdp.mjs';
 
 const [port, setup, shots = '/tmp/t5'] = process.argv.slice(2);
 if (!process.env.OWNSTUDIO_STORYBOARD_BOARD) { console.log('FAIL OWNSTUDIO_STORYBOARD_BOARD must be set: the fake Twist only'); process.exit(2); }
@@ -73,9 +73,12 @@ const records = () => {
     return fs.existsSync(root) ? fs.readdirSync(root).sort().map(d => JSON.parse(fs.readFileSync(path.join(root, d, 'timing.json'), 'utf8'))) : [];
 };
 
-/** Runs a Timing check through the dialog and waits for its record in the Timing tab. */
+/** Builds and flashes the code, runs a Timing check through the dialog and waits for its record in the Timing tab. */
 const timingCheck = async () => {
     const before = await app.evaluate(`document.querySelector('${TAB} [data-timing-record]')?.dataset.timingRecord ?? ''`);
+    // A Timing check starts only on a board that runs the setup's last build: the edited code is built and flashed first.
+    const flashed = await buildAndFlash(app, setup);
+    check(!!flashed, `Board › Build and flash: the board runs the edited code (${flashed})`);
     check(await chooseMenu(app, 'Board', 'Timing check'), 'Board › Timing check');
     await waitFor(`!!document.querySelector('.ownstudio-timing-dialog [data-timing-start]')`);
     await app.clickOn('.ownstudio-timing-dialog [data-timing-start]');

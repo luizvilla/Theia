@@ -9,11 +9,11 @@
 // 5 A click on a segment fills the Inspector with its rows; the fake board holds the user's firmware again.
 // The check runs over an OWN_TIMING block computing in double, so the RUN state is over its budget (as in frame T-4).
 //
-// Usage: OWNSTUDIO_STORYBOARD_BOARD=1 run.sh <port> <setup copy> tools/storyboard-shots/t4-timing-tab-test.mjs <setup copy> <output folder>
+// Usage: OWNSTUDIO_STORYBOARD_BOARD=1 OWNSTUDIO_STORYBOARD_FLASH_SETS_BUILD=1 run.sh <port> <setup copy> tools/storyboard-shots/t4-timing-tab-test.mjs <setup copy> <output folder>
 // The fake Twist only: never a real board; nothing here powers anything.
 import fs from 'node:fs';
 import path from 'node:path';
-import { connect, waitForWindow, sleep, chooseMenu } from './cdp.mjs';
+import { connect, waitForWindow, sleep, chooseMenu, buildAndFlash } from './cdp.mjs';
 
 const [port, setup, shots = '/tmp/t4'] = process.argv.slice(2);
 if (!process.env.OWNSTUDIO_STORYBOARD_BOARD) { console.log('FAIL OWNSTUDIO_STORYBOARD_BOARD must be set: the fake Twist only'); process.exit(2); }
@@ -51,6 +51,9 @@ const observerLine = fs.readFileSync(main, 'utf8').split('\n').findIndex(l => l.
 // 1. Board › Timing check: the dialog, five steps waiting.
 await app.clickOn('[id="shell-tab-ownstudio.left.design"]');
 await waitFor(`!!document.querySelector('.react-flow__node[data-id="board"]')`, 30000);
+// A Timing check starts only on a board that runs the setup's last build: the edited code is built and flashed first.
+const flashed = await buildAndFlash(app, setup);
+check(!!flashed, `Board › Build and flash: the board runs the edited code (${flashed})`);
 await app.evaluate(`document.querySelectorAll('.theia-notification-list-item .codicon-close').forEach(b => b.click()); true`);
 check(await chooseMenu(app, 'Board', 'Timing check'), 'Board › Timing check is in the menu');
 check(!!await waitFor(`!!document.querySelector('.ownstudio-timing-dialog [data-timing-start]')`), 'the dialog opens with Start');

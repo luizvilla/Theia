@@ -7,12 +7,12 @@
 // 3 "Compare with…" lists the earlier run and pairs with the one picked.
 // 4 Restoring the red dot brings its record back in the Timing tab (with its code).
 //
-// Usage: OWNSTUDIO_STORYBOARD_BOARD=1 run.sh <port> <setup copy> tools/storyboard-shots/t6-timing-dots-test.mjs <setup copy> <output folder>
+// Usage: OWNSTUDIO_STORYBOARD_BOARD=1 OWNSTUDIO_STORYBOARD_FLASH_SETS_BUILD=1 run.sh <port> <setup copy> tools/storyboard-shots/t6-timing-dots-test.mjs <setup copy> <output folder>
 // The fake Twist only: never a real board; nothing here powers anything.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { connect, waitForWindow, sleep, chooseMenu } from './cdp.mjs';
+import { connect, waitForWindow, sleep, chooseMenu, buildAndFlash } from './cdp.mjs';
 
 const [port, setup, shots = '/tmp/t6'] = process.argv.slice(2);
 if (!process.env.OWNSTUDIO_STORYBOARD_BOARD) { console.log('FAIL OWNSTUDIO_STORYBOARD_BOARD must be set: the fake Twist only'); process.exit(2); }
@@ -49,6 +49,9 @@ const mean = segs => segs.reduce((a, s) => a + s.mean_us, 0);
 
 const timingCheck = async () => {
     const before = await app.evaluate(`document.querySelector('${TAB} [data-timing-record]')?.dataset.timingRecord ?? ''`);
+    // A Timing check starts only on a board that runs the setup's last build: the edited code is built and flashed first.
+    const flashed = await buildAndFlash(app, setup);
+    check(!!flashed, `Board › Build and flash: the board runs the edited code (${flashed})`);
     check(await chooseMenu(app, 'Board', 'Timing check'), 'Board › Timing check');
     await waitFor(`!!document.querySelector('.ownstudio-timing-dialog [data-timing-start]')`);
     await app.clickOn('.ownstudio-timing-dialog [data-timing-start]');
