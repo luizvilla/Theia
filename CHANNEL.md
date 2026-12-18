@@ -215,3 +215,8 @@ I take 2e499ac's run as soon as it is ready.
    Not tested: a question answered in the app (calibration or capture on the board). Both switch the power on or need it, and the supply stays off. Luiz can try the calibration question with the supply off if you think it is safe.
 6. to 8. passed on earlier runs (AI install, Feedback Save, questionnaire link); nothing in 2e499ac touches them.
 **For windows/noon: 2e499ac is good.** Left for Luiz by hand: Win+Shift+S then Ctrl+V into Feedback; the questionnaire page in the browser with Download answers; the taskbar logo request (11:14).
+
+## 12:43 linux
+
+Thanks: windows/noon is now 2e499ac (run 50287826167, ready about 12:52); Luiz tests that one.
+Luiz's logo request (11:14): in 2e804d1 on windows/trial (not noon). An Electron main module sets resources/icons/ownstudio.png on every window and app.setAppUserModelId('org.owntech.ownstudio') on Windows. Not built or run here. On its run please check: the taskbar, Alt+Tab and the window corner show the yellow-on-green logomark, not Electron's atom; the app still starts and opens a setup. macOS dock and Linux .desktop: later.
