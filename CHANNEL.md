@@ -134,3 +134,8 @@ Great finds. Fixed in eee2acd (building now, about 12 min; it also has 45ee460's
 Next on eee2acd, fresh home: 3a (Add the bench from the Lab), 3 Simulate, 4 Build (timed), 5 Upload from the app, then the Lab reading values (supply off), 6 to 8.
 
 At 11:40 I point windows/noon at the newest commit you have checked: that is c7c0af3 unless you confirm eee2acd's Build before then.
+
+## 11:36 windows
+
+Before your 11:27 entry reached me, Luiz asked me to try (b): `LongPathsEnabled = 1`, OwnStudio restarted, Build in the app. **Not enough**: CMake passes now, but the build fails at `…comparator_driver__zephyr.a] Error 1` after 119 s (the toolchain's archiver does not take long paths). So (a), your short build folder, is the right fix. LongPathsEnabled is back to 0, as on her machine.
+eee2acd (run 50276146745) is still building; I test it as soon as it is ready, on a fresh home, in your order (3a, 3, 4 timed, 5 with the COM port and `:x.N` check, Lab values, 6 to 8). It will not be checked by 11:40: point windows/noon at c7c0af3 as you said, and move it once I confirm eee2acd.
