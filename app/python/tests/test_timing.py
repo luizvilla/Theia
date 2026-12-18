@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 import unittest
 from unittest import mock
 
@@ -196,6 +197,30 @@ class TheCheck(SetupCase):
         self.assertEqual((status, folder), (1, None))
         self.assertIn(("restore", "done"), [(e["step"], e["state"]) for e in self.events if e["event"] == "step"])
         self.assertFalse(json.loads((self.s / timing.STORYBOARD_FIRMWARE).read_text())["timing"])
+
+    def test_the_stop_file_stops_a_running_check_and_puts_the_firmware_back(self):
+        """Windows rush: Stop on Windows writes the stop file (timing-service.ts); the walk is interrupted at once."""
+        class Stopped(timing.FakeSteps):
+            def walking(self, state):
+                timing.stop_file(self.setup).write_text("")
+                time.sleep(10)
+        t0 = time.monotonic()
+        status, folder = self.check(Stopped(self.s, log=lambda t: None))
+        self.assertLess(time.monotonic() - t0, 5)
+        self.assertEqual((status, folder), (1, None))
+        steps = [(e["step"], e["state"]) for e in self.events if e["event"] == "step"]
+        self.assertIn(("walk", "failed"), steps)
+        self.assertEqual(steps[-1], ("restore", "done"))
+        self.assertEqual(self.events[-1]["error"], "stopped")
+        self.assertFalse(json.loads((self.s / timing.STORYBOARD_FIRMWARE).read_text())["timing"])
+        self.assertFalse(timing.stop_file(self.s).exists())
+
+    def test_a_stop_file_left_from_before_does_not_stop_the_next_check(self):
+        timing.stop_file(self.s).parent.mkdir(parents=True, exist_ok=True)
+        timing.stop_file(self.s).write_text("")
+        status, folder = self.check()
+        self.assertEqual(status, 0)
+        self.assertIsNotNone(folder)
 
     def test_a_failed_restore_leaves_the_timing_image_and_says_so(self):
         with mock.patch.dict(os.environ, {"OWNSTUDIO_STORYBOARD_TIMING_FAIL": "restore"}):

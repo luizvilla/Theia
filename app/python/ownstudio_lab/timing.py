@@ -713,18 +713,34 @@ def stop_file(setup) -> pathlib.Path:
     return pathlib.Path(setup, ".pio", "ownstudio", "timing", "stop")
 
 
+def _interrupt_main():
+    """A real SIGINT for the main thread, so a sleep or a wait wakes up (``_thread.interrupt_main`` only sets a flag
+    the main thread reads once its sleep is over). Windows: raise() runs Python's handler, which also wakes sleeps."""
+    import signal
+    import threading
+    if os.name == "nt":
+        signal.raise_signal(signal.SIGINT)
+    else:
+        signal.pthread_kill(threading.main_thread().ident, signal.SIGINT)
+
+
 def _watch_stop(setup, every=0.2):
-    import _thread
+    import signal
     import threading
     flag = stop_file(setup)
     flag.unlink(missing_ok=True)
     finished = threading.Event()
+    if threading.current_thread() is not threading.main_thread():
+        return finished                     # only the main thread gets the interrupt
+    if signal.getsignal(signal.SIGINT) in (signal.SIG_IGN, signal.SIG_DFL, None):
+        signal.signal(signal.SIGINT, signal.default_int_handler)
 
     def watch():
         while not finished.wait(every):
             if flag.exists():
                 flag.unlink(missing_ok=True)
-                _thread.interrupt_main()
+                if not finished.is_set():
+                    _interrupt_main()
                 return
     threading.Thread(target=watch, daemon=True).start()
     return finished

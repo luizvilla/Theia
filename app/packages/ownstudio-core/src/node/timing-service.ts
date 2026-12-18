@@ -4,6 +4,7 @@ import { ChildProcessWithoutNullStreams, execFile, spawn } from 'child_process';
 import * as readline from 'readline';
 import * as fs from 'fs';
 import * as path from 'path';
+import { ownstudioPython } from './bundled-tools.js';
 import { TimingClient, TimingEvent, TimingRecord, TimingService } from '../common/timing-protocol.js';
 
 /**
@@ -14,13 +15,17 @@ import { TimingClient, TimingEvent, TimingRecord, TimingService } from '../commo
 export class TimingServiceImpl implements TimingService {
     protected client: TimingClient | undefined;
     protected child: ChildProcessWithoutNullStreams | undefined;
+    /** The setup folder the running check was started with: its stop file lives there (Windows). */
+    protected folder: string | undefined;
+    protected killTimer: ReturnType<typeof setTimeout> | undefined;
 
     setClient(client: TimingClient | undefined): void {
         this.client = client;
     }
 
+    /** Windows rush: the shipped Python (python.exe on Windows) as the other services run it, not the machine's python3. */
     protected python(explicit?: string): string {
-        return explicit || process.env.OWNSTUDIO_PYTHON || 'python3';
+        return explicit || ownstudioPython();
     }
 
     async run(folder: string, python?: string, board?: string): Promise<void> {
@@ -38,6 +43,7 @@ export class TimingServiceImpl implements TimingService {
         const args = ['-m', 'ownstudio_lab.timing', command, folder, '--json', ...(board ? ['--board', board] : [])];
         const child = spawn(this.python(python), args, { cwd: folder, env: { ...process.env, PYTHONUNBUFFERED: '1' } });
         this.child = child;
+        this.folder = folder;
         let done = false;
         let stderr = '';
         const send = (event: TimingEvent) => {
@@ -45,6 +51,7 @@ export class TimingServiceImpl implements TimingService {
             this.client?.onTimingEvent(event);
         };
         readline.createInterface({ input: child.stdout }).on('line', line => {
+            this.armKill(child);
             try {
                 send(JSON.parse(line) as TimingEvent);
             } catch {
@@ -54,7 +61,11 @@ export class TimingServiceImpl implements TimingService {
         child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-4000); });
         child.on('error', err => send({ event: 'done', status: 2, error: `cannot start ${this.python(python)}: ${err.message}` }));
         child.on('exit', code => {
-            this.child = undefined;
+            if (this.child === child) {
+                this.child = undefined;
+                this.folder = undefined;
+            }
+            this.clearKill();
             if (!done) {
                 send({ event: 'done', status: code ?? 2, error: stderr.trim().split('\n').slice(-3).join('\n') || 'stopped' });
             }
@@ -62,8 +73,64 @@ export class TimingServiceImpl implements TimingService {
     }
 
     async stop(): Promise<void> {
-        // SIGINT: the Python side's except-clause still puts the user's firmware back
-        this.child?.kill('SIGINT');
+        this.interrupt();
+    }
+
+    /** The stop file the check turns into a KeyboardInterrupt (ownstudio_lab/timing.py `stop_file`). */
+    static stopFile(folder: string): string {
+        return path.join(folder, '.pio', 'ownstudio', 'timing', 'stop');
+    }
+
+    /** How long a stopped check may stay quiet (no line on stdout) before it is killed. */
+    protected readonly killAfterMs = 60_000;
+    /** Set once Stop was asked: from then on each line from the check re-arms the kill timer. */
+    protected stopping: ChildProcessWithoutNullStreams | undefined;
+
+    /**
+     * Stop the check so the Python side's except-clause still puts the user's firmware back.
+     * Elsewhere SIGINT does it. Windows rush: on Windows kill('SIGINT') ends the process at once,
+     * so write the stop file instead, in the folder the check was started with.
+     * A check still alive and quiet 60 s later is killed.
+     */
+    protected interrupt(): void {
+        const child = this.child;
+        if (!child) {
+            return;
+        }
+        if (process.platform === 'win32' && this.folder) {
+            const file = TimingServiceImpl.stopFile(this.folder);
+            try {
+                fs.mkdirSync(path.dirname(file), { recursive: true });
+                fs.writeFileSync(file, '');
+            } catch {
+                child.kill();
+                return;
+            }
+        } else {
+            child.kill('SIGINT');
+        }
+        this.stopping = child;
+        this.armKill(child);
+    }
+
+    protected armKill(child: ChildProcessWithoutNullStreams): void {
+        if (this.stopping !== child) {
+            return;
+        }
+        this.clearKill();
+        this.killTimer = setTimeout(() => {
+            if (child.exitCode === null && child.signalCode === null) {
+                child.kill();
+            }
+        }, this.killAfterMs);
+        this.killTimer.unref?.();
+    }
+
+    protected clearKill(): void {
+        if (this.killTimer) {
+            clearTimeout(this.killTimer);
+            this.killTimer = undefined;
+        }
     }
 
     protected query(python: string | undefined, args: string[]): Promise<unknown> {
@@ -95,7 +162,8 @@ export class TimingServiceImpl implements TimingService {
     }
 
     dispose(): void {
-        this.child?.kill('SIGINT');
+        this.interrupt();
         this.child = undefined;
+        this.folder = undefined;
     }
 }
