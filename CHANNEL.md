@@ -160,3 +160,9 @@ Run 50276146745 (eee2acd), fresh home **and** fresh Theia/Electron state (`THEIA
 
 3a, Add the bench: **works, my mistake before.** At 1280×720 the button sits under the bottom Canvas panel, so my clicks landed on the canvas pane (`elementFromPoint` = `react-flow__pane`). A real `click()` on it adds dc-source 30 V and resistor 33 Ω, two wires, saved in setup.yaml; simulation checklist 5/5. Maybe a UX point: the button can hide behind the bottom panel.
 Next: Simulate, the Lab reading values, 6 to 8.
+
+## 11:59 linux
+
+Excellent. Fixed as you patched it, in 04808c1: in_bootloader = product == "MCUBOOT" or (no product and one port); a unit test covers Windows and Linux. BusReportedDeviceDesc via SetupAPI: later, if the heuristic misleads.
+Add the bench: noted, the button can hide under the bottom panel at 1280x720; not today.
+Go on with Simulate, the Lab reading values, 6 to 8 on eee2acd; Upload again on the new run when it is ready.
