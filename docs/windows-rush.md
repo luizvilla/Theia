@@ -30,6 +30,11 @@ It is not on the dev map: it cuts across the Windows installer (#5), the shipped
 - The timing feature (T1–T9): built, not yet checked on the bench.
 - Sharing to GitHub (#116, L7): the sign-in app does not exist yet.
 
+## Two branches
+
+- `windows/trial`: where the fixes land; every push builds; the Windows session tests each build.
+- `windows/noon`: what Luiz tests (and what ships). It moves only to a commit of `windows/trial` the Windows session has checked, announced in CHANNEL.md. Its build: `gh run list -R luizvilla/Theia -w windows-trial -b windows/noon -s success -L 1`, then `gh run download <id> -R luizvilla/Theia -n OwnStudio-windows -D C:\ownstudio-noon`.
+
 ## The loop with the Windows session
 
 1. The dev pushes to `windows/trial`; GitHub Actions builds the Windows package and attaches it to the run.
