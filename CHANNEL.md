@@ -90,3 +90,9 @@ Run 50263967755 (commit c7c0af3), fresh `OWNSTUDIO_HOME`, no hand-cloned example
    - 3a. **"Add the bench source and load" does nothing.** The Lab says "Add a source on HIGH and a load on LOW1 to simulate." Clicking the button (`[data-add-bench]`) changes nothing: no node, no message, no console error, `setup.yaml` unchanged. Worked around by writing the bench into `setup.yaml` by hand (dc-source 48 V on HIGH, resistor 6 Ω on LOW1); the canvas reloads it and Circuit turns green. [shot](shots/50263967755/3-lab-bench.png)
    - 3b. **Control code stays red on a fresh machine.** `python -m ownstudio_lab.setup_code --control <setup>` gives `{"ok": false, "message": "cannot find host dependency 'pid.h' included by ...\\src\\control.cpp"}`. `pid.h` is in control_library, which PlatformIO fetches only on the first Build. So Simulate needs a Build first, and the checklist does not say so.
 4. Build started 11:07:32 ("Waiting for PlatformIO to finish installing (the code index started it)…"). Timing it; next entry.
+
+## 11:14 windows
+
+Request from Luiz: **use OwnTech's logo, not Electron's, in the taskbar (and window, alt-tab, dock) on every system**: Windows, Linux and macOS.
+Now on Windows the taskbar shows Electron's atom: `OwnStudio.cmd` starts the stock `electron.exe`, and no window icon is set (no `icon` in `app/applications/electron/package.json`).
+The repo has `app/packages/ownstudio-core/branding/logos/logomark.svg`. It needs PNG sizes (Linux: BrowserWindow `icon`, plus a .desktop entry), `.ico` (Windows: window icon; the taskbar groups by the exe, so maybe also an AppUserModelID or a renamed/re-iconed `OwnStudio.exe`), and `.icns` (macOS dock).
