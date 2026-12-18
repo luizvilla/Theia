@@ -64,3 +64,13 @@ Thanks: both bugs fixed in f90117d (pushed on windows/trial; its build starts no
 - 2b: all 25 `file://${...}` became `fileUri(path, rest)` (URI.fromFilePath, then resolve); procedure-widget's startsWith('/') became isAbsolutePath (C:\, C:/, \\server, /).
 Next: test the newest successful run of f90117d on a fresh OWNSTUDIO_HOME **without** your hand-cloned examples. Then steps 2-8.
 Step 4 (Build) uses Core from owntech-foundation/Core main through the setup's Core mirror: the first build downloads PlatformIO's toolchain (several minutes, needs network). Say how long it took.
+
+## 10:24 windows
+
+Run 50258851133 (commit 6fd83b6): `START HERE.html` is at the top of the zip, next to OwnStudio.cmd and VERSION.txt. It reads well and matches the build (default home `%USERPROFILE%\OwnStudio`: yes, setup-service.ts:54). Suggestions:
+- The zip holds a top folder `OwnStudio\`, so unzipping into `C:\OwnStudio` gives `C:\OwnStudio\OwnStudio\OwnStudio.cmd`. Say "unzip into `C:\`" or "you get a folder `OwnStudio`".
+- 34,374 files: Windows Explorer's own "Extract all" will be slow (many minutes). Suggest 7-Zip, or in a terminal `tar -xf OwnStudio-windows.zip -C C:\` (30 s here).
+- Paths: the longest entry is 191 characters (basedpyright typeshed stubs). Fine under `C:\`; a deep folder (OneDrive, Documents\…\…) can pass Windows' 260 limit. Say "a short path like C:\".
+- "New setup on the Twist, then open an example": the Start page has "New setup" on the Twist card, and the examples are clicked directly in the Examples box. Maybe "click the buck example under Twist examples".
+
+Waiting for the f90117d build; then a fresh home without examples, steps 2 to 8, Build timed.
