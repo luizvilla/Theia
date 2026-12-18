@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 // Setups and the Start page (ADR 0025, ADR 0030): the backend runs
 // ownstudio_lab.start and ownstudio_lab.setups and returns their JSON.
+import type { FeedbackNote } from './feedback.js';
 import type { CodeRead } from './code-reading.js';
 
 /** W12: a write into main.cpp worked out by the backend: the new text and the line it is about, or why not. */
@@ -36,6 +37,12 @@ export interface MoveResult { strip: TimelineStrip; preview?: DotPreview }
 
 export interface SetupService {
     startInfo(): Promise<StartInfo>;
+    /** Windows rush: saves a trial note in <home>/feedback/<time>/ (note.md, screenshot.png); returns that folder. */
+    saveFeedback(note: FeedbackNote): Promise<string>;
+    /** Windows rush: opens <home>/feedback in the system's file browser; returns its path. */
+    openFeedbackFolder(): Promise<string>;
+    /** Windows rush: opens the trial questionnaire (resources/questionnaire.html) in the system's browser; its path, or undefined. */
+    openQuestionnaire(): Promise<string | undefined>;
     /** F13: fetches OwnTech Core into the local mirror; offline, the mirror as it is serves (updated false). */
     updateCore(): Promise<{ updated: boolean }>;
     /** Creates a setup from Core plus the board's plant, under <home>/setups; returns its folder. */

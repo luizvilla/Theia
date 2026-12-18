@@ -1,6 +1,6 @@
 ---
 name: ownstudio
-description: How the OwnStudio window is organised (Lab, Code, Design, the timeline, the checklist, the AI tab) and what OwnStudio does for you. Use when the person asks where something is or how to do something in OwnStudio, or before telling them which button to press.
+description: How the OwnStudio window is organised (Lab, Code, Design, the timeline, the checklist, the AI tab) and what OwnStudio does for you. Use when the person asks where something is or how to do something in OwnStudio, or before telling them which button to press, or when they ask to note trial feedback ("note this").
 ---
 
 # Working in OwnStudio
@@ -68,3 +68,33 @@ Point when the person asks where something is or why a button is grey: one outli
 - Name the part of the window first, then the button: "In the Lab, press Run on the simulator".
 - One step at a time; wait for what they see before the next step.
 - When a result surprises them, point to the record or the Design sheet that explains it, rather than explaining from memory.
+
+## Trial feedback
+
+During a trial, the person may say "note this", "feedback: …" or "write that down for Luiz". Write one note, the same kind the Feedback button in the status bar writes:
+
+1. The folder: `<home>/feedback/<time>/`, where `<home>` is `OWNSTUDIO_HOME` if set, else `OwnStudio` in the user's home folder (`%USERPROFILE%\OwnStudio` on Windows), and `<time>` is the UTC time as `2026-12-21T14-05-09` (no colons).
+2. In it, `note.md`:
+
+   ```markdown
+   # <Blocked me | Annoying | Idea>: <one line>
+
+   <UTC time, ISO> · from the AI agent
+
+   ## What I was doing
+
+   <what the person was doing, in their words>
+
+   ## What happened
+
+   <what happened, in their words, then what you saw: the error text, the command and its output>
+
+   ## Context
+
+   - setup: <the setup's folder>
+   - files: <the files involved>
+   - agent: <your name and model>
+   ```
+
+3. Ask which weight it is (blocked, annoying, idea) only if the person did not say; keep their words, add yours only under "What happened", marked as yours.
+4. Change nothing else: no fix, no commit. Then say where the note is.

@@ -865,3 +865,14 @@ p.ownstudio-refused, p.ownstudio-muted, p.ownstudio-problem[data-failed-case] { 
 /* a run stopped by the board (frame 60) */
 .ownstudio-run-tripped { color: #ef6b5b; font-weight: 600; }
 .ownstudio-lab-check.ownstudio-lab-check-alarm { background: #ef6b5b; color: #16211f; }
+
+/* Windows rush: the Feedback box. */
+.ownstudio-feedback { display: flex; flex-direction: column; gap: 6px; width: 460px; }
+.ownstudio-feedback-label { font-weight: 600; margin-top: 4px; }
+.ownstudio-feedback textarea { width: 100%; box-sizing: border-box; font: inherit; resize: vertical; }
+.ownstudio-feedback-weights { display: flex; gap: 6px; }
+.ownstudio-feedback-weights button { flex: 1; margin: 0; }
+.ownstudio-feedback-weights button.ownstudio-on { background: var(--theia-button-background); color: var(--theia-button-foreground); }
+.ownstudio-feedback-shot { border: 1px dashed var(--theia-panel-border); padding: 8px; color: var(--theia-descriptionForeground); text-align: center; }
+.ownstudio-feedback-shot img { max-width: 100%; max-height: 160px; }
+.ownstudio-feedback-links { display: flex; justify-content: space-between; gap: 12px; font-size: 0.9em; }

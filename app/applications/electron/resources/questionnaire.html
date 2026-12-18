@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<!-- Windows rush (docs/windows-rush.md): the trial's daily check-in and end-of-trial questionnaire. Opened from
+     OwnStudio's Feedback box. Answers stay in this browser (localStorage) until "Download answers" writes
+     questionnaire-<name>-<date>.md, which goes back with the feedback folder. Nothing is sent anywhere. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OwnStudio trial: check-in and questionnaire</title>
+<style>
+  :root { --accent: #ff6b3d; --ink: #1d1d1b; }
+  body { font: 15px/1.5 system-ui, sans-serif; color: var(--ink); max-width: 760px; margin: 0 auto; padding: 24px 20px 80px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 28px 0 8px; border-bottom: 2px solid var(--accent); padding-bottom: 4px; }
+  .sub { color: #666; margin: 0 0 16px; }
+  .tabs { display: flex; gap: 8px; margin: 16px 0; }
+  .tabs button, .bar button { font: inherit; cursor: pointer; border: 1px solid #999; background: #fff; border-radius: 6px; padding: 6px 14px; }
+  .tabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .q { margin: 14px 0; }
+  .q > div:first-child { font-weight: 600; margin-bottom: 4px; }
+  .scale { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .scale button { font: inherit; min-width: 44px; padding: 4px 8px; cursor: pointer; border: 1px solid #999; background: #fff; border-radius: 6px; }
+  .scale button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .scale .end { color: #666; font-size: 13px; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 64px; font: inherit; }
+  input[type=text], input[type=date] { font: inherit; padding: 4px 8px; }
+  .day { border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 12px; justify-content: flex-end; align-items: center; padding: 10px 20px; background: var(--ink); color: #fff; }
+  .bar .go { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  .bar span { margin-right: auto; font-size: 13px; opacity: .8; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>OwnStudio trial</h1>
+<p class="sub">Your answers stay in this browser until you press <b>Download answers</b>. Send the downloaded file with your OwnStudio/feedback folder.</p>
+<div class="q"><div>Your name</div><input type="text" id="name" placeholder="first name"></div>
+
+<div class="tabs"><button data-tab="daily" class="on">Daily check-in</button><button data-tab="final">End of trial</button></div>
+
+<section id="daily">
+  <p class="sub">Two minutes at the end of each day. Press <b>Add today</b> once per day.</p>
+  <div id="days"></div>
+  <button id="addDay" style="font:inherit;padding:6px 14px;cursor:pointer">Add today</button>
+</section>
+
+<section id="final" hidden>
+  <h2>1. Ten statements (SUS)</h2>
+  <p class="sub">1 = strongly disagree, 5 = strongly agree. Answer with your first feeling.</p>
+  <div id="sus"></div>
+
+  <h2>2. Each part of OwnStudio</h2>
+  <div id="parts"></div>
+
+  <h2>3. Three open questions</h2>
+  <div id="open"></div>
+</section>
+
+<div class="bar"><span id="saved">Saved in this browser</span><button id="clear">Clear</button><button class="go" id="download">Download answers</button></div>
+
+<script>
+(() => {
+  const KEY = 'ownstudio-questionnaire';
+  const SUS = [
+    'I think that I would like to use OwnStudio frequently.',
+    'I found OwnStudio unnecessarily complex.',
+    'I thought OwnStudio was easy to use.',
+    'I think that I would need the support of a technical person to be able to use OwnStudio.',
+    'I found the various functions in OwnStudio were well integrated.',
+    'I thought there was too much inconsistency in OwnStudio.',
+    'I would imagine that most people would learn to use OwnStudio very quickly.',
+    'I found OwnStudio very cumbersome to use.',
+    'I felt very confident using OwnStudio.',
+    'I needed to learn a lot of things before I could get going with OwnStudio.',
+  ];
+  const PARTS = ['Design (canvas, simulation)', 'Code (editor, build, upload)', 'Lab (board, captures, checklist)', 'AI (the agent in OwnStudio)', 'Installing and starting on Windows'];
+  const MARKS = ['++', '+', '−', '−−'];
+  const OPEN = ['What did OwnStudio let you do that you could not do before, or not as fast?', 'What would make you stop using it?', 'If you could change one thing, what would it be?'];
+  let state = JSON.parse(localStorage.getItem(KEY) || '{"name":"","days":[],"sus":{},"parts":{},"partNotes":{},"open":{}}');
+  const save = () => { localStorage.setItem(KEY, JSON.stringify(state)); document.getElementById('saved').textContent = 'Saved in this browser ' + new Date().toLocaleTimeString(); };
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+  const scale = (values, current, pick, ends) => {
+    const row = el('div', { className: 'scale' });
+    if (ends) row.append(el('span', { className: 'end', textContent: ends[0] }));
+    for (const v of values) {
+      const b = el('button', { textContent: v, className: String(current) === String(v) ? 'on' : '' });
+      b.onclick = () => { pick(v); row.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); save(); };
+      row.append(b);
+    }
+    if (ends) row.append(el('span', { className: 'end', textContent: ends[1] }));
+    return row;
+  };
+  const area = (value, set, placeholder = '') => { const t = el('textarea', { value: value || '', placeholder }); t.oninput = () => { set(t.value); save(); }; return t; };
+
+  const name = document.getElementById('name');
+  name.value = state.name; name.oninput = () => { state.name = name.value; save(); };
+
+  const drawDays = () => {
+    const box = document.getElementById('days'); box.textContent = '';
+    state.days.forEach((d, i) => {
+      const date = el('input', { type: 'date', value: d.date }); date.oninput = () => { d.date = date.value; save(); };
+      box.append(el('div', { className: 'day' },
+        el('div', { className: 'q' }, el('div', { textContent: 'Day ' + (i + 1) + ' ' }), date),
+        el('div', { className: 'q' }, el('div', { textContent: 'What did you do today in OwnStudio?' }), area(d.did, v => d.did = v)),
+        el('div', { className: 'q' }, el('div', { textContent: 'What blocked or annoyed you most?' }), area(d.blocked, v => d.blocked = v)),
+        el('div', { className: 'q' }, el('div', { textContent: 'How was the day with OwnStudio?' }), scale(MARKS, d.mark, v => d.mark = v))));
+    });
+  };
+  document.getElementById('addDay').onclick = () => { state.days.push({ date: new Date().toISOString().slice(0, 10), did: '', blocked: '', mark: '' }); save(); drawDays(); };
+  drawDays();
+
+  const sus = document.getElementById('sus');
+  SUS.forEach((q, i) => sus.append(el('div', { className: 'q' }, el('div', { textContent: (i + 1) + '. ' + q }), scale([1, 2, 3, 4, 5], state.sus[i], v => state.sus[i] = v, ['disagree', 'agree']))));
+  const parts = document.getElementById('parts');
+  PARTS.forEach(p => parts.append(el('div', { className: 'q' }, el('div', { textContent: p }), scale(MARKS, state.parts[p], v => state.parts[p] = v), area(state.partNotes[p], v => state.partNotes[p] = v, 'why (optional)'))));
+  const open = document.getElementById('open');
+  OPEN.forEach((q, i) => open.append(el('div', { className: 'q' }, el('div', { textContent: (i + 1) + '. ' + q }), area(state.open[i], v => state.open[i] = v))));
+
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    for (const id of ['daily', 'final']) document.getElementById(id).hidden = id !== b.dataset.tab;
+  });
+
+  /** The SUS score: odd items (score − 1), even items (5 − score), sum × 2.5; only when all ten are answered. */
+  const susScore = () => {
+    if (SUS.some((_, i) => !state.sus[i])) return undefined;
+    return SUS.reduce((sum, _, i) => sum + (i % 2 === 0 ? state.sus[i] - 1 : 5 - state.sus[i]), 0) * 2.5;
+  };
+
+  document.getElementById('download').onclick = () => {
+    const lines = ['# OwnStudio trial: ' + (state.name || 'answers'), '', 'Downloaded ' + new Date().toISOString(), '', '## Daily check-ins', ''];
+    if (!state.days.length) lines.push('-', '');
+    state.days.forEach((d, i) => lines.push('### Day ' + (i + 1) + ' (' + d.date + '): ' + (d.mark || '-'), '', '- Did: ' + (d.did || '-'), '- Blocked or annoyed: ' + (d.blocked || '-'), ''));
+    const score = susScore();
+    lines.push('## SUS' + (score === undefined ? ' (not all answered)' : ': ' + score + ' / 100'), '');
+    SUS.forEach((q, i) => lines.push((i + 1) + '. ' + (state.sus[i] || '-') + ' · ' + q));
+    lines.push('', '## Parts', '');
+    PARTS.forEach(p => lines.push('- ' + p + ': ' + (state.parts[p] || '-') + (state.partNotes[p] ? ' · ' + state.partNotes[p].replace(/\s+/g, ' ') : '')));
+    lines.push('', '## Open questions', '');
+    OPEN.forEach((q, i) => lines.push('### ' + q, '', state.open[i] || '-', ''));
+    const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/markdown' });
+    const a = el('a', { href: URL.createObjectURL(blob), download: 'questionnaire-' + (state.name || 'trial').toLowerCase().replace(/\W+/g, '-') + '-' + new Date().toISOString().slice(0, 10) + '.md' });
+    document.body.append(a); a.click(); a.remove();
+  };
+  document.getElementById('clear').onclick = () => { if (confirm('Clear every answer in this browser?')) { localStorage.removeItem(KEY); location.reload(); } };
+})();
+</script>
+</body>
+</html>

@@ -50,6 +50,7 @@ import { BOARD_SERVICE_PATH, BoardService } from '../common/board-protocol.js';
 import { MissionService } from './mission-service.js';
 import { BoardClientImpl, BoardModel } from './board-model.js';
 import { BoardContribution, BoardPreferenceContribution } from './board-contribution.js';
+import { FeedbackContribution } from './feedback-contribution.js';
 import { SAFETY_WIDGET_ID, SafetyWidget } from './safety-widget.js';
 import { SERIAL_LINK_WIDGET_ID, SerialLinkContribution, SerialLinkModel, SerialLinkWidget } from './serial-link-widget.js';
 import { SerialCaptureState } from './serial-capture.js';
@@ -175,6 +176,9 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
         id: PROCEDURE_WIDGET_ID,
         createWidget: () => ctx.container.get(ProcedureWidget),
     })).inSingletonScope();
+    bind(FeedbackContribution).toSelf().inSingletonScope();
+    bind(CommandContribution).toService(FeedbackContribution);
+    bind(FrontendApplicationContribution).toService(FeedbackContribution);
     bind(BoardContribution).toSelf().inSingletonScope();
     bind(CommandContribution).toService(BoardContribution);
     bind(FrontendApplicationContribution).toService(BoardContribution);

@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { WiringDiagrams } from './wiring.js';
 import { ownstudioPython } from './bundled-tools.js';
 import { normaliseCanvas } from '../common/canvas-model.js';
+import { FeedbackNote, feedbackFolderName, feedbackMarkdown } from '../common/feedback.js';
 
 // ES module: where this file is (the bundle, for the backend).
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -62,6 +63,40 @@ export class SetupServiceImpl implements SetupService {
                     }
                 });
         });
+    }
+
+    /** Windows rush: <home>/feedback/<time>/note.md, its screenshot and context.json, written whole. */
+    async saveFeedback(note: FeedbackNote): Promise<string> {
+        const when = new Date();
+        const dir = path.join(this.home, 'feedback', feedbackFolderName(when));
+        await fs.promises.mkdir(dir, { recursive: true });
+        const png = note.screenshot?.match(/^data:image\/png;base64,(.+)$/)?.[1];
+        if (png) {
+            await fs.promises.writeFile(path.join(dir, 'screenshot.png'), Buffer.from(png, 'base64'));
+        }
+        const context = { ...note.context, platform: `${process.platform} ${os.release()}` };
+        await fs.promises.writeFile(path.join(dir, 'context.json'), JSON.stringify(context, undefined, 2), 'utf8');
+        await fs.promises.writeFile(path.join(dir, 'note.md'), feedbackMarkdown({ ...note, screenshot: png ? note.screenshot : undefined, context }, when), 'utf8');
+        return dir;
+    }
+
+    async openFeedbackFolder(): Promise<string> {
+        const dir = path.join(this.home, 'feedback');
+        await fs.promises.mkdir(dir, { recursive: true });
+        openWithSystem(dir);
+        return dir;
+    }
+
+    async openQuestionnaire(): Promise<string | undefined> {
+        const here = path.dirname(fileURLToPath(import.meta.url));
+        // The bundled backend sits in app/applications/electron/lib/backend; resources/ is two folders up.
+        const page = [path.resolve(here, '..', '..', 'resources', 'questionnaire.html'),
+            path.resolve(here, '..', '..', '..', '..', 'applications', 'electron', 'resources', 'questionnaire.html')]
+            .find(file => fs.existsSync(file));
+        if (page) {
+            openWithSystem(page);
+        }
+        return page;
     }
 
     async startInfo(): Promise<StartInfo> {
@@ -527,4 +562,10 @@ export class SetupServiceImpl implements SetupService {
     async loadExample(folder: string, example: string): Promise<ExampleLoaded> {
         return await this.run('ownstudio_lab.setups', ['example', folder, this.examples, example]) as ExampleLoaded;
     }
+}
+
+/** Windows rush: a file or folder in the system's own program (Explorer, the browser). */
+function openWithSystem(target: string): void {
+    const opener = process.platform === 'win32' ? 'explorer.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open';
+    spawn(opener, [target], { detached: true, stdio: 'ignore' }).on('error', () => undefined).unref();
 }

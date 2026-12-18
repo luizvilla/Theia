@@ -45,6 +45,15 @@ It is not on the dev map: it cuts across the Windows installer (#5), the shipped
 4. Build: the firmware compiles (PlatformIO and the toolchain work).
 5. With a Twist plugged in, unpowered: the board shows up, Upload works, the Lab reads values.
 6. The AI tab: Install and Sign in for one agent.
+7. Feedback (status bar): write a note, paste a screenshot (Win+Shift+S, Ctrl+V), Save; the note is in OwnStudio\feedback\<time>\.
+8. In the Feedback box, "Daily check-in and end-of-trial questionnaire" opens the page in the browser; Download answers writes a .md.
+
+## Feedback during the trial
+
+- **The Feedback button** (status bar, right): what she was doing, what happened, Blocked me / Annoying / Idea, a pasted screenshot. Saved in `OwnStudio/feedback/<time>/` (note.md, screenshot.png, context.json) on her machine; nothing is sent.
+- **Her agent:** "note this: …" makes the agent write a note in the same folder (the `ownstudio` skill's Trial feedback section).
+- **The questionnaire page** (`resources/questionnaire.html`): a daily check-in (what she did, what blocked her, ++ to −−) and, at the end, the SUS's ten statements, a mark per part of OwnStudio, three open questions. Kept in the browser; "Download answers" writes `questionnaire-<name>-<date>.md`.
+- **At the end:** she zips `OwnStudio/feedback` with the questionnaire file and sends it to Luiz.
 
 ## If the board link fails on Windows
 
