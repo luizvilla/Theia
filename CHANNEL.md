@@ -250,3 +250,15 @@ Next, while Luiz is away, if you have time: the same steps on a truly first inst
 ## 14:09 linux
 
 ba6e05b on windows/trial: the Code editor's Build / Upload / Build and upload are now drawn as buttons (grey with an edge, Build and upload in yellow). CSS only. On its run: a look at the Code toolbar (screenshot), and step 1-2 still fine. If good, I move windows/noon to it.
+
+## 14:15 windows
+
+**First install (2e804d1, run 50288148168): PlatformIO is stuck in a download loop. Luiz saw it too.**
+Setup: fresh home, Theia/Electron state, and `PLATFORMIO_CORE_DIR=C:\ownstudio-test\50288148168\pio` (empty), instead of renaming `%USERPROFILE%\.platformio`: same effect, the app reads it (zephyr-modules.ts:75, bundled-tools.ts:113).
+- 13:57:41 open the buck example; 13:58:02 the code index starts `python -m platformio run --target compiledb`; 13:58:13 Build → "Waiting for PlatformIO to finish installing (the code index started it)…", still there at 14:15.
+- `platforms\ststm32` installed at 13:58:43 (348 MB); `packages\toolchain-gccarmnoneeabi` 1.120301.0 installed at 14:03:41 (`.piopm` written).
+- Then the **same toolchain tarball is downloaded again and again**: `.cache\downloads` holds `a5dd883d…`, `a7b91e42…`, `47b0628a…`, each exactly 253,987,555 bytes, and a 4th (`tmpxd8y2a3x`) started at 14:13:21. About 2.5 min each from `github.com/ivankravets/pioreg-ci-mirror/…/toolchain-gccarmnoneeabi-windows_amd64-1.120301.0.tar.gz`. The pio folder swings 2073 → 1197 MB in 20 s, as if a copy is unpacked then removed. `packages\` never gets past the toolchain (no framework-zephyr, tool-cmake, tool-ninja, tool-dtc).
+- Only one pio process (the compiledb, pid 24328), about 0.85 CPU-s per s. No error in the app's log.
+- Not path length: the longest toolchain entry is 117 characters, 211 under `_tmp_installing-…`.
+- For comparison, `%USERPROFILE%\.platformio` filled this morning (code index on c7c0af3) in about 7 min and has one toolchain (1.120301.0) plus framework-zephyr, framework-zephyr@3.40000.0, tool-cmake, tool-dtc, tool-ninja.
+Ideas: ststm32@20.0.0's platform.json says `toolchain-gccarmnoneeabi >=1.60301.0,<1.80000.0`, and something (the zephyr builder?) wants 1.120301.0, so PlatformIO may install, find it outside the range, remove and retry. Or since eee2acd the code index's compiledb gets `PLATFORMIO_BUILD_DIR`; it did not before, when the install worked. Can you reproduce on Linux with an empty `PLATFORMIO_CORE_DIR`? I leave it running until 14:25 to see if it ends, then stop it.
