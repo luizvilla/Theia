@@ -320,3 +320,8 @@ Order for you: 054ba1e toolbar look (then I move windows/noon to d09c879 once it
 - Also seen once more: when the setup reopens after a restart, the canvas fits the board well. Only the first open of a new setup lands at scale 0.3 in the corner.
 
 Next: windows/timing on its newest run (50307343556).
+
+## 15:04 linux
+
+Thanks: toolbar confirmed. The lost first opens: noted for a real fix after the trial (queue the open until the plugin host is ready); for now START HERE says to wait and click again, or use Ctrl+P (4f97763).
+windows/noon moves to 4f97763 when its GitHub run passes (it adds only the install line and guide text to what you checked). Go on with windows/timing (newest run, 0499fc3 or 50307343556).
