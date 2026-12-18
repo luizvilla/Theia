@@ -65,7 +65,7 @@ export const STATUS_ACTIONS: StatusAction[] = [
     { id: 'ownstudio.status.build', label: 'Build', codicon: 'check', command: 'ownstudio.setup.build', tooltip: 'Build the setup' },
     { id: 'ownstudio.status.upload', label: 'Upload', codicon: 'arrow-right', command: 'ownstudio.setup.upload', tooltip: 'Upload the firmware to the board' },
     // Luiz, 2026-12-18: the Timing check beside Upload.
-    { id: 'ownstudio.status.timing', label: 'Timing check', codicon: 'watch', command: 'ownstudio.timing.check', tooltip: 'Timing check: what your control code costs on the board (no power needed)' },
+    { id: 'ownstudio.status.timing', label: 'Timing check', codicon: '', command: 'ownstudio.timing.check', tooltip: 'Timing check: what your control code costs on the board (no power needed)' },
     { id: 'ownstudio.status.serial', label: 'Serial', codicon: 'plug', command: 'ownstudio.setup.serial', tooltip: 'Open the serial monitor' },
 ];
 
