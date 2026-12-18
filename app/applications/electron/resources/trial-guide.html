@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<!-- Windows rush (docs/windows-rush.md): the one-page guide that ships at the top of the Windows trial build. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OwnStudio trial: start here</title>
+<style>
+  body { font: 15px/1.55 system-ui, sans-serif; color: #1d1d1b; max-width: 760px; margin: 0 auto; padding: 24px 20px 60px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 26px 0 6px; border-bottom: 2px solid #ff6b3d; padding-bottom: 3px; }
+  .sub { color: #666; margin: 0; }
+  code, kbd { background: #f1f1ef; border-radius: 4px; padding: 1px 5px; font-size: 14px; }
+  li { margin: 3px 0; }
+  .warn { border-left: 4px solid #ff6b3d; padding: 6px 12px; background: #fff4ef; }
+</style>
+</head>
+<body>
+<h1>OwnStudio trial</h1>
+<p class="sub">A first Windows build, for a few days of real use. Things will break: that is what the trial is for.</p>
+
+<h2>1. Start</h2>
+<ol>
+  <li>Unzip <code>OwnStudio-windows.zip</code> into a folder of your own, e.g. <code>C:\OwnStudio</code> (not inside the zip, not in Program Files).</li>
+  <li>Double-click <code>OwnStudio.cmd</code>. Windows may warn about an unknown app: <b>More info › Run anyway</b> (the build is not signed yet).</li>
+  <li>The first start takes about a minute. Your setups go in <code>%USERPROFILE%\OwnStudio</code>.</li>
+</ol>
+
+<h2>2. What to try</h2>
+<ul>
+  <li><b>Start page › New setup on the Twist</b>, then open an example (the buck in voltage mode is the reference).</li>
+  <li><b>Design:</b> the canvas, the Design sheets (output filter, control loop), Simulate.</li>
+  <li><b>Code:</b> edit <code>control.cpp</code>, Build, Upload to the Twist.</li>
+  <li><b>Lab:</b> the checklist, calibration, captures, the live bar.</li>
+  <li><b>AI tab</b> (right): install Claude Code or Codex, sign in with your own account, ask it to help with the setup.</li>
+  <li>Then your own work: use OwnStudio for something you would really do.</li>
+</ul>
+
+<div class="warn"><b>Power.</b> Switch the supply on only when the Lab says the setup is ready, and keep your hand near the switch. Core's safety trips are in this build; the sensor calibration of your Twist may be a few percent off.</div>
+
+<h2>3. Tell us what happens</h2>
+<ul>
+  <li><b>Feedback</b> (status bar, bottom right): what you were doing, what happened, Blocked me / Annoying / Idea. Paste a screenshot with <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> then <kbd>Ctrl</kbd>+<kbd>V</kbd>. Small things count.</li>
+  <li><b>Or tell your agent</b> "note this: …": it writes the same kind of note.</li>
+  <li><b>Each evening</b>, two minutes: Feedback › <i>Daily check-in and end-of-trial questionnaire</i>, tab Daily check-in, <b>Add today</b>.</li>
+  <li><b>On the last day:</b> the End of trial tab, then <b>Download answers</b>.</li>
+</ul>
+<p>Everything stays on your computer. At the end, zip <code>%USERPROFILE%\OwnStudio\feedback</code> with the downloaded questionnaire file and send it to Luiz.</p>
+
+<h2>4. Not in this build</h2>
+<ul>
+  <li>The Timing check (load of the control task): coming after the trial.</li>
+  <li>Sharing to GitHub from OwnStudio.</li>
+  <li>An installer: this is a folder you unzip. To remove it, delete the folder.</li>
+</ul>
+
+<h2>5. If OwnStudio does not start or gets stuck</h2>
+<ul>
+  <li>Close it and start <code>OwnStudio.cmd</code> again.</li>
+  <li>Write a feedback note (or a text file in the feedback folder if OwnStudio will not open) with what you saw.</li>
+  <li>Note the build in <code>VERSION.txt</code> next to <code>OwnStudio.cmd</code>.</li>
+</ul>
+</body>
+</html>
