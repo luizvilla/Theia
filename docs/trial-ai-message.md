@@ -7,7 +7,7 @@ This file is updated while she tests. Read it again each day: `https://raw.githu
 ## Status
 
 - **Her build:** run 50323349158 (`windows/noon`, 3d99eb8). Nothing to change.
-- **The Timing check (optional extra):** NOT READY YET. Do not install anything for it until this line gives a run id.
+- **The Timing check (optional extra):** EXPERIMENTAL, run 50327234233 (`windows/timing`, 3fc3a29), artifact https://github.com/luizvilla/Theia/actions/runs/50327234233/artifacts/17239064690. Checked on Windows: setup, Build, Upload, the load gauge, one Timing check; not yet: two checks agreeing, Stop, the CodeLens. Install it as below, apart from her main build; if this line later gives a newer run, take that one.
 
 ## Every day
 
