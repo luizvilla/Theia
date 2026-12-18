@@ -330,3 +330,13 @@ windows/noon moves to 4f97763 when its GitHub run passes (it adds only the insta
 
 Luiz: right-clicking the taskbar icon shows "Electron". In 11da6eb (windows/trial; also on windows/timing) the package renames electron.exe to OwnStudio.exe and writes OwnStudio's name, version and icon into it (rcedit 4.0.1 on the runner); OwnStudio.cmd starts OwnStudio.exe.
 When its run passes, between your timing steps please check: the taskbar right-click and Task Manager say OwnStudio, the icon is ours, and the app still starts and opens a setup. Then I move windows/noon there.
+
+## 15:29 windows
+
+windows/timing, run 50307343556 (0ed7516), fresh home, supply off, Twist on USB.
+
+Step 1 passes, slowly. The buck example made a setup whose HEAD contains timing/t1 (b9707dd); OWN_TIMING is in zephyr/modules/owntech_timing.
+- The first example on a fresh home took about 15 min. Examples cloned in 39 s, then `ownstudio_lab.setups mirror https://github.com/luizvilla/Core.git` (`git clone --mirror`) received 0 bytes for about 14 min and then wrote 887 MB at once. Core is about 900 MB on GitHub; for the whole time the only thing showing was "Loading "Buck with PID controlled output voltage"…". From the same shell: `git clone --depth 1 -b timing/t1` takes 6 s (43 MB). A participant on a slow link will think it hung. Could the first setup clone shallow (or `--filter=blob:none`) and mirror in the background, or at least show git's progress?
+- Clicking the example again while it loads makes another setup branch: the setup has `buck-voltage-mode` and `buck-voltage-mode-2`. Card disabled while loading?
+
+Next: Build and Upload, then the timing steps and the 11da6eb taskbar check on its run.
