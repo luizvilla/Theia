@@ -421,13 +421,38 @@ text.ownstudio-inside-control { fill: #6bb3e3; }
 .ownstudio-inside-block-label { fill: #e2ebe8; font: 700 14px var(--ownstudio-emphasis-font); }
 .ownstudio-inside-block-ports { fill: #8ea29c; font: 10px var(--theia-ui-font-family); }
 
-/* U10: named actions on the Code editor tab bar. */
-.theia-tabBar-toolbar [id="toolbar.ownstudio.setup.build"],
-.theia-tabBar-toolbar [id="toolbar.ownstudio.setup.upload"],
-.theia-tabBar-toolbar [id="toolbar.ownstudio.setup.buildUpload"],
-.theia-tabBar-toolbar [id="toolbar.ownstudio.setup.clean"],
-.theia-tabBar-toolbar [id="toolbar.ownstudio.setup.serial"] { width: auto; padding: 0 7px; }
-.theia-tabBar-toolbar [id="toolbar.ownstudio.setup.buildUpload"] { color: #17201e; background: var(--ownstudio-yellow); border-radius: 4px; }
+/* U10: named actions on the Code editor tab bar, as buttons (Luiz, 2026-12-18: they read as plain text):
+   a lighter grey and an edge each; Build and upload in yellow. Theia's toolbar rules are more specific, hence !important. */
+.lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.setup.build"],
+.lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.setup.upload"],
+.lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.setup.buildUpload"],
+.lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.setup.clean"],
+.lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.setup.serial"],
+.lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.timing.check"] {
+    width: auto !important; height: 20px !important; line-height: 18px !important; padding: 0 8px !important; margin: 0 2px !important;
+    box-sizing: border-box; border-radius: 4px; border: 1px solid #6f807b !important; background: #34403d !important;
+    color: #e8efed !important; opacity: 1 !important; font-size: 12px;
+}
+.lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.setup.build"]:hover,
+.lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.setup.upload"]:hover,
+.lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.setup.buildUpload"]:hover,
+.lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.setup.clean"]:hover,
+.lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.setup.serial"]:hover,
+.lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.timing.check"]:hover { background: #46544f !important; border-color: #93a5a0 !important; }
+.lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.setup.buildUpload"] {
+    background: var(--ownstudio-yellow) !important; border-color: var(--ownstudio-yellow) !important; color: #17201e !important; font-weight: 600;
+}
+body.theia-light .lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.setup.build"],
+body.theia-light .lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.setup.upload"],
+body.theia-light .lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.setup.buildUpload"],
+body.theia-light .lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.setup.clean"],
+body.theia-light .lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.setup.serial"],
+body.theia-light .lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.timing.check"] {
+    background: #eef2f1 !important; border-color: #9aaba6 !important; color: #17201e !important;
+}
+body.theia-light .lm-TabBar-toolbar .item > .action-label[id="toolbar.ownstudio.setup.buildUpload"] {
+    background: var(--ownstudio-yellow) !important; border-color: #b8b54a !important;
+}
 
 /* U16: the Design sheets (frame 13) */
 .ownstudio-sheet-item { cursor: pointer; }

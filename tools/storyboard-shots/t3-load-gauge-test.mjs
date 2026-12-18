@@ -3,7 +3,7 @@
 //
 // 1 Linked: the status bar says "load NN %" in green, the Controller in the Twist's inside carries the same badge,
 //   and its Inspector reads "Load, worst" and "Lost periods".
-// 2 A change to the critical task (an OWN_TIMING block computing in double) makes it red: "▲ load NN % · over budget",
+// 2 A change to the critical task (an OWN_TIMING block computing in double) makes it red: "▲ load NN %",
 //   the badge follows with its ▲, and the hover gives the four numbers and "Run a Timing check".
 // 3 The change taken back: green again.
 // The fake firmware's Load group follows the setup's code (ownstudio_lab.timing.FakeTimingFirmware).
@@ -85,12 +85,12 @@ const original = fs.readFileSync(main, 'utf8');
 const observer = `void loop_critical_task()\n{\n    {   OWN_TIMING("observer");\n        double x_hat[4] = {0};\n        x_hat[0] += 1.0;\n        x_hat[1] += x_hat[0];\n        x_hat[2] += x_hat[1];\n        x_hat[3] += x_hat[2];\n        x_hat[0] *= x_hat[3];\n    }\n`;
 fs.writeFileSync(main, original.replace('void loop_critical_task()\n{\n', observer));
 r = await until(read, x => x.level === 'over', 20000);
-check(/^▲ load \d+ % · over budget$/.test(r.text) && r.level === 'over', `red with a ▲ and the words "over budget" (${r.text})`);
+check(/^▲ load \d+ %$/.test(r.text) && r.level === 'over', `red with a ▲ (${r.text})`);
 check(/^▲ load \d+ %$/.test(r.badge) && r.badgeLevel === 'over', `the badge follows (${r.badge})`);
 const shown = await pointAt('#theia-statusBar .ownstudio-load');
 const hover = shown.join('\n');
-check(/Worst tick: \d+\.\d µs ▲/.test(hover) && /Mean: \d+\.\d µs/.test(hover) && /Lost periods: 0/.test(hover) && /Longest gap: \d+\.\d µs/.test(hover)
-    && /Over the 80 µs budget by \d+\.\d µs\. What takes the time\? Run a Timing check\./.test(hover), `the hover: four numbers and one action (${JSON.stringify(shown)})`);
+check(/^Worst \d+\.\d µs · mean \d+\.\d µs\nBudget 80 µs: \d+\.\d µs over\nLost 0 · gap \d+\.\d µs\nClick: Timing check$/.test(hover),
+    `the hover: four short lines (${JSON.stringify(shown)})`);
 await shot('t3-02-red.png');
 
 // 3. Taken back: green again.
