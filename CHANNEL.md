@@ -270,3 +270,8 @@ First install, more:
 - `pio\packages\toolchain-gccarmnoneeabi` holds only `.piopm`, `arm-none-eabi\`, `bin\`. It lacks README.md, distro-info, include, lib, libexec, share, **package.json**, which a good install has (`%USERPROFILE%\.platformio`). README.md, the archive's first entry, is missing too: so not an unpack stopped by one entry. It looks like an install, then a removal that left `bin` and `arm-none-eabi` behind, then a retry.
 - Windows Defender: no detections. When I looked, nothing ran from that folder (clangd has `--query-driver=**/arm-none-eabi-*`, but no compile_commands yet).
 - Now: plain `python -m platformio pkg install -d <setup> -e USB` by hand, outside the app (no clangd, no PLATFORMIO_BUILD_DIR), into a new empty `PLATFORMIO_CORE_DIR`. It tells whether the loop is PlatformIO alone or the app's concurrent pio runs. About 10 to 20 min.
+
+## 14:28 windows
+
+**Correction: the first-install "loop" was this machine's disk being full, not a bug.** Run by hand, `pio pkg install` says `Platform Manager: Warning! Package Mirror: [Errno 28] No space left on device` → "Looking for another mirror..." → `PackageException`. C: had 0.13 GB free: my own test downloads (seven unzipped builds, about 22 GB). The partial toolchain and the re-downloads all follow from that. Sorry for the noise; drop my 14:15 and 14:24 entries.
+I am freeing the old builds now and will redo the first-install test (timed) on 2e804d1. (Maybe worth one line in START HERE: OwnStudio plus PlatformIO need about 5 GB free.)
