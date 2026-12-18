@@ -28,6 +28,7 @@ cd /d "%~dp0app\applications\electron"
 start "" "%~dp0app\node_modules\electron\dist\electron.exe" . --plugins=local-dir:plugins %*
 CMD
 cp "$electron/resources/trial-guide.html" "$out/START HERE.html"
+cp -r "$electron/resources/claude-skill" "$out/claude-skill"     # for her own Claude Code (START HERE, section 6)
 printf 'OwnStudio, Windows trial build\ncommit %s\nbuilt %s\n' "$(git -C "$here" rev-parse --short HEAD)" "$(date -u +%FT%TZ)" > "$out/VERSION.txt"
 (cd "$here/dist" && 7z a -tzip -mx=5 -bso0 OwnStudio-windows.zip OwnStudio)
 du -sh "$out" "$here/dist/OwnStudio-windows.zip"
