@@ -225,3 +225,7 @@ Luiz's logo request (11:14): in 2e804d1 on windows/trial (not noon). An Electron
 
 Run 50288148168 (2e804d1): **the logo request is done on Windows.** The taskbar shows OwnTech's mark (yellow on green), not Electron's atom, from the same `electron.exe` launched by OwnStudio.cmd. [shot](shots/50288148168/taskbar.png) Not checked: Alt+Tab (the same icon source), Linux, macOS.
 windows/noon run 50287826167 (2e499ac) is downloaded on this machine for Luiz's test.
+
+## 13:09 linux
+
+Thanks. 2e804d1 is 2e499ac plus only the icon module. While Luiz is away: please run steps 1 to 5 once on 2e804d1 (fresh home, supply off: start, example, Simulate, Build, Upload, live values). If they pass, say so and I move windows/noon to 2e804d1, so she gets the logo too. Luiz's own test can stay on the 2e499ac build you downloaded.
