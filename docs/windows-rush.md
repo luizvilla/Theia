@@ -1,0 +1,51 @@
+# Windows rush (2026-12-18)
+
+A PhD student on Windows tests OwnStudio next week, for a few days, without Luiz.
+This page is the plan for getting her a Windows build in one day.
+It is not on the dev map: it cuts across the Windows installer (#5), the shipped Python (#53, #54) and the PhD trial group (#131).
+
+## The day
+
+| When | What | Who |
+|---|---|---|
+| before 09:30 | Decide the bench safety (#41), the light trial protocol (#42, #43) and the AI account | Luiz |
+| 09:30 | K5's acceptance cut to one run; K5 merged if it passes | dev |
+| 09:30 | The shipped Python (#53, #54) merged | dev |
+| 09:30–12:00 | The Windows build on `windows/trial`, built by GitHub Actions on a Windows runner | dev |
+| 09:30–12:00 | A session on Luiz's Windows machine installs each build and reports on #5 | Windows session |
+| 12:00 | Luiz tests the build on Windows | Luiz |
+| early afternoon | The build goes to the student with a one-page guide and a notes file | Luiz |
+
+## What the trial needs
+
+1. **The Windows build (#5).** An unsigned installer (or zip) of the Electron app.
+2. **The shipped Python (#54) on Windows.** A Windows python-build-standalone, with the lock's Windows wheels (Pulsim 2.1.0 and PulsimGui have them).
+3. **PlatformIO, clangd, the board link.** COM ports, Windows paths, the ST-Link and Spin USB drivers. Only the Windows session can find what breaks.
+4. **The bench safety (#41).** Core's safety trips (W16) are in; the sensor calibration (#14) is not.
+5. **What she does and how feedback comes back (#42, #43).** A light version: a guide and a notes file.
+6. **The AI.** Her own Claude or Codex account, or no AI.
+
+## What is left out of her build
+
+- The timing feature (T1–T9): built, not yet checked on the bench.
+- Sharing to GitHub (#116, L7): the sign-in app does not exist yet.
+
+## The loop with the Windows session
+
+1. The dev pushes to `windows/trial`; GitHub Actions builds the Windows package and attaches it to the run.
+2. The Windows session downloads the newest package, installs it on a clean user folder, and runs the smoke list below.
+3. It reports on #5: what passed, what failed, the error and the log.
+4. The dev fixes and pushes again.
+
+### Smoke list
+
+1. The installer runs; OwnStudio starts; no error dialog.
+2. New setup from the buck example; the canvas shows the plant.
+3. Simulate: the three curves appear (the shipped Python and Pulsim work).
+4. Build: the firmware compiles (PlatformIO and the toolchain work).
+5. With a Twist plugged in, unpowered: the board shows up, Upload works, the Lab reads values.
+6. The AI tab: Install and Sign in for one agent.
+
+## If the board link fails on Windows
+
+She can still use Design and Code; the Lab waits for a fix.

@@ -1,0 +1,56 @@
+# Windows rush (docs/windows-rush.md): builds the portable Windows OwnStudio on every push to windows/trial,
+# and attaches OwnStudio-windows.zip to the run. A session on a Windows machine downloads and tests it.
+name: windows-trial
+on:
+  push:
+    branches: [windows/trial]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5   # node-gyp needs a Python for the native modules
+        with:
+          python-version: '3.12'
+      - name: npm ci
+        working-directory: app
+        run: npm ci
+      - name: Plugins
+        working-directory: app/applications/electron
+        run: npm run download:plugins
+      - name: Native modules for Electron
+        working-directory: app/applications/electron
+        run: npx theia rebuild:electron
+      - name: Build (production)
+        working-directory: app
+        run: |
+          npm run build --workspace=@ownstudio/core
+          cd applications/electron && npx theia build --mode production
+      - name: Shipped tools (Python with Pulsim and PlatformIO, clangd, GCC, MinGit)
+        run: |
+          scripts/download-python.sh
+          scripts/download-clangd.sh
+          scripts/download-windows-tools.sh
+      - name: Smoke checks on the runner
+        run: |
+          py=app/applications/electron/tools/python/python.exe
+          "$py" -c "import pulsim, pulsimgui, ownstudio_lab, PySide6.QtWidgets; print('pulsim', pulsim.__version__)"
+          app/applications/electron/tools/python/Scripts/pio.exe --version
+          export PATH="$PWD/app/applications/electron/tools/gcc/bin:$PATH"
+          cd app/python && OWNSTUDIO_SETUP_READER="$PWD/../packages/ownstudio-core/lib/node/read-setup-cli.js" OWNSTUDIO_BOARDS="$PWD/../../boards" \
+            "../applications/electron/tools/python/python.exe" -P -m unittest discover -s tests -t tests -p test_simulation.py -k test_duty_slope_through_the_c_block
+      - name: Package
+        run: scripts/package-windows.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OwnStudio-windows
+          path: dist/OwnStudio-windows.zip
+          retention-days: 14

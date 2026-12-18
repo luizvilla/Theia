@@ -27,6 +27,23 @@ export function shippedPython(tools: string): string {
 }
 
 /**
+ * Windows rush: PlatformIO as the build runs it. OWNSTUDIO_PIO when set; on Windows, the pio.exe inside the shipped
+ * Python (requirements-windows.lock), since a Windows user has no PlatformIO; else pio on the PATH.
+ */
+export function pioCommand(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string {
+    if (env.OWNSTUDIO_PIO) {
+        return env.OWNSTUDIO_PIO;
+    }
+    if (platform === 'win32' && !env.OWNSTUDIO_PYTHON) {
+        const pio = toolsDirCandidates(env).map(tools => path.join(tools, 'python', 'Scripts', 'pio.exe')).find(file => fs.existsSync(file));
+        if (pio) {
+            return pio;
+        }
+    }
+    return 'pio';
+}
+
+/**
  * #54 (Q233): the Python the four services (board, procedure, setup, build) and the agents' commands run.
  * OWNSTUDIO_PYTHON when a developer sets it; else the one OwnStudio ships. Never the machine's python3: a missing
  * shipped Python gives the place it should be, so the error names it.

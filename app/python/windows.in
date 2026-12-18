@@ -1,0 +1,2 @@
+# Windows only (windows rush): PlatformIO inside the shipped Python, since a Windows user has no pio.
+platformio==6.2.0

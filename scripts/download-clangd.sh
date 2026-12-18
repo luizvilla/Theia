@@ -6,14 +6,16 @@ set -euo pipefail
 version="${CLANGD_VERSION:-23.1.0}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 dest="$here/app/applications/electron/tools/clangd"
-if [ -x "$dest/bin/clangd" ] && "$dest/bin/clangd" --version | grep -q "version $version"; then
+os=linux; exe=clangd
+case "$(uname -s)" in MINGW*|MSYS*) os=windows; exe=clangd.exe ;; esac   # Windows rush: Git Bash on Windows
+if [ -x "$dest/bin/$exe" ] && "$dest/bin/$exe" --version | grep -q "version $version"; then
     exit 0
 fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 echo "Downloading clangd $version…"
-curl -sSfL -o "$tmp/clangd.zip" "https://github.com/clangd/clangd/releases/download/$version/clangd-linux-$version.zip"
+curl -sSfL -o "$tmp/clangd.zip" "https://github.com/clangd/clangd/releases/download/$version/clangd-$os-$version.zip"
 (cd "$tmp" && unzip -q clangd.zip)
 rm -rf "$dest" && mkdir -p "$(dirname "$dest")"
 mv "$tmp/clangd_$version" "$dest"
-"$dest/bin/clangd" --version | head -1
+"$dest/bin/$exe" --version | head -1

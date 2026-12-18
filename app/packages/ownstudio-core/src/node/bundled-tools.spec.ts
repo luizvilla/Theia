@@ -4,7 +4,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { addBundledToolsToPath, ownstudioPython, shippedPython } from './bundled-tools.js';
+import { addBundledToolsToPath, ownstudioPython, pioCommand, shippedPython } from './bundled-tools.js';
 import { codeToolsStale, writeClangdConfig } from './build-service.js';
 
 test('F5: shipped tools and the ARM toolchain go on PATH, once, before what was there', () => {
@@ -121,5 +121,23 @@ test('#65: the agents\' commands run OwnStudio\'s Python; the simulator one take
         '/x/y|-m ownstudio_lab.agent_tools point Firmware Grey: another build.');
     for (const tool of ['build', 'record', 'flash', 'run']) {
         assert.equal(execFileSync(path.join(dir, `ownstudio-${tool}`), { encoding: 'utf8' }).trim(), `/x/y|-m ownstudio_lab.agent_tools ${tool}`);
+    }
+});
+
+test('Windows rush: PlatformIO is OWNSTUDIO_PIO, else on Windows the shipped Python\'s pio.exe, else pio', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ownstudio-pio-'));
+    const tools = path.join(root, 'tools');
+    const pio = path.join(tools, 'python', 'Scripts', 'pio.exe');
+    fs.mkdirSync(path.dirname(pio), { recursive: true });
+    fs.writeFileSync(pio, '');
+    try {
+        assert.equal(pioCommand({ OWNSTUDIO_PIO: '/x/pio', OWNSTUDIO_TOOLS: tools }, 'win32'), '/x/pio');
+        assert.equal(pioCommand({ OWNSTUDIO_TOOLS: tools }, 'win32'), pio);
+        assert.equal(pioCommand({ OWNSTUDIO_TOOLS: tools }, 'linux'), 'pio', 'Linux keeps the pio on the PATH');
+        assert.equal(pioCommand({ OWNSTUDIO_TOOLS: tools, OWNSTUDIO_PYTHON: '/dev/python' }, 'win32'), 'pio',
+            'a developer\'s own Python brings its own pio');
+        assert.equal(pioCommand({ OWNSTUDIO_TOOLS: path.join(root, 'none') }, 'win32'), 'pio');
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
     }
 });

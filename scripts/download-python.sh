@@ -14,6 +14,7 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 dest="${OWNSTUDIO_PYTHON_DEST:-$here/app/applications/electron/tools/python}"
 lock="$here/app/python/requirements.lock"
+windows=false
 
 python_version="3.12.16"
 release="20261215"
@@ -21,6 +22,12 @@ case "$(uname -s)-$(uname -m)" in
     Linux-x86_64)
         triple="x86_64-unknown-linux-gnu"
         sha256="482ab7e324d42b0701f9ae88a8a86e9591b84a9a89d69e91d760796474609aad" ;;
+    MINGW64*-x86_64|MSYS*-x86_64)
+        # Windows rush: Git Bash on Windows. PlatformIO comes inside this Python (requirements-windows.lock).
+        windows=true
+        lock="$here/app/python/requirements-windows.lock"
+        triple="x86_64-pc-windows-msvc"
+        sha256="51ce1061f62891598a63d3adefd55d4e6381ac82f2d2dbc7fe352511789831da" ;;
     *)  echo "download-python.sh: no pinned Python for $(uname -s) $(uname -m) yet" >&2; exit 1 ;;
 esac
 archive="cpython-$python_version+$release-$triple-install_only_stripped.tar.gz"
@@ -28,14 +35,20 @@ url="https://github.com/astral-sh/python-build-standalone/releases/download/$rel
 
 if [ "${1:-}" = "--lock" ]; then
     cd "$here/app/python"
-    exec uv pip compile pyproject.toml build.in --generate-hashes --python-version 3.12 \
+    uv pip compile pyproject.toml build.in --generate-hashes --python-version 3.12 \
         --python-platform x86_64-manylinux_2_34 \
         --no-emit-package pyside6 --no-emit-package pyside6-addons \
         --no-emit-package pyside6-webengine --no-emit-package pyside6-pdf \
         --custom-compile-command "scripts/download-python.sh --lock" -o requirements.lock
+    uv pip compile pyproject.toml build.in windows.in --generate-hashes --python-version 3.12 \
+        --python-platform x86_64-pc-windows-msvc \
+        --no-emit-package pyside6 --no-emit-package pyside6-addons \
+        --no-emit-package pyside6-webengine --no-emit-package pyside6-pdf \
+        --custom-compile-command "scripts/download-python.sh --lock" -o requirements-windows.lock
+    exit 0
 fi
 
-python="$dest/bin/python3"
+if $windows; then python="$dest/python.exe"; site="Lib/site-packages"; else python="$dest/bin/python3"; site="lib/python3.12/site-packages"; fi
 # What the folder was made from: the Python, the lock, and ownstudio_lab's sources.
 stamp="$( { echo "$archive $sha256"; cat "$lock";
             find "$here/app/python/ownstudio_lab" "$here/app/python/pyproject.toml" "$here/scripts/trim-pyside6.py" -type f \
@@ -54,22 +67,24 @@ if [ ! -x "$python" ] || [ "$(cat "$dest/.ownstudio-stamp" 2>/dev/null)" != "$st
         mv "$cache/$archive.part" "$cache/$archive"
     fi
     tar -xzf "$cache/$archive" -C "$tmp"          # gives python/
-    "$tmp/python/bin/python3" -m pip install --quiet --disable-pip-version-check --no-warn-script-location \
+    if $windows; then py="$tmp/python/python.exe"; else py="$tmp/python/bin/python3"; fi
+    "$py" -m pip install --quiet --disable-pip-version-check --no-warn-script-location \
         --no-deps --require-hashes --only-binary :all: -r "$lock"
-    "$tmp/python/bin/python3" -m pip install --quiet --disable-pip-version-check --no-warn-script-location \
+    "$py" -m pip install --quiet --disable-pip-version-check --no-warn-script-location \
         --no-deps --no-build-isolation --no-index "$here/app/python"
     rm -rf "$here/app/python/build"             # setuptools' work folder
     # What PulsimGui does not use: Qt Quick, QML, Designer, the Qt tools (scripts/trim-pyside6.py), and the
     # packages' own test suites.
-    "$tmp/python/bin/python3" -I "$here/scripts/trim-pyside6.py"
-    find "$tmp/python/lib/python3.12/site-packages" -depth -type d \( -name tests -o -name test \) -exec rm -rf {} +
+    $windows || "$py" -I "$here/scripts/trim-pyside6.py"   # reads ldd: Linux only
+    find "$tmp/python/$site" -depth -type d \( -name tests -o -name test \) -not -path "*/platformio/*" -exec rm -rf {} +
     # Byte-code is written where Python first runs: the installed folder may be read-only.
-    "$tmp/python/bin/python3" -m compileall -q -j 0 "$tmp/python/lib" >/dev/null || true
+    "$py" -m compileall -q -j 0 "$tmp/python/$(dirname "$site")" >/dev/null || true
     echo "$stamp" > "$tmp/python/.ownstudio-stamp"
     rm -rf "$dest" && mkdir -p "$(dirname "$dest")"
     mv "$tmp/python" "$dest"
 fi
 "$python" -c 'import pulsim, pulsimgui, ownstudio_lab, PySide6.QtWidgets; print("Python", __import__("sys").version.split()[0], "with Pulsim", pulsim.__version__)'
+$windows && "$python" -m platformio --version
 echo "  $(du -sh "$dest" | cut -f1) in $dest"
 
 if [ "${1:-}" = "--check" ]; then

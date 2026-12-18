@@ -269,6 +269,9 @@ RESUME_DEFAULTS = pathlib.Path(__file__).with_name("cblock_resume.cpp")
 
 # Every call of the control code is found when the C-Block is linked, not when the simulator loads it.
 NO_UNDEFINED = [] if sys.platform == "darwin" else ["-Wl,--no-undefined"]
+# Windows rush: MinGW's runtime goes inside the DLL, so loading it needs no libstdc++-6.dll on the DLL path.
+if os.name == "nt":
+    NO_UNDEFINED += ["-static"]
 
 
 def _missing_calls(text: str) -> str | None:
