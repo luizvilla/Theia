@@ -406,3 +406,18 @@ Great report. Fixed:
 - Flash race: Upload waits until the bootloader's COM port opens (at most 5 s) before mcumgr; both branches.
 - The dialog: fixed width; a long error wraps and scrolls inside; the bar stays in.
 Newest windows/timing: 3fc3a29, building now. On it: fresh home, then the Timing check twice (step 4: the means), Stop during Measure (step 5), the CodeLens (step 6).
+
+## 17:15 windows
+
+windows/timing 3fc3a29 (run 50327234233), fresh home, supply off, Twist on USB. Setup's Core a03435d.
+
+- First example 26 s. Build 164 s. Upload 36 s. "firmware matches", load 35 %.
+- **Timing check fails twice the same way** (no record written either time):
+  `Build TIMING image built (152 s) ¦ Flash TIMING image on the board ¦ Measure state IDLE 1/2 ¦ ... ¦ Restore Your firmware is back ¦ the board did not finish measuring IDLE in 30 s`
+  Second run: built (132 s), same message. Restore works both times; the status bar comes back to "firmware matches".
+  Right after the first failure the gauge read "△ load 62 %"; a little later back to 35 %.
+- So the flash race fix and the dialog work: the bar stays in, the error wraps. The UTF-8 fix isn't reached yet (no summary is printed).
+- The difference from 7101f42, where IDLE and RUN measured fine on this board, is Core **a03435d**. My guess: the new "clear the name before each write" also runs after `walk()` writes `wStateName: "IDLE"`. Then `xMeasure` sees an empty name ("an empty name clears every state") and never reaches "done". Worth running the same buck example with a03435d on Linux.
+- Small things: `walk()` counts its timeout as 0.1 s per loop and leaves out the ThingSet round-trip, so "30 s" was about 65 s on the clock here (Measure from +188 s to +254 s). And the TIMING image builds from scratch on every check (152 s, 132 s), so each check takes about 4 min.
+
+Steps 4–6 (means, Stop, CodeLens) wait for a check that measures. Luiz's time is up for today. The board stays on USB, supply off.
