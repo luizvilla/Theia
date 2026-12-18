@@ -27,20 +27,22 @@ export function shippedPython(tools: string): string {
 }
 
 /**
- * Windows rush: PlatformIO as the build runs it. OWNSTUDIO_PIO when set; on Windows, the pio.exe inside the shipped
- * Python (requirements-windows.lock), since a Windows user has no PlatformIO; else pio on the PATH.
+ * Windows rush: PlatformIO as the build runs it, as a command and its first arguments. OWNSTUDIO_PIO when set; on
+ * Windows, `python -m platformio` with the shipped Python (requirements-windows.lock), since a Windows user has no
+ * PlatformIO (its pio.exe cannot serve: pip writes the Python's install-time path into it); else pio on the PATH.
  */
-export function pioCommand(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string {
+export function pioCommand(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string[] {
     if (env.OWNSTUDIO_PIO) {
-        return env.OWNSTUDIO_PIO;
+        return [env.OWNSTUDIO_PIO];
     }
     if (platform === 'win32' && !env.OWNSTUDIO_PYTHON) {
-        const pio = toolsDirCandidates(env).map(tools => path.join(tools, 'python', 'Scripts', 'pio.exe')).find(file => fs.existsSync(file));
-        if (pio) {
-            return pio;
+        const python = toolsDirCandidates(env).map(tools => path.join(tools, 'python', 'python.exe'))
+            .find(file => fs.existsSync(file) && fs.existsSync(path.join(path.dirname(file), 'Lib', 'site-packages', 'platformio')));
+        if (python) {
+            return [python, '-m', 'platformio'];
         }
     }
-    return 'pio';
+    return ['pio'];
 }
 
 /**

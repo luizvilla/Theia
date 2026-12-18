@@ -120,7 +120,9 @@ export function byteProgress(text: string): { current: number; total: number } |
 export class BuildServiceImpl implements BuildService {
     protected client: BuildClient | undefined;
 
-    protected get pio(): string { return pioCommand(); }
+    /** Windows rush: PlatformIO's command; its first arguments are in pioArgs (`-m platformio` on Windows). */
+    protected get pio(): string { return pioCommand()[0]; }
+    protected get pioArgs(): string[] { return pioCommand().slice(1); }
     // OWNSTUDIO_BUILD_PYTHON: a test's stand-in for the flash tool (tools/storyboard-shots' fake-flash), not a second Python.
     protected get python(): string { return process.env.OWNSTUDIO_BUILD_PYTHON || ownstudioPython(); }
 
@@ -171,10 +173,10 @@ export class BuildServiceImpl implements BuildService {
         await fs.promises.writeFile(header, this.header(identity));
         await fs.promises.writeFile(identityScript(header), IDENTITY_SCRIPT);
         await this.syncLibraries(folder);
-        this.emit('build', `> ${this.pio} run`);
+        this.emit('build', '> pio run');
         const generated = await this.snapshotGeneratedCoreFiles(folder);
         try {
-            await this.run('build', this.pio, ['run'], folder, this.buildEnv(header));
+            await this.run('build', this.pio, [...this.pioArgs, 'run'], folder, this.buildEnv(header));
         } catch (error) {
             // #107: a module of PlatformIO's store left half installed fails every build: say so, and offer Repair.
             const damaged = damagedModule((error as { lines?: string[] }).lines ?? []);
@@ -259,7 +261,7 @@ export class BuildServiceImpl implements BuildService {
         const started = Date.now();
         this.emit('index', 'Code tools: indexing the build for Ctrl+click, completion and hover (about 2 min, in the background)…');
         // #107: in its own process group, so that stopping it stops what it started (git, cmake) too.
-        const child = spawn(this.pio, ['run', '--target', 'compiledb'], {
+        const child = spawn(this.pio, [...this.pioArgs, 'run', '--target', 'compiledb'], {
             cwd: folder, env: { ...process.env, ...this.buildEnv(header) }, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
         });
         let closed!: () => void;
@@ -325,12 +327,12 @@ export class BuildServiceImpl implements BuildService {
 
     async clean(folder: string): Promise<void> {
         this.validate(folder);
-        this.emit('clean', `> ${this.pio} run --target clean`);
+        this.emit('clean', '> pio run --target clean');
         // As a build does: an index still running would write into .pio/ownstudio after it is emptied.
         await this.stopCodeTools();
         const generated = await this.snapshotGeneratedCoreFiles(folder);
         try {
-            await this.run('clean', this.pio, ['run', '--target', 'clean'], folder);
+            await this.run('clean', this.pio, [...this.pioArgs, 'run', '--target', 'clean'], folder);
         } finally {
             await this.restoreGeneratedCoreFiles(folder, generated);
         }
@@ -371,7 +373,7 @@ export class BuildServiceImpl implements BuildService {
     }
 
     async serialCommand(): Promise<SerialCommand> {
-        return { command: this.pio, args: ['device', 'monitor'] };
+        return { command: this.pio, args: [...this.pioArgs, 'device', 'monitor'] };
     }
 
     protected validate(folder: string): void {

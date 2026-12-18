@@ -124,19 +124,19 @@ test('#65: the agents\' commands run OwnStudio\'s Python; the simulator one take
     }
 });
 
-test('Windows rush: PlatformIO is OWNSTUDIO_PIO, else on Windows the shipped Python\'s pio.exe, else pio', () => {
+test('Windows rush: PlatformIO is OWNSTUDIO_PIO, else on Windows the shipped Python with -m platformio, else pio', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ownstudio-pio-'));
     const tools = path.join(root, 'tools');
-    const pio = path.join(tools, 'python', 'Scripts', 'pio.exe');
-    fs.mkdirSync(path.dirname(pio), { recursive: true });
-    fs.writeFileSync(pio, '');
+    const python = path.join(tools, 'python', 'python.exe');
+    fs.mkdirSync(path.join(tools, 'python', 'Lib', 'site-packages', 'platformio'), { recursive: true });
+    fs.writeFileSync(python, '');
     try {
-        assert.equal(pioCommand({ OWNSTUDIO_PIO: '/x/pio', OWNSTUDIO_TOOLS: tools }, 'win32'), '/x/pio');
-        assert.equal(pioCommand({ OWNSTUDIO_TOOLS: tools }, 'win32'), pio);
-        assert.equal(pioCommand({ OWNSTUDIO_TOOLS: tools }, 'linux'), 'pio', 'Linux keeps the pio on the PATH');
-        assert.equal(pioCommand({ OWNSTUDIO_TOOLS: tools, OWNSTUDIO_PYTHON: '/dev/python' }, 'win32'), 'pio',
+        assert.deepEqual(pioCommand({ OWNSTUDIO_PIO: '/x/pio', OWNSTUDIO_TOOLS: tools }, 'win32'), ['/x/pio']);
+        assert.deepEqual(pioCommand({ OWNSTUDIO_TOOLS: tools }, 'win32'), [python, '-m', 'platformio']);
+        assert.deepEqual(pioCommand({ OWNSTUDIO_TOOLS: tools }, 'linux'), ['pio'], 'Linux keeps the pio on the PATH');
+        assert.deepEqual(pioCommand({ OWNSTUDIO_TOOLS: tools, OWNSTUDIO_PYTHON: '/dev/python' }, 'win32'), ['pio'],
             'a developer\'s own Python brings its own pio');
-        assert.equal(pioCommand({ OWNSTUDIO_TOOLS: path.join(root, 'none') }, 'win32'), 'pio');
+        assert.deepEqual(pioCommand({ OWNSTUDIO_TOOLS: path.join(root, 'none') }, 'win32'), ['pio']);
     } finally {
         fs.rmSync(root, { recursive: true, force: true });
     }

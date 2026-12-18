@@ -43,7 +43,7 @@ jobs:
         run: |
           py=app/applications/electron/tools/python/python.exe
           "$py" -c "import pulsim, pulsimgui, ownstudio_lab, PySide6.QtWidgets; print('pulsim', pulsim.__version__)"
-          app/applications/electron/tools/python/Scripts/pio.exe --version
+          "$py" -m platformio --version
           export PATH="$PWD/app/applications/electron/tools/gcc/bin:$PATH"
           cd app/python && OWNSTUDIO_SETUP_READER="$PWD/../packages/ownstudio-core/lib/node/read-setup-cli.js" OWNSTUDIO_BOARDS="$PWD/../../boards" \
             "../applications/electron/tools/python/python.exe" -P -m unittest discover -s tests -t tests -p test_simulation.py -k test_duty_slope_through_the_c_block
