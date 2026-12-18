@@ -25,7 +25,7 @@ RUNTIME = importlib.util.find_spec("pulsim") and importlib.util.find_spec("pulsi
 @unittest.skipUnless(RUNTIME, "pulsim and pulsimgui are installed by the OwnStudio bundle")
 class NativePlant(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=os.name == "nt")  # Windows keeps a loaded DLL
         self.setup = pathlib.Path(self.tmp.name)
         plant = self.setup / "ownstudio" / "plant"
         source = self.setup / "src"
