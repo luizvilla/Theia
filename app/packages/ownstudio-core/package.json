@@ -13,7 +13,8 @@
   "theiaExtensions": [
     {
       "frontend": "lib/browser/ownstudio-frontend-module",
-      "backend": "lib/node/ownstudio-backend-module"
+      "backend": "lib/node/ownstudio-backend-module",
+      "electronMain": "lib/electron-main/ownstudio-electron-main-module"
     }
   ],
   "dependencies": {
