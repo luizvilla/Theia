@@ -30,6 +30,13 @@ class Discovery(unittest.TestCase):
         self.assertTrue(boards[1].in_bootloader)
 
 
+    def test_windows_bootloader_without_product_name(self):
+        # Windows rush: pyserial has no product on Windows; the bootloader shows one port, the application two.
+        self.assertTrue(Board("5843500300320046", "", {"x.0": "COM5"}).in_bootloader)
+        self.assertFalse(Board("5843500300320046", "", {"x.0": "COM5", "x.2": "COM3"}).in_bootloader)
+        self.assertFalse(Board("5843500300320046", "TWIST_V1_4_2", {"x.0": "COM5"}).in_bootloader)
+
+
 class Flashing(unittest.TestCase):
     def setUp(self):
         self.dir = pathlib.Path(tempfile.mkdtemp())

@@ -23,7 +23,9 @@ class Board:
 
     @property
     def in_bootloader(self):
-        return self.product == BOOTLOADER_PRODUCT
+        # Windows rush: pyserial gives no product name on Windows; MCUboot's serial recovery has one CDC port, the
+        # application two (console and ThingSet), so one port and no name is the bootloader.
+        return self.product == BOOTLOADER_PRODUCT or (not self.product and len(self.ports) == 1)
 
     @property
     def console(self):
