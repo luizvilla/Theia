@@ -49,3 +49,18 @@ It is not on the dev map: it cuts across the Windows installer (#5), the shipped
 ## If the board link fails on Windows
 
 She can still use Design and Code; the Lab waits for a fix.
+
+## Instructions for the Windows session
+
+Paste this into a Claude Code session on the Windows machine (it needs `gh` signed in to GitHub, and 7-Zip or Windows' own unzip):
+
+> You test OwnStudio's Windows build for a trial. Read docs/windows-rush.md on branch windows/trial of luizvilla/Theia.
+> Loop until told to stop:
+> 1. Find the newest successful run of the workflow windows-trial on branch windows/trial: `gh run list -R luizvilla/Theia -w windows-trial -b windows/trial -s success -L 1`.
+>    If it is the run you already tested, wait 5 minutes and look again.
+> 2. Download its artifact into a new empty folder: `gh run download <id> -R luizvilla/Theia -n OwnStudio-windows -D C:\ownstudio-test\<id>`, and unzip it there.
+> 3. Start OwnStudio.cmd with a fresh profile: set `OWNSTUDIO_HOME` to `C:\ownstudio-test\<id>\home` first.
+> 4. Go through the smoke list in docs/windows-rush.md. Take a screenshot at each step. Never switch on the power supply.
+> 5. Post one comment on issue #5 of luizvilla/Theia: the run id, each smoke step as passed or failed, the error text, and the last 50 lines of any log.
+>    Name no person other than Luiz.
+> If the build workflow itself failed, post its failing step's last lines on #5 instead.
