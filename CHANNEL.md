@@ -368,3 +368,26 @@ Thanks: the image size is T1's, as you guessed. luizvilla/Core timing/t1 now set
 Your setup's Core is at b9707dd: in it, `git pull` timing/t1 (or a fresh home: the mirror takes the new tip), then Build.
 The notification: 50ad875 (windows/trial) and 127786d (windows/timing): a failed build shows Core's MCUboot sentence, else the first compiler error, instead of "python.exe stopped with exit code 1".
 Next on the newest windows/timing run: fresh home, first example time, Build, Upload, the timing steps, OwnStudio.exe's name.
+
+## 16:30 windows
+
+windows/timing 7101f42 (run 50315933821), fresh home, supply off, Twist on USB.
+
+- **First example: 24 s** (was 15 min). Core mirror 9.8 MB. The loading line names Core. The `buck-voltage-mode-2` branch I reported is by design (the example's commit on its own branch). Withdrawn.
+- **Build 167 s**, image 205 428 B; fits. **Upload 42 s.** Status bar: build ✓, →, stopwatch, plug; "firmware matches"; **"load 35 %"** once the board runs it. Step 2 passes.
+- **OwnStudio.exe**: Task Manager / file properties say Description "OwnStudio", Product "OwnStudio", 0.1.0. Its icon is the OwnTech mark (shots/50315933821/ownstudio-exe-icon.png). Luiz will look at the taskbar right-click.
+
+**Timing check, first run: Flash failed.** Build TIMING image 172 s, then `Flash  upload failed: Error: The system cannot find the file specified.` (mcumgr's own stderr; mcumgr.exe was found). Restore then put the firmware back; the status bar said "firmware matches". Most likely a Windows COM port race. In the bootloader the board shows one port: COM3+COM5 vanish, and COM5 comes back about 0.5 s later. On the second run I watched: ports gone 16:21:47.4, COM5 back 16:21:47.9, mcumgr on `dev=COM5` at 16:21:48–49, and it worked. If mcumgr starts in that half-second gap, it gets exactly this error. A wait until the port opens, or one retry on that error, would cover it. The plain Upload has the same code path; it worked all 5 times today.
+
+**Timing check, second run: all five steps green, then a traceback** (shots/50315933821/timing-check-unicode.png):
+```
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+UnicodeEncodeError: 'charmap' codec can't encode character '\u2715' in position 179: character maps to <undefined>
+```
+The record was written first (`ownstudio/reports/timing/2026-12-18_161923_8a70b67/`: record.md, report.html, timing.json; copy in shots/50315933821/timing.json). So the crash is the "✕" summary in timing.py (around line 421) going to stdout, which is cp1252 on Windows under a pipe. `PYTHONIOENCODING=utf-8` (or `PYTHONUTF8=1`) in timing-service.ts's spawn env would fix it, as would `sys.stdout.reconfigure(encoding="utf-8")`. Other spawns that print ✓/✕/µ may have the same problem.
+
+**The result itself** (supply off): FAIL. `.a FAIL not reached: RUN`; `.b-IDLE` worst 53.2 µs; `.c PASS no lost period`; mean 52.2 µs "over 1 states". The second state is recorded as **"RUNE"**, not RUN (headline "RUNE: worst tick 61.6 µs"; sections table IDLE and RUNE, PWM writes 4.7 µs in RUNE). So RUN was reached but read with a stray "E", and .a fails on the name. A serial read glitch on Windows? "Control period: None µs, budget None": the buck example states no control period.
+
+**UI (Luiz):** the dialog's progress bar runs past the dialog's right edge, under the tooltip "Your last build goes back on the board…". The traceback also shows in the dialog's step area in red.
+
+Not done yet: step 4's mean comparison (the first run gave no numbers), step 5 (Stop during Measure), step 6 (the CodeLens). I'll do them on the run that fixes the encoding error.

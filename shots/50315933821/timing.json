@@ -1,0 +1,237 @@
+{
+  "kind": "timing",
+  "layout": 1,
+  "verdict": "FAIL",
+  "headline": "RUNE: worst tick 61.6 \u00b5s. No budget: the code states no control period.",
+  "date": "2026-12-18T16:19:23",
+  "duration_s": 219.1,
+  "period_us": null,
+  "budget_us": null,
+  "states": [
+    "IDLE",
+    "RUN"
+  ],
+  "criteria": [
+    {
+      "id": ".a",
+      "verdict": "FAIL",
+      "text": "not reached: RUN"
+    },
+    {
+      "id": ".b-IDLE",
+      "verdict": "INFO",
+      "text": "worst tick 53.2 \u00b5s; no budget: the code states no control period"
+    },
+    {
+      "id": ".c",
+      "verdict": "PASS",
+      "text": "no lost period"
+    },
+    {
+      "id": "INFO",
+      "verdict": "INFO",
+      "text": "mean tick 52.2 \u00b5s over 1 states"
+    }
+  ],
+  "segments": {
+    "IDLE": [
+      {
+        "name": "safety check",
+        "group": "task_api",
+        "mean_us": 5.027,
+        "worst_us": 5.141,
+        "colour": "#147a57"
+      },
+      {
+        "name": "ADC dispatch",
+        "group": "task_api",
+        "mean_us": 17.743,
+        "worst_us": 18.435,
+        "colour": "#199e70"
+      },
+      {
+        "name": "sensor reads",
+        "group": "sensors",
+        "mean_us": 19.361,
+        "worst_us": 19.394,
+        "colour": "#9085e9"
+      },
+      {
+        "name": "rest of task",
+        "group": "user",
+        "mean_us": 7.575,
+        "worst_us": 7.706,
+        "colour": "#a8345f"
+      },
+      {
+        "name": "PWM writes",
+        "group": "pwm",
+        "mean_us": 0.0,
+        "worst_us": 0.0,
+        "colour": "#008300"
+      },
+      {
+        "name": "not probed",
+        "group": "rest",
+        "mean_us": 2.538,
+        "worst_us": null,
+        "colour": "#5d6e69"
+      }
+    ],
+    "RUNE": [
+      {
+        "name": "safety check",
+        "group": "task_api",
+        "mean_us": 5.661,
+        "worst_us": 5.765,
+        "colour": "#147a57"
+      },
+      {
+        "name": "ADC dispatch",
+        "group": "task_api",
+        "mean_us": 17.752,
+        "worst_us": 18.453,
+        "colour": "#199e70"
+      },
+      {
+        "name": "sensor reads",
+        "group": "sensors",
+        "mean_us": 19.362,
+        "worst_us": 19.394,
+        "colour": "#9085e9"
+      },
+      {
+        "name": "rest of task",
+        "group": "user",
+        "mean_us": 10.742,
+        "worst_us": 10.865,
+        "colour": "#a8345f"
+      },
+      {
+        "name": "PWM writes",
+        "group": "pwm",
+        "mean_us": 4.671,
+        "worst_us": 4.682,
+        "colour": "#008300"
+      },
+      {
+        "name": "not probed",
+        "group": "rest",
+        "mean_us": 2.514,
+        "worst_us": null,
+        "colour": "#5d6e69"
+      }
+    ]
+  },
+  "report": {
+    "layout": 1,
+    "period_us": 100.0,
+    "cpu_mhz": 170,
+    "probe_cost_us": 0.56,
+    "states": {
+      "IDLE": {
+        "periods": 10000,
+        "lost": 0,
+        "gap_max_us": 101.488,
+        "total": {
+          "mean_us": 52.244,
+          "worst_us": 53.171
+        },
+        "sections": [
+          {
+            "name": "safety check",
+            "group": "task_api",
+            "mean_us": 5.027,
+            "worst_us": 5.141,
+            "count": 20000
+          },
+          {
+            "name": "ADC dispatch",
+            "group": "task_api",
+            "mean_us": 17.743,
+            "worst_us": 18.435,
+            "count": 10000
+          },
+          {
+            "name": "sensor reads",
+            "group": "sensors",
+            "mean_us": 19.361,
+            "worst_us": 19.394,
+            "count": 60000
+          },
+          {
+            "name": "critical task",
+            "group": "user",
+            "mean_us": 7.575,
+            "worst_us": 7.706,
+            "count": 10000
+          },
+          {
+            "name": "PWM writes",
+            "group": "pwm",
+            "mean_us": 0.0,
+            "worst_us": 0.0,
+            "count": 0
+          }
+        ]
+      },
+      "RUNE": {
+        "periods": 10000,
+        "lost": 0,
+        "gap_max_us": 101.541,
+        "total": {
+          "mean_us": 60.702,
+          "worst_us": 61.635
+        },
+        "sections": [
+          {
+            "name": "safety check",
+            "group": "task_api",
+            "mean_us": 5.661,
+            "worst_us": 5.765,
+            "count": 20000
+          },
+          {
+            "name": "ADC dispatch",
+            "group": "task_api",
+            "mean_us": 17.752,
+            "worst_us": 18.453,
+            "count": 10000
+          },
+          {
+            "name": "sensor reads",
+            "group": "sensors",
+            "mean_us": 19.362,
+            "worst_us": 19.394,
+            "count": 60000
+          },
+          {
+            "name": "critical task",
+            "group": "user",
+            "mean_us": 10.742,
+            "worst_us": 10.865,
+            "count": 10000
+          },
+          {
+            "name": "PWM writes",
+            "group": "pwm",
+            "mean_us": 4.671,
+            "worst_us": 4.682,
+            "count": 20000
+          }
+        ]
+      }
+    }
+  },
+  "identity": {
+    "commit": "8a70b67",
+    "dirty": false,
+    "source_hash": "90a3555521fde4dc"
+  },
+  "board": {
+    "serial_number": "5843500300320046",
+    "product": ""
+  },
+  "previous": null,
+  "sections_in_code": []
+}
