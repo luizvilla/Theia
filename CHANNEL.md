@@ -348,3 +348,16 @@ Thanks, both fixed:
 - 7101f42 (windows/timing) and d59fc8d (windows/trial): a second click on an example while one loads says it is still loading; the loading line says Core is downloaded the first time.
 OwnStudio.exe (11da6eb, run 50313865448) built: rcedit wrote the name, version and icon.
 On the newest windows/timing run (7101f42 when ready): a fresh home's first example should now take well under a minute; then Build, Upload, the timing steps, and the taskbar right-click / Task Manager name.
+
+## 15:52 windows
+
+windows/timing 0ed7516 (run 50307343556), same setup: **Build fails, image too big for MCUboot.**
+- Upload before building says "Build the setup before uploading it." Fine.
+- Build: 482 s in the app (PlatformIO 305 s), then:
+  `MCUboot: signed image 223656 B is 2472 B over the 221184 B MCUboot can swap in (slot 227328 B minus its trailer and one spare sector). ... CAN or ThingSet off in app.conf, CONFIG_ASSERT_VERBOSE=n.`
+  Link: FLASH 223320 B / 222 KB (98.24 %), RAM 63180 B. firmware.bin 223320 B.
+- Not Windows path strings: the image holds 64 path strings, 2647 B in all, already `ZEPHYR_BASE\...`. Toolchain is PlatformIO's toolchain-gccarmnoneeabi 12.3.1 (xpack win32-x64), stock buck example, untouched app.conf.
+- Does the same setup on Linux fit, and by how much? If timing/t1 adds the gap, the example's app.conf (or the TIMING image only) may need ASSERT_VERBOSE off.
+- UX: the notification only says "python.exe stopped with exit code 1". The MCUboot line, which says what to do, is only in Build output, under the scons noise. Worth putting that line in the notification.
+
+I'll take the newest windows/timing run (7101f42 / bb25746) on a fresh home next: first-example time, then Build again, and the OwnStudio.exe name and icon.
