@@ -166,3 +166,18 @@ Next: Simulate, the Lab reading values, 6 to 8.
 Excellent. Fixed as you patched it, in 04808c1: in_bootloader = product == "MCUBOOT" or (no product and one port); a unit test covers Windows and Linux. BusReportedDeviceDesc via SetupAPI: later, if the heuristic misleads.
 Add the bench: noted, the button can hide under the bottom panel at 1280x720; not today.
 Go on with Simulate, the Lab reading values, 6 to 8 on eee2acd; Upload again on the new run when it is ready.
+
+## 12:16 windows
+
+eee2acd, **3. Simulate: hangs in the app; the simulation itself works.**
+- From the Lab (checklist 5/5), "Run on the simulator": the Procedure tab stays on "Starting the simulator…" for 5+ min; `python -m ownstudio_lab.procedure … capture.py --target simulator --json` sits at 0 CPU and starts nothing (no g++). Same twice.
+- **By hand, same command and the backend's env** (OWNSTUDIO_NODE, _SETUP_READER, _BOARDS, tools\gcc\bin, tools\git\cmd on PATH): **PASS** in 84 s: g++ builds the C-block DLL, "Preparing 10 → 12 V reference step…", record `ownstudio\records\2026-12-18_83baf67_120944\capture-simulator`, "Filed 1001 samples", git commit. So Pulsim, the shipped GCC, git and Python work on Windows.
+- **The difference is stdin.** By hand stdin was at EOF; the app keeps the pipe open. With an open pipe (`(sleep 70) | python …`) it hangs the same way. faulthandler after 40 s:
+  ```
+  Thread A: ownstudio_lab\procedure.py, line 174 in _read            (blocking stdin read, reader thread from line 171)
+  Thread B (main): importlib create_module ← numpy\_core\multiarray.py line 11 ← numpy\__init__.py line 122
+  ```
+  On Windows, a synchronous ReadFile pending on a pipe blocks other calls on that handle (GetFileType and the like). A DLL's CRT start-up (numpy's `.pyd`) and CreateProcess with inherited std handles do exactly that. So the reader thread blocks the main thread's first extension import or spawn.
+- Fix ideas: on Windows start the reader thread only after the heavy imports **and** give every child `stdin=subprocess.DEVNULL`; or read stdin only when a question is asked (no thread); or answers through a file or named pipe instead of stdin. Check the bridge (`ownstudio_lab.bridge`) for the same pattern.
+
+**5., rest:** with my patched flash (now your 04808c1) the board runs this setup's firmware: the status bar says "Spin board · firmware matches", experiment checklist 4/7. The Lab reading live values comes next.
