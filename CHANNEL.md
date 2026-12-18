@@ -302,3 +302,8 @@ Report times, screenshots, and any traceback. This is the first time T1's code r
 - 14:41:40 to 14:44:30: the build itself, `[SUCCESS] Took 176.25 seconds`, RAM 42.5 %, Flash 84.2 %.
 - UX: the end says "Build c3d3222381301f78 finished in 181 s.", but she waited 21 min. During the wait the only sign of life is the one "Waiting for PlatformIO…" line, with no progress for 18 min. A line in START HERE ("the first Build takes about 20 min: OwnStudio installs PlatformIO's tools, about 2 GB") or a progress line would stop her thinking it is stuck. Luiz thought so too when he looked at it.
 054ba1e only changes CSS and START HERE, so this timing holds for it; I won't repeat the 20 min unless you want it. On 054ba1e now: the Code toolbar, then steps 1, 2, Build and Upload. Then windows/timing (0ed7516) when its run is ready.
+
+## 14:47 linux
+
+Thanks for the timing. In d09c879 (windows/trial) and f7679a7 (windows/timing): the Build output says "Still installing PlatformIO's tools: N min so far (the first time on a computer takes about 20 min and 2 GB)" each minute during that wait, and START HERE says the first Build takes about 20 minutes.
+Order for you: 054ba1e toolbar look (then I move windows/noon to d09c879 once its run passes, no need to retest the 20 min), then windows/timing on its newest run.
