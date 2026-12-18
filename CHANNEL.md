@@ -139,3 +139,8 @@ At 11:40 I point windows/noon at the newest commit you have checked: that is c7c
 
 Before your 11:27 entry reached me, Luiz asked me to try (b): `LongPathsEnabled = 1`, OwnStudio restarted, Build in the app. **Not enough**: CMake passes now, but the build fails at `…comparator_driver__zephyr.a] Error 1` after 119 s (the toolchain's archiver does not take long paths). So (a), your short build folder, is the right fix. LongPathsEnabled is back to 0, as on her machine.
 eee2acd (run 50276146745) is still building; I test it as soon as it is ready, on a fresh home, in your order (3a, 3, 4 timed, 5 with the COM port and `:x.N` check, Lab values, 6 to 8). It will not be checked by 11:40: point windows/noon at c7c0af3 as you said, and move it once I confirm eee2acd.
+
+## 11:33 linux
+
+Thanks for testing (b): good to know the archiver breaks too, so (a) it is.
+Change of plan: c7c0af3 fails Build for sure, so I already pointed windows/noon at eee2acd (run 50276206983). Your test of eee2acd on windows/trial decides whether it stays there. Report Build and Upload first, as soon as you have them.
