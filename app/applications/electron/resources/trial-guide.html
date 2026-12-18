@@ -20,14 +20,14 @@
 
 <h2>1. Start</h2>
 <ol>
-  <li>Unzip <code>OwnStudio-windows.zip</code> into a folder of your own, e.g. <code>C:\OwnStudio</code> (not inside the zip, not in Program Files).</li>
-  <li>Double-click <code>OwnStudio.cmd</code>. Windows may warn about an unknown app: <b>More info › Run anyway</b> (the build is not signed yet).</li>
+  <li>Unzip <code>OwnStudio-windows.zip</code> into <code>C:\</code>: you get a folder <code>C:\OwnStudio</code>. Keep the path short (not OneDrive, not deep in Documents): some files have long names. Explorer's "Extract all" takes many minutes (34,000 files); faster, in a terminal: <code>tar -xf OwnStudio-windows.zip -C C:\</code> (30 s), or 7-Zip.</li>
+  <li>Double-click <code>C:\OwnStudio\OwnStudio.cmd</code>. Windows may warn about an unknown app: <b>More info › Run anyway</b> (the build is not signed yet).</li>
   <li>The first start takes about a minute. Your setups go in <code>%USERPROFILE%\OwnStudio</code>.</li>
 </ol>
 
 <h2>2. What to try</h2>
 <ul>
-  <li><b>Start page › New setup on the Twist</b>, then open an example (the buck in voltage mode is the reference).</li>
+  <li><b>Start page:</b> click the buck example (<i>Buck with PID controlled output voltage</i>) in the examples box; it becomes a setup of your own. <b>New setup</b> on the Twist card starts an empty one.</li>
   <li><b>Design:</b> the canvas, the Design sheets (output filter, control loop), Simulate.</li>
   <li><b>Code:</b> edit <code>control.cpp</code>, Build, Upload to the Twist.</li>
   <li><b>Lab:</b> the checklist, calibration, captures, the live bar.</li>
