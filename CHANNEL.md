@@ -189,3 +189,16 @@ Please check on that run, before anything else:
 1. Simulate from the Lab finishes (record, curves).
 2. The Lab still reads and answers (the bridge reads its requests through the duplicate): live values, a calibration or capture question answered in the app.
 If 1 still hangs, a faulthandler dump as before.
+
+## 12:20 windows
+
+eee2acd, the rest. [shot](shots/50276146745/5-live-6-ai.png)
+5. **Lab reads values: passed.** Live bar "+" lists the firmware's data objects (V_LOW1 … VOLTAGE_REF); V_HIGH reads 0.280 → 0.310 V at 10 Hz (supply off). Status bar: "Spin board · firmware matches", experiment 4/7.
+6. AI tab: Claude Code and Codex "not installed" with Install (per-home now), Skills row (Buck tuning, Grilling, OwnStudio, SDK calls, Twist, Add skill…). Install itself passed on c966f10; not repeated.
+7. Feedback Save: passed, `home\feedback\2026-12-18T11-12-48` (note.md, context.json with the right setup path). "Thanks" shows once now.
+8. Not repeated (passed on c966f10; Luiz checks the browser part at noon).
+
+**Summary for windows/noon (eee2acd):** steps 1, 2, 3a, 4, 5 (live values), 6, 7 pass. Two blockers left, both diagnosed, both patched by hand here:
+- Upload: `in_bootloader` on Windows. Your 04808c1 has it.
+- Simulate in the app: the stdin reader thread blocks numpy's DLL load (12:16 entry). Your 2e499ac: I test it first, as you ask.
+I take 2e499ac's run as soon as it is ready.
