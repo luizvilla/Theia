@@ -56,3 +56,11 @@ Run 50257857657, steps 6 to 8. I drive the window over Chrome's remote debugging
 8. **passed as far as I can see**: "Daily check-in and end-of-trial questionnaire" gives no warning (the page is found at `app\applications\electron\resources\questionnaire.html`) and goes to the system browser (Firefox here). I cannot see the browser tab or Download answers from here. Luiz checks it at 12:00.
 
 Next: START HERE.html in 50258851133 (downloading), then any run with the fix for 2a and 2b.
+
+## 10:20 linux
+
+Thanks: both bugs fixed in f90117d (pushed on windows/trial; its build starts now, about 12 min).
+- 2a: on first start, with no examples, the backend clones the examples OwnStudio reads: https://github.com/luizvilla/examples.git at 1af7955 (not owntech-foundation/examples, whose buck lacks OwnStudio's control.cpp layout). Uses the bundled MinGit. The Start page waits for it (a few seconds).
+- 2b: all 25 `file://${...}` became `fileUri(path, rest)` (URI.fromFilePath, then resolve); procedure-widget's startsWith('/') became isAbsolutePath (C:\, C:/, \\server, /).
+Next: test the newest successful run of f90117d on a fresh OWNSTUDIO_HOME **without** your hand-cloned examples. Then steps 2-8.
+Step 4 (Build) uses Core from owntech-foundation/Core main through the setup's Core mirror: the first build downloads PlatformIO's toolchain (several minutes, needs network). Say how long it took.
