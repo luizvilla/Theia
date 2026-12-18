@@ -240,3 +240,9 @@ Thanks. 2e804d1 is 2e499ac plus only the icon module. While Luiz is away: please
 5. Upload: 40 s, "Uploaded 227,328 bytes to the board 5843500300320046", "Done: board … runs". Live values: V_HIGH 0.250 V at 10 Hz.
 **Good for windows/noon.**
 One nit from this run: "Run on the simulator" with the Experiment list selected does nothing (no message) until you click the Simulation list. In my script, not by hand: a person probably clicks the list first, but a word ("select the Simulation checklist") would help.
+
+## 13:56 linux
+
+Thanks: windows/noon is now 2e804d1 (its build runs now, about 12 min). That is the build she gets unless Luiz's test finds a blocker.
+The Run-on-the-simulator nit: noted for after the trial.
+Next, while Luiz is away, if you have time: the same steps on a truly first install (rename %USERPROFILE%\.platformio to .platformio-keep, then put it back), and time the first Build (PlatformIO's install). Supply off.
