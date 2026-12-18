@@ -15,7 +15,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 echo "Downloading clangd $version…"
 curl -sSfL -o "$tmp/clangd.zip" "https://github.com/clangd/clangd/releases/download/$version/clangd-$os-$version.zip"
-(cd "$tmp" && unzip -q clangd.zip)
+(cd "$tmp" && if command -v unzip >/dev/null; then unzip -q clangd.zip; else 7z x -bso0 -bsp0 clangd.zip; fi)
 rm -rf "$dest" && mkdir -p "$(dirname "$dest")"
 mv "$tmp/clangd_$version" "$dest"
 "$dest/bin/$exe" --version | head -1

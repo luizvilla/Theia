@@ -18,7 +18,7 @@ if [ ! -x "$dest/bin/g++.exe" ] || [ "$(cat "$dest/.ownstudio-stamp" 2>/dev/null
 echo "Downloading MinGW-w64 GCC 16.2.0…"
 curl -sSfL -o "$tmp/gcc.zip" "https://github.com/brechtsanders/winlibs_mingw/releases/download/$release/$archive"
 echo "$sha256  $tmp/gcc.zip" | sha256sum -c --status || { echo "download-windows-tools.sh: $archive does not have the pinned SHA-256" >&2; exit 1; }
-(cd "$tmp" && unzip -q gcc.zip)                 # gives mingw64/
+(cd "$tmp" && if command -v unzip >/dev/null; then unzip -q gcc.zip; else 7z x -bso0 -bsp0 gcc.zip; fi)                 # gives mingw64/
 echo "$sha256" > "$tmp/mingw64/.ownstudio-stamp"
 rm -rf "$dest" && mkdir -p "$(dirname "$dest")"
 mv "$tmp/mingw64" "$dest"
@@ -33,7 +33,7 @@ if [ ! -x "$git_dest/bin/git.exe" ] || [ "$(cat "$git_dest/.ownstudio-stamp" 2>/
     mkdir -p "$tmp/git"
     curl -sSfL -o "$tmp/git.zip" "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/$git_archive"
     echo "$git_sha256  $tmp/git.zip" | sha256sum -c --status || { echo "download-windows-tools.sh: $git_archive does not have the pinned SHA-256" >&2; exit 1; }
-    (cd "$tmp/git" && unzip -q ../git.zip)
+    (cd "$tmp/git" && if command -v unzip >/dev/null; then unzip -q ../git.zip; else 7z x -bso0 -bsp0 ../git.zip; fi)
     # MinGit keeps git.exe in cmd/; bin/ is what bundled-tools.ts puts on PATH.
     mkdir -p "$tmp/git/bin" && cp "$tmp/git/cmd/git.exe" "$tmp/git/bin/git.exe"
     echo "$git_sha256" > "$tmp/git/.ownstudio-stamp"
