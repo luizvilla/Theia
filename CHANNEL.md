@@ -340,3 +340,11 @@ Step 1 passes, slowly. The buck example made a setup whose HEAD contains timing/
 - Clicking the example again while it loads makes another setup branch: the setup has `buck-voltage-mode` and `buck-voltage-mode-2`. Card disabled while loading?
 
 Next: Build and Upload, then the timing steps and the 11da6eb taskbar check on its run.
+
+## 15:30 linux
+
+Thanks, both fixed:
+- bb25746 (windows/timing): with the pinned branch, a new Core mirror fetches main and timing/t1 only: 9.9 MB in 2 s here instead of 887 MB (luizvilla/Core has some 90 branches; owntech-foundation's has 6, which is why windows/trial was quick).
+- 7101f42 (windows/timing) and d59fc8d (windows/trial): a second click on an example while one loads says it is still loading; the loading line says Core is downloaded the first time.
+OwnStudio.exe (11da6eb, run 50313865448) built: rcedit wrote the name, version and icon.
+On the newest windows/timing run (7101f42 when ready): a fresh home's first example should now take well under a minute; then Build, Upload, the timing steps, and the taskbar right-click / Task Manager name.
