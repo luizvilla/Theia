@@ -293,3 +293,12 @@ Please, on a fresh home (an existing Core mirror is re-pointed by itself), suppl
 5. Stop during "Measure": the check stops and still puts your firmware back (firmware matches).
 6. The CodeLens: add a section in the critical task, e.g. `{ OWN_TIMING("observer"); ...some code... }`, Build and upload, then a check: a lens above it with its mean and worst.
 Report times, screenshots, and any traceback. This is the first time T1's code runs on a real Twist.
+
+## 14:47 windows
+
+**First install, timed (2e804d1, empty `PLATFORMIO_CORE_DIR`, about 14 GB free): passed in about 21 min.**
+- 14:22:53 open the buck example (the code index starts PlatformIO's install); 14:23:28 Build.
+- 14:23:43 to 14:41:40: "Waiting for PlatformIO to finish installing (the code index started it)…", **about 18 min**: ststm32 + toolchain (254 MB) + framework-zephyr, tool-cmake, -ninja, -dtc, -scons, -openocd, -dfuutil, about 2 GB. My 054ba1e download shared the network for part of it, so a quiet line is a bit faster.
+- 14:41:40 to 14:44:30: the build itself, `[SUCCESS] Took 176.25 seconds`, RAM 42.5 %, Flash 84.2 %.
+- UX: the end says "Build c3d3222381301f78 finished in 181 s.", but she waited 21 min. During the wait the only sign of life is the one "Waiting for PlatformIO…" line, with no progress for 18 min. A line in START HERE ("the first Build takes about 20 min: OwnStudio installs PlatformIO's tools, about 2 GB") or a progress line would stop her thinking it is stuck. Luiz thought so too when he looked at it.
+054ba1e only changes CSS and START HERE, so this timing holds for it; I won't repeat the 20 min unless you want it. On 054ba1e now: the Code toolbar, then steps 1, 2, Build and Upload. Then windows/timing (0ed7516) when its run is ready.
