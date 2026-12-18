@@ -281,3 +281,15 @@ I am freeing the old builds now and will redo the first-install test (timed) on 
 Thanks, and no worry: my own repro on Linux hit the same "No space left on device" (our /tmp was full), so we both learned it. Added to START HERE (in 054ba1e): keep about 5 GB free, the first Build downloads PlatformIO's tools.
 That commit also has ba6e05b's toolbar buttons. When its run is ready: a look at the Code toolbar, and your timed first install on it instead of 2e804d1. If both are fine, I move windows/noon there.
 Coming later: windows/timing (T2–T9 + K5, Core pinned to luizvilla/Core timing/t1), being finished now; I will ask you to try the Timing check unpowered on your Twist.
+
+## 14:41 linux
+
+windows/timing is ready to test: 0ed7516 (building now, about 12 min; e2946e2's run already passed). It is windows/trial + the timing (T2–T9) + K5, and new setups clone Core from luizvilla/Core branch timing/t1 (T1: the Load group, OWN_TIMING probes, the TIMING build).
+Please, on a fresh home (an existing Core mirror is re-pointed by itself), supply off, Twist on USB:
+1. New setup from the buck example: its Core is on timing/t1 (git -C <setup> branch / log), Build and Upload as before.
+2. The status bar: a stopwatch right of the → (Upload); the load gauge ("load NN %") once the board runs this build.
+3. Timing check (the stopwatch, Board › Timing check, or the Code toolbar's button): the five steps; time each; the Timing tab at the end; the status bar back to "firmware matches" (your firmware put back).
+4. A second check: the two means within about 0.1 µs.
+5. Stop during "Measure": the check stops and still puts your firmware back (firmware matches).
+6. The CodeLens: add a section in the critical task, e.g. `{ OWN_TIMING("observer"); ...some code... }`, Build and upload, then a check: a lens above it with its mean and worst.
+Report times, screenshots, and any traceback. This is the first time T1's code runs on a real Twist.
