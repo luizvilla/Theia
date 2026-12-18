@@ -23,7 +23,7 @@ import {
 } from '../../common/sequence-steps.js';
 import { ProcedureInfo, statusClass, statusText } from '../../common/procedure-protocol.js';
 import { tripLabel } from '../../common/safety-fault.js';
-import { ProcedureModel } from '../procedure-model.js';
+import { ProcedureModel, RunExtras } from '../procedure-model.js';
 import { PROCEDURE_WIDGET_ID } from '../procedure-widget.js';
 import { CanvasState } from '../canvas-state.js';
 import { RENDERER_NAME, justify, registerSequenceRenderer } from './sequence-renderer.js';
@@ -435,7 +435,20 @@ export class SequenceWidget extends BaseWidget {
      * W4 round 3 (frames 27, 34): the generated procedure is written where records go (git-ignored, so the
      * blocks stay the source), then run by the runner as any procedure: the power dialog asks on the board.
      */
-    async run(target: 'board' | 'simulator'): Promise<void> {
+    /** K5: once the blocks are read, the Python to run, or why there is none (the takeover runs a sequence it just opened). */
+    async ready(timeout = 15000): Promise<string | undefined> {
+        for (const end = Date.now() + timeout; Date.now() < end; await new Promise(r => setTimeout(r, 200))) {
+            if (this.python) {
+                return undefined;
+            }
+            if (this.problems.length) {
+                return `"${this.sequenceTitle || this.uri.path.name}" cannot run yet: ${this.problems.map(p => p.sentence).join('; ')}`;
+            }
+        }
+        return `"${this.uri.path.name}" did not load its blocks in time.`;
+    }
+
+    async run(target: 'board' | 'simulator', extras?: RunExtras): Promise<void> {
         if (!this.python || this.procedures.runningOn(target)) {
             return;
         }
@@ -447,7 +460,7 @@ export class SequenceWidget extends BaseWidget {
             path: relative, title: this.sequenceTitle, targets: ['board', 'simulator'], tests: [], level: 'L1',
             power_on: this.hasPower, doc: `Generated from ${this.uri.path.base}.`, sequence: true,
         };
-        await this.procedures.run(info, target, this.uri.toString());
+        await this.procedures.run(info, target, this.uri.toString(), extras);
         this.renderRun();
     }
 

@@ -79,6 +79,7 @@ import { SkillsModel } from './ai/skills-model.js';
 import { WindowPointer } from './ai/pointer.js';
 import { TakeoverState } from './ai/takeover-state.js';
 import { AgentToolsHandler } from './ai/agent-tools.js';
+import { StandInAgent, TakeoverContribution } from './ai/takeover-contribution.js';
 import { ChatBannerProvider } from '@theia/ai-chat-ui/lib/browser/chat-banner-provider';
 import { TimelineWidget } from './timeline-widget.js';
 import { LiveBarContribution, LiveBarWidget } from './live-bar-widget.js';
@@ -189,6 +190,11 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     // K3: OwnStudio's tools for agents, answered by this window; the pointer.
     bind(WindowPointer).toSelf().inSingletonScope();
     bind(TakeoverState).toSelf().inSingletonScope();
+    // K5 (#137): the AI takeover's commands, the takeover grilling message and the window tests' stand-in agent.
+    bind(StandInAgent).toSelf().inSingletonScope();
+    bind(TakeoverContribution).toSelf().inSingletonScope();
+    bind(CommandContribution).toService(TakeoverContribution);
+    bind(FrontendApplicationContribution).toService(TakeoverContribution);
     bind(AgentToolsHandler).toSelf().inSingletonScope();
     bind(FrontendApplicationContribution).toService(AgentToolsHandler);
     bind(AgentsBanner).toSelf().inSingletonScope();

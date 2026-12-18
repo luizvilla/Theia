@@ -552,6 +552,11 @@ class _StoryboardLink:
     loop's off-path runs: OWNSTUDIO_STORYBOARD_READ_MS delays every read (a real group read takes
     14 ms), OWNSTUDIO_STORYBOARD_READ_FAIL_EVERY=n makes every n-th read fail with no answer."""
     def __init__(self, source_hash, high, serial="STORYBOARD", read_ms=0.0, fail_every=0, sleep=time.sleep, setup=None):
+        # K5: a fake flash (OWNSTUDIO_STORYBOARD_FLASH_SETS_BUILD=1) leaves STORYBOARD_FLASHED in the setup; the board
+        # then reports the setup's build as of that flash, as a real board reports the image it was given
+        self.setup, self.flashed_at = setup, None
+        # T3: the Load group exists only when the setup has code to read the load from
+        self.has_load = setup is not None and (setup / "src").is_dir() and not os.environ.get("OWNSTUDIO_STORYBOARD_NO_LOAD")
         self.groups = {
             "Build": {"rCommit": "storyboard", "rDirty": False, "rSourceHash": source_hash},
             "Device": {"cManufacturer": "OwnTech Technologies", "cType": "TWIST", "cHardwareVersion": "v1.4.2",
@@ -566,7 +571,6 @@ class _StoryboardLink:
         self.safety = FakeSafety(switching=lambda: bool(self.groups["Converter"].get("Mode")))     # W16
         self.read_s, self.fail_every, self.sleep = read_ms / 1000.0, int(fail_every), sleep
         self.reads = 0
-        self.setup = setup
 
     def load(self):
         """T3: the fake firmware's Load group, from the setup's code as it is now (the fake TIMING firmware's numbers
@@ -579,7 +583,7 @@ class _StoryboardLink:
                 "rLostPeriods": 0, "rMaxGap_us": 100.4}
 
     def get(self, path, timeout=None):
-        if path.partition("/")[0] == "Load" and (self.setup is None or os.environ.get("OWNSTUDIO_STORYBOARD_NO_LOAD")):
+        if path.partition("/")[0] == "Load" and not self.has_load:
             raise KeyError(path)        # no Load group: answered at once, not a read (the reading loop's counts stay its own)
         self.reads += 1
         if self.read_s:
@@ -591,16 +595,27 @@ class _StoryboardLink:
             return self.sensors.get(name)
         if group == "Safety":
             return self.safety.get(name)
-        if group == "Load" and self.setup is not None and not os.environ.get("OWNSTUDIO_STORYBOARD_NO_LOAD"):
+        if group == "Load":
             values = self.load()
             return values[name] if name else values
-        if group == "Build" and self.setup is not None:
+        if group == "Build":
             from .timing import _fake_board_state
-            held = _fake_board_state(self.setup).get("build")
-            if held:
+            held = _fake_board_state(self.setup).get("build") if self.setup is not None else None
+            if held:                # T7: the build a Timing check put on the board
                 return held[name] if name else dict(held)
+            self.take_flash()
         values = self.rippled(group)
         return values[name] if name else values
+
+    def take_flash(self):
+        mark = self.setup / STORYBOARD_FLASHED if self.setup else None
+        try:
+            at = mark.stat().st_mtime_ns if mark else None
+        except OSError:
+            return
+        if at != self.flashed_at:
+            self.flashed_at = at
+            self.groups["Build"]["rSourceHash"] = _storyboard_hash(self.setup)
 
     def rippled(self, group):
         """W2: measurements carry a small ripple, as a real sensor's, so the live bar's last 10 s are not a flat line
@@ -672,8 +687,11 @@ def storyboard_source_hash(setup: pathlib.Path) -> str | None:
     return digest.hexdigest()[:16]
 
 
-def _storyboard_bridge(emit):
-    setup = pathlib.Path(os.environ.get("OWNSTUDIO_STORYBOARD_SETUP", "."))
+STORYBOARD_FLASHED = pathlib.Path(".pio") / "ownstudio" / "storyboard-flashed"
+
+
+def _storyboard_hash(setup):
+    """The build a storyboard board reports: the setup's, as its build identity computes it."""
     manifest = setup / ".pio" / "ownstudio" / "manifest.json"
     source_hash = "storyboard"
     if manifest.is_file():
@@ -687,6 +705,12 @@ def _storyboard_bridge(emit):
                 source_hash = (json.loads(result.stdout) or {}).get("source_hash", source_hash)
         else:
             source_hash = storyboard_source_hash(setup) or source_hash
+    return source_hash
+
+
+def _storyboard_bridge(emit):
+    setup = pathlib.Path(os.environ.get("OWNSTUDIO_STORYBOARD_SETUP", "."))
+    source_hash = _storyboard_hash(setup)
     high = float(os.environ.get("OWNSTUDIO_STORYBOARD_HIGH", "0.2"))
     product = os.environ.get("OWNSTUDIO_STORYBOARD_PRODUCT", "TWIST_V1_4_2")
     # F8: OWNSTUDIO_STORYBOARD_BOARDS=SPIN-A,SPIN-B stands in for several Spins plugged in at once.
@@ -696,10 +720,9 @@ def _storyboard_bridge(emit):
     unplugged = setup / ".pio" / "ownstudio" / "storyboard-unplugged"
     return Bridge(find=lambda: [] if unplugged.exists() else list(boards),
                   open_link=lambda board: (f"storyboard-{board.serial_number}", _StoryboardLink(
-                      source_hash, high, board.serial_number,
+                      source_hash, high, board.serial_number, setup=setup,
                       read_ms=float(os.environ.get("OWNSTUDIO_STORYBOARD_READ_MS", "0")),
-                      fail_every=int(os.environ.get("OWNSTUDIO_STORYBOARD_READ_FAIL_EVERY", "0")),
-                      setup=setup if (setup / "src").is_dir() else None)),
+                      fail_every=int(os.environ.get("OWNSTUDIO_STORYBOARD_READ_FAIL_EVERY", "0")))),
                   emit=emit, open_console=lambda board, description: _fake_console(description, high))
 
 

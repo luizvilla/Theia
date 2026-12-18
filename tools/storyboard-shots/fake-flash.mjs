@@ -11,3 +11,12 @@ for (const written of [32768, 65536, 98304, 131072, 163840]) {
 console.log('Restarting the board…');
 await sleep(350);
 console.log('Done: board 58435001004B001E runs TWIST_V1_4_2');
+// K5: the storyboard board then reports this setup's build (ownstudio_lab.bridge.STORYBOARD_FLASHED);
+// the upload replaces the build a Timing check put back (ownstudio_lab.timing.STORYBOARD_FIRMWARE)
+const setup = process.env.OWNSTUDIO_STORYBOARD_SETUP;
+if (setup && process.env.OWNSTUDIO_STORYBOARD_FLASH_SETS_BUILD === '1') {
+    const { mkdirSync, rmSync, writeFileSync } = await import('node:fs');
+    mkdirSync(`${setup}/.pio/ownstudio`, { recursive: true });
+    rmSync(`${setup}/.pio/ownstudio/storyboard-board.json`, { force: true });
+    writeFileSync(`${setup}/.pio/ownstudio/storyboard-flashed`, `${new Date().toISOString()}\n`);
+}

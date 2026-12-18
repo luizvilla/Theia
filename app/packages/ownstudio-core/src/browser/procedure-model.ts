@@ -62,6 +62,8 @@ export interface RunExtras {
     /** checklist: the bench in sentences; readings: its live readings in one short line (W15, frame 36). */
     dialog?: (checklist: string, board: string, readings: string) => { title: string; msg: string; ok: string };
     monitored?: string[];
+    /** K5 (Q366): a run of the AI takeover: the person's Start in the takeover dialog stands for the power dialog. */
+    takeover?: boolean;
 }
 
 /**
@@ -223,7 +225,9 @@ export class ProcedureModel {
                 this.onDidChangeEmitter.fire();
                 return false;
             }
-            if (info.power_on) {
+            if (info.power_on && extras.takeover) {
+                powerToken = await this.service.issuePowerToken();
+            } else if (info.power_on) {
                 const own = extras.dialog?.(this.checklist.confirmationSummary(info), board, this.checklist.readings(info));
                 const ok = await new ConfirmDialog(own ? { ...own, cancel: 'Cancel' } : {
                     title: 'Switch the converter on?',

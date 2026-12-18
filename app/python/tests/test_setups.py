@@ -112,6 +112,21 @@ class Setups(unittest.TestCase):
         with self.assertRaises(su.SetupError):
             su.commit_event(self.setup, "lunch", "not an event")
 
+    def test_during_an_ai_takeover_each_dot_carries_the_ai_mark_and_its_reason(self):
+        # K5 (#137, Q360): the window marks the takeover; every build, flash and run of the agent is a dot with its reason.
+        su.takeover_mark(self.setup, "Kp 0.03 -> 0.02: overshoot 12 %")
+        su.commit_event(self.setup, "build", "Build 1a2b3c4 ✓")
+        su.takeover_mark(self.setup, "run 2 with Kp 0.02")
+        su.commit_event(self.setup, "run", "Step response on the board (PASS)")
+        su.takeover_mark(self.setup, None)
+        su.commit_event(self.setup, "milestone", "milestone: AI takeover: objective met · 2 runs", {"OwnStudio-Takeover": "end"})
+        dots = su.timeline(self.setup)
+        self.assertEqual([(d.event, d.ai) for d in dots], [
+            ("create", None), ("build", "Kp 0.03 -> 0.02: overshoot 12 %"), ("run", "run 2 with Kp 0.02"), ("milestone", None)])
+        self.assertIn("OwnStudio-AI: run 2 with Kp 0.02", su.git(self.setup, "log", "-1", "--skip=1", "--format=%B"))
+        self.assertFalse(os.path.exists(os.path.join(su._git_dir(self.setup), su.TAKEOVER_MARK)))
+        self.assertEqual(su.takeover_mark(self.setup, "  "), None, "a reason of spaces clears the mark")
+
     def test_a_commit_of_the_users_own_is_a_code_dot_and_cores_history_is_not(self):
         # V2 (frame 19): a commit made from Source Control (or a terminal) has no trailer; after the setup's first
         # dot it is the user's own and gets a dot, labelled with its message. Core's commits before it get none.

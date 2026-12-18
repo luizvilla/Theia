@@ -16,8 +16,12 @@ runs it as the person's Board › Timing check, and answers with its verdict lin
     python -m ownstudio_lab.agent_tools record [--target board|simulator] [--list]
     python -m ownstudio_lab.agent_tools point <name> <sentence> [<second line>]
     python -m ownstudio_lab.agent_tools names
-    python -m ownstudio_lab.agent_tools flash | run
+    python -m ownstudio_lab.agent_tools build | flash | run [--reason "<why>"]
     python -m ownstudio_lab.agent_tools timing
+    python -m ownstudio_lab.agent_tools takeover "<objective>" | --end "<result>"
+
+K5 (#137): during an AI takeover each build, flash and run takes the agent's reason, shown on its timeline dot.
+``takeover`` proposes the objective agreed in takeover grilling (the window shows the person its dialog), or ends it.
 """
 from __future__ import annotations
 
@@ -30,7 +34,7 @@ import time
 
 REQUESTS = "ownstudio/.requests"
 TAKEN_WITHIN_S = 6.0                 # the window takes a request at once; otherwise it is not open on this setup
-ANSWER_WITHIN_S = {"build": 15 * 60, "flash": 15 * 60, "run": 30 * 60, "timing": 15 * 60}
+ANSWER_WITHIN_S = {"build": 15 * 60, "flash": 15 * 60, "run": 30 * 60, "timing": 15 * 60, "takeover": 10 * 60}
 DEFAULT_ANSWER_S = 30.0
 NOT_OPEN = "OwnStudio is not open on this setup: ask the person to open it, then try again."
 
@@ -73,10 +77,15 @@ def ask(root, tool, args=(), taken_within=TAKEN_WITHIN_S, answer_within=None, po
         if time.monotonic() > deadline:
             raise ToolError(f"OwnStudio took the request but did not answer in time ({tool}).", 3)
         time.sleep(poll)
-    try:
-        out = json.loads(answer.read_text(encoding="utf-8"))
-    finally:
-        answer.unlink(missing_ok=True)
+    for attempt in range(20):           # an answer written in place by an older window may still be half there
+        try:
+            out = json.loads(answer.read_text(encoding="utf-8"))
+            break
+        except ValueError:
+            if attempt == 19:
+                raise ToolError(f"OwnStudio's answer could not be read ({tool}).", 3)
+            time.sleep(poll)
+    answer.unlink(missing_ok=True)
     return out
 
 
@@ -131,10 +140,15 @@ def main(argv):
         elif tool == "point":
             if len(args) < 2 or len(args) > 3:
                 raise ToolError('ownstudio-point <name> "<one sentence>" ["<second line>"]; ownstudio-point --names lists the names.', 2)
+        elif tool == "takeover":
+            if not (len(args) == 1 and args[0].strip() and args[0] != "--end") and not (len(args) == 2 and args[0] == "--end" and args[1].strip()):
+                raise ToolError('ownstudio-takeover "<objective>" proposes the takeover; ownstudio-takeover --end "<result>" ends it.', 2)
         elif tool not in ("build", "flash", "run", "timing"):
-            raise ToolError(f"No OwnStudio tool {tool!r}: build, record, point, flash, run, timing.", 2)
-        elif args:
-            raise ToolError(f"ownstudio-{tool} takes no arguments.", 2)
+            raise ToolError(f"No OwnStudio tool {tool!r}: build, record, point, flash, run, timing, takeover.", 2)
+        elif tool == "timing" and args:
+            raise ToolError("ownstudio-timing takes no arguments.", 2)
+        elif args and not (len(args) == 2 and args[0] == "--reason" and args[1].strip()):
+            raise ToolError(f'ownstudio-{tool} takes only --reason "<why>" (shown on its timeline dot during an AI takeover).', 2)
         answer = ask(root, tool, args)
         text = answer.get("text", "")
         print(text, file=sys.stdout if answer.get("ok") else sys.stderr)

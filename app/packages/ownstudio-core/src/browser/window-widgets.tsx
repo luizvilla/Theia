@@ -5,6 +5,9 @@
 // checklist in U11, the Design panel its sheets in U16.
 import { OPEN_SERIAL_LINK_COMMAND, SerialLinkModel } from './serial-link-widget.js';
 import { OPEN_CALIBRATION_COMMAND } from './calibration-widget.js';
+import { TakeoverState } from './ai/takeover-state.js';
+import { TAKEOVER_START_COMMAND } from './ai/takeover-contribution.js';
+import { runLabel } from '../common/takeover.js';
 import { OPEN_SAFETY_GALLERY_COMMAND } from './safety-gallery-widget.js';
 import { SettingRow } from '../common/setup-reading.js';
 import { SensorTiles } from '../common/inside-model.js';
@@ -370,6 +373,7 @@ export class LabPanelWidget extends WindowPanel {
     @inject(LabChecklistModel) protected readonly checklist: LabChecklistModel;
     @inject(SimulationChecklistModel) protected readonly simulation: SimulationChecklistModel;
     @inject(ProcedureModel) protected readonly procedures: ProcedureModel;
+    @inject(TakeoverState) protected readonly takeover: TakeoverState;
     @inject(CommandRegistry) protected readonly commands: CommandRegistry;
     @inject(SerialLinkModel) protected readonly serial: SerialLinkModel;
     @inject(HoverService) protected readonly hoverService: HoverService;
@@ -381,6 +385,7 @@ export class LabPanelWidget extends WindowPanel {
         this.checklist.onDidChange(() => this.update());
         this.simulation.onDidChange(() => this.update());
         this.procedures.onDidChange(() => this.update());
+        this.takeover.onDidChange(() => this.update());
     }
 
     /** V10 (frame 22, Q275): Procedures on top, then the Experiment and Simulation checklists, each with its Run; the panel scrolls.
@@ -448,6 +453,10 @@ export class LabPanelWidget extends WindowPanel {
             onKeyDown={e => e.key === 'Enter' && this.simulation.select(id)}>
             <div className='ownstudio-panel-head'>{title}</div>
             <div className='ownstudio-lab-checks'>{lines}</div>
+            {/* K5 (frame 71): while the agent holds the board, Run says so and the person's Run waits */}
+            {target === 'board' && this.takeover.active ? <button className='theia-button ownstudio-lab-run ownstudio-run-takeover' data-run-list={id}
+                data-takeover-run={this.takeover.run} disabled title='The AI takeover holds the board: Stop it in the status bar.'>
+                <span className='ownstudio-takeover-spin' />{runLabel(this.takeover.run)}</button> :
             <button className={`theia-button ownstudio-lab-run ownstudio-run-${this.procedures.runningOn(target) ? 'busy' : ready ? 'ready' : 'blocked'}`} data-run-list={id}
                 disabled={!ready || !procedure || !!this.procedures.runningOn(target)}
                 title={this.procedures.busySentence(target)}
@@ -456,7 +465,12 @@ export class LabPanelWidget extends WindowPanel {
                     if (target === 'simulator' || !this.procedures.runFocused()) {
                         this.commands.executeCommand(RUN_PROCEDURE_COMMAND.id, procedure, target);
                     }
-                }}>{run}</button>
+                }}>{run}</button>}
+            {/* K5 (frame 69, ADR 0031): AI takeover, apart from Run and in its own colour: only with the setting and a test sequence */}
+            {target === 'board' && this.takeover.enabled && !this.takeover.active && this.takeover.testSequences.length > 0 &&
+                <button className='theia-button ownstudio-lab-takeover' data-takeover-start disabled={!!this.takeover.requested}
+                    title={this.takeover.requested ? 'Answer the agent\'s questions in the AI tab.' : 'Hand the board to your AI-tab agent for 30 minutes, after a few questions.'}
+                    onClick={e => { e.stopPropagation(); this.commands.executeCommand(TAKEOVER_START_COMMAND.id); }}>AI takeover</button>}
             {/* V12 (frame 25): how the bench is wired, as TWIST draws it, with the canvas's values. */}
             {id === 'experiment' && <button className='theia-button secondary ownstudio-lab-wiring' data-wiring-open
                 onClick={e => { e.stopPropagation(); this.commands.executeCommand('ownstudio.setup.wiringDiagram'); }}>

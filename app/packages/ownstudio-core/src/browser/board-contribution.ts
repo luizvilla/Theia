@@ -20,6 +20,12 @@ export const boardPreferenceSchema: PreferenceSchema = {
             description: 'Python executable with the ownstudio_lab package installed. It runs the board link, procedures and tests. ' +
                 'Empty: the OWNSTUDIO_PYTHON environment variable, else python3.',
         },
+        'ownstudio.aiTakeover.enabled': {
+            type: 'boolean',
+            default: false,
+            description: 'K5 (ADR 0031): show AI takeover in the Lab. It hands the board to your AI-tab agent for 30 minutes to tune a test sequence; '
+                + 'someone must stay at the bench. Off by default.',
+        },
         'ownstudio.mcumgr': {
             type: 'string',
             default: '',
