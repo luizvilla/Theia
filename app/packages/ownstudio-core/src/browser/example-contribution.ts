@@ -43,7 +43,13 @@ export class ExampleContribution implements CommandContribution {
             }
             return;
         }
-        const progress = await this.messages.showProgress({ text: `Loading "${example.title}"…` });
+        // Windows rush: a second click while one example loads made a second setup branch; it waits for the first.
+        if (this.loading) {
+            this.messages.info(`"${this.loading}" is still loading.`);
+            return;
+        }
+        this.loading = example.title;
+        const progress = await this.messages.showProgress({ text: `Loading "${example.title}"… (the first time on a computer, OwnTech's Core is downloaded too)` });
         try {
             if (!setup || !folder) {
                 const created = await this.setups.createSetup(example.board || board, example.name);
@@ -68,8 +74,13 @@ export class ExampleContribution implements CommandContribution {
         } catch (e) {
             progress.cancel();
             this.messages.error(`The example could not be loaded: ${(e as Error).message ?? e}`);
+        } finally {
+            this.loading = undefined;
         }
     }
+
+    /** The example being loaded, if one is. */
+    protected loading: string | undefined;
 
     protected async pick(examples: ExampleEntry[], boardLabel: string): Promise<ExampleEntry | undefined> {
         const items: (QuickPickItem & { example?: ExampleEntry } | QuickPickSeparator)[] = [];
