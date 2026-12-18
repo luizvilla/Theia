@@ -20,9 +20,9 @@ test('the left icon bar holds Design, Code, Lab, in that order, on Ctrl+1..3; no
     assert.ok(!WORKBENCH_SLOTS.some(w => /home/i.test(w.id + w.label)));
 });
 
-test('the right icon bar holds Parts, Inspector, AI; the bottom tabs Canvas, Terminal, Build output', () => {
+test('the right icon bar holds Parts, Inspector, AI; the bottom tabs Canvas, Terminal, Build output, Timing (T4)', () => {
     assert.deepEqual(RIGHT_SLOTS.map(s => s.label), ['Parts', 'Inspector', 'AI']);
-    assert.deepEqual(BOTTOM_SLOTS.map(s => s.label), ['Canvas', 'Terminal', 'Build output']);
+    assert.deepEqual(BOTTOM_SLOTS.map(s => s.label), ['Canvas', 'Terminal', 'Build output', 'Timing']);
 });
 
 test('the status bar starts with Build, Upload, Serial', () => {

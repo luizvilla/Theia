@@ -149,8 +149,24 @@ def slice3a_stages(run, trial):
         ("k2", unit("k2", "K2 the setup's skills: the AI tab's buttons, edited, Settings › Updates", "k2-skills-test.mjs",
                     before=skills_boards)),
         ("k3", unit("k3", "K3 OwnStudio's tools for agents: point, build, record; flash and run refused", "k3-tools-test.mjs")),
+        ("k5", unit("k5", "K5 AI takeover with the stand-in agent: grilling, the dialog, the AI dots, the milestone, Stop, a bench change",
+                    "k5-takeover-test.mjs", env={"OWNSTUDIO_STORYBOARD_AGENT": "1", "OWNSTUDIO_STORYBOARD_FLASH_SETS_BUILD": "1"}, before=prepared("k5-takeover-test.mjs"), timeout=1800)),
         ("k4", unit("k4", "K4 Add skill… from GitHub (the stand-in): a choice, one dot, its source and licence", "k4-add-skill-test.mjs",
                     before=skills_github)),
+        # slice 5 (T2–T9): the timing units, on the fake Twist and its fake TIMING firmware
+        ("t3", unit("t3", "T3 the load gauge: green, a change makes it red, the hover, the Controller's badge", "t3-load-gauge-test.mjs")),
+        ("t4", unit("t4", "T4 the Timing check: the dialog's steps, the Timing tab's bars, Detailed, Table, the Inspector",
+                    "t4-timing-tab-test.mjs", env={"OWNSTUDIO_STORYBOARD_TIMING_PACE": "1.2", "OWNSTUDIO_STORYBOARD_FLASH_SETS_BUILD": "1"})),
+        ("t5", unit("t5", "T5 the CodeLens above OWN_TIMING lines: the newest record's values, a click opens the section, the step after a fix",
+                    "t5-codelens-test.mjs", env={"OWNSTUDIO_STORYBOARD_FLASH_SETS_BUILD": "1"})),
+        ("t6", unit("t6", "T6 timing dots: a red then a green stopwatch, the runs paired with the step, Compare with…, a restored dot's record",
+                    "t6-timing-dots-test.mjs", env={"OWNSTUDIO_STORYBOARD_FLASH_SETS_BUILD": "1"})),
+        ("t7", unit("t7", "T7 the TIMING image left on the board: Stop puts the firmware back, amber match, Lab refuses, Put my firmware back",
+                    "t7-timing-image-test.mjs", env={"OWNSTUDIO_STORYBOARD_TIMING_PACE": "1.5"})),
+        ("t8", unit("t8", "T8 the agent's ownstudio-timing: the recipe, the verdict lines, the report, the step after a change",
+                    "t8-agent-timing-test.mjs", env={"OWNSTUDIO_STORYBOARD_TIMING_PACE": "0.5"})),
+        ("t9", unit("t9", "T9 the Blocks view (pilot): View as blocks, every line in a block, the times adding up, a click selects, it follows the code",
+                    "t9-blocks-view-test.mjs", env={"OWNSTUDIO_STORYBOARD_FLASH_SETS_BUILD": "1"})),
         ("repair-107", repair_107),
         ("navigation", lambda: run.app("navigation", "navigation: every workbench, tab and level, then 500 clicks", "navigation-test.mjs",
                                        nav_copy("navigation"), "src/main.cpp", "500", timeout=1800)),
@@ -172,6 +188,10 @@ def one_run(out, trial, only):
     accepted = bool(run.stages) and all(ok for _, _, _, ok, _ in run.stages) and (bool(only) or not missing)
     commit = subprocess.run(["git", "-C", str(ROOT), "describe", "--always", "--dirty"], capture_output=True, text=True).stdout.strip()
     slice1.report(run, table, commit, accepted, os.getloadavg())
+    # the app's own log of a failed run, kept beside the stage logs (the scratch folder goes)
+    if not accepted:
+        for log in (out / "scratch").glob("shots-*/app.log"):
+            shutil.copy(log, out / f"app-{log.parent.name}.log")
     for folder in (out / "copies", out / "scratch", out / "home"):
         shutil.rmtree(folder, ignore_errors=True)
     return run, accepted, missing, commit

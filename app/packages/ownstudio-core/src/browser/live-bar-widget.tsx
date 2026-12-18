@@ -341,7 +341,7 @@ export class LiveBarWidget extends ReactWidget {
     /** W14 (ADR 0037): no longer in the code; not on the board yet (the board runs older code); not published. */
     protected stateOf(p: CanvasProbe): NameState {
         const firmware = this.board.firmware;
-        return nameState(p.object, codeNames(this.code.reading), !this.live.missing.has(p.object), firmware !== 'prebuilt' && firmware !== 'differs');
+        return nameState(p.object, codeNames(this.code.reading), !this.live.missing.has(p.object), firmware !== 'prebuilt' && firmware !== 'differs' && firmware !== 'timing');
     }
 
     protected reason(p: CanvasProbe, state: NameState): string {

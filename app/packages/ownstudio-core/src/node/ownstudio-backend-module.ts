@@ -8,6 +8,8 @@ import { BOARD_SERVICE_PATH, BoardClient } from '../common/board-protocol.js';
 import { BoardServiceImpl } from './board-service.js';
 import { PROCEDURE_SERVICE_PATH, ProcedureClient } from '../common/procedure-protocol.js';
 import { ProcedureServiceImpl } from './procedure-service.js';
+import { TIMING_SERVICE_PATH, TimingClient } from '../common/timing-protocol.js';
+import { TimingServiceImpl } from './timing-service.js';
 import { SETUP_SERVICE_PATH } from '../common/setup-protocol.js';
 import { SetupServiceImpl } from './setup-service.js';
 import { BUILD_SERVICE_PATH, BuildClient } from '../common/build-protocol.js';
@@ -46,6 +48,15 @@ export default new ContainerModule(bind => {
     bind(ConnectionHandler).toDynamicValue(ctx =>
         new RpcConnectionHandler<ProcedureClient>(PROCEDURE_SERVICE_PATH, client => {
             const service = ctx.container.get(ProcedureServiceImpl);
+            service.setClient(client);
+            client.onDidCloseConnection(() => service.dispose());
+            return service;
+        })
+    ).inSingletonScope();
+    bind(TimingServiceImpl).toSelf();
+    bind(ConnectionHandler).toDynamicValue(ctx =>
+        new RpcConnectionHandler<TimingClient>(TIMING_SERVICE_PATH, client => {
+            const service = ctx.container.get(TimingServiceImpl);
             service.setClient(client);
             client.onDidCloseConnection(() => service.dispose());
             return service;

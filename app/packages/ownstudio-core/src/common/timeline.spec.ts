@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
-import { EVENT_STYLE, burstText, dotLabel, shownDots, shownTitle } from './timeline.js';
+import { EVENT_STYLE, burstText, dotLabel, dotStyle, shownDots, shownTitle } from './timeline.js';
 
 const dot = (event: string, summary: string) => ({ commit: 'c', event, summary, date: '2026-11-12T20:00:00+01:00' });
 
@@ -13,9 +13,20 @@ test('a dot is labelled by what changed, not by its event again', () => {
 });
 
 test('every event the setups module commits has a style', () => {
-    for (const event of ['create', 'example', 'canvas', 'code', 'design', 'build', 'flash', 'run', 'simulate', 'milestone', 'save', 'restore', 'library', 'update', 'share', 'skill']) {
+    for (const event of ['create', 'example', 'canvas', 'code', 'design', 'build', 'flash', 'run', 'simulate', 'milestone', 'save', 'restore', 'library', 'update', 'share', 'skill', 'timing']) {
         assert.ok(EVENT_STYLE[event], event);
     }
+});
+
+test('T6: a timing dot is a stopwatch, green when its check passed, red when it failed (frame T-7)', () => {
+    const pass = { ...dot('timing', 'timing check: ✓ fits (worst 41.9 µs)'), verdict: 'PASS' };
+    const fail = { ...dot('timing', 'timing check: ✕ RUN: worst tick 86.0 µs'), verdict: 'FAIL' };
+    assert.equal(dotStyle(pass).colour, '#5cc489');
+    assert.equal(dotStyle(fail).colour, '#ef6b5b');
+    assert.equal(dotStyle(pass).icon, EVENT_STYLE.timing.icon);
+    assert.equal(dotLabel(pass), '✓ fits (worst 41.9 µs)');
+    assert.match(shownTitle({ dots: [fail], last: fail, forks: [] }, [fail]), /^Timing check ✕ · ✕ RUN: worst tick 86\.0 µs\n/);
+    assert.equal(dotStyle(dot('build', 'Build')).colour, EVENT_STYLE.build.colour);
 });
 
 let n = 0;
@@ -51,4 +62,12 @@ test('#67: nothing merges across a build, an upload, a run or a simulation, over
     assert.equal(shownDots([at('design', 'design: L 1 µH', '10:00:00'), at('design', 'design: L 2 µH', '10:01:01')]).length, 2);
     assert.equal(shownDots([at('design', 'design: L 1 µH', '10:00:00'), at('design', 'design: Kp 1, Ti 2 s in control.cpp', '10:00:05')]).length, 2);
     assert.equal(shownDots([at('canvas', 'canvas: a', '10:00:00'), at('design', 'design: L 2 µH', '10:00:05')]).length, 2);
+});
+
+test('K5 (Q360): a step of an AI takeover says the agent\'s reason on hover', () => {
+    const dot = { commit: 'a1b2c3d4e5', event: 'build', summary: 'Build 1a2b3c4 ✓', date: '2026-12-17T01:00:00+01:00', ai: 'Kp 0.03 → 0.02: overshoot 12 %' };
+    const title = shownTitle({ dots: [dot], last: dot, forks: [] }, [dot]);
+    assert.match(title, /\nAI · Kp 0\.03 → 0\.02: overshoot 12 %\n/);
+    const own = { ...dot, ai: null };
+    assert.doesNotMatch(shownTitle({ dots: [own], last: own, forks: [] }, [own]), /AI ·/);
 });

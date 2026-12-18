@@ -20,6 +20,12 @@ export const boardPreferenceSchema: PreferenceSchema = {
             description: 'Python executable with the ownstudio_lab package installed. It runs the board link, procedures and tests. ' +
                 'Empty: the OWNSTUDIO_PYTHON environment variable, else the Python OwnStudio ships.',
         },
+        'ownstudio.aiTakeover.enabled': {
+            type: 'boolean',
+            default: false,
+            description: 'K5 (ADR 0031): show AI takeover in the Lab. It hands the board to your AI-tab agent for 30 minutes to tune a test sequence; '
+                + 'someone must stay at the bench. Off by default.',
+        },
         'ownstudio.mcumgr': {
             type: 'string',
             default: '',
@@ -181,6 +187,13 @@ export class BoardContribution implements CommandContribution, FrontendApplicati
             if (state === 'matches') {
                 text = `$(plug) ${name} · $(check) firmware matches`;
                 tooltip = `${name} on ${link.port}. ${running}\nThe ${kind}'s sources are the same.`;
+            } else if (state === 'timing') {
+                // T7 (frame T-8): amber, in words; a click puts the user's firmware back.
+                text = `$(plug) ${name} · $(watch) TIMING image`;
+                tooltip = `${name} on ${link.port}. It holds the TIMING image: a Timing check stopped before it put your firmware back. `
+                    + 'Its outputs are inhibited and power runs are blocked.\nClick to put your firmware back.';
+                command = 'ownstudio.timing.restore';
+                className += ' ownstudio-board-timing';
             } else {
                 const why = {
                     prebuilt: this.board.setup ? "It runs the setup's last build, but the sources have changed since." : "It runs the mission's pre-built firmware, but the sources have changed since.",

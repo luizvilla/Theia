@@ -75,6 +75,31 @@ class Tools(unittest.TestCase):
         self.assertEqual(out.stdout, "")
         self.assertIn("ask the person to press Run", out.stderr)
 
+    def test_the_timing_check_is_asked_of_the_window_and_its_verdicts_printed(self):
+        """T8: ownstudio-timing needs no takeover and no power; the window runs the check and answers with the verdicts."""
+        seen = self.window(lambda r: {"ok": True, "text": "✓ fits: Worst tick 41.9 µs (RUN).\n\n.b-RUN ✓ worst tick 41.9 µs ≤ 80 µs budget"})
+        out = self.cli("timing")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn(".b-RUN ✓", out.stdout)
+        self.assertEqual([(r["tool"], r["args"]) for r in seen()], [("timing", [])])
+        self.assertEqual(at.ANSWER_WITHIN_S["timing"], 15 * 60)
+
+    def test_build_flash_and_run_carry_their_reason_and_takeover_proposes_or_ends(self):
+        # K5 (#137, Q360): the agent gives each step its reason; ownstudio-takeover proposes the objective, or ends.
+        seen = self.window(lambda r: {"ok": True, "text": "ok"})
+        for args in (("build", "--reason", "Kp 0.03 -> 0.02"), ("flash", "--reason", "Kp 0.02"), ("run", "--reason", "run 2"),
+                     ("takeover", "overshoot <= 5 %, settling <= 2 ms"), ("takeover", "--end", "objective met")):
+            out = self.cli(*args)
+            self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual([(r["tool"], r["args"]) for r in seen()], [
+            ("build", ["--reason", "Kp 0.03 -> 0.02"]), ("flash", ["--reason", "Kp 0.02"]), ("run", ["--reason", "run 2"]),
+            ("takeover", ["overshoot <= 5 %, settling <= 2 ms"]), ("takeover", ["--end", "objective met"])])
+
+    def test_wrong_arguments_are_refused_before_asking_the_window(self):
+        for args in (("build", "now"), ("run", "--reason"), ("takeover",), ("takeover", "--end")):
+            out = self.cli(*args)
+            self.assertEqual(out.returncode, 2, (args, out.stderr))
+
     def test_no_window_on_this_setup_says_so_and_removes_the_request(self):
         with self.assertRaises(at.ToolError) as caught:
             at.ask(self.root, "build", taken_within=0.3)
@@ -82,7 +107,7 @@ class Tools(unittest.TestCase):
         self.assertEqual(list((self.root / at.REQUESTS).iterdir()), [])
 
     def test_wrong_use_is_refused_before_asking(self):
-        for args, said in ((["point", "Firmware"], "ownstudio-point <name>"), (["build", "--board"], "takes no arguments"),
+        for args, said in ((["point", "Firmware"], "ownstudio-point <name>"), (["build", "--board"], "takes only --reason"),
                            (["power"], "No OwnStudio tool"), (["record", "--target", "bench"], "board or simulator")):
             out = self.cli(*args)
             self.assertEqual(out.returncode, 2, args)

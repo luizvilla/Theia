@@ -105,10 +105,13 @@ export class BuildContribution implements CommandContribution, KeybindingContrib
             [SERIAL_COMMAND, 14],
         ] as const;
         for (const [command, priority] of items) {
+            // Clean and Serial go to the toolbar's "…" menu: with Timing check, six buttons squeezed the file tabs
+            const rare = command === CLEAN_COMMAND || command === SERIAL_COMMAND;
             registry.registerItem({
                 id: `toolbar.${command.id}`, command: command.id, text: command.label,
                 tooltip: command === UPLOAD_COMMAND || command === BUILD_UPLOAD_COMMAND
-                    ? `${command.label}: replaces the board's firmware; this cannot be undone, only uploaded again from an older dot` : command.label, group: 'navigation', priority, onDidChange: this.changed.event,
+                    ? `${command.label}: replaces the board's firmware; this cannot be undone, only uploaded again from an older dot` : command.label,
+                group: rare ? '1_setup' : 'navigation', priority, onDidChange: this.changed.event,
                 isVisible: (widget?: Widget) => !!widget?.id.startsWith('code-editor-opener:'),
             });
         }
@@ -184,6 +187,24 @@ export class BuildContribution implements CommandContribution, KeybindingContrib
             } catch (error) {
                 const message = error instanceof Error ? error.message : String(error);
                 answer = { ok: false, text: [`The build failed: ${message}`, '', ...this.recent.slice(-60)].join('\n').trimEnd() };
+                throw error;
+            }
+        });
+        return answer;
+    }
+
+    /** K5 (Q360): an agent's ownstudio-flash during an AI takeover: the Upload button's upload, with its answer. */
+    async flashForAgent(): Promise<{ ok: boolean; text: string }> {
+        if (this.busy) {
+            return { ok: false, text: 'A build or an upload is already running in OwnStudio: wait for it, then flash again.' };
+        }
+        let answer = { ok: false, text: 'No setup is open in OwnStudio.' };
+        await this.perform('Uploading to the board for the AI agent', false, async folder => {
+            try {
+                const result = await this.upload(folder);
+                answer = { ok: true, text: `Flashed ${result.identity.source_hash} to the board: one flash dot on the timeline.` };
+            } catch (error) {
+                answer = { ok: false, text: `The flash failed: ${error instanceof Error ? error.message : String(error)}` };
                 throw error;
             }
         });

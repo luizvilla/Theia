@@ -7,6 +7,7 @@ import { ProcedureInfo } from './procedure-protocol.js';
 import type { InstrumentDriver } from './instruments.js';
 import type { CalibrationPlan, SensorNode } from './calibration.js';
 import type { SafetyClearAnswer, SafetyState } from './safety-fault.js';
+import type { LoadState } from './load-gauge.js';
 
 export const BOARD_SERVICE_PATH = '/services/ownstudio-board';
 export const BoardService = Symbol('BoardService');
@@ -30,6 +31,8 @@ export interface LinkInfo {
     sensors?: Record<string, SensorNode> | null;
     /** W16 (#118): Core's Safety group, read with the link and at every status; null when the firmware has none. */
     safety?: SafetyState | null;
+    /** T3 (ADR 0034): the firmware's Load group, read with the link and at every status; null when it has none. */
+    load?: LoadState | null;
 }
 
 export interface BoardStatus { boards: BoardInfo[]; link: LinkInfo | null; }
@@ -189,9 +192,16 @@ export type FirmwareState =
     | 'matches'      // the board runs the mission's current sources
     | 'prebuilt'     // it runs the mission's pre-built firmware, but the sources have changed since
     | 'differs'      // it runs other sources
-    | 'unknown';     // it reports no build identity, or the mission has none
+    | 'unknown'      // it reports no build identity, or the mission has none
+    | 'timing';      // T7: it still holds a TIMING image (a Timing check stopped before it put the firmware back)
+
+/** T7: what a TIMING image reports as rSourceHash (ownstudio_lab.timing.timing_hash). */
+export const TIMING_HASH_PREFIX = 'timing:';
 
 export function firmwareState(build: BuildIdentity | null, mission: MissionIdentity | undefined): FirmwareState {
+    if (build?.rSourceHash.startsWith(TIMING_HASH_PREFIX)) {
+        return 'timing';
+    }
     if (!build || build.rSourceHash === 'unknown' || !mission?.sources) {
         return 'unknown';
     }

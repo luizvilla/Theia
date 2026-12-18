@@ -80,6 +80,7 @@ import { SkillsModel } from './ai/skills-model.js';
 import { WindowPointer } from './ai/pointer.js';
 import { TakeoverState } from './ai/takeover-state.js';
 import { AgentToolsHandler } from './ai/agent-tools.js';
+import { StandInAgent, TakeoverContribution } from './ai/takeover-contribution.js';
 import { ChatBannerProvider } from '@theia/ai-chat-ui/lib/browser/chat-banner-provider';
 import { TimelineWidget } from './timeline-widget.js';
 import { LiveBarContribution, LiveBarWidget } from './live-bar-widget.js';
@@ -98,6 +99,13 @@ import { LabChecklistModel } from './lab-checklist-model.js';
 import { SimulationChecklistModel } from './simulation-checklist-model.js';
 import { LabListModel } from './lab-list-model.js';
 import { LabChecklistContribution } from './lab-checklist-contribution.js';
+import { LoadGaugeContribution } from './load-gauge-contribution.js';
+import { TIMING_SERVICE_PATH, TimingService } from '../common/timing-protocol.js';
+import { TimingClientImpl, TimingModel } from './timing-model.js';
+import { TIMING_WIDGET_ID, TimingWidget } from './timing-widget.js';
+import { TimingContribution } from './timing-contribution.js';
+import { TimingLensContribution } from './timing-lens-contribution.js';
+import { BLOCKS_WIDGET_ID, BlocksWidget } from './blocks-widget.js';
 import { CanvasState } from './canvas-state.js';
 import { PulsimGuiContribution } from './pulsimgui-contribution.js';
 import { MenuCommandsContribution } from './menu-commands-contribution.js';
@@ -152,6 +160,24 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     bind(FrontendApplicationContribution).toService(RunGuard);
     bind(LabChecklistContribution).toSelf().inSingletonScope();
     bind(FrontendApplicationContribution).toService(LabChecklistContribution);
+    bind(TimingClientImpl).toSelf().inSingletonScope();
+    bind(TimingService).toDynamicValue(ctx =>
+        ServiceConnectionProvider.createProxy<TimingService>(ctx.container, TIMING_SERVICE_PATH, ctx.container.get(TimingClientImpl))
+    ).inSingletonScope();
+    bind(TimingModel).toSelf().inSingletonScope();
+    bind(TimingWidget).toSelf().inSingletonScope();
+    bind(WidgetFactory).toDynamicValue(ctx => ({ id: TIMING_WIDGET_ID, createWidget: () => ctx.container.get(TimingWidget) })).inSingletonScope();
+    bind(TimingContribution).toSelf().inSingletonScope();
+    bind(CommandContribution).toService(TimingContribution);
+    bind(TabBarToolbarContribution).toService(TimingContribution);
+    bind(FrontendApplicationContribution).toService(TimingContribution);
+    bind(TimingLensContribution).toSelf().inSingletonScope();
+    bind(BlocksWidget).toSelf().inSingletonScope();
+    bind(WidgetFactory).toDynamicValue(ctx => ({ id: BLOCKS_WIDGET_ID, createWidget: () => ctx.container.get(BlocksWidget) })).inSingletonScope();
+    bind(CommandContribution).toService(TimingLensContribution);
+    bind(FrontendApplicationContribution).toService(TimingLensContribution);
+    bind(LoadGaugeContribution).toSelf().inSingletonScope();
+    bind(FrontendApplicationContribution).toService(LoadGaugeContribution);
 
     // The user's own agents (SPEC §12, plan U17), without the modes that skip approval or the sandbox.
     // #47: installed on first use, from the AI tab.
@@ -165,6 +191,11 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     // K3: OwnStudio's tools for agents, answered by this window; the pointer.
     bind(WindowPointer).toSelf().inSingletonScope();
     bind(TakeoverState).toSelf().inSingletonScope();
+    // K5 (#137): the AI takeover's commands, the takeover grilling message and the window tests' stand-in agent.
+    bind(StandInAgent).toSelf().inSingletonScope();
+    bind(TakeoverContribution).toSelf().inSingletonScope();
+    bind(CommandContribution).toService(TakeoverContribution);
+    bind(FrontendApplicationContribution).toService(TakeoverContribution);
     bind(AgentToolsHandler).toSelf().inSingletonScope();
     bind(FrontendApplicationContribution).toService(AgentToolsHandler);
     bind(AgentsBanner).toSelf().inSingletonScope();

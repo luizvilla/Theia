@@ -35,7 +35,7 @@ REAL_PIO = {"OWNSTUDIO_PIO": str(HOME / ".platformio/penv/bin/pio"), "OWNSTUDIO_
 
 class Run:
     def __init__(self, out, board):
-        self.out, self.board, self.port = out, board, 9700
+        self.out, self.board, self.port = out, board, int(os.environ.get("OWNSTUDIO_ACCEPTANCE_PORT", "9700"))  # two sessions: two bases
         self.home, self.shots, self.copies = out / "home", out / "shots", out / "copies"
         for folder in (self.home, self.shots, self.copies):
             folder.mkdir(parents=True, exist_ok=True)

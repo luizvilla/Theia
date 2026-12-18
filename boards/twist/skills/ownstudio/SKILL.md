@@ -53,15 +53,42 @@ rather than guessing.
 | `ownstudio-record` | The newest run record (`--target board` or `simulator`, `--list` for the last ten) |
 | `ownstudio-point "<name>" "<sentence>" ["<second line>"]` | A yellow outline on a part of the window with your sentence; gone at the person's next click |
 | `ownstudio-flash`, `ownstudio-run` | Only during an AI takeover the person started; otherwise "ask the person to press Run" |
+| `ownstudio-timing` | A Timing check, as Board › Timing check: no power; prints the verdict lines, the step from the last run and the report (recipe in `AGENTS.md`) |
 
 The names `ownstudio-point` takes (`ownstudio-point --names` lists those on screen now):
 
-- the panels: Design, Code, Lab, Parts, Inspector, AI, Canvas, Terminal, Build output, Timeline;
+- the panels: Design, Code, Lab, Parts, Inspector, AI, Canvas, Terminal, Build output, Timing, Timeline;
 - the Run buttons: Run on the board (or Run), Run on the simulator;
 - the Lab's checklist lines by their label (Firmware, Bench…), and "Simulation <label>" for the simulation checklist;
 - the canvas's blocks by their label (DC source, Twist 1.4.2, Resistor, Resistor 2…).
 
 Point when the person asks where something is or why a button is grey: one outline, one sentence, then wait.
+
+## Timing check: does the critical task fit its budget?
+
+`ownstudio-timing` runs the person's Board › Timing check: it builds a TIMING
+image of the code as it is, flashes it with the PWM outputs inhibited (no
+power is needed, and none is switched on), measures each state of the
+critical task, reads the report, then puts the person's firmware back. It
+takes about two minutes and leaves a timing dot on the timeline.
+
+1. Run `ownstudio-timing` once before changing anything: that is the baseline.
+2. Read the verdict lines, not the cycles: `.a` every state reached, `.b-<STATE>`
+   the worst tick within the budget (80 % of the control period), `.c` no lost
+   period, `.d` no section slower than in the last run by more than 10 %.
+   The slowest sections are named; mark more with
+   `{ OWN_TIMING("name"); … }` around a block of `loop_critical_task()`.
+3. Change one thing at a time (for example `double` to `float`: the Spin's
+   Cortex-M4F computes `float` in hardware and `double` in software), and
+   keep what the code computes the same.
+4. Run `ownstudio-timing` again: it prints the step of each state from the run
+   before. Keep the change if it helped; check with `ownstudio-simulate` that
+   the behaviour did not change.
+5. Tell the person the verdict lines and the step, quote them as printed, and
+   give the report's path (`ownstudio/reports/timing/…/report.html`).
+
+If it says the board holds the TIMING image, ask the person to click "Put my
+firmware back". Never run a check while the person is running the board.
 
 ## Helping the person learn
 

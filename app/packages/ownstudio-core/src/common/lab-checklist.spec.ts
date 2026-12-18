@@ -29,6 +29,13 @@ test('all seven Lab buttons hold for the intended Twist bench, in ADR 0039\'s or
     assert.ok(checks.every(check => check.ok), checks.map(check => check.sentence).join('\n'));
 });
 
+test('T7: a board left with the TIMING image turns Run red and offers to put the firmware back (frame T-8)', () => {
+    const check = labChecklist(ready({ firmware: 'timing', firmwareHash: 'timing:9c1d7a2b3' })).find(c => c.id === 'firmware')!;
+    assert.equal(check.ok, false);
+    assert.equal(check.sentence, "TIMING image on the board, not this setup's firmware. Put it back first.");
+    assert.equal(check.action, 'timing-restore');
+});
+
 test('a bare Spin turns Run red with its sentence', () => {
     const check = labChecklist(ready({ boardProduct: 'SPIN_V1' }))[0];
     assert.equal(check.ok, false);

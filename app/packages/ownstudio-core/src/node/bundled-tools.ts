@@ -84,7 +84,7 @@ export function writeAgentCommands(dir: string, python: string, pythonPath = pro
 }
 
 /** K3: the tools the agents get besides ownstudio-simulate and ownstudio-python. */
-export const AGENT_TOOLS = ['build', 'record', 'point', 'flash', 'run'] as const;
+export const AGENT_TOOLS = ['build', 'record', 'point', 'flash', 'run', 'timing'] as const;
 
 /** Writes them and puts them on PATH; not on Windows, where agents have no sandboxed shell. */
 export function addAgentCommandsToPath(env: NodeJS.ProcessEnv = process.env): void {

@@ -31,10 +31,13 @@ ownstudio-simulate
 ownstudio-build
 ownstudio-record
 ownstudio-point "<name>" "<one sentence>"
+ownstudio-timing
 ```
 
-The simulator, a build (one dot on the timeline), the last run record, and an
-outline on a part of the window (`ownstudio-point --names` lists them).
+The simulator, a build (one dot on the timeline), the last run record, an
+outline on a part of the window (`ownstudio-point --names` lists them), and a
+Timing check (no power needed; its recipe is in the `ownstudio` skill: read the
+verdict lines, change one thing, rerun, quote the lines and the step).
 
 ## Skills
 

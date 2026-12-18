@@ -18,7 +18,7 @@ import { TimelineModel } from './timeline-model.js';
 import { TimelineDot } from '../common/setup-protocol.js';
 import { avatarColour } from '../common/gallery.js';
 import { initial } from '../common/setup-settings.js';
-import { EVENT_STYLE, LaneRow, STRIP_HEIGHTS, ShownDot, laneRows, shownDots, shownTitle } from '../common/timeline.js';
+import { LaneRow, STRIP_HEIGHTS, ShownDot, dotStyle, laneRows, shownDots, shownTitle } from '../common/timeline.js';
 
 /** One event's width on the strip. */
 const DOT_W = 30;
@@ -131,17 +131,20 @@ export class TimelineWidget extends ReactWidget {
 
     protected renderDot(shown: ShownDot, index: number, count: number, line?: TimelineDot[]): React.ReactNode {
         const strip = this.model.strip!;
-        const style = EVENT_STYLE[shown.last.event] ?? EVENT_STYLE.code;
+        const style = dotStyle(shown.last);
         const has = (commit: string | undefined) => !!commit && shown.dots.some(d => d.commit === commit);
         const head = has(strip.head);
         const classes = ['ownstudio-timeline-dot', `ownstudio-dot-${shown.last.event}`];
         if (head) { classes.push('ownstudio-timeline-head'); }
         if (has(this.model.selected)) { classes.push('ownstudio-timeline-selected'); }
         if (shown.forks.length) { classes.push('ownstudio-timeline-fork'); }
+        const ai = shown.last.ai ?? undefined;      // K5 (Q360): a step of the AI takeover carries the AI mark
+        if (ai) { classes.push('ownstudio-timeline-ai'); }
         const by = shown.last.by ?? undefined;     // Q341: a dot someone else made carries their initial
         const title = shownTitle(shown, line ?? strip.dots) + (by ? `\nby ${by}` : '');
         return <button key={shown.last.commit} className={classes.join(' ')} data-commit={shown.last.commit} data-event={shown.last.event}
-            data-count={shown.dots.length} data-forks={shown.forks.join(' ')} title={title} aria-label={title} onClick={() => this.pick(shown.last.commit)}>
+            data-verdict={shown.last.verdict ?? undefined} data-count={shown.dots.length} data-forks={shown.forks.join(' ')} data-ai={ai ?? ''}
+            title={title} aria-label={title} onClick={() => this.pick(shown.last.commit)}>
             <svg viewBox='-15 -15 30 30' width='30' height='30' aria-hidden='true'>
                 {index > 0 && <line className='ownstudio-timeline-link' x1='-15' y1='0' x2='-10' y2='0' />}
                 {index < count - 1 && <line className='ownstudio-timeline-link' x1='10' y1='0' x2='15' y2='0' />}
@@ -149,6 +152,10 @@ export class TimelineWidget extends ReactWidget {
                 {!!shown.forks.length && <circle className='ownstudio-timeline-fork-ring' r='13.2' />}
                 <path className='ownstudio-timeline-icon' d={style.icon} stroke={style.colour} />
                 {shown.dots.length > 1 && <text className='ownstudio-timeline-count' x='14.5' y='-8' textAnchor='end'>{shown.dots.length}</text>}
+                {ai && <g className='ownstudio-timeline-ai-mark'>
+                    <circle cx='9.5' cy='-8.5' r='5.5' />
+                    <text x='9.5' y='-6' textAnchor='middle'>AI</text>
+                </g>}
                 {by && <g className='ownstudio-timeline-by' data-by={by}>
                     <circle cx='-9.5' cy='8.5' r='5.5' fill={avatarColour(by)} />
                     <text x='-9.5' y='11' textAnchor='middle'>{initial(by)}</text>
