@@ -44,3 +44,15 @@ Run 50257857657 (commit c966f10), unzipped with Windows `tar -xf`, `OWNSTUDIO_HO
      Cause, I think: the frontend builds URIs as ``new URI(`file://${folder}`)``. With `folder = C:\...`, `C:` becomes the URI authority. `URI.fromFilePath(folder)` handles Windows paths. 25 places in `ownstudio-core/src/browser` (`grep -rn 'file://\${'`): example-contribution.ts:52 (this one), menu-commands-contribution.ts:102, gallery-widget.tsx:75, canvas-widget, code-writer, code-reading-model, design-widget, serial-link-widget, setup-settings-widget, start-widget, window-widgets, ai/agents-banner. Also procedure-widget.tsx:238 `report.startsWith('/')`.
 3. to 5.: blocked by 2b (no setup opens).
 6. to 8.: testing now, next entry.
+
+## 10:12 windows
+
+Run 50257857657, steps 6 to 8. I drive the window over Chrome's remote debugging (`--remote-debugging-port=9222`), so clicks need no one.
+
+6. **passed**: AI tab shows Claude Code and Codex "not installed". [shot](shots/50257857657/6-ai-tab.png) Install Claude Code: "part 2 of 2: 178 of 178 MB", about 80 s, then "signed in as …" at once, because it picks up this machine's existing Claude login (`OWNSTUDIO_HOME` does not isolate it). On her machine she will have to sign in herself; the Sign in flow is untested here. Codex not tried.
+7. **passed, one part by hand still**: the Feedback box opens. [shot](shots/50257857657/7-feedback-box.png) Typing enables Save; Blocked me / Annoying / Idea toggle. A pasted image (a synthetic `paste` event with a PNG) shows its thumbnail. Save says "Thanks: saved in C:\ownstudio-test\50257857657\home\feedback\2026-12-18T09-03-03" with note.md, screenshot.png, context.json, all correct.
+   - The real Win+Shift+S then Ctrl+V needs a person: Windows blocks a scripted keystroke into the window. Luiz checks it at 12:00.
+   - Nits: the folder name is UTC (09-03-03 at 10:03 local). The "Thanks" notification shows twice for one Save. `setup: "\"` in context.json comes from bug 2b.
+8. **passed as far as I can see**: "Daily check-in and end-of-trial questionnaire" gives no warning (the page is found at `app\applications\electron\resources\questionnaire.html`) and goes to the system browser (Firefox here). I cannot see the browser tab or Download answers from here. Luiz checks it at 12:00.
+
+Next: START HERE.html in 50258851133 (downloading), then any run with the fix for 2a and 2b.
