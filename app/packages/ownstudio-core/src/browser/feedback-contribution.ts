@@ -34,7 +34,9 @@ export class FeedbackDialog extends AbstractDialog<Answer | undefined> {
             const area = document.createElement('textarea');
             area.placeholder = placeholder;
             area.rows = 3;
+            area.className = 'theia-input';
             this.contentNode.append(title, area);
+            this.addUpdateListener(area, 'input');
             return area;
         };
         this.doing = field('What were you doing?', 'e.g. simulating the buck example after changing L');
@@ -49,6 +51,7 @@ export class FeedbackDialog extends AbstractDialog<Answer | undefined> {
             button.onclick = () => {
                 this.weight = weight;
                 weights.querySelectorAll('button').forEach(b => b.classList.toggle('ownstudio-on', b.dataset.weight === weight));
+                this.update();
             };
             weights.appendChild(button);
         }
@@ -95,6 +98,7 @@ export class FeedbackDialog extends AbstractDialog<Answer | undefined> {
                 const thumb = document.createElement('img');
                 thumb.src = this.screenshot;
                 this.shot.appendChild(thumb);
+                this.update();
             };
             image.src = String(reader.result);
         };
