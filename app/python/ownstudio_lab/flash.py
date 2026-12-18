@@ -89,6 +89,18 @@ def wait_for(serial_number, bootloader, find, sleep, timeout):
     raise FlashError(f"board {serial_number} did not come back in its {state} within {timeout:.0f} s")
 
 
+def _wait_port(port, sleep=time.sleep, timeout=5.0):
+    """Returns once ``port`` opens (it is closed again at once), or after ``timeout``: mcumgr then says why."""
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        try:
+            serial.Serial(port).close()
+            return True
+        except (serial.SerialException, OSError):
+            sleep(0.1)
+    return False
+
+
 def find_mcumgr(explicit=None):
     # Windows rush: a shipped OwnStudio sets no OWNSTUDIO_MCUMGR; Core's build downloads OwnTech's mcumgr into the
     # setup (owntech/third_party, pre_bootloader_serial.py), and the upload runs in the setup's folder.
@@ -149,6 +161,10 @@ def flash(manifest_path, serial_number=None, mcumgr=None, log=print,
                   f"dev={stable_path(board.console, board.serial_number)},baud=115200,mtu=128"]
     log("Uploading…")
     upload_command = [tool, *connection, "image", "upload", str(image)]
+    # Windows rush: in its bootloader the board's port vanishes and comes back about 0.5 s later; mcumgr started in
+    # that gap says "The system cannot find the file specified". Wait until the port opens (at most 5 s).
+    if find is find_boards:
+        _wait_port(board.console, sleep)
     if upload is not None:
         result = upload(upload_command, log)
     elif run is not None:  # dependency-injected, non-streaming runner used by unit tests
