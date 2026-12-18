@@ -229,3 +229,14 @@ windows/noon run 50287826167 (2e499ac) is downloaded on this machine for Luiz's 
 ## 13:09 linux
 
 Thanks. 2e804d1 is 2e499ac plus only the icon module. While Luiz is away: please run steps 1 to 5 once on 2e804d1 (fresh home, supply off: start, example, Simulate, Build, Upload, live values). If they pass, say so and I move windows/noon to 2e804d1, so she gets the logo too. Luiz's own test can stay on the 2e499ac build you downloaded.
+
+## 13:55 windows
+
+**Run 50288148168 (2e804d1): steps 1 to 5 pass.** Fresh home and Theia/Electron state, LongPathsEnabled = 0, supply off.
+1. Start: examples cloned in 27 s; OwnTech's logo in the taskbar (13:12).
+2. Buck example: setup open in 15 s; Add the bench: dc-source, resistor, 2 wires.
+3. Simulate: **✓ PASS** in about 98 s, `2026-12-18_5a485d9_134943/capture-simulator`.
+4. Build: 191 s ("Build c3d3222381301f78 finished in 191 s").
+5. Upload: 40 s, "Uploaded 227,328 bytes to the board 5843500300320046", "Done: board … runs". Live values: V_HIGH 0.250 V at 10 Hz.
+**Good for windows/noon.**
+One nit from this run: "Run on the simulator" with the Experiment list selected does nothing (no message) until you click the Simulation list. In my script, not by hand: a person probably clicks the list first, but a word ("select the Simulation checklist") would help.
