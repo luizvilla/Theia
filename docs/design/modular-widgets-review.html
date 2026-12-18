@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#104 · modular's widgets in OwnStudio, for review</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Widgets for slow code (luizvilla/Theia #104): one frame per widget kind of modular (~/code/modular at 2ce8084),
+   left its picture in modular, right how it would sit in OwnStudio, the proposal in the caption.
+   modular pictures: real renders of modular's own dashboard (app/dashboard/index.html, its core and owntech-legacy
+   plugins) in Electron offscreen, the serial port replaced by made-up values, no hardware; the dashboards are
+   modular's example files (SAE_PV, PV_5, DC_DC, ownverter) and one made for the widgets no dashboard uses.
+   OwnStudio pictures: crops of the slice 3a acceptance run (slice3a-k5b, fake Twist) or sketches (said so).
+   Review mode: review-frames.js (button at the bottom right). */
+:root{--page:#e9eeec;--ink:#16211f;--muted:#5a6a64;--line:#cad5d0;--accent:#b89a00;--accent-soft:#f6eeb8;--mark:#ff6112;
+  --cov:#2f7d55;--cov-soft:#d6efe1;--bring:#8a6d00;--bring-soft:#f6eeb8;--drop:#9a3b2c;--drop-soft:#f6dcd6;
+  --f-display:"Space Grotesk",system-ui,sans-serif;--f-body:Inter,system-ui,sans-serif;--f-mono:"JetBrains Mono",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root{--page:#0e1413;--ink:#e4edea;--muted:#91a39d;--line:#2c3a37;--accent:#f0dc55;--accent-soft:#3a3615;
+  --cov:#7fd3a4;--cov-soft:#173a29;--bring:#f0dc55;--bring-soft:#3a3615;--drop:#f09a88;--drop-soft:#3d1d17;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 var(--f-body);padding:32px 16px 64px}
+main{max-width:1240px;margin:0 auto}
+h1,h2{font-family:var(--f-display);margin:0}h1{font-size:2rem}h2{font-size:1.2rem}
+.eyebrow{font:600 .72rem/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lede{color:var(--muted);margin:8px 0 24px;max-width:900px}
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin:-8px 0 20px}
+section.frame{display:grid;grid-template-columns:minmax(0,720px) 1fr;gap:24px;align-items:start;padding:24px 0;border-top:1px solid var(--line)}
+.scroll{overflow:auto}
+.pair{display:grid;grid-template-columns:348px 348px;gap:8px;width:704px}
+.side{display:grid;gap:4px}
+.who{font:600 .66rem/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.box{width:348px;height:330px;border-radius:6px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.25);display:grid;place-items:center;position:relative}
+.box.m{background:#131416}
+.box.m img{max-width:100%;max-height:100%;display:block}
+.box.m a{display:contents}
+.tag{position:absolute;right:6px;bottom:6px;font:600 10px/1 var(--f-mono);padding:3px 6px;border-radius:4px;background:rgba(0,0,0,.6);color:#ddd}
+/* OwnStudio side */
+.os{background:#17332E;align-content:start;place-items:stretch;padding:0}
+.os .top{height:22px;background:#234D45;display:flex;align-items:center;gap:8px;padding:0 8px;font:600 10px/1 var(--f-body);color:#cfe3dc}
+.os .top b{color:#F9F77F;font-weight:600}
+.os .body{padding:10px;display:grid;gap:8px;align-content:start}
+.os img{width:100%;display:block;border-radius:4px}
+.lb{background:#fbfcfc;border:1px solid #9cc3d9;border-radius:6px;display:flex;align-items:stretch;min-height:58px;overflow:hidden}
+.lb .live{width:44px;border-right:1px solid #d5e2e8;display:grid;place-items:center;font:600 9px var(--f-body);color:#16211f}
+.lb .live i{display:block;width:6px;height:6px;border-radius:50%;background:#3d8fd8;margin:0 auto 2px}
+.t{padding:4px 7px;border-right:1px solid #e3ecef;display:grid;align-content:start;gap:1px;min-width:70px;position:relative}
+.t .l{font:500 8.5px var(--f-mono);color:#5a6a64}
+.t .v{font:700 13px var(--f-mono);color:#16211f}
+.t .v.blue{color:#3d8fd8}
+.t.sel{background:#e3f0fa}
+.t .w{position:absolute;right:3px;top:3px;font:700 9px var(--f-mono);color:#3d8fd8}
+.state{font:700 11px var(--f-mono);padding:2px 6px;border-radius:4px;background:#2f9e60;color:#fff;width:max-content}
+.state.idle{background:#6b7a75}.state.fault{background:#c4402b}
+.pm{display:flex;gap:3px;align-items:center}
+.pm button{all:unset;font:700 11px var(--f-mono);width:16px;height:16px;line-height:16px;text-align:center;border-radius:3px;background:#234D45;color:#fff}
+.pm span{font:700 12px var(--f-mono);border:1px solid #9cc3d9;border-radius:3px;padding:0 4px;background:#fff;color:#16211f}
+.panel{background:#fbfcfc;border-radius:6px;padding:8px;display:grid;gap:6px}
+.panel .hd{display:flex;gap:6px;align-items:center;font:600 10px var(--f-body);color:#16211f}
+.chip{font:600 .7rem var(--f-mono);padding:3px 8px;border-radius:5px;background:var(--accent-soft);width:max-content}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chips span{font:500 9.5px var(--f-mono);padding:2px 5px;border-radius:4px;background:#2a2d31;color:#ccd}
+.chips span.s{text-decoration:line-through;color:#888}
+.chips.os span{background:#234D45;color:#dfeee8}
+.code{background:#0f1f1c;color:#cfe3dc;font:10px/1.45 var(--f-mono);padding:8px;border-radius:5px;white-space:pre}
+.code em{color:#F9F77F;font-style:normal}
+.arrow{color:#F9F77F;font:700 18px var(--f-display);text-align:center;line-height:1}
+.pill{font:700 9px var(--f-mono);padding:2px 5px;border-radius:4px;color:#fff}
+.pill.c{background:#2f7d55}.pill.b{background:#8a6d00}.pill.d{background:#9a3b2c}
+/* caption */
+.cap{display:grid;gap:10px}
+.cap .num{font:700 2.2rem/1 var(--f-display);color:var(--accent)}
+.prop{font:700 .78rem var(--f-mono);padding:4px 9px;border-radius:5px;width:max-content}
+.prop.covered{background:var(--cov-soft);color:var(--cov)}.prop.bring{background:var(--bring-soft);color:var(--bring)}.prop.drop{background:var(--drop-soft);color:var(--drop)}
+.cap dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:6px 12px;font-size:.93rem}
+.cap dt{font:600 .72rem/1.9 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.cap dd{margin:0}
+.found{border-left:3px solid var(--mark);padding:4px 10px;font-size:.9rem}
+.src{font-size:.8rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<p class="eyebrow">#104 · widgets for slow code · for Luiz's review</p>
+<h1>modular's widgets in OwnStudio</h1>
+<p class="lede">One frame per widget kind of modular (<code>~/code/modular</code> at 2ce8084). Left: the widget in modular, rendered from modular's own dashboard code with made-up values (no board). Right: where it would sit in OwnStudio. The caption gives the uses in modular's 7 dashboard files, the proposal, and why. Every widget kept is bound to a name of the code reading (ADR 0037) with its three states; a write goes through W3's power gate and W8's run guard. Luiz decides: agree or not with Review (bottom right), then send back the downloaded <code>review-*.md</code>.</p>
+<div class="legend"><span class="prop covered">covered by …</span><span class="prop bring">bring in as a native widget</span><span class="prop drop">drop</span></div>
+<div id="frames"></div>
+</main>
+<script>
+(() => {
+  const I = 'modular-widgets/';
+  const m = (f, tag = 'real render') => `<div class="box m"><a href="${I}${f}" target="_blank" title="Full size"><img src="${I}${f}" alt=""></a><span class="tag">${tag}</span></div>`;
+  const m2 = (a, b, tag = 'real render') => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;width:348px">${[a, b].map(f => `<div class="box m" style="width:172px"><a href="${I}${f}" target="_blank" title="Full size"><img src="${I}${f}" alt=""></a></div>`).join('')}</div><span class="src">${tag}</span>`;
+  const os = (inner, top = 'Lab', tag = 'sketch') => `<div class="box os"><div class="top"><b>OwnStudio</b> ${top}</div><div class="body">${inner}</div>${tag ? `<span class="tag">${tag}</span>` : ''}</div>`;
+  const shot = (f) => `<a href="${I}${f}" target="_blank" title="Full size"><img src="${I}${f}" alt=""></a>`;
+  const spark = (pts, c = '#3d8fd8', w = 64, h = 14) => `<svg width="${w}" height="${h}"><polyline fill="none" stroke="${c}" stroke-width="1.5" points="${pts}"/></svg>`;
+  // An arc gauge: f the fraction, warn/crit the band starts (fractions), col the value colour.
+  const arc = (f, warn, crit, col = '#3d8fd8', r = 22) => {
+    const P = a => [30 + r * Math.cos(Math.PI * (1 - a)), 28 - r * Math.sin(Math.PI * (1 - a))].map(x => x.toFixed(1)).join(' ');
+    const seg = (a, b, c, wd) => `<path d="M ${P(a)} A ${r} ${r} 0 0 1 ${P(b)}" stroke="${c}" stroke-width="${wd}" fill="none"/>`;
+    return `<svg width="60" height="32">${seg(0, 1, '#dde6ea', 6)}${warn !== undefined ? seg(warn, crit, '#e8b100', 2) + seg(crit, 1, '#c4402b', 2) : ''}${seg(0, Math.max(0.01, f), col, 6)}</svg>`;
+  };
+  const bar = (f, col = '#3d8fd8') => `<svg width="76" height="6"><rect width="76" height="6" rx="2" fill="#dde6ea"/><rect width="${76 * f}" height="6" rx="2" fill="${col}"/></svg>`;
+  const lb = tiles => `<div class="lb"><div class="live"><span><i></i>live</span></div>${tiles}</div>`;
+  const t = (l, v, extra = '', cls = '') => `<div class="t ${cls}"><span class="l">${l}</span><span class="v">${v}</span>${extra}</div>`;
+  const plot = (series, w = 300, h = 120, xs = ['−10 min', '−5', 'now']) => `<svg width="${w}" height="${h}" style="background:#fbfcfc;border-radius:5px">
+      ${[0.25, 0.5, 0.75].map(y => `<line x1="28" x2="${w - 6}" y1="${h * y}" y2="${h * y}" stroke="#e3ecef"/>`).join('')}
+      ${series.map(([c, pts]) => `<polyline fill="none" stroke="${c}" stroke-width="1.6" points="${pts}"/>`).join('')}
+      ${xs.map((x, i) => `<text x="${28 + i * (w - 40) / (xs.length - 1)}" y="${h - 3}" font-size="8" font-family="JetBrains Mono" fill="#5a6a64" text-anchor="${i === 0 ? 'start' : i === xs.length - 1 ? 'end' : 'middle'}">${x}</text>`).join('')}</svg>`;
+  const wave = (n, f, w = 300, h = 120, x0 = 28) => Array.from({ length: n }, (_, k) => `${(x0 + k * (w - x0 - 6) / (n - 1)).toFixed(0)},${f(k / (n - 1)).toFixed(1)}`).join(' ');
+
+  const F = [
+    { title: 'Radial arc gauge', uses: 12, prop: ['bring', 'Bring in as a native widget: one gauge'],
+      left: m('m-arc.png'), leftSrc: 'SAE_PV dashboard, V1 (0–15 V)',
+      right: os(`${lb(t('V_LOW1', '11.97 V', arc(0.8, 0.85, 0.95)) + t('I_LOW1', '4.6 A', arc(0.97, 0.85, 0.95, '#c4402b')) + t('V_HIGH', '29.9 V', bar(0.3)))}
+        <div class="panel"><div class="hd">V_LOW1 · Inspector</div><div class="chips os"><span>min 0</span><span>max 15 V</span><span>warning 13</span><span>critical 14.5</span></div></div>`),
+      shows: 'One value against min–max, with a warning and a critical band (modular\'s <code>alarmEnabled</code>, both directions).',
+      writes: 'Nothing.', power: 'None: it reads.',
+      why: 'The live bar already has "Shown as: gauge" (W2), a bar against the board\'s rating. The arc adds what modular\'s 39 gauges carry: min, max and two bands. One gauge for arc, needle and donut (frames 2–3): four looks for one meaning.' },
+    { title: 'Radial needle gauge', uses: 12, prop: ['covered', 'Covered by the gauge of frame 1'],
+      left: m('m-needle.png'), leftSrc: 'SAE_PV dashboard, I1 (−2…2 A), in its critical band',
+      right: os(lb(t('I_LOW1', '−1.17 A', arc(0.21, 0.85, 0.95)) + t('I_HIGH', '0.92 A', arc(0.65, 0.85, 0.95)) + t('I_LOW2', '1.11 A', arc(0.68, 0.85, 0.95)))),
+      shows: 'The same as the arc; a needle from a negative minimum (currents).', writes: 'Nothing.', power: 'None.',
+      why: 'Used only for currents, where the range starts below zero. The arc gauge takes a negative min; a needle adds a second drawing for the same reading.' },
+    { title: 'Donut gauge', uses: 10, prop: ['covered', 'Covered by the gauge of frame 1'],
+      left: m('m-donut.png'), leftSrc: 'SAE_PV dashboard, P1 (0–25 W)',
+      right: os(lb(t('P_LOW1', '14.3 W', arc(0.57)) + t('P_LOW2', '16.4 W', arc(0.66)) + t('P_HIGH', '21.5 W', arc(0.86, 0.85, 0.95, '#e8b100')))),
+      shows: 'The same, as a full ring; modular\'s dashboards use it for powers.', writes: 'Nothing.', power: 'None.',
+      why: 'Same meaning as the arc. A power is not published by the Twist examples: it needs a computed value (V × I), a question for the code reading, not for the widget.' },
+    { title: 'Vertical gauge (and the horizontal one)', uses: 5, prop: ['covered', 'Covered by the live bar\'s bar gauge and state'],
+      left: m2('m-vertical.png', 'm-horizontal.png'), leftSrc: 'left, SAE_PV, V REF (12–14 V); PV_5 uses two for mppt and trace, 0 or 1; right, the horizontal gauge, no use',
+      right: os(`${shot('os-bar-gauge.png')}${lb(t('V_REF', '13.2 V', bar(0.6)) + t('MPPT', '<span class="state">on</span>') + t('TRACE', '<span class="state idle">off</span>'))}`, 'Lab · live bar', 'top: real (W2) · bottom: sketch'),
+      shows: 'A value as a bar. In PV_5, two of them show a 0/1 flag.', writes: 'Nothing.', power: 'None.',
+      why: 'The live bar\'s gauge is already a horizontal bar (top, W2 screenshot). The 0/1 uses are states, not quantities: the "state" display of frame 14 says on/off.' },
+    { title: 'Serial command buttons', uses: 7, prop: ['covered', 'Covered by W3 / W12 command buttons'],
+      left: m('m-buttons.png'), leftSrc: 'PV_5, idle / power / duty up / duty down',
+      right: os(`${shot('os-commands.png')}${shot('os-power-asked.png')}`, 'Serial tab', 'real (W3, fake Twist)'),
+      shows: 'One button per command, with its menu line.', writes: 'One character on the serial link.', power: '⚡ on the cases that switch the converter on (<code>p</code>): asks first, with the bench on the canvas.',
+      why: 'modular\'s button lists are typed by hand and drift from the firmware: what broke. W12 reads the cases from <code>main.cpp</code>, marks the power ones, and adds a stub case on request.' },
+    { title: 'Time plot', uses: 5, prop: ['bring', 'Bring in as a native widget: a Plot tab'],
+      left: m('m-timeplot.png'), leftSrc: 'SAE_PV, 5 series; every time plot in the dashboards is set to 2 s',
+      right: os(`${lb(t('V_LOW1', '12.0 V', '', 'sel') + t('V_REF', '13.2 V', '', 'sel') + t('MODE', '<span class="state">RUN</span>', '', 'sel'))}
+        <div class="panel"><div class="hd">Plot <span class="chips os"><span>10 s</span><span style="background:#F9F77F;color:#17332E">10 min</span><span>1 h</span></span></div>
+        ${plot([['#3d8fd8', wave(40, x => 70 - 30 * Math.min(1, x * 3) + 3 * Math.sin(x * 40))], ['#e8b100', wave(40, x => 40 - (x > .5 ? 10 : 0))], ['#2f9e60', wave(40, x => 100 - (x > .2 ? 20 : 0) - (x > .8 ? 20 : 0))]], 300, 110)}</div>`, 'Lab · Plot tab'),
+      shows: 'Several live-bar values on one time axis, from 10 s to an hour, states as steps.', writes: 'Nothing (the record stays the live bar\'s ●).', power: 'None.',
+      why: 'Slow code (Q90): a state machine needs minutes, the bar\'s sparkline keeps 10 s of one value. Values chosen on the bar (selected) go to one Plot tab in the Lab; no second list of names to keep.' },
+    { title: 'Serial CSV recorder', uses: 4, prop: ['covered', 'Covered by the live bar\'s record'],
+      left: m('m-recorder.png'), leftSrc: 'SAE_PV, record.csv',
+      right: os(`${shot('os-bar-rec.png')}`, 'Lab · live bar', 'real (W2)'),
+      shows: 'Start / stop, a file name, the order and the time column.', writes: 'A CSV on the PC.', power: 'None.',
+      why: 'The live bar\'s ● writes the bar\'s values to a CSV with named columns (W2). modular\'s recorder writes the raw serial columns by index.' },
+    { title: 'Fast-frame scope plot and its control', uses: 3, prop: ['covered', 'Covered by the capture view and W13'],
+      left: m2('m-fastframe.png', 'm-fastframe-control.png'), leftSrc: 'DC_DC (plot) and ownverter (control: Arm q, Retrieve r)',
+      right: os(`${shot('os-bar-capture.png')}${shot('os-capture-card.png')}`, 'Serial tab · capture', 'real (W13)'),
+      shows: 'A triggered capture: channels against time.', writes: 'Arm and Retrieve are serial commands; a CSV.', power: 'None (arming does not switch the converter on).',
+      why: 'W13 decodes the ScopeMimicry dump by name, shows it in the capture view, writes the CSV, and puts the last capture on the live bar\'s tile with Retrieve.' },
+    { title: 'Serial terminal', uses: 2, prop: ['covered', 'Covered by the serial tab\'s text roll (W3)'],
+      left: m('m-terminal.png'), leftSrc: 'DC_DC, colour per column',
+      right: os(`${shot('os-roll.png')}`, 'Serial tab', 'real (W3)'),
+      shows: 'The lines the firmware prints.', writes: 'Nothing here (commands are frame 5).', power: 'None.',
+      why: 'The serial tab already has the roll, with the values beside it by name. Column colours: not proposed (the columns are named instead).' },
+    { title: 'Twist setpoints panel', uses: 1, prop: ['bring', 'Bring in as a native widget: the setpoint'],
+      left: m('m-setpoints.png'), leftSrc: 'DC_DC; writes modular\'s own text protocol (<code>s_LEG1_r_V1_10</code>)',
+      right: os(`${lb(t('V_REF', '<span class="pm"><button>−</button><span>12.0 V</span><button>+</button></span>', '<span class="w">✎</span>') + t('V_LOW1', '11.97 V', spark('0,10 16,8 32,9 48,6 64,7')))}
+        <div class="panel"><div class="hd">V_REF · Inspector</div><div class="chips os"><span>Converter/wVoltageRef_V</span><span>step 0.5</span><span>0 … 15 V</span></div></div>`),
+      shows: 'A writable data object: its value, a field, − and +.', writes: 'The data object, over ThingSet; read back.', power: 'No ⚡: it does not switch the converter on, but it moves a running one: refused outside the safety envelope (ADR 0009), noted in a run\'s record (W8).',
+      why: 'Only the DC_DC dashboard uses the panel, and only modular\'s firmware speaks its protocol. What students change while running is a reference: one setpoint per writable object. Frequency, phase and dead time are setup settings: the canvas (V5/V6).' },
+    { title: 'Twist actions panel', uses: 1, prop: ['covered', 'Covered by the power gate, W13 and the canvas'],
+      left: m('m-actions.png'), leftSrc: 'DC_DC: IDLE / POWER ON / OFF, scope, leg toggles',
+      right: os(`${shot('os-power-asked.png')}${shot('os-bar-capture.png')}`, 'Lab', 'real (W3, W13)'),
+      shows: 'Power state, scope trigger, legs on/off.', writes: 'modular\'s text protocol (<code>d_o</code>, <code>s_LEG1_…</code>).', power: '⚡ POWER ON, without asking, in modular.',
+      why: 'Switching the converter on is a confirmed act in OwnStudio (W3\'s dialog, a run\'s power dialog). The scope is W13; which legs run is in <code>setup_routine()</code>, set from the canvas.' },
+    { title: 'XY plot', uses: 1, prop: ['bring', 'Bring in, as an X choice of the Plot tab'],
+      left: m('m-xy.png'), leftSrc: 'PV_5, I–V curve while the MPPT sweeps',
+      right: os(`<div class="panel"><div class="hd">Plot <span class="chips os"><span style="background:#F9F77F;color:#17332E">X: V_LOW1</span><span>Y: I_LOW1</span></span></div>
+        ${plot([['#3d8fd8', wave(40, x => 30 + 2 * x + (x > .65 ? 95 * Math.pow((x - .65) / .35, 2) : 0))]], 300, 150, ['0 V', '10', '20 V'])}</div>`, 'Lab · Plot tab'),
+      shows: 'One value against another (I–V, P–V).', writes: 'Nothing.', power: 'None.',
+      why: 'One use, but the PV lab is the MPPT lab. As an X choice on the Plot tab of frame 6 it is no new widget.' },
+    { title: 'Toggle and +/− buttons', uses: 0, prop: ['covered', 'Covered by the setpoint (frame 10) and commands'],
+      left: m2('m-toggle.png', 'm-plusminus.png'), leftSrc: 'Made-up dashboard; no dashboard uses them',
+      right: os(lb(t('LEG1', '<span class="pm"><button>on</button></span>', '<span class="w">⚡</span>') + t('V_REF', '<span class="pm"><button>−</button><span>12.0 V</span><button>+</button></span>', '<span class="w">✎</span>'))),
+      shows: 'On/off; a value with − and +.', writes: 'Two serial commands, or a ThingSet value.', power: '⚡ when the object enables the converter (e.g. a leg enable): asks first.',
+      why: 'A boolean writable object shows as on/off, any other as the setpoint; on serial, two cases are two command buttons. ADR 0024\'s hidden panels already had both kinds.' },
+    { title: 'State indicator', uses: 0, prop: ['bring', 'Bring in: names on the live bar\'s state'],
+      left: `<div class="box m"><div style="background:#2b2b2b;width:260px;padding:14px;border-radius:4px;font:12px system-ui;color:#ccc;display:grid;gap:10px"><span style="font-size:11px;letter-spacing:.06em">POWER</span><div style="display:flex;gap:10px;align-items:center"><span style="width:22px;height:22px;border-radius:50%;background:#2fbf71;box-shadow:0 0 10px #2fbf71"></span><b style="color:#eee">POWER</b></div></div><span class="tag">sketch from freeboard.widgets.js</span></div>`, leftSrc: 'Freeboard\'s Indicator Light; no dashboard uses it, and modular has no state widget beyond it',
+      right: os(`${shot('os-bar-state.png')}${lb(t('MODE', '<span class="state">RUN</span>', `<svg width="80" height="6"><rect width="30" height="6" fill="#6b7a75"/><rect x="30" width="12" height="6" fill="#e8b100"/><rect x="42" width="38" height="6" fill="#2f9e60"/></svg>`) + t('MODE', '<span class="state fault">FAULT</span>'))}`, 'Lab · live bar', 'top: real (W2, a number) · bottom: sketch'),
+      shows: 'The state\'s name, read from the code\'s enum or <code>case</code> labels, and its last 10 s as coloured steps.', writes: 'Nothing.', power: 'None.',
+      why: 'The live bar\'s "state" shows a number today (top). For slow code the name is what the student follows; the code reading already reads the cases.' },
+    { title: 'State machine widget', uses: 0, prop: ['drop', 'Drop: the state machine stays in the firmware'],
+      left: m('m-statemachine.png'), leftSrc: 'Made-up states; owntech-legacy extension, off by default',
+      right: os(`<div class="code">switch (mode) {
+  case <em>IDLE</em>:  if (V_high > 25) mode = <em>SOFT</em>; break;
+  case <em>SOFT</em>:  …
+  case <em>RUN</em>:   if (I_low1 > 4) mode = <em>FAULT</em>; break;
+}</div><div class="arrow">↓</div>${lb(t('MODE', '<span class="state">RUN</span>'))}`, 'Code → Lab'),
+      shows: 'States, transitions on thresholds; runs on the PC.', writes: 'Per state: power, leg toggles, setpoints, over serial.', power: '⚡ a state can switch the converter on, from the PC, without asking.',
+      why: 'A state machine run by the PC stops when USB drops (the host-link safeguard waits for Core2). Panels hold no logic (ADR 0014). The student writes it in C++; OwnStudio shows its state (frame 14).' },
+    { title: 'modular\'s other widgets, no use in the dashboards', uses: 0, prop: ['covered', 'Covered, or dropped'],
+      left: `<div class="box m" style="padding:14px;align-content:center"><div style="display:grid;gap:10px;font:10px var(--f-mono);color:#aab">
+        <div>covered<div class="chips"><span>twist_calibration_panel → W6</span><span>serial_flasher → Upload</span><span>owntech_scope_capture → W13</span><span>owntech_actions_panel → W3</span><span>owntech_variable_table → live bar +</span><span>thingset_* (5) → live bar +</span><span>horizontal_gauge → frame 4</span></div></div>
+        <div>dropped<div class="chips"><span class="s">fft_spectrum_plot</span><span class="s">uplot_config_panel</span><span class="s">uplot_series_manager</span><span class="s">xy_plot_source_manager</span><span class="s">vertical_gauge_manager</span><span class="s">vertical_gauge_config_panel</span><span class="s">fast_frame_plot_ui</span><span class="s">fast_frame_channel_manager</span><span class="s">gauge (legacy)</span></div></div></div><span class="tag">list from docs/widgets/index*.json</span></div>`, leftSrc: '',
+      right: os(`${shot('os-calibration.png')}`, 'Lab · Calibrate sensors', 'real (W6)'),
+      shows: '—', writes: 'Calibration and flashing write the board; the rest nothing.', power: 'Calibration: through W6\'s steps.',
+      why: 'Each covered one has its OwnStudio place already (W6 shown). The managers and UI panels configure other widgets: in OwnStudio that is the Inspector. FFT: no use; the capture view could gain it later, own ticket.' },
+    { title: 'Freeboard leftovers', uses: 0, prop: ['drop', 'Drop'],
+      left: `<div class="box m" style="padding:14px;align-content:center"><div style="display:grid;gap:10px;font:10px var(--f-mono);color:#aab">
+        <div>widgets<div class="chips"><span class="s">text_widget</span><span class="s">sparkline</span><span class="s">pointer</span><span class="s">picture</span><span class="s">indicator</span><span class="s">google_map</span><span class="s">html</span></div></div>
+        <div>data sources<div class="chips"><span class="s">JSON</span><span class="s">openweathermap</span><span class="s">dweet_io</span><span class="s">playback</span><span class="s">clock</span><span class="s">meshblu</span></div></div></div><span class="tag">list from plugins/freeboard/</span></div>`, leftSrc: 'Freeboard\'s own plugins, kept in modular',
+      right: os(lb(t('V_LOW1', '11.97 V', spark('0,10 16,8 32,9 48,6 64,7')) + t('MODE', '<span class="state">RUN</span>'))),
+      shows: 'Weather, maps, web data, HTML, pictures.', writes: 'Cloud requests.', power: 'None.',
+      why: 'Freeboard\'s IoT demo set; OwnStudio is local-first and talks to one board. Text and sparkline: the live bar\'s number and its 10 s (right); indicator: frame 14.' },
+    { title: 'A modular dashboard file', uses: 7, usesWord: 'files (5 with widgets)', prop: ['drop', 'Drop the reader; rebuild the examples by hand'],
+      left: m('m-dashboard-sae.png'), leftSrc: 'SAE_PV whole, rendered the same way',
+      right: os(`<div style="display:grid;grid-template-columns:1fr 24px 1fr;gap:4px;align-items:center">
+          <div class="panel" style="font:9px var(--f-mono);color:#16211f">dashboard_PV_5.json<br><span style="color:#9a3b2c;white-space:nowrap">var: 8 · var: 9</span><br><span style="color:#9a3b2c">serialport_datasource</span></div>
+          <div class="arrow">→</div>
+          <div class="panel" style="font:9px var(--f-mono);color:#16211f">PV example setup<br><span style="color:#2f7d55">MPPT · TRACE</span><br><span style="color:#2f7d55">by name</span></div></div>
+        ${lb(t('V_LOW1', '17.2 V', arc(0.7)) + t('I_LOW1', '−2.4 A', arc(0.5)) + t('MPPT', '<span class="state">on</span>'))}
+        <div class="chips os"><span>DC_DC</span><span>Ownverter</span><span>PV</span></div>`, 'Lab'),
+      shows: 'Today\'s hidden reader (ADR 0024) reads only ThingSet sources; every example dashboard uses a serial source with columns by index, so all of their widgets would come out "unsupported".', writes: '—', power: '—',
+      why: 'No migration work before release (Luiz). The three example dashboards (DC_DC, Ownverter, PV) become their example setups\' live bars and Plot tabs, by name; ADR 0024 is superseded; nothing reads modular\'s JSON again.',
+      found: 'Unsure: students may have their own dashboards. If Luiz wants them read, the other way is a one-time import that lists what it could not map.' },
+  ];
+  const label = { covered: 'Proposed', bring: 'Proposed', drop: 'Proposed' };
+  document.getElementById('frames').innerHTML = F.map((f, i) => `
+    <section class="frame"><div class="scroll"><div class="pair">
+      <div class="side"><span class="who">modular</span>${f.left}</div>
+      <div class="side"><span class="who">OwnStudio</span>${f.right}</div></div></div>
+    <aside class="cap"><div class="num">${i + 1}</div><h2>${f.title}</h2>
+      <span class="chip">${f.uses} ${f.usesWord || (f.uses === 1 ? 'use' : 'uses')} in modular's dashboards</span>
+      <span class="prop ${f.prop[0]}">${label[f.prop[0]]}: ${f.prop[1]}</span>
+      <dl><dt>Shows</dt><dd>${f.shows}</dd><dt>Writes</dt><dd>${f.writes}</dd><dt>Power</dt><dd>${f.power}</dd><dt>Why</dt><dd>${f.why}</dd></dl>
+      ${f.found ? `<div class="found">${f.found}</div>` : ''}
+      ${f.leftSrc ? `<div class="src">modular picture: ${f.leftSrc}.</div>` : ''}
+    </aside></section>`).join('');
+})();
+</script>
+<script src="review-frames.js"></script>
+</body>
+</html>
