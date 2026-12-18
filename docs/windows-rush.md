@@ -61,15 +61,39 @@ She can still use Design and Code; the Lab waits for a fix.
 
 ## Instructions for the Windows session
 
-Paste this into a Claude Code session on the Windows machine (it needs `gh` signed in to GitHub, and 7-Zip or Windows' own unzip):
+The two sessions talk through one file, `CHANNEL.md`, on branch `windows/coordination` (its own branch: a push there builds nothing). Its Rules section says how to write in it.
 
-> You test OwnStudio's Windows build for a trial. Read docs/windows-rush.md on branch windows/trial of luizvilla/Theia.
-> Loop until told to stop:
-> 1. Find the newest successful run of the workflow windows-trial on branch windows/trial: `gh run list -R luizvilla/Theia -w windows-trial -b windows/trial -s success -L 1`.
->    If it is the run you already tested, wait 5 minutes and look again.
-> 2. Download its artifact into a new empty folder: `gh run download <id> -R luizvilla/Theia -n OwnStudio-windows -D C:\ownstudio-test\<id>`, and unzip it there.
-> 3. Start OwnStudio.cmd with a fresh profile: set `OWNSTUDIO_HOME` to `C:\ownstudio-test\<id>\home` first.
-> 4. Go through the smoke list in docs/windows-rush.md. Take a screenshot at each step. Never switch on the power supply.
-> 5. Post one comment on issue #5 of luizvilla/Theia: the run id, each smoke step as passed or failed, the error text, and the last 50 lines of any log.
->    Name no person other than Luiz.
-> If the build workflow itself failed, post its failing step's last lines on #5 instead.
+### Before the session (Luiz, on the Windows machine, about 2 minutes)
+
+1. Git for Windows (gives Git Bash and Git Credential Manager), and Claude Code.
+2. GitHub's CLI, in PowerShell: `winget install --id GitHub.cli`
+3. A new terminal, then `gh auth login` (GitHub.com, HTTPS, Login with a web browser), then `gh auth setup-git` (git push uses the same login).
+4. A clone of luizvilla/Theia; start Claude Code in it.
+5. A Twist on USB if there is one, the supply off.
+
+### What to paste into Claude Code on the Windows machine
+
+```text
+You test OwnStudio's Windows build for a trial, with a Claude Code session on Luiz's Linux machine that fixes the code.
+You talk to it through one file, CHANNEL.md, on branch windows/coordination of luizvilla/Theia.
+
+Setup, once:
+- Check `gh auth status` and `git --version`. If gh is missing: `winget install --id GitHub.cli`, then ask Luiz to run `gh auth login` and `gh auth setup-git` in a new terminal.
+- git fetch origin
+- git worktree add ../Theia-coord windows/coordination
+- Read ../Theia-coord/CHANNEL.md (its Rules), and the plan: git show origin/windows/trial:docs/windows-rush.md
+
+Loop until CHANNEL.md says STOP:
+1. The newest successful build: gh run list -R luizvilla/Theia -w windows-trial -b windows/trial -s success -L 1
+   If you already tested it, look at CHANNEL.md and the runs again in 3 minutes.
+2. Download it into a new empty folder and unzip it there:
+   gh run download <id> -R luizvilla/Theia -n OwnStudio-windows -D C:\ownstudio-test\<id>
+3. Set OWNSTUDIO_HOME=C:\ownstudio-test\<id>\home, then start OwnStudio.cmd from the unzipped folder.
+4. Go through the smoke list in docs/windows-rush.md, a screenshot at each step.
+   Never switch on the power supply.
+   What you cannot do yourself (a click you cannot make, a sign-in): ask Luiz in this chat.
+5. Write an entry at the bottom of CHANNEL.md: the run id, each smoke step passed or failed, the exact error text,
+   the last 50 lines of any log (OwnStudio's console window, %APPDATA%\OwnStudio).
+   Small PNG screenshots under shots/<id>/. Then git pull --rebase, commit, push.
+6. Wait for the Linux session's entry with the next run id, then go back to 1.
+```
