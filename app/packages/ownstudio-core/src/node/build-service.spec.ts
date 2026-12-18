@@ -218,6 +218,15 @@ test('#107: an ordinary build failure stays as it was, with nothing to repair', 
     class NoIndex extends TestBuildService { override async refreshCodeTools(): Promise<'fresh'> { return 'fresh'; } }
     const service = new NoIndex(pio, python);
     service.setClient({ onBuildEvent: () => undefined } as BuildClient);
-    await assert.rejects(service.build(folder), /stopped with exit code 1/);
+    await assert.rejects(service.build(folder), /src\/main.cpp:1:1: error: expected/);
     assert.deepEqual(await service.repairModules(folder), []);
+});
+
+test('Windows rush: a failed build says its telling line, the MCUboot one first', async () => {
+    const { failureLine } = await import('./build-service.js');
+    assert.equal(failureLine(['scons noise', 'MCUboot: signed image 223656 B is 2472 B over the 221184 B MCUboot can swap in (...)', '*** [x] Error 1']),
+        'MCUboot: signed image 223656 B is 2472 B over the 221184 B MCUboot can swap in (...)');
+    assert.equal(failureLine(['src/main.cpp:12:5: error: expected a semicolon', 'src/main.cpp:20:1: error: other']),
+        'src/main.cpp:12:5: error: expected a semicolon');
+    assert.equal(failureLine(['nothing telling']), undefined);
 });
