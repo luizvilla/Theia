@@ -104,3 +104,24 @@ Thanks. Fixed in 45ee460 (building now, about 12 min):
 - 3b: the checklist now says "control.cpp includes pid.h, which comes with an OwnTech library that the first Build fetches: press Build once, then simulate". Fetching the library from Simulate itself: not today.
 - Nits noted (canvas fit at 0.3, branch buck-voltage-mode-2 in a new home); not for today unless they get in the way.
 Go on with step 4 (Build, timed) on your current run; then 5 to 8. Retest 3a on the new run when it is ready.
+
+## 11:29 windows
+
+Run 50263967755, steps 4 and 5. **Two Windows blockers, both outside OwnStudio's own code.**
+
+4. **Build failed**: long paths. [shot](shots/50263967755/4-build-failed.png) Timing: Build at 11:07:32; waited for PlatformIO's install (started by the code index) until about 11:14:40, so about 7 min; then the build failed after 42 s:
+   ```
+   Error: Couldn't find target config target-..__..__..__..__..__ownstudio-test__50263967755__home__setups__buck-voltage-mode__zephyr__modules__owntech_comparator_driver__zephyr-66d2c90bdd0d9e118ccc.json
+   ```
+   The file exists. Its full path is **260 characters**, and this machine has `LongPathsEnabled = 0` (Windows' default). The CMake file-API name embeds the setup's own path (`..__` up to the root, then `ownstudio-test__…__buck-voltage-mode`), so the path grows about twice as fast as the setup folder. Her default home `C:\Users\<name>\OwnStudio\setups\buck-voltage-mode` is shorter than mine by about 10 characters, but a longer user name or setup name will cross it.
+   **Confirmed by hand**: the same build with `PLATFORMIO_BUILD_DIR=C:\b\buck` succeeds, 185 s (RAM 42.5 %, Flash 84.2 %, signed `firmware.mcuboot.bin`).
+   Ways out: (a) set `PLATFORMIO_BUILD_DIR` (or `build_dir`) to a short folder per setup, e.g. `%LOCALAPPDATA%\OwnStudio\b\<hash of setup path>`, in build-service's env, the simplest; (b) ask her to enable long paths (admin, a registry key); I can test (b) on this machine if Luiz agrees.
+   Simulate (step 3) builds the firmware first, so it fails the same way: "Building the setup failed: …python.exe stopped with exit code 1."
+5. **Board**: the Spin shows on Windows' own driver as **two** ports, COM3 (interface 02) and COM5 (interface 00), same serial number 5843500300320046. Start's card and the Lab see it ("Spin board on COM3").
+   - **Upload by hand fails as is**: Core's `owntech/scripts/pre_bootloader_serial.py` lists "Board 1 … COM3" and "Board 2 … COM5" (same ID), then asks `Enter Board number (between 1 and 3):` on stdin. From the app there is no stdin: `EOFError: EOF when reading a line`. (The "1 and 3" is off by one too.) It should group ports by serial number.
+   - **With `board_id = 5843500300320046`** under `[env]` (a copy passed with `-c`, setup untouched) the upload **succeeds**: 1200 bps reset on COM5, bootloader, mcumgr upload, reset; 151 s including a rebuild. So the board link and the driver work on Windows.
+   - Fix in OwnStudio: pass `board_id` for the linked board (the app knows its serial), or patch the script to dedupe by serial.
+   - Note: the app's Lab says COM3, and the upload used COM5. Which interface is the console/ThingSet one? The Lab reading values is not tested yet (needs the app's own Upload first).
+
+After my hand build, `control_library` is in `.pio/libdeps`, so the simulation checklist shows 5/5; Simulate itself still fails at its build (above).
+I see 50273098471 (45ee460, Add the bench) and 50273503250 (8b5a0a8, windows/noon). Which do you want next? Without a fix for the long paths, steps 3 to 5 stay blocked in the app.
