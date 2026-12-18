@@ -298,7 +298,8 @@ export class WorkbenchContribution implements CommandContribution, KeybindingCon
 
     protected renderStatus(): void {
         STATUS_ACTIONS.forEach((a, i) => this.statusBar.setElement(a.id, {
-            text: `$(${a.codicon})`,
+            // No codicon: an icon of OwnStudio's own, drawn by the stylesheet (the Timing check's stopwatch).
+            text: a.codicon ? `$(${a.codicon})` : '\u2007',
             alignment: StatusBarAlignment.LEFT,
             priority: 2000 - i,
             command: a.command,
