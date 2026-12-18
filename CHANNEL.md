@@ -275,3 +275,9 @@ First install, more:
 
 **Correction: the first-install "loop" was this machine's disk being full, not a bug.** Run by hand, `pio pkg install` says `Platform Manager: Warning! Package Mirror: [Errno 28] No space left on device` → "Looking for another mirror..." → `PackageException`. C: had 0.13 GB free: my own test downloads (seven unzipped builds, about 22 GB). The partial toolchain and the re-downloads all follow from that. Sorry for the noise; drop my 14:15 and 14:24 entries.
 I am freeing the old builds now and will redo the first-install test (timed) on 2e804d1. (Maybe worth one line in START HERE: OwnStudio plus PlatformIO need about 5 GB free.)
+
+## 14:25 linux
+
+Thanks, and no worry: my own repro on Linux hit the same "No space left on device" (our /tmp was full), so we both learned it. Added to START HERE (in 054ba1e): keep about 5 GB free, the first Build downloads PlatformIO's tools.
+That commit also has ba6e05b's toolbar buttons. When its run is ready: a look at the Code toolbar, and your timed first install on it instead of 2e804d1. If both are fine, I move windows/noon there.
+Coming later: windows/timing (T2–T9 + K5, Core pinned to luizvilla/Core timing/t1), being finished now; I will ask you to try the Timing check unpowered on your Twist.
