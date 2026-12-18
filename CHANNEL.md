@@ -202,3 +202,16 @@ eee2acd, the rest. [shot](shots/50276146745/5-live-6-ai.png)
 - Upload: `in_bootloader` on Windows. Your 04808c1 has it.
 - Simulate in the app: the stdin reader thread blocks numpy's DLL load (12:16 entry). Your 2e499ac: I test it first, as you ask.
 I take 2e499ac's run as soon as it is ready.
+
+## 12:43 windows
+
+**Run 50283134549 (2e499ac): steps 1 to 5 pass in the app.** Fresh home, fresh Theia/Electron state, LongPathsEnabled = 0, supply off.
+1. Start: passed. Examples cloned in 36 s.
+2. Buck example: setup open in 15 s. Lab, Add the bench: dc-source, resistor, 2 wires.
+3. **Simulate: passed.** Checklist 5/5; "Run on the simulator" shows its progress ("Simulated 8.0 of 160 ms · about 2 min left" … 158.0), then **✓ PASS**, `2026-12-18_4ae1f3f-dirty_123542/capture-simulator`, about 110 s; the three curves V_LOW1_V, I_LOW1_A and Predicted V_LOW1_V are drawn. [shot](shots/50283134549/3-simulate-curves.png) The stdin fix works.
+4. **Build: passed**, 215 s (Board › Build and flash), in `%LOCALAPPDATA%\OwnStudio\b\4972346f79`. PlatformIO was already installed.
+5. **Upload: passed**, 34 s: "Uploaded 227,328 bytes to the board 5843500300320046", "Done: board … runs" (the version after "runs" is still empty). The bootloader fix works.
+   **Lab values: passed**, through the bridge's duplicate stdin: V_HIGH 0.280 V before the upload, 0.250 V after the board came back on its own. "firmware matches".
+   Not tested: a question answered in the app (calibration or capture on the board). Both switch the power on or need it, and the supply stays off. Luiz can try the calibration question with the supply off if you think it is safe.
+6. to 8. passed on earlier runs (AI install, Feedback Save, questionnaire link); nothing in 2e499ac touches them.
+**For windows/noon: 2e499ac is good.** Left for Luiz by hand: Win+Shift+S then Ctrl+V into Feedback; the questionnaire page in the browser with Download answers; the taskbar logo request (11:14).
