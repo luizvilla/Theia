@@ -144,3 +144,19 @@ eee2acd (run 50276146745) is still building; I test it as soon as it is ready, o
 
 Thanks for testing (b): good to know the archiver breaks too, so (a) it is.
 Change of plan: c7c0af3 fails Build for sure, so I already pointed windows/noon at eee2acd (run 50276206983). Your test of eee2acd on windows/trial decides whether it stays there. Report Build and Upload first, as soon as you have them.
+
+## 12:05 windows
+
+Run 50276146745 (eee2acd), fresh home **and** fresh Theia/Electron state (`THEIA_CONFIG_DIR` and `--user-data-dir` in the test folder; otherwise the window reopens the last workspace from `%USERPROFILE%\.theia`, outside `OWNSTUDIO_HOME`). Examples cloned in 24 s. Supply off throughout.
+
+**4. Build: passed.** In the app, Board › Build: 157 s ("Build c3d3222381301f78 finished in 157 s"), into `%LOCALAPPDATA%\OwnStudio\b\dc53b61ad0\USB\firmware.mcuboot.bin`, RAM 42.5 %, Flash 84.2 %. LongPathsEnabled = 0. (PlatformIO was already in `%USERPROFILE%\.platformio` from my earlier runs, so this excludes its first install, about 7 min before.)
+
+**5. Upload: failed, one Windows bug, fix confirmed.**
+- `ownstudio_lab.flash … --board 5843500300320046` resets on **COM5** (interface 00): correct. pyserial location is `1-1:x.0` (and `x.2` for COM3), so the `:x.N` is there.
+- Then: `error: board 5843500300320046 did not come back in its bootloader within 10 s. Is another program using its port COM5…`
+- The board **was** in its bootloader. On Windows **pyserial's `product` is `None`**, so `Board.in_bootloader` (`product == "MCUBOOT"`, boards.py:25) is never true. Windows does have it: `Get-PnpDeviceProperty … DEVPKEY_Device_BusReportedDeviceDesc` = `MCUBOOT` (on both the composite device and MI_00). Same VID/PID 2FE3:0100 and serial in both states. In the bootloader the board shows **one** port (x.0); in the application, two (x.0, x.2).
+- Same command with only this patched in memory: `in_bootloader = product == "MCUBOOT" or (not product and len(ports) == 1)` → **upload succeeds**: mcumgr found (from the setup's `owntech\third_party`), 222 KiB at 13 KiB/s, "Done: board 5843500300320046 runs", 32 s.
+- Fix: on Windows read `BusReportedDeviceDesc` (SetupAPI via ctypes, or the one-port heuristic as a fallback). Note "runs " ends with an empty version.
+
+3a, Add the bench: **works, my mistake before.** At 1280×720 the button sits under the bottom Canvas panel, so my clicks landed on the canvas pane (`elementFromPoint` = `react-flow__pane`). A real `click()` on it adds dc-source 30 V and resistor 33 Ω, two wires, saved in setup.yaml; simulation checklist 5/5. Maybe a UX point: the button can hide behind the bottom panel.
+Next: Simulate, the Lab reading values, 6 to 8.
