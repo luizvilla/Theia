@@ -949,7 +949,10 @@ p.ownstudio-refused, p.ownstudio-muted, p.ownstudio-problem[data-failed-case] { 
 .ownstudio-timing-table td:first-child, .ownstudio-timing-table th:first-child { text-align: left; }
 .ownstudio-timing-table td i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
 .ownstudio-timing-table tr { cursor: pointer; }
-.ownstudio-timing-dialog .dialogContent { min-width: 430px; display: grid; gap: 8px; }
+.ownstudio-timing-dialog .dialogContent { width: 340px; max-width: 100%; box-sizing: border-box; display: grid; gap: 8px; }
+/* Windows rush: a failed step's text (a long error) wraps and scrolls inside the dialog, the bar stays in it. */
+.ownstudio-timing-stepline > span { min-width: 0; overflow-wrap: anywhere; max-height: 8em; overflow: auto; }
+.ownstudio-timing-progress { width: 100%; box-sizing: border-box; }
 .ownstudio-timing-steps { display: grid; gap: 6px; }
 .ownstudio-timing-stepline { display: flex; gap: 8px; align-items: flex-start; }
 .ownstudio-timing-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 4px; flex: none; background: #5d6e69; }

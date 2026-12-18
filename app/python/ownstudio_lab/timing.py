@@ -72,10 +72,20 @@ class TimingError(Exception):
 def control_period_us(setup) -> float | None:
     """The critical task's period, from ``task.createCritical(<fn>, <µs>)`` in the setup's src/. None if no
     source states it (then a check gives numbers but no budget verdict)."""
-    for path in sorted(pathlib.Path(setup, "src").rglob("*.cpp")):
-        match = re.search(r"createCritical\s*\(\s*\w+\s*,\s*(\d+(?:\.\d+)?)", _code(path.read_text(errors="replace")))
-        if match:
+    sources = [_code(path.read_text(errors="replace")) for path in sorted(pathlib.Path(setup, "src").rglob("*.cpp"))]
+    for code in sources:
+        match = re.search(r"createCritical\s*\(\s*\w+\s*,\s*(\d+(?:\.\d+)?|[A-Za-z_]\w*)", code)
+        if not match:
+            continue
+        if match.group(1)[0].isdigit():
             return float(match.group(1))
+        # The examples name it: task.createCritical(loop_critical_task, control_task_period), the constant
+        # defined in the same sources (`static const uint32_t control_task_period = 100;`).
+        name = re.escape(match.group(1))
+        for other in sources:
+            value = re.search(rf"\b{name}\s*(?:=\s*|\{{\s*)(\d+(?:\.\d+)?)", other)
+            if value:
+                return float(value.group(1))
     return None
 
 
