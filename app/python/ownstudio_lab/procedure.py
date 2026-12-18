@@ -52,6 +52,7 @@ import traceback
 
 from . import testing
 from .target import TargetError, open_target
+from .stdio import private_stdin
 
 
 class ProcedureError(Exception):
@@ -162,8 +163,9 @@ class ConsoleIO:
 
 
 class JsonIO:
-    def __init__(self, out=sys.stdout, inp=sys.stdin):
-        self.out, self.inp, self.next_id = out, inp, 1
+    def __init__(self, out=sys.stdout, inp=None):
+        # Windows rush: the reader thread owns the pipe (ownstudio_lab.stdio), or numpy's import and g++ wait on it.
+        self.out, self.inp, self.next_id = out, private_stdin(inp), 1
         # W8: the app writes at any time (a note while the run goes on), not only answers: one reader
         # keeps the notes and queues the answers for ask().
         self.notes = []

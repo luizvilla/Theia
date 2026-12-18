@@ -51,6 +51,7 @@ from . import instruments
 from .boards import Board, find_boards
 from .reading import DEFAULT_PERIOD_S, CsvRecorder, ReadingLoop
 from .thingset import ThingSetError, find_thingset_port
+from .stdio import private_stdin
 
 
 class BridgeError(Exception):
@@ -517,7 +518,7 @@ def main():
             sys.stdout.flush()
 
     bridge = _storyboard_bridge(emit) if os.environ.get("OWNSTUDIO_STORYBOARD_BOARD") else Bridge(emit=emit)
-    for line in sys.stdin:
+    for line in private_stdin():     # Windows rush: the pipe for this loop alone (ownstudio_lab.stdio)
         line = line.strip()
         if not line:
             continue
