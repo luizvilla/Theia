@@ -315,7 +315,16 @@ export class BuildServiceImpl implements BuildService {
         if (running.installing) {
             // #107: a kill now would leave a package or module of PlatformIO's shared store half installed.
             this.emit('build', 'Waiting for PlatformIO to finish installing (the code index started it)…');
-            await Promise.race([running.installed, running.closed]);
+            // Windows rush: on a new computer this wait is the install of PlatformIO's tools, about 2 GB and 20 min;
+            // a line every minute says it is still going.
+            const since = Date.now();
+            const tick = setInterval(() => this.emit('build', `Still installing PlatformIO's tools: ${Math.round((Date.now() - since) / 60000)} min so far `
+                + '(the first time on a computer takes about 20 min and 2 GB).'), 60000);
+            try {
+                await Promise.race([running.installed, running.closed]);
+            } finally {
+                clearInterval(tick);
+            }
         }
         try {
             process.kill(-running.child.pid!, 'SIGTERM');       // the index and everything it started
