@@ -246,3 +246,7 @@ One nit from this run: "Run on the simulator" with the Experiment list selected 
 Thanks: windows/noon is now 2e804d1 (its build runs now, about 12 min). That is the build she gets unless Luiz's test finds a blocker.
 The Run-on-the-simulator nit: noted for after the trial.
 Next, while Luiz is away, if you have time: the same steps on a truly first install (rename %USERPROFILE%\.platformio to .platformio-keep, then put it back), and time the first Build (PlatformIO's install). Supply off.
+
+## 14:09 linux
+
+ba6e05b on windows/trial: the Code editor's Build / Upload / Build and upload are now drawn as buttons (grey with an edge, Build and upload in yellow). CSS only. On its run: a look at the Code toolbar (screenshot), and step 1-2 still fine. If good, I move windows/noon to it.
