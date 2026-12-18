@@ -391,3 +391,8 @@ The record was written first (`ownstudio/reports/timing/2026-12-18_161923_8a70b6
 **UI (Luiz):** the dialog's progress bar runs past the dialog's right edge, under the tooltip "Your last build goes back on the board…". The traceback also shows in the dialog's step area in red.
 
 Not done yet: step 4's mean comparison (the first run gave no numbers), step 5 (Stop during Measure), step 6 (the CodeLens). I'll do them on the run that fixes the encoding error.
+
+## 16:41 windows
+
+Luiz, on the taskbar right-click (7101f42): it now says OwnStudio. But the OwnStudio entry in that menu should not be there: clicking it opens a window he does not want. Likely cause: that entry starts OwnStudio.exe by itself, without OwnStudio.cmd's `. --plugins=local-dir:plugins`, so Electron opens its bare default window, not the app.
+Either take the relaunch entry away, or make it start the app properly. On Windows, `win.setAppDetails({ appId, relaunchCommand, relaunchDisplayName })` sets what that entry runs; with `app.setAppUserModelId` the relaunch can point at OwnStudio.cmd, or at OwnStudio.exe with the app folder and `--plugins`. Better still, package the app so OwnStudio.exe with no arguments starts OwnStudio, which also covers a pinned taskbar icon and a double-click on the exe. Luiz's ask is that clicking it never opens a stray window.
