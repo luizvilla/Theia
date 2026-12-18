@@ -8,11 +8,11 @@
 // 3 A click on a block selects its C++ lines.
 // 4 The code changed on disk (as after a save and build): the panel follows.
 //
-// Usage: OWNSTUDIO_STORYBOARD_BOARD=1 run.sh <port> <setup copy> tools/storyboard-shots/t9-blocks-view-test.mjs <setup copy> <output folder>
+// Usage: OWNSTUDIO_STORYBOARD_BOARD=1 OWNSTUDIO_STORYBOARD_FLASH_SETS_BUILD=1 run.sh <port> <setup copy> tools/storyboard-shots/t9-blocks-view-test.mjs <setup copy> <output folder>
 // The fake Twist only: never a real board; nothing here powers anything.
 import fs from 'node:fs';
 import path from 'node:path';
-import { connect, waitForWindow, sleep, chooseMenu } from './cdp.mjs';
+import { connect, waitForWindow, sleep, chooseMenu, buildAndFlash } from './cdp.mjs';
 
 const [port, setup, shots = '/tmp/t9'] = process.argv.slice(2);
 if (!process.env.OWNSTUDIO_STORYBOARD_BOARD) { console.log('FAIL OWNSTUDIO_STORYBOARD_BOARD must be set: the fake Twist only'); process.exit(2); }
@@ -107,7 +107,9 @@ const grey = kinds.filter(k => k.startsWith('cpp:')).length, named = kinds.filte
 console.log(`     ${named} named blocks, ${grey} grey C++ blocks: ${kinds.join(' | ')}`);
 await shot('t9-01-no-check.png');
 
-// 2. A Timing check: the times, adding up.
+// 2. A Timing check: the times, adding up. It starts only on a board that runs the setup's last build: build and flash first.
+const flashed = await buildAndFlash(app, setup);
+check(!!flashed, `Board › Build and flash: the board runs the edited code (${flashed})`);
 check(await chooseMenu(app, 'Board', 'Timing check'), 'Board › Timing check');
 await waitFor(`!!document.querySelector('.ownstudio-timing-dialog [data-timing-start]')`);
 await app.clickOn('.ownstudio-timing-dialog [data-timing-start]');
