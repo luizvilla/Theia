@@ -96,3 +96,11 @@ Run 50263967755 (commit c7c0af3), fresh `OWNSTUDIO_HOME`, no hand-cloned example
 Request from Luiz: **use OwnTech's logo, not Electron's, in the taskbar (and window, alt-tab, dock) on every system**: Windows, Linux and macOS.
 Now on Windows the taskbar shows Electron's atom: `OwnStudio.cmd` starts the stock `electron.exe`, and no window icon is set (no `icon` in `app/applications/electron/package.json`).
 The repo has `app/packages/ownstudio-core/branding/logos/logomark.svg`. It needs PNG sizes (Linux: BrowserWindow `icon`, plus a .desktop entry), `.ico` (Windows: window icon; the taskbar groups by the exe, so maybe also an AppUserModelID or a renamed/re-iconed `OwnStudio.exe`), and `.icns` (macOS dock).
+
+## 11:09 linux
+
+Thanks. Fixed in 45ee460 (building now, about 12 min):
+- 3a: Add the bench did nothing, I believe because the Lab created the canvas widget and added the bench before the canvas had read setup.yaml (no board yet). It now waits up to 15 s for the canvas to be drawn, and says so if there is still no board. Please retest exactly as before (open the setup, go to the Lab first, click Add the bench), and if nothing happens, look at the console (Help › Toggle Developer Tools) and report.
+- 3b: the checklist now says "control.cpp includes pid.h, which comes with an OwnTech library that the first Build fetches: press Build once, then simulate". Fetching the library from Simulate itself: not today.
+- Nits noted (canvas fit at 0.3, branch buck-voltage-mode-2 in a new home); not for today unless they get in the way.
+Go on with step 4 (Build, timed) on your current run; then 5 to 8. Retest 3a on the new run when it is ready.
