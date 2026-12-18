@@ -225,7 +225,7 @@ def _find_dependency(mission: pathlib.Path, header: str) -> pathlib.Path | None:
     candidates += list(mission.glob(f"owntech/lib/*/control_library/src/{header}"))
     candidates += list(mission.glob(f"**/{header}"))
     candidates = sorted({path.resolve() for path in candidates if path.is_file() and ".pio" not in path.parts},
-                        key=lambda path: ("/USB/" not in str(path), len(path.parts), str(path)))
+                        key=lambda path: ("USB" not in path.parts, len(path.parts), str(path)))
     return candidates[0] if candidates else None
 
 
@@ -252,7 +252,9 @@ def _control_sources(mission: pathlib.Path, config: dict) -> tuple[list, list]:
         local = control.parent / header
         found = local if local.is_file() else _find_dependency(mission, header)
         if found is None:
-            raise SimulationError(f"cannot find host dependency {header!r} included by {control}")
+            # Windows rush: on a fresh machine, OwnTech's libraries (control_library's pid.h...) arrive with the first Build.
+            raise SimulationError(f"{control.name} includes {header}, which comes with an OwnTech library that the first "
+                                  f"Build fetches: press Build once, then simulate")
         include_dirs.add(found.parent.resolve())
         sibling = found.with_suffix(".cpp")
         if sibling.is_file() and sibling.resolve() not in sources:

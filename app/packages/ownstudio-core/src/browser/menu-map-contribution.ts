@@ -114,7 +114,10 @@ export class MenuMapContribution implements CommandContribution {
         registry.registerCommand({ id: ADD_BENCH_COMMAND, label: 'Add the bench source and load', category: 'Setup' }, {
             execute: async () => {
                 const canvas = await this.widgets.getOrCreateWidget<CanvasWidget>(BOTTOM_SLOTS[0].widgetId);
-                canvas.addBenchSourceAndLoad();
+                const refused = await canvas.addBenchSourceAndLoad();
+                if (refused) {
+                    this.messages.warn(refused);
+                }
             },
         });
         registry.registerCommand({ id: 'ownstudio.view.timeline', label: 'Timeline', category: 'View' }, {

@@ -810,13 +810,24 @@ export class CanvasWidget extends ReactWidget {
         return undefined;
     }
 
-    /** F3 (Q173b): the bench's 30 V source on HIGH and 33 Ω on LOW1, wired, as one canvas dot. */
-    addBenchSourceAndLoad(): void {
+    /**
+     * F3 (Q173b): the bench's 30 V source on HIGH and 33 Ω on LOW1, wired, as one canvas dot.
+     * Windows rush: from the Lab, the canvas may have been created just now: wait until it is drawn from setup.yaml
+     * (else it has no board yet and nothing happened); returns a sentence when nothing could be added.
+     */
+    async addBenchSourceAndLoad(): Promise<string | undefined> {
+        for (const end = Date.now() + 15000; !this.drawn && Date.now() < end;) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+        }
+        if (!this.canvas.nodes.some(n => partDef(n.part)?.kind === 'board')) {
+            return this.drawn ? 'The canvas has no board to wire the bench to.' : 'The canvas is not loaded yet: open Design once, then try again.';
+        }
         const next = withBenchSourceAndLoad(this.canvas, (part, canvas) => this.defaultSpot(part, canvas));
         if (next !== this.canvas) {
             this.changed(next, 'bench source and load');
             setTimeout(() => this.flow?.fitView({ padding: 0.25, maxZoom: 1.2, duration: 200 }), 50);
         }
+        return undefined;
     }
 
     protected defaultSpot(part: string, canvas: Canvas = this.canvas): { x: number; y: number } {
