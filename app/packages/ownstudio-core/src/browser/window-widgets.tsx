@@ -12,7 +12,6 @@ import { SensorTile } from '../common/calibration.js';
 import { RequirementRow, VERDICT_COLOUR, isStale, recordSentence, shortState } from '../common/requirement-badges.js';
 import { RequirementsModel } from './requirements-model.js';
 import { OpenerService, open } from '@theia/core/lib/browser/opener-service';
-import URI from '@theia/core/lib/common/uri';
 import * as React from '@theia/core/shared/react';
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
@@ -33,6 +32,7 @@ import { DesignModel } from './design-model.js';
 import { ValueCheck } from '../common/value-edit.js';
 import { CommandRegistry } from '@theia/core/lib/common/command';
 import { addPartCommand } from '../common/menu-map.js';
+import { fileUri } from '../common/file-uri.js';
 
 abstract class WindowPanel extends ReactWidget {
     protected abstract readonly slot: WindowSlot<string>;
@@ -327,7 +327,7 @@ export class DesignPanelWidget extends WindowPanel {
         if (!file) {
             return undefined;
         }
-        const openFile = () => this.requirements.folder && open(this.opener, new URI(`file://${this.requirements.folder}/ownstudio/requirements.yaml`));
+        const openFile = () => this.requirements.folder && open(this.opener, fileUri(this.requirements.folder, `ownstudio/requirements.yaml`));
         return <div className='ownstudio-requirements' data-requirements={requirements.length}>
             <div className='ownstudio-panel-head'>Requirements</div>
             {requirements.map(r => {

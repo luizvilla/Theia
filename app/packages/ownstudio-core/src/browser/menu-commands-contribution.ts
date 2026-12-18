@@ -14,6 +14,7 @@ import { BoardModel } from './board-model.js';
 import { LabChecklistModel } from './lab-checklist-model.js';
 import { ProcedureModel } from './procedure-model.js';
 import { WORKBENCHES, commandId } from './workbenches.js';
+import { fileUri } from '../common/file-uri.js';
 
 /**
  * F16: the menu items that said "(slice 1)" without a command. Each command is what its slice-1
@@ -99,7 +100,7 @@ export class MenuCommandsContribution implements CommandContribution {
             stage(3, 'Opening the setup…');
             await new Promise(resolve => setTimeout(resolve, 300));     // the last stage shows before the window reloads
             progress.cancel();
-            await this.workspace.open(new URI(`file://${folder}`), { preserveWindow: true });
+            await this.workspace.open(fileUri(folder), { preserveWindow: true });
         } catch (e) {
             progress.cancel();
             this.messages.error(`The setup could not be created: ${(e as Error).message ?? e}`);
@@ -110,7 +111,7 @@ export class MenuCommandsContribution implements CommandContribution {
 
     /** The setup's HTML reports, newest first (ownstudio/reports/). */
     protected async reports(folder: string): Promise<URI[]> {
-        const dir = new URI(`file://${folder}/ownstudio/reports`);
+        const dir = fileUri(folder, `ownstudio/reports`);
         const stat = await this.files.resolve(dir).catch(() => undefined);
         return (stat?.children ?? []).filter(c => !c.isDirectory && c.name.endsWith('.html'))
             .map(c => c.resource).sort((a, b) => b.path.base.localeCompare(a.path.base));

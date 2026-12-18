@@ -11,7 +11,6 @@ import { OpenerService, open } from '@theia/core/lib/browser/opener-service';
 import { QuickInputService } from '@theia/core/lib/browser';
 import { MessageService } from '@theia/core/lib/common';
 import { FileDialogService } from '@theia/filesystem/lib/browser';
-import URI from '@theia/core/lib/common/uri';
 import { ChatBannerProvider } from '@theia/ai-chat-ui/lib/browser/chat-banner-provider';
 import { AGENT_IDS, AgentId } from '../../common/agent-pins.js';
 import { AgentInstallService, AgentInstallStatus } from '../../common/agent-install-protocol.js';
@@ -22,6 +21,7 @@ import { AgentInstallClientImpl, AgentInstallOffer } from './agents.js';
 import { SkillsModel } from './skills-model.js';
 import { SetupSkill, skillHover, skillLabel } from '../../common/skills.js';
 import { TimelineModel } from '../timeline-model.js';
+import { fileUri } from '../../common/file-uri.js';
 
 const LOGO: Record<AgentId, { letter: string; colour: string }> = { claude: { letter: 'C', colour: '#c96f4a' }, codex: { letter: 'O', colour: '#3a7d6b' } };
 
@@ -94,7 +94,7 @@ export class AgentsBanner implements ChatBannerProvider {
     protected openSkill(skill: SetupSkill): void {
         const folder = this.skills.folder;
         if (folder) {
-            void open(this.opener, new URI(`file://${folder}/${skill.path}`));
+            void open(this.opener, fileUri(folder, `${skill.path}`));
         }
     }
 

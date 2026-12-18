@@ -2,10 +2,10 @@
 import { inject, injectable } from '@theia/core/shared/inversify';
 import { CommandContribution, CommandRegistry, MessageService } from '@theia/core/lib/common';
 import { OpenerService, QuickInputService, QuickPickItem, QuickPickSeparator, open } from '@theia/core/lib/browser';
-import URI from '@theia/core/lib/common/uri';
 import { WorkspaceService } from '@theia/workspace/lib/browser';
 import { TimelineModel } from './timeline-model.js';
 import { ExampleEntry, SetupService } from '../common/setup-protocol.js';
+import { fileUri } from '../common/file-uri.js';
 
 export const LOAD_EXAMPLE = { id: 'ownstudio.setup.loadExample', category: 'Setup', label: 'Load an Example…' };
 
@@ -49,7 +49,7 @@ export class ExampleContribution implements CommandContribution {
                 const created = await this.setups.createSetup(example.board || board, example.name);
                 await this.setups.loadExample(created, example.path);
                 progress.cancel();
-                await this.workspace.open(new URI(`file://${created}`), { preserveWindow: true });
+                await this.workspace.open(fileUri(created), { preserveWindow: true });
                 return;
             }
             const out = await this.timeline.loadExample(example.path);
@@ -64,7 +64,7 @@ export class ExampleContribution implements CommandContribution {
                     void this.timeline.switchBranch(out.previous_branch);
                 }
             });
-            await open(this.opener, new URI(`file://${folder}/src/main.cpp`));
+            await open(this.opener, fileUri(folder, `src/main.cpp`));
         } catch (e) {
             progress.cancel();
             this.messages.error(`The example could not be loaded: ${(e as Error).message ?? e}`);

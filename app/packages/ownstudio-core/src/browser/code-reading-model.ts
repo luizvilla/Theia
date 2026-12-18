@@ -4,12 +4,12 @@
 // kept and `error` says where the code stops, so every panel shows the last version, greyed, and writes
 // nothing until it reads again.
 import { Emitter } from '@theia/core/lib/common/event';
-import URI from '@theia/core/lib/common/uri';
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
 import { FileService } from '@theia/filesystem/lib/browser/file-service';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
 import { CodeReading, CodeState } from '../common/code-reading.js';
 import { SetupService } from '../common/setup-protocol.js';
+import { fileUri } from '../common/file-uri.js';
 
 @injectable()
 export class CodeReadingModel {
@@ -31,8 +31,8 @@ export class CodeReadingModel {
     protected init(): void {
         this.workspace.onWorkspaceChanged(() => { this.ready = this.load(); });
         this.files.onDidFilesChange(event => {
-            if (this.folder && (event.contains(new URI(`file://${this.folder}/src/main.cpp`))
-                || event.contains(new URI(`file://${this.folder}/data_objects.yaml`)))) {
+            if (this.folder && (event.contains(fileUri(this.folder, `src/main.cpp`))
+                || event.contains(fileUri(this.folder, `data_objects.yaml`)))) {
                 void this.refresh();
             }
         });

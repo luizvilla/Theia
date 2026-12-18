@@ -6,7 +6,6 @@ import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { OpenerService, codicon, open } from '@theia/core/lib/browser';
 import { CommandRegistry, MessageService } from '@theia/core/lib/common';
 import { FileService } from '@theia/filesystem/lib/browser/file-service';
-import URI from '@theia/core/lib/common/uri';
 import { WORKBENCHES, commandId, widgetId } from './workbenches.js';
 import { SetupService } from '../common/setup-protocol.js';
 import {
@@ -17,6 +16,7 @@ import { eng, parseEng } from '../common/units.js';
 import { boardHardware, whatIfs } from '../common/what-if.js';
 import { DesignModel } from './design-model.js';
 import { CanvasWidget } from './canvas-widget.js';
+import { fileUri } from '../common/file-uri.js';
 
 export { eng } from '../common/units.js';
 
@@ -166,7 +166,7 @@ export class DesignWidget extends ReactWidget {
 
     protected openScript(sheet: string): void {
         if (this.model.folder) {
-            open(this.opener, new URI(`file://${this.model.folder}/ownstudio/design/${sheet}.py`));
+            open(this.opener, fileUri(this.model.folder, `ownstudio/design/${sheet}.py`));
         }
     }
 
@@ -218,7 +218,7 @@ export class DesignWidget extends ReactWidget {
         const folder = this.model.folder;
         if (!folder) { return; }
         try {
-            const text = (await this.files.read(new URI(`file://${folder}/src/control.cpp`))).value;
+            const text = (await this.files.read(fileUri(folder, `src/control.cpp`))).value;
             this.gainLine = gainLines(text);
         } catch {
             this.gainLine = {};
@@ -232,7 +232,7 @@ export class DesignWidget extends ReactWidget {
         const line = this.gainLine[gain];
         if (!folder || !line) { return; }
         await this.commands.executeCommand(commandId(WORKBENCHES.find(w => w.id === 'code')!));
-        await open(this.opener, new URI(`file://${folder}/src/control.cpp`),
+        await open(this.opener, fileUri(folder, `src/control.cpp`),
             { selection: { start: { line: line - 1, character: 0 }, end: { line: line - 1, character: 0 } }, mode: 'activate' });
     }
 

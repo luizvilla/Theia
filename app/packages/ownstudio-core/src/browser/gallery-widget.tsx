@@ -8,11 +8,11 @@ import { inject, injectable, postConstruct } from '@theia/core/shared/inversify'
 import { ApplicationShell, WidgetManager, codicon } from '@theia/core/lib/browser';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { CommandContribution, CommandRegistry, MessageService } from '@theia/core/lib/common';
-import URI from '@theia/core/lib/common/uri';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
 import { Gallery, GalleryCard, SetupService } from '../common/setup-protocol.js';
 import { OWNTECH, avatarColour, byline, cardsOf, personLabel, thumbLayout } from '../common/gallery.js';
 import { SETUP_SETTINGS_COMMAND } from './setup-settings-widget.js';
+import { fileUri } from '../common/file-uri.js';
 
 export const GALLERY_WIDGET_ID = 'ownstudio.gallery';
 export const OPEN_FROM_GITHUB_COMMAND = { id: 'ownstudio.setup.openFromGitHub', label: 'Open from GitHub…', category: 'File' };
@@ -72,7 +72,7 @@ export class GalleryWidget extends ReactWidget {
         try {
             const out = await this.setups.openCard(card);
             progress.cancel();
-            await this.workspace.open(new URI(`file://${out.setup}`), { preserveWindow: true });
+            await this.workspace.open(fileUri(out.setup), { preserveWindow: true });
         } catch (error) {
             progress.cancel();
             this.messages.error(`"${card.name}" could not be opened: ${error instanceof Error ? error.message : error}`);

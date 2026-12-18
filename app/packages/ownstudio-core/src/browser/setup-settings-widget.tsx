@@ -27,6 +27,7 @@ import { TimelineModel } from './timeline-model.js';
 import { SkillsModel } from './ai/skills-model.js';
 import { skillLabel, skillsLine } from '../common/skills.js';
 import { UpdatesModel } from './updates-model.js';
+import { fileUri } from '../common/file-uri.js';
 
 export const SETUP_SETTINGS_WIDGET_ID = 'ownstudio.setupSettings';
 export const SETUP_SETTINGS_COMMAND = { id: 'ownstudio.setup.settings', label: 'Settings…', category: 'Setup' };
@@ -195,7 +196,7 @@ export class SetupSettingsWidget extends ReactWidget {
             opened = (await this.setups.editLibrary(this.folder!, row.name)).open;
             this.said = { name: row.name, text: `A copy to change, in libs/${row.name}. When it does what you want, ⋯ › Done editing.`, ok: true };
         });
-        if (opened) { void open(this.opener, new URI(`file://${opened}`)); }
+        if (opened) { void open(this.opener, fileUri(opened)); }
     }
 
     protected async openForm(row: LibraryRow, kind: 'done' | 'propose'): Promise<void> {
@@ -262,7 +263,7 @@ export class SetupSettingsWidget extends ReactWidget {
 
     protected openAt(file: string, line: number): void {
         if (!this.folder) { return; }
-        void open(this.opener, new URI(`file://${this.folder}/${file}`),
+        void open(this.opener, fileUri(this.folder, `${file}`),
             { selection: { start: { line: line - 1, character: 0 }, end: { line: line - 1, character: 0 } }, mode: 'activate' });
     }
 
@@ -326,10 +327,10 @@ export class SetupSettingsWidget extends ReactWidget {
     protected async openMergeEditors(r: { path: string; versions: Record<string, { base: string; mine: string; core: string }> }): Promise<void> {
         for (const [file, v] of Object.entries(r.versions)) {
             await this.commands.executeCommand('_open.mergeEditor', {
-                base: `file://${v.base}`,
-                input1: { uri: `file://${v.mine}`, title: 'Yours', description: file },
-                input2: { uri: `file://${v.core}`, title: 'OwnTech Core', description: file },
-                output: `file://${r.path}/${file}`,
+                base: fileUri(v.base).toString(),
+                input1: { uri: fileUri(v.mine).toString(), title: 'Yours', description: file },
+                input2: { uri: fileUri(v.core).toString(), title: 'OwnTech Core', description: file },
+                output: fileUri(r.path, `${file}`).toString(),
             });
         }
     }

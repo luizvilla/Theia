@@ -9,10 +9,10 @@ import { Message } from '@theia/core/shared/@lumino/messaging';
 import { QuickInputService } from '@theia/core/lib/browser';
 import { CommandService, MessageService } from '@theia/core/lib/common';
 import { LOAD_EXAMPLE } from './example-contribution.js';
-import URI from '@theia/core/lib/common/uri';
 import { WorkspaceService } from '@theia/workspace/lib/browser';
 import { SetupService, StartBoard, StartInfo } from '../common/setup-protocol.js';
 import { BoardModel } from './board-model.js';
+import { fileUri } from '../common/file-uri.js';
 
 export const START_WIDGET_ID = 'ownstudio.start';
 
@@ -105,7 +105,7 @@ export class StartWidget extends ReactWidget {
                     <div className='ownstudio-panel-head'>Recent setups</div>
                     {(info?.recent ?? []).length === 0 && <p className='ownstudio-muted'>None yet: start one from a board above.</p>}
                     {(info?.recent ?? []).map(s => <div key={s.path} className='ownstudio-part' data-setup={s.path}
-                        onClick={() => this.workspace.open(new URI(`file://${s.path}`), { preserveWindow: true })}>
+                        onClick={() => this.workspace.open(fileUri(s.path), { preserveWindow: true })}>
                         {s.name}<small>{s.board} · {new Date(s.modified * 1000).toLocaleDateString()}</small>
                     </div>)}
                 </div>

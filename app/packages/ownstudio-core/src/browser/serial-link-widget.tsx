@@ -24,7 +24,6 @@ import { CodeReadingModel } from './code-reading-model.js';
 import { CodeWriter } from './code-writer.js';
 import { RETRIEVE_CAPTURE_COMMAND, SHOW_CAPTURE_COMMAND, SerialCapture, SerialCaptureState } from './serial-capture.js';
 import { FileService } from '@theia/filesystem/lib/browser/file-service';
-import URI from '@theia/core/lib/common/uri';
 import { parseWaveform } from '../common/waveform.js';
 import { NameState, stateSentence } from '../common/names.js';
 import { InteractiveCapturePlot } from './capture-plot.js';
@@ -34,6 +33,7 @@ import { MarkDialog } from './choice-dialog.js';
 import { BoardClientImpl, BoardModel } from './board-model.js';
 import { CanvasState } from './canvas-state.js';
 import { MissionService } from './mission-service.js';
+import { fileUri } from '../common/file-uri.js';
 
 export const SERIAL_LINK_WIDGET_ID = 'ownstudio.serial-link';
 const ROLL = 14;
@@ -320,7 +320,7 @@ export class SerialLinkWidget extends ReactWidget {
             this.captureProblem = undefined;
         } else if (event.stage === 'done') {
             this.receiving = undefined;
-            const text = await this.files.read(new URI(`file://${event.path}`)).then(r => r.value).catch(() => '');
+            const text = await this.files.read(fileUri(event.path)).then(r => r.value).catch(() => '');
             this.model.captured({ waveform: parseWaveform(text, 4000), path: event.path, channels: event.channels, trigger: event.trigger,
                 periodUs: event.periodUs, at: Date.now() });
         } else if (event.stage === 'failed') {
@@ -416,7 +416,7 @@ export class SerialLinkWidget extends ReactWidget {
     protected async openLine(line: number): Promise<void> {
         const folder = this.model.folder;
         if (folder && line) {
-            await open(this.opener, new URI(`file://${folder}/src/main.cpp`), { selection: { start: { line: line - 1, character: 0 } } });
+            await open(this.opener, fileUri(folder, `src/main.cpp`), { selection: { start: { line: line - 1, character: 0 } } });
         }
     }
 

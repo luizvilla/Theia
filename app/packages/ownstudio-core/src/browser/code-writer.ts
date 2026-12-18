@@ -3,12 +3,12 @@
 // saved code does not read or main.cpp has unsaved changes; otherwise the change is made from the file as it is,
 // as one undoable edit of main.cpp's editor (an open editor shows it at once), saved, and kept as a `code` dot on
 // the timeline. Writes go one after another.
-import URI from '@theia/core/lib/common/uri';
 import { inject, injectable } from '@theia/core/shared/inversify';
 import { MonacoTextModelService } from '@theia/monaco/lib/browser/monaco-text-model-service';
 import { SAVE_FIRST, refusedWhileStale } from '../common/code-reading.js';
 import { SetupService, StubResult } from '../common/setup-protocol.js';
 import { CodeReadingModel } from './code-reading-model.js';
+import { fileUri } from '../common/file-uri.js';
 
 export type WriteOutcome = { ok: true; line: number } | { ok: false; reason: string };
 
@@ -33,7 +33,7 @@ export class CodeWriter {
         if (state.error) {
             return { ok: false, reason: refusedWhileStale(state.error) };
         }
-        const ref = await this.textModels.createModelReference(new URI(`file://${folder}/src/main.cpp`));
+        const ref = await this.textModels.createModelReference(fileUri(folder, `src/main.cpp`));
         try {
             const model = ref.object;
             if (model.dirty) {

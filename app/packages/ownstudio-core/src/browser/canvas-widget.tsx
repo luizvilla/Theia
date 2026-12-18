@@ -11,7 +11,6 @@ import * as React from '@theia/core/shared/react';
 import { inject, injectable, postConstruct } from '@theia/core/shared/inversify';
 import { CommandRegistry, Emitter } from '@theia/core/lib/common';
 import { ApplicationShell, OpenerService, open } from '@theia/core/lib/browser';
-import URI from '@theia/core/lib/common/uri';
 import { FileService } from '@theia/filesystem/lib/browser/file-service';
 import { MonacoTextModelService } from '@theia/monaco/lib/browser/monaco-text-model-service';
 import { MonacoEditorModel } from '@theia/monaco/lib/browser/monaco-editor-model';
@@ -55,6 +54,7 @@ import { DesignModel } from './design-model.js';
 import { BoardModel } from './board-model.js';
 import { MEASUREMENT_PORT, readFault } from '../common/safety-fault.js';
 import { TimelineModel } from './timeline-model.js';
+import { fileUri } from '../common/file-uri.js';
 
 export const PART_MIME = 'application/ownstudio-part';
 const COMMIT_AFTER_MS = 10_000;
@@ -267,7 +267,7 @@ export class CanvasWidget extends ReactWidget {
         this.timeline.onWillMove(event => event.waitUntil(this.flushPending()));
         this.timeline.onDidMove(event => event.waitUntil(this.reload()));
         this.files.onDidFilesChange(event => {
-            if (this.folder && event.contains(new URI(`file://${this.folder}/ownstudio/setup.yaml`))) {
+            if (this.folder && event.contains(fileUri(this.folder, `ownstudio/setup.yaml`))) {
                 void this.followSetupFile();
             }
         });
@@ -330,7 +330,7 @@ export class CanvasWidget extends ReactWidget {
         }
         if (this.mainModel?.folder !== folder) {
             this.mainModel?.ref.dispose();
-            const ref = await this.textModels.createModelReference(new URI(`file://${folder}/src/main.cpp`));
+            const ref = await this.textModels.createModelReference(fileUri(folder, `src/main.cpp`));
             this.mainModel = { folder, model: ref.object, ref };
         }
         return this.mainModel.model;
@@ -462,7 +462,7 @@ export class CanvasWidget extends ReactWidget {
             return;
         }
         await this.commands.executeCommand(commandId(WORKBENCHES.find(w => w.id === 'code')!));
-        await open(this.opener, new URI(`file://${this.folder}/src/main.cpp`),
+        await open(this.opener, fileUri(this.folder, `src/main.cpp`),
             { selection: { start: { line: line - 1, character: 0 }, end: { line: line - 1, character: 0 } }, mode: 'activate' });
     }
 

@@ -32,6 +32,13 @@ import { FeedbackNote, feedbackFolderName, feedbackMarkdown } from '../common/fe
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const CORE_UPSTREAM = 'https://github.com/owntech-foundation/Core.git';
+/**
+ * Windows rush: OwnTech's examples as OwnStudio reads them (control.cpp per leg, ADR 0018), pinned before the
+ * examples that need Core's calibration metadata (sensors_objects.cpp): fetched on the first start of a machine
+ * that has none, so a clean install shows them.
+ */
+const EXAMPLES_UPSTREAM = 'https://github.com/luizvilla/examples.git';
+const EXAMPLES_PIN = '1af7955';
 
 /**
  * Runs the Python side of setups. Locations, each overridable by environment:
@@ -99,7 +106,35 @@ export class SetupServiceImpl implements SetupService {
         return page;
     }
 
+    protected examplesFetch: Promise<void> | undefined;
+
+    /** Windows rush: clones the pinned examples into <home>/.cache/examples when nothing is there; offline, nothing. */
+    protected fetchExamples(): Promise<void> {
+        if (process.env.OWNSTUDIO_EXAMPLES || fs.existsSync(this.examples)) {
+            return Promise.resolve();
+        }
+        return this.examplesFetch ??= (async () => {
+            const part = `${this.examples}.part`;
+            const git = (args: string[]) => new Promise<void>((resolve, reject) =>
+                execFile('git', args, { timeout: 180000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } },
+                    error => error ? reject(error) : resolve()));
+            try {
+                await fs.promises.rm(part, { recursive: true, force: true });
+                await fs.promises.mkdir(path.dirname(this.examples), { recursive: true });
+                await git(['clone', '--quiet', '--no-checkout', '--filter=blob:none', EXAMPLES_UPSTREAM, part]);
+                await git(['-C', part, 'checkout', '--quiet', '--detach', EXAMPLES_PIN]);
+                await fs.promises.rename(part, this.examples);
+            } catch (error) {
+                console.error('OwnTech\'s examples could not be fetched', error);
+                await fs.promises.rm(part, { recursive: true, force: true }).catch(() => undefined);
+            } finally {
+                this.examplesFetch = undefined;
+            }
+        })();
+    }
+
     async startInfo(): Promise<StartInfo> {
+        await this.fetchExamples();
         const info = await this.run('ownstudio_lab.start', ['--home', this.home, '--boards', this.boards, '--examples', this.examples]) as StartInfo;
         return { ...info, home: this.home };
     }

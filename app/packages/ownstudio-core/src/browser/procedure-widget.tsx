@@ -18,6 +18,7 @@ import { InteractiveCapturePlot } from './capture-plot.js';
 import { SetupService } from '../common/setup-protocol.js';
 import { ControlLoopSheet, PredictedStep, predictedAt, predictionArgs } from '../common/design-sheet.js';
 import { Column, RippleCase, StepCurve, cellText, stepTable } from '../common/step-table.js';
+import { isAbsolutePath } from '../common/file-uri.js';
 
 export const PROCEDURE_WIDGET_ID = 'ownstudio.procedure';
 
@@ -235,7 +236,7 @@ export class ProcedureWidget extends ReactWidget {
     }
 
     protected openReport(report: string): void {
-        const uri = report.startsWith('/') ? URI.fromFilePath(report) : this.missions.resolve(report);
+        const uri = isAbsolutePath(report) ? URI.fromFilePath(report) : this.missions.resolve(report);
         if (uri) {
             open(this.opener, uri);
         }
