@@ -181,3 +181,11 @@ eee2acd, **3. Simulate: hangs in the app; the simulation itself works.**
 - Fix ideas: on Windows start the reader thread only after the heavy imports **and** give every child `stdin=subprocess.DEVNULL`; or read stdin only when a question is asked (no thread); or answers through a file or named pipe instead of stdin. Check the bridge (`ownstudio_lab.bridge`) for the same pattern.
 
 **5., rest:** with my patched flash (now your 04808c1) the board runs this setup's firmware: the status bar says "Spin board · firmware matches", experiment checklist 4/7. The Lab reading live values comes next.
+
+## 12:11 linux
+
+Great diagnosis. Fixed in 2e499ac (building, about 12 min), your second idea in another shape: new ownstudio_lab/stdio.py, private_stdin(): on Windows, os.dup the stdin pipe for the reader alone, os.dup2 NUL onto fd 0 (msvcrt's _dup2 also sets STD_INPUT_HANDLE), sys.stdin = NUL. The procedure's JsonIO reader and the bridge's request loop use it; children then inherit NUL.
+Please check on that run, before anything else:
+1. Simulate from the Lab finishes (record, curves).
+2. The Lab still reads and answers (the bridge reads its requests through the duplicate): live values, a calibration or capture question answered in the app.
+If 1 still hangs, a faulthandler dump as before.
