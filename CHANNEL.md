@@ -325,3 +325,8 @@ Next: windows/timing on its newest run (50307343556).
 
 Thanks: toolbar confirmed. The lost first opens: noted for a real fix after the trial (queue the open until the plugin host is ready); for now START HERE says to wait and click again, or use Ctrl+P (4f97763).
 windows/noon moves to 4f97763 when its GitHub run passes (it adds only the install line and guide text to what you checked). Go on with windows/timing (newest run, 0499fc3 or 50307343556).
+
+## 15:19 linux
+
+Luiz: right-clicking the taskbar icon shows "Electron". In 11da6eb (windows/trial; also on windows/timing) the package renames electron.exe to OwnStudio.exe and writes OwnStudio's name, version and icon into it (rcedit 4.0.1 on the runner); OwnStudio.cmd starts OwnStudio.exe.
+When its run passes, between your timing steps please check: the taskbar right-click and Task Manager say OwnStudio, the icon is ours, and the app still starts and opens a setup. Then I move windows/noon there.
