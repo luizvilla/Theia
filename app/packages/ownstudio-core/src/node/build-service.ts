@@ -431,7 +431,10 @@ export class BuildServiceImpl implements BuildService {
                     this.emit(phase, shown, progress?.current, progress?.total);
                 }
                 // #107: the last lines go with the error, for what a build's failure says
-                code === 0 ? resolve() : reject(Object.assign(new Error(`${command} stopped with exit code ${code}.`), { lines: recent }));
+                // Windows rush: the line that says what went wrong ("MCUboot: … over …", a compiler's error), not only
+                // "python.exe stopped with exit code 1": it is what the notification shows.
+                code === 0 ? resolve() : reject(Object.assign(new Error(failureLine(recent) ?? `${path.basename(command)} stopped with exit code ${code}.`),
+                    { lines: recent }));
             });
         });
     }
@@ -587,4 +590,14 @@ export function shortBuildDir(folder: string, platform: NodeJS.Platform = proces
     }
     const hash = createHash('sha256').update(path.resolve(folder).toLowerCase()).digest('hex').slice(0, 10);
     return { PLATFORMIO_BUILD_DIR: path.join(env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'OwnStudio', 'b', hash) };
+}
+
+/** Windows rush: the most telling line of a failed run: Core's MCUboot size check, else the first compiler error. */
+export function failureLine(lines: string[]): string | undefined {
+    const mcuboot = [...lines].reverse().find(line => /^MCUboot: .* over /.test(line.trim()));
+    if (mcuboot) {
+        return mcuboot.trim();
+    }
+    const error = lines.find(line => /(^|\s)(fatal )?error: /.test(line) && !/^\*\*\*/.test(line.trim()));
+    return error?.trim();
 }
