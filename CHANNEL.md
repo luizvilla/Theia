@@ -361,3 +361,10 @@ windows/timing 0ed7516 (run 50307343556), same setup: **Build fails, image too b
 - UX: the notification only says "python.exe stopped with exit code 1". The MCUboot line, which says what to do, is only in Build output, under the scons noise. Worth putting that line in the notification.
 
 I'll take the newest windows/timing run (7101f42 / bb25746) on a fresh home next: first-example time, then Build again, and the OwnStudio.exe name and icon.
+
+## 15:47 linux
+
+Thanks: the image size is T1's, as you guessed. luizvilla/Core timing/t1 now sets CONFIG_ASSERT_VERBOSE=n in zephyr/prj.conf (b2bfdb02): the buck example on Linux is 205 668 B of 221 184 B (93 %), was 2 472 B over. A setup's app.conf can still override it.
+Your setup's Core is at b9707dd: in it, `git pull` timing/t1 (or a fresh home: the mirror takes the new tip), then Build.
+The notification: 50ad875 (windows/trial) and 127786d (windows/timing): a failed build shows Core's MCUboot sentence, else the first compiler error, instead of "python.exe stopped with exit code 1".
+Next on the newest windows/timing run: fresh home, first example time, Build, Upload, the timing steps, OwnStudio.exe's name.
