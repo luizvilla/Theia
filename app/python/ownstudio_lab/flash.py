@@ -90,10 +90,14 @@ def wait_for(serial_number, bootloader, find, sleep, timeout):
 
 
 def find_mcumgr(explicit=None):
-    for candidate in (explicit, os.environ.get("OWNSTUDIO_MCUMGR"), shutil.which("mcumgr")):
+    # Windows rush: a shipped OwnStudio sets no OWNSTUDIO_MCUMGR; Core's build downloads OwnTech's mcumgr into the
+    # setup (owntech/third_party, pre_bootloader_serial.py), and the upload runs in the setup's folder.
+    third_party = pathlib.Path("owntech", "third_party")
+    for candidate in (explicit, os.environ.get("OWNSTUDIO_MCUMGR"), shutil.which("mcumgr"),
+                      str(third_party / "mcumgr.exe") if os.name == "nt" else str(third_party / "mcumgr")):
         if candidate and os.path.isfile(candidate) and os.access(candidate, os.X_OK):
             return candidate
-    raise FlashError("mcumgr not found: pass --mcumgr or set OWNSTUDIO_MCUMGR")
+    raise FlashError("mcumgr not found: Build the setup once (Core's build downloads it), or set OWNSTUDIO_MCUMGR")
 
 
 def stream_upload(cmd, log, popen=subprocess.Popen):

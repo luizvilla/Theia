@@ -141,3 +141,13 @@ test('Windows rush: PlatformIO is OWNSTUDIO_PIO, else on Windows the shipped Pyt
         fs.rmSync(root, { recursive: true, force: true });
     }
 });
+
+test('Windows rush: on Windows PlatformIO builds in a short folder outside the setup, one per setup', async () => {
+    const { shortBuildDir } = await import('./build-service.js');
+    assert.deepEqual(shortBuildDir('/home/x/OwnStudio/setups/a', 'linux', {}), {});
+    const a = shortBuildDir('C:\\Users\\x\\OwnStudio\\setups\\a', 'win32', { LOCALAPPDATA: 'C:\\Users\\x\\AppData\\Local' }).PLATFORMIO_BUILD_DIR!;
+    const b = shortBuildDir('C:\\Users\\x\\OwnStudio\\setups\\b', 'win32', { LOCALAPPDATA: 'C:\\Users\\x\\AppData\\Local' }).PLATFORMIO_BUILD_DIR!;
+    assert.match(a, /OwnStudio.b.[0-9a-f]{10}$/);
+    assert.ok(a.length < 50 && a !== b, `${a} / ${b}`);
+    assert.deepEqual(shortBuildDir('C:\\s', 'win32', { PLATFORMIO_BUILD_DIR: 'D:\\mine' }), {}, 'a build folder set by hand stays');
+});

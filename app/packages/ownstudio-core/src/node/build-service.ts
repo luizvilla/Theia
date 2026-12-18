@@ -2,6 +2,7 @@
 import { ChildProcess, spawn, execFile } from 'child_process';
 import { createHash } from 'crypto';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { promisify } from 'util';
 import { injectable } from '@theia/core/shared/inversify';
@@ -176,7 +177,7 @@ export class BuildServiceImpl implements BuildService {
         this.emit('build', '> pio run');
         const generated = await this.snapshotGeneratedCoreFiles(folder);
         try {
-            await this.run('build', this.pio, [...this.pioArgs, 'run'], folder, this.buildEnv(header));
+            await this.run('build', this.pio, [...this.pioArgs, 'run'], folder, { ...this.buildEnv(header), ...shortBuildDir(folder) });
         } catch (error) {
             // #107: a module of PlatformIO's store left half installed fails every build: say so, and offer Repair.
             const damaged = damagedModule((error as { lines?: string[] }).lines ?? []);
@@ -188,7 +189,7 @@ export class BuildServiceImpl implements BuildService {
         } finally {
             await this.restoreGeneratedCoreFiles(folder, generated);
         }
-        const built = await this.findImage(path.join(folder, '.pio', 'build'));
+        const built = await this.findImage(shortBuildDir(folder).PLATFORMIO_BUILD_DIR ?? path.join(folder, '.pio', 'build'));
         const image = path.join(ownBuild, 'firmware.mcuboot.bin');
         await fs.promises.copyFile(built, image);
         const data = await fs.promises.readFile(image);
@@ -262,7 +263,7 @@ export class BuildServiceImpl implements BuildService {
         this.emit('index', 'Code tools: indexing the build for Ctrl+click, completion and hover (about 2 min, in the background)…');
         // #107: in its own process group, so that stopping it stops what it started (git, cmake) too.
         const child = spawn(this.pio, [...this.pioArgs, 'run', '--target', 'compiledb'], {
-            cwd: folder, env: { ...process.env, ...this.buildEnv(header) }, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
+            cwd: folder, env: { ...process.env, ...this.buildEnv(header), ...shortBuildDir(folder) }, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
         });
         let closed!: () => void;
         let installed!: () => void;
@@ -332,7 +333,7 @@ export class BuildServiceImpl implements BuildService {
         await this.stopCodeTools();
         const generated = await this.snapshotGeneratedCoreFiles(folder);
         try {
-            await this.run('clean', this.pio, [...this.pioArgs, 'run', '--target', 'clean'], folder);
+            await this.run('clean', this.pio, [...this.pioArgs, 'run', '--target', 'clean'], folder, shortBuildDir(folder));
         } finally {
             await this.restoreGeneratedCoreFiles(folder, generated);
         }
@@ -563,3 +564,18 @@ def with_identity(env, node):
 
 env.AddBuildMiddleware(with_identity)
 `;
+
+/**
+ * Windows rush: PlatformIO's build folder for a setup. On Windows a short one outside the setup
+ * (%LOCALAPPDATA%\OwnStudio\b\<hash of the setup's path>): CMake's file-API names embed the setup's own path, so
+ * <home>\setups\<name>\.pio\build passes Windows' 260-character limit and the build stops ("Couldn't find target
+ * config"). Elsewhere nothing: PlatformIO's own .pio/build.
+ */
+export function shortBuildDir(folder: string, platform: NodeJS.Platform = process.platform,
+    env: NodeJS.ProcessEnv = process.env): { PLATFORMIO_BUILD_DIR?: string } {
+    if (platform !== 'win32' || env.PLATFORMIO_BUILD_DIR) {
+        return {};
+    }
+    const hash = createHash('sha256').update(path.resolve(folder).toLowerCase()).digest('hex').slice(0, 10);
+    return { PLATFORMIO_BUILD_DIR: path.join(env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'OwnStudio', 'b', hash) };
+}
