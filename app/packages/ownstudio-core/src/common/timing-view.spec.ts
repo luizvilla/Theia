@@ -65,6 +65,12 @@ test('T8: what an agent reads: the verdict, the criteria, the slowest sections, 
     assert.ok(lines.includes('Report: ownstudio/reports/timing/2026-12-17_101500_abc1234/report.html'), text);
 });
 
+test('Windows rush: the report\'s path is relative whatever the drive letter\'s case, in forward slashes', () => {
+    const windows = { ...record, path: 'C:\\Users\\s\\buck\\ownstudio\\reports\\timing\\2026-12-17_101500_abc1234' };
+    const text = agentReport(windows, undefined, 'c:\\Users\\s\\buck');
+    assert.ok(text.split('\n').includes('Report: ownstudio/reports/timing/2026-12-17_101500_abc1234/report.html'), text);
+});
+
 test('T2: a check starts only on a board that runs the last build, which it puts back at its end', () => {
     assert.equal(timingRefusal('matches', true), undefined);
     assert.equal(timingRefusal('prebuilt', true), undefined);

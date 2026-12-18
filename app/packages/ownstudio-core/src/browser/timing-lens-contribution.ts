@@ -51,7 +51,9 @@ export class TimingLensContribution implements FrontendApplicationContribution, 
             onDidChange: listener => this.changed.event(() => listener(undefined as never)),
             provideCodeLenses: async model => {
                 const root = (await this.workspace.roots)[0]?.resource.path.fsPath();
-                if (!root || !model.uri.fsPath.startsWith(root)) {
+                // Windows rush: C:\ and c:\ are the same folder (Monaco and Theia spell the drive differently)
+                const fold = (p: string) => /^[a-zA-Z]:/.test(p) ? p.toLowerCase() : p;
+                if (!root || !fold(model.uri.fsPath).startsWith(fold(root))) {
                     return { lenses: [], dispose: () => undefined };
                 }
                 const text = model.getValue();

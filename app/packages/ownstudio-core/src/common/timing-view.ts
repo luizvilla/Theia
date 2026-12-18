@@ -160,7 +160,10 @@ export function agentReport(record: TimingRecord, compared: TimingRecord | undef
             lines.push(`  ${state}: mean ${now.toFixed(1)} µs, ${step < 0 ? '−' : '+'}${Math.abs(step).toFixed(1)} µs (was ${before.toFixed(1)})`);
         }
     }
-    const relative = record.path.startsWith(folder) ? record.path.slice(folder.length).replace(/^[\\/]+/, '') : record.path;
+    // Windows rush: C:\ and c:\ are one drive; the report's path in forward slashes, as the agent writes paths
+    const fold = (p: string) => /^[a-zA-Z]:/.test(p) ? p.toLowerCase().replaceAll('\\', '/') : p;
+    const inside = fold(record.path).startsWith(fold(folder));
+    const relative = inside ? record.path.slice(folder.length).replace(/^[\\/]+/, '').replaceAll('\\', '/') : record.path;
     lines.push('', `Report: ${relative}/report.html`, 'Your firmware is back on the board; the run is a dot on the timeline.');
     return lines.join('\n');
 }

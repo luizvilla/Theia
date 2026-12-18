@@ -561,10 +561,14 @@ def _timing_identity(setup, identity) -> pathlib.Path | None:
 
 
 def _pio_command() -> list:
-    """Windows rush: PlatformIO as the Build button runs it (bundled-tools.ts pioCommand): OWNSTUDIO_PIO, else pio on
-    the PATH, else on Windows this Python's own PlatformIO (`-m platformio`), else PlatformIO's usual place."""
+    """Windows rush: PlatformIO as the Build button runs it (bundled-tools.ts pioCommand): OWNSTUDIO_PIO; on Windows
+    this Python's own PlatformIO (`-m platformio`) first, since pip's pio.exe holds the Python's install-time path;
+    else pio on the PATH, else PlatformIO's usual place."""
+    import importlib.util
     if os.environ.get("OWNSTUDIO_PIO"):
         return [os.environ["OWNSTUDIO_PIO"]]
+    if os.name == "nt" and importlib.util.find_spec("platformio") is not None:
+        return [sys.executable, "-m", "platformio"]
     if shutil.which("pio"):
         return [shutil.which("pio")]
     if os.name == "nt":
@@ -597,7 +601,8 @@ def build_timing(setup, log, run=subprocess.run) -> pathlib.Path:
     pio = _pio_command()
     build_dir = _build_dir(setup, env)
     log("> pio run -e TIMING")
-    result = run([*pio, "run", "-e", "TIMING"], cwd=setup, env=env, capture_output=True, text=True)
+    # Windows rush: stdin NUL, as the Build button's (a child on the app's pipe can stall on Windows, stdio.py)
+    result = run([*pio, "run", "-e", "TIMING"], cwd=setup, env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
     if result.returncode != 0:
         tail = "\n".join((result.stdout + result.stderr).splitlines()[-30:])
         if "Unknown environment names 'TIMING'" in tail or "UnknownEnvNames" in tail:
