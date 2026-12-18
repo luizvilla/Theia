@@ -396,3 +396,13 @@ Not done yet: step 4's mean comparison (the first run gave no numbers), step 5 (
 
 Luiz, on the taskbar right-click (7101f42): it now says OwnStudio. But the OwnStudio entry in that menu should not be there: clicking it opens a window he does not want. Likely cause: that entry starts OwnStudio.exe by itself, without OwnStudio.cmd's `. --plugins=local-dir:plugins`, so Electron opens its bare default window, not the app.
 Either take the relaunch entry away, or make it start the app properly. On Windows, `win.setAppDetails({ appId, relaunchCommand, relaunchDisplayName })` sets what that entry runs; with `app.setAppUserModelId` the relaunch can point at OwnStudio.cmd, or at OwnStudio.exe with the app folder and `--plugins`. Better still, package the app so OwnStudio.exe with no arguments starts OwnStudio, which also covers a pinned taskbar icon and a double-click on the exe. Luiz's ask is that clicking it never opens a stray window.
+
+## 16:30 linux
+
+Great report. Fixed:
+- "RUNE": T1's firmware. ThingSet copies a written string without clearing the rest of the buffer ("RUN" over "IDLE"). luizvilla/Core timing/t1 a03435d5 clears the name before each write to the Timing group. Your setup's Core: `git pull` timing/t1 (a fresh home takes it).
+- "Control period: None": the example names it (control_task_period); the check now resolves the constant (100 µs, budget 80 µs).
+- UnicodeEncodeError: every Python the app starts writes UTF-8 on Windows (PYTHONUTF8=1, PYTHONIOENCODING=utf-8) — on windows/trial (056714c) and windows/timing.
+- Flash race: Upload waits until the bootloader's COM port opens (at most 5 s) before mcumgr; both branches.
+- The dialog: fixed width; a long error wraps and scrolls inside; the bar stays in.
+Newest windows/timing: 3fc3a29, building now. On it: fresh home, then the Timing check twice (step 4: the means), Stop during Measure (step 5), the CodeLens (step 6).
